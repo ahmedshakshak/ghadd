@@ -32,6 +32,7 @@ def test_config_choices_are_consistent():
     assert config.DETECTOR_PRECISIONS.index("fp32") < config.DETECTOR_PRECISIONS.index("fp16")
     assert config.SCORE_THRESHOLD in config.REPORT_SCORE_THRESHOLDS
     assert all(c.source.startswith("https://") for c in config.CANDIDATES.values())
+    assert all(c.notice for c in config.CANDIDATES.values())
 
 
 def test_permissive_licenses_skip_noncommercial_and_noderivs():

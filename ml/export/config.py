@@ -26,7 +26,24 @@ class Candidate:
     license: str
     source: str
     pretrained: str | None = None
+    notice: str = ""  # copyright and license text for NOTICE.txt
 
+
+MIT_MICROSOFT = """MIT License. Copyright (c) Microsoft Corporation.
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice
+and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED."""
+
+APACHE_META = """Perception Encoder. Copyright (c) Meta Platforms, Inc. and affiliates.
+Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+Distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND.
+Changes: converted to LiteRT, weights quantized, linear gender head added."""
+
+MIT_OPENCLIP = """MIT License. OpenCLIP weights by LAION and the OpenCLIP authors.
+See https://github.com/mlfoundations/open_clip/blob/main/LICENSE."""
 
 CANDIDATES: dict[str, Candidate] = {
     "tinyclip-vit-8m-16": Candidate(
@@ -34,30 +51,35 @@ CANDIDATES: dict[str, Candidate] = {
         "wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M",
         "MIT",
         "https://huggingface.co/wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M",
+        notice=MIT_MICROSOFT,
     ),
     "tinyclip-vit-40m-32": Candidate(
         "transformers",
         "wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M",
         "MIT",
         "https://huggingface.co/wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M",
+        notice=MIT_MICROSOFT,
     ),
     "tinyclip-vit-39m-16": Candidate(
         "transformers",
         "wkcn/TinyCLIP-ViT-39M-16-Text-19M-YFCC15M",
         "MIT",
         "https://huggingface.co/wkcn/TinyCLIP-ViT-39M-16-Text-19M-YFCC15M",
+        notice=MIT_MICROSOFT,
     ),
     "pe-core-t16-384": Candidate(
         "open_clip",
         "hf-hub:timm/PE-Core-T-16-384",
         "Apache-2.0",
         "https://huggingface.co/facebook/PE-Core-T16-384",
+        notice=APACHE_META,
     ),
     "pe-core-s16-384": Candidate(
         "open_clip",
         "hf-hub:timm/PE-Core-S-16-384",
         "Apache-2.0",
         "https://huggingface.co/facebook/PE-Core-S16-384",
+        notice=APACHE_META,
     ),
     "openclip-vit-b-32": Candidate(
         "open_clip",
@@ -65,6 +87,7 @@ CANDIDATES: dict[str, Candidate] = {
         "MIT",
         "https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K",
         pretrained="laion2b_s34b_b79k",
+        notice=MIT_OPENCLIP,
     ),
 }
 
