@@ -11,7 +11,7 @@ DETECTOR_NAME = "yolo11n"
 DETECTOR_WEIGHTS = "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt"
 DETECTOR_LICENSE = "AGPL-3.0"
 DETECTOR_SIZES = (320, 384)
-DETECTOR_PRECISIONS = ("fp32", "w8a32", "int8")
+DETECTOR_PRECISIONS = ("fp32", "fp16", "w8a32", "int8")  # fp32 first: fp16 is cast from it
 SHIP_DETECTOR_SIZE = 320
 SHIP_DETECTOR_PRECISION = "int8"
 SCORE_THRESHOLD = 0.25
@@ -71,6 +71,7 @@ CANDIDATES: dict[str, Candidate] = {
 SHIP_CLASSIFIER = "tinyclip-vit-8m-16"
 SHIP_CLASSIFIER_HEAD = "linear"  # "linear" (logits output) or "zero-shot" (embedding output + prompts)
 CLASSIFIER_PRECISION = "w8a32"
+CLASSIFIER_PRECISIONS = ("fp32", "fp16", "w8a32")  # measured; CLASSIFIER_PRECISION is shipped
 CROP_EXPAND = 0.0
 
 PROMPTS: dict[str, tuple[str, ...]] = {

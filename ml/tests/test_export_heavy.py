@@ -8,7 +8,7 @@ pytest.importorskip("litert_torch")
 pytest.importorskip("ai_edge_litert")
 
 
-@pytest.mark.parametrize("precision", ["fp32", "w8a32"])
+@pytest.mark.parametrize("precision", ["fp32", "fp16", "w8a32"])
 def test_convert_tiny_model_matches_torch(tmp_path, precision):
     from export.litert import convert, latency_ms
     from ghadd_ml.shield import tflite_runner
@@ -22,5 +22,5 @@ def test_convert_tiny_model_matches_torch(tmp_path, precision):
     expected = model(sample).detach().numpy()
     actual = tflite_runner(path)(sample.numpy())
     assert actual.shape == expected.shape
-    assert np.allclose(actual, expected, atol=0.05 if precision == "w8a32" else 1e-4)
+    assert np.allclose(actual, expected, atol={"fp32": 1e-4, "fp16": 5e-3, "w8a32": 0.05}[precision])
     assert latency_ms(path, runs=2) > 0

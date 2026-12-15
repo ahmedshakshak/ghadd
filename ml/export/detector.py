@@ -18,7 +18,7 @@ from PIL import Image
 
 from export import config
 from export.datasets import fetch
-from export.litert import latency_ms, tensor_details
+from export.litert import float16, latency_ms, tensor_details
 from ghadd_ml.boxes import area, letterbox
 from ghadd_ml.contract import sha256_file
 from ghadd_ml.metrics import Detections, average_precision, average_precision_range, found_truths, precision_recall_at
@@ -26,7 +26,7 @@ from ghadd_ml.shield import tflite_runner
 from ghadd_ml.tensors import to_input
 from ghadd_ml.yolo import decode_people
 
-QUANTIZE = {"fp32": None, "w8a32": "w8a32", "int8": 8}
+QUANTIZE = {"fp32": None, "w8a32": "w8a32", "int8": 8}  # Ultralytics `quantize` values
 PAD = (114, 114, 114)
 EVAL_SCORE_FLOOR = 0.001
 SIZE_BUCKETS = {"small": (0, 32**2), "medium": (32**2, 96**2), "large": (96**2, float("inf"))}
@@ -42,6 +42,10 @@ def calibration_yaml(calib_dir: Path) -> Path:
 
 
 def export_variant(weights: Path, size: int, precision: str, data_yaml: Path, out: Path) -> Path:
+    target = out / f"{config.DETECTOR_NAME}-{size}-{precision}.tflite"
+    if precision == "fp16":
+        # Ultralytics exports no float16 file, so cast the float32 export's weights.
+        return float16(out / f"{config.DETECTOR_NAME}-{size}-fp32.tflite", target)
     from ultralytics import YOLO
 
     model = YOLO(str(weights))
@@ -53,7 +57,6 @@ def export_variant(weights: Path, size: int, precision: str, data_yaml: Path, ou
     if precision == "int8":
         kwargs["data"] = str(data_yaml)
     produced = Path(model.export(**kwargs))
-    target = out / f"{config.DETECTOR_NAME}-{size}-{precision}.tflite"
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(produced, target)
     return target

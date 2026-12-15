@@ -108,7 +108,7 @@
         "license": {"type": "string", "minLength": 1},
         "source": {"type": "string", "pattern": "^https://"},
         "weights": {"type": "string"},
-        "precision": {"enum": ["fp32", "w8a32", "int8", "w8a16"]},
+        "precision": {"enum": ["fp32", "fp16", "w8a32", "int8", "w8a16"]},
         "inputSize": {"type": "integer", "minimum": 1},
         "inputType": {"enum": ["float32", "uint8", "int8"]},
         "layout": {"enum": ["NHWC", "NCHW"]},

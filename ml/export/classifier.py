@@ -130,7 +130,7 @@ def main() -> None:
 
     sample = torch.zeros(1, 3, backbone.input_size, backbone.input_size)
     sizes, latency = {}, {}
-    for precision in ("fp32", config.CLASSIFIER_PRECISION):
+    for precision in config.CLASSIFIER_PRECISIONS:
         path = convert(Exported(backbone.image, None), sample, out / f"embedding-{precision}.tflite", precision)
         lite = embed(tflite_runner(path), tensors(test_dir, test, spec))
         metrics[f"tflite-{precision}"] = both_methods(lite, prompts, backbone.logit_scale, head, test)
@@ -185,7 +185,7 @@ def main() -> None:
         "contract": fragment,
     }
     (out / "classifier.json").write_text(json.dumps(report, indent=1) + "\n")
-    for precision in ("fp32", config.CLASSIFIER_PRECISION):
+    for precision in config.CLASSIFIER_PRECISIONS:
         (out / f"embedding-{precision}.tflite").unlink()
     print(json.dumps({k: v for k, v in report.items() if k != "contract"}, indent=1))
 
