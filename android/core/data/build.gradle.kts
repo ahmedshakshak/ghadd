@@ -29,7 +29,6 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit4)
-    testImplementation(libs.robolectric)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
 }
