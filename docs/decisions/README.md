@@ -30,5 +30,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted |
 | [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted |
 | [0027](0027-observe-only-ad-hints.md) | Observe-only ad hints for the Play build | Policy | Accepted |
-| [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Accepted |
+| [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Accepted (pause: see 0031) |
 | [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Accepted |
+| [0030](0030-apk-abi-splits.md) | APK ABI splits; Play uses App Bundles | Technical | Accepted |
+| [0031](0031-pause-behaviour.md) | Pausing the filter and the shield | Technical | Accepted |

@@ -1,6 +1,6 @@
 # 0028. VPN routing, DoH upstream, foreground service and cache
 
-- **Status:** Accepted
+- **Status:** Accepted (pause rule superseded by 0031)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:vpn`, `app` (consent, notification permission, setup), Play Console declarations, privacy text
