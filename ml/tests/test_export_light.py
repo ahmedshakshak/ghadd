@@ -1,0 +1,92 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from export import config
+from export.datasets import MAX_PER_IMAGE, choose_boxes, permissive_licenses, tags_for
+from export.package import classifier_table, detector_table
+
+WOMAN, MAN = "/m/03bt1vf", "/m/04yx4"
+
+
+def _row(image: str, label: str, height: float = 0.5, occluded: str = "0", truncated: str = "0") -> dict:
+    return {
+        "ImageID": image,
+        "LabelName": label,
+        "YMin": "0.1",
+        "YMax": str(0.1 + height),
+        "IsOccluded": occluded,
+        "IsTruncated": truncated,
+    }
+
+
+def test_config_choices_are_consistent():
+    assert config.SHIP_CLASSIFIER in config.CANDIDATES
+    assert config.SHIP_DETECTOR_SIZE in config.DETECTOR_SIZES
+    assert config.SHIP_DETECTOR_PRECISION in config.DETECTOR_PRECISIONS
+    assert config.SHIP_CLASSIFIER_HEAD in ("linear", "zero-shot")
+    assert config.SCORE_THRESHOLD in config.REPORT_SCORE_THRESHOLDS
+    assert all(c.source.startswith("https://") for c in config.CANDIDATES.values())
+
+
+def test_permissive_licenses_skip_noncommercial_and_noderivs():
+    licenses = [
+        {"id": 1, "name": "Attribution-NonCommercial-ShareAlike License"},
+        {"id": 4, "name": "Attribution License"},
+        {"id": 6, "name": "Attribution-NoDerivs License"},
+        {"id": 7, "name": "No known copyright restrictions"},
+    ]
+    assert permissive_licenses(licenses) == {4, 7}
+
+
+def test_tags_for_small_and_partial():
+    assert tags_for(_row("a", WOMAN)) == []
+    assert tags_for(_row("a", WOMAN, height=0.1)) == ["small"]
+    assert tags_for(_row("a", WOMAN, truncated="1")) == ["partial"]
+
+
+def test_choose_boxes_balances_classes_and_caps_per_image():
+    rows = [_row("crowd", WOMAN) for _ in range(10)] + [_row(f"m{i}", MAN) for i in range(10)]
+    rows += [_row(f"w{i}", WOMAN) for i in range(5)]
+    chosen = choose_boxes(rows, per_class=4, rng=np.random.default_rng(0))
+    women = [r for r in chosen if r["LabelName"] == WOMAN]
+    men = [r for r in chosen if r["LabelName"] == MAN]
+    assert len(women) == 4
+    assert len(men) == 4
+    assert sum(r["ImageID"] == "crowd" for r in chosen) <= MAX_PER_IMAGE
+
+
+def test_report_tables_render():
+    variant = {
+        "size": 320,
+        "precision": "int8",
+        "bytes": 3_000_000,
+        "ap50": 0.7,
+        "ap50_95": 0.45,
+        "atThreshold": {str(t): {"precision": 0.8, "recall": 0.6} for t in config.REPORT_SCORE_THRESHOLDS},
+        "recallBySize": {"small": 0.2, "medium": 0.6, "large": float("nan")},
+        "latencyMs": 12.3,
+    }
+    assert "| 320 | int8 | 3.0 | 70.0% |" in "\n".join(detector_table({"variants": [variant]}))
+    scores = {"accuracy": 0.8, "small": 0.7, "partial": 0.75}
+    report = {
+        "candidate": "tiny",
+        "license": "MIT",
+        "imageParameters": 8_000_000,
+        "inputSize": 224,
+        "metrics": {"torch": {"zeroShot": scores, "linear": scores}, "ship": scores},
+        "sizes": {"gender": 9_000_000},
+        "latencyMs": {"gender": 5.0},
+    }
+    assert "| tiny | MIT | 8.0 | 224 | 80.0% |" in "\n".join(classifier_table([report]))
+
+
+def test_config_cli_lists_candidates_for_the_workflow_matrix():
+    ml = Path(__file__).resolve().parents[1]
+    out = subprocess.run(
+        [sys.executable, "-m", "export.config", "--candidates"], cwd=ml, capture_output=True, text=True
+    )
+    assert json.loads(out.stdout) == sorted(config.CANDIDATES)

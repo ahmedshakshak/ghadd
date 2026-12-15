@@ -17,7 +17,10 @@ class Detections:
 
 
 def _match(preds: Sequence[Detections], truths: Sequence[np.ndarray], iou_threshold: float):
-    """Greedy COCO-style matching. Returns scores and true-positive flags of all predictions, best first."""
+    """Greedy COCO-style matching.
+
+    Returns scores and true-positive flags of all predictions (best first), and found flags per truth box.
+    """
     entries = [(float(s), i, j) for i, det in enumerate(preds) for j, s in enumerate(np.asarray(det.scores))]
     entries.sort(key=lambda e: -e[0])
     used = [np.zeros(len(as_boxes(t)), dtype=bool) for t in truths]
@@ -32,7 +35,7 @@ def _match(preds: Sequence[Detections], truths: Sequence[np.ndarray], iou_thresh
             best = candidates[np.argmax(row[candidates])]
             used[i][best] = True
             hits[k] = True
-    return scores, hits
+    return scores, hits, used
 
 
 def average_precision(preds: Sequence[Detections], truths: Sequence[np.ndarray], iou_threshold: float = 0.5) -> float:
@@ -40,7 +43,7 @@ def average_precision(preds: Sequence[Detections], truths: Sequence[np.ndarray],
     total = sum(len(as_boxes(t)) for t in truths)
     if total == 0:
         return float("nan")
-    _, hits = _match(preds, truths, iou_threshold)
+    _, hits, _ = _match(preds, truths, iou_threshold)
     if hits.size == 0:
         return 0.0
     tp = np.cumsum(hits)
@@ -62,14 +65,24 @@ def average_precision_range(preds: Sequence[Detections], truths: Sequence[np.nda
 def precision_recall_at(
     preds: Sequence[Detections], truths: Sequence[np.ndarray], score_threshold: float, iou_threshold: float = 0.5
 ) -> tuple[float, float]:
-    kept = [
-        Detections(as_boxes(d.boxes)[d.scores >= score_threshold], d.scores[d.scores >= score_threshold]) for d in preds
-    ]
     total = sum(len(as_boxes(t)) for t in truths)
-    _, hits = _match(kept, truths, iou_threshold)
+    _, hits, _ = _match(_above(preds, score_threshold), truths, iou_threshold)
     precision = float(hits.mean()) if hits.size else 1.0
     recall = float(hits.sum() / total) if total else float("nan")
     return precision, recall
+
+
+def found_truths(
+    preds: Sequence[Detections], truths: Sequence[np.ndarray], score_threshold: float, iou_threshold: float = 0.5
+) -> list[np.ndarray]:
+    """For each image, which truth boxes a prediction at or above the score threshold found."""
+    return _match(_above(preds, score_threshold), truths, iou_threshold)[2]
+
+
+def _above(preds: Sequence[Detections], score_threshold: float) -> list[Detections]:
+    return [
+        Detections(as_boxes(d.boxes)[d.scores >= score_threshold], d.scores[d.scores >= score_threshold]) for d in preds
+    ]
 
 
 def accuracy(probability: np.ndarray, labels: np.ndarray, threshold: float = 0.5) -> float:

@@ -7,6 +7,7 @@ from ghadd_ml.metrics import (
     average_precision,
     average_precision_range,
     balanced_accuracy,
+    found_truths,
     precision_recall_at,
 )
 
@@ -48,3 +49,13 @@ def test_accuracy_and_balanced_accuracy():
     assert accuracy(probability, labels) == pytest.approx(0.75)
     assert balanced_accuracy(probability, labels) == pytest.approx(0.75)
     assert balanced_accuracy(np.array([0.9, 0.9, 0.9]), np.array([1, 1, 0])) == pytest.approx(0.5)
+
+
+def test_found_truths_flags_each_truth_box():
+    preds = [
+        Detections(np.array([[20, 20, 30, 30], [0, 0, 10, 10]]), np.array([0.9, 0.1])),
+        Detections(TRUTH[1], np.array([0.6])),
+    ]
+    found = found_truths(preds, TRUTH, 0.5)
+    assert found[0].tolist() == [False, True]
+    assert found[1].tolist() == [True]

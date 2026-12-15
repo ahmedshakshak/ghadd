@@ -1,0 +1,146 @@
+"""Assembles models.json, the chosen .tflite files, a NOTICE and a report.
+
+python -m export.package --detector build/detector --classifiers build/classifier --out dist/models
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import shutil
+from pathlib import Path
+
+from export import config
+from ghadd_ml import contract
+
+NOTICE = """Ghadd detection models
+
+detector.tflite: Ultralytics YOLO11n, exported to LiteRT.
+  License: AGPL-3.0. Source: {detector_source}
+  Copyright Ultralytics. https://github.com/ultralytics/ultralytics
+
+gender.tflite: {classifier_name} image encoder, exported to LiteRT.
+  License: {classifier_license}. Source: {classifier_source}
+{classifier_notice}
+Evaluation and head-training data:
+  Open Images V7 by Google LLC. Annotations CC BY 4.0. Images listed as CC BY 2.0 by their Flickr authors.
+  https://storage.googleapis.com/openimages/web/index.html
+  COCO 2017 by the COCO Consortium. Annotations CC BY 4.0. Used for detector calibration and evaluation only.
+"""
+
+MIT_TINYCLIP = """  MIT License. Copyright (c) Microsoft Corporation.
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright
+  notice and this permission notice shall be included in all copies or substantial portions of the Software.
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+"""
+
+
+def entry(fragment: dict, path: Path) -> dict:
+    return {**fragment, "file": path.name, "sha256": contract.sha256_file(path), "size": path.stat().st_size}
+
+
+def pct(value: float) -> str:
+    return "-" if value != value else f"{value:.1%}"
+
+
+def detector_table(report: dict) -> list[str]:
+    thresholds = config.REPORT_SCORE_THRESHOLDS
+    lines = [
+        "| Size | Precision | MB | AP50 | AP50-95 | "
+        + " | ".join(f"P/R @{t}" for t in thresholds)
+        + " | Recall S/M/L @"
+        + f"{config.SCORE_THRESHOLD} | CPU ms |",
+        "|" + " --- |" * (6 + len(thresholds)),
+    ]
+    for v in report["variants"]:
+        pr = " | ".join(
+            f"{pct(v['atThreshold'][str(t)]['precision'])} / {pct(v['atThreshold'][str(t)]['recall'])}"
+            for t in thresholds
+        )
+        sizes = " / ".join(pct(v["recallBySize"][k]) for k in ("small", "medium", "large"))
+        lines.append(
+            f"| {v['size']} | {v['precision']} | {v['bytes'] / 1e6:.1f} | {pct(v['ap50'])} | {pct(v['ap50_95'])} | "
+            f"{pr} | {sizes} | {v['latencyMs']:.1f} |"
+        )
+    return lines
+
+
+def classifier_table(reports: list[dict]) -> list[str]:
+    lines = [
+        "| Candidate | License | Params (M) | Input | Zero-shot acc | Linear acc | Shipped file acc | "
+        "Linear small / partial | MB | CPU ms |",
+        "|" + " --- |" * 10,
+    ]
+    for r in sorted(reports, key=lambda r: r["imageParameters"]):
+        torch_metrics = r["metrics"]["torch"]
+        linear = torch_metrics["linear"]
+        lines.append(
+            f"| {r['candidate']} | {r['license']} | {r['imageParameters'] / 1e6:.1f} | {r['inputSize']} | "
+            f"{pct(torch_metrics['zeroShot']['accuracy'])} | {pct(linear['accuracy'])} | "
+            f"{pct(r['metrics']['ship']['accuracy'])} | {pct(linear['small'])} / {pct(linear['partial'])} | "
+            f"{r['sizes']['gender'] / 1e6:.1f} | {r['latencyMs']['gender']:.1f} |"
+        )
+    return lines
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--detector", type=Path, default=Path("build/detector"))
+    parser.add_argument("--classifiers", type=Path, default=Path("build/classifier"))
+    parser.add_argument("--out", type=Path, default=Path("dist/models"))
+    parser.add_argument("--report", type=Path, default=Path("dist/report.md"))
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    detector_report = json.loads((args.detector / "detector.json").read_text())
+    detector = shutil.copyfile(args.detector / "detector.tflite", args.out / "detector.tflite")
+    reports = [json.loads(p.read_text()) for p in sorted(args.classifiers.glob("*/classifier.json"))]
+    chosen = next(r for r in reports if r["candidate"] == config.SHIP_CLASSIFIER)
+    gender = shutil.copyfile(args.classifiers / config.SHIP_CLASSIFIER / "gender.tflite", args.out / "gender.tflite")
+
+    document = {
+        "version": 1,
+        "created": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "detector": entry(detector_report["contract"], Path(detector)),
+        "genderClassifier": entry(chosen["contract"], Path(gender)),
+    }
+    if os.environ.get("GITHUB_SHA"):
+        document["commit"] = os.environ["GITHUB_SHA"]
+    contract.write(args.out, document)
+
+    candidate = config.CANDIDATES[config.SHIP_CLASSIFIER]
+    (args.out / "NOTICE.txt").write_text(
+        NOTICE.format(
+            detector_source=config.DETECTOR_WEIGHTS,
+            classifier_name=config.SHIP_CLASSIFIER,
+            classifier_license=candidate.license,
+            classifier_source=candidate.source,
+            classifier_notice=MIT_TINYCLIP if config.SHIP_CLASSIFIER.startswith("tinyclip") else "",
+        )
+    )
+
+    lines = ["# Ghadd models", ""]
+    lines += [
+        f"Shipped: detector `{detector_report['ship']}`, classifier `{config.SHIP_CLASSIFIER}` "
+        f"({config.SHIP_CLASSIFIER_HEAD}, {config.CLASSIFIER_PRECISION}).",
+        "",
+        "## Detector: persons in 500 COCO val2017 images plus 100 without people",
+        "",
+        "CPU ms: LiteRT XNNPACK, 4 threads, on the CI runner. Compare rows; do not quote as phone latency.",
+        "",
+    ]
+    lines += detector_table(detector_report)
+    lines += ["", "## Gender classifier: Open Images V7 test crops (Man / Woman)", ""]
+    lines += classifier_table(reports)
+    lines += ["", f"Train crops: {chosen['trainCrops']}. Test crops: {chosen['testCrops']}.", ""]
+    args.report.write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
