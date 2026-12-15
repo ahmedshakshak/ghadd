@@ -9,8 +9,8 @@ import com.ghadd.core.model.FilterSettings
 /** Decides which lists of a manifest are loaded for a build and the user's settings. */
 internal object ListResolver {
     /**
-     * Allow lists always load. A block list loads when its app id is in `blockedApps`, or else when
-     * `listOverrides` says so, or else when it is on by default. Lists not allowed in [distribution] never load.
+     * Allow lists always load. A block or observe list loads when its app id is in `blockedApps`, or else
+     * when `listOverrides` says so, or else when it is on by default. Lists not allowed in [distribution] never load.
      */
     fun enabled(
         manifest: Manifest,

@@ -92,6 +92,28 @@ class BlocklistStoreTest {
         }
 
     @Test
+    fun observeListLoadsInPlayAndNeverBlocks() =
+        runTest {
+            val hints =
+                TestList(
+                    "ad-sdk-hints",
+                    listOf("applovin.test"),
+                    kind = "observe",
+                    category = "ads",
+                    allowedIn = listOf("play"),
+                    defaultOn = listOf("play"),
+                )
+            serve(buildZip(listOf(nsfw, hints)))
+            val store = store(Distribution.PLAY)
+            assertTrue(store.refresh().isSuccess)
+            val loaded = store.load(settings())
+            assertEquals(setOf("nsfw"), loaded.enabledBlockLists)
+            assertEquals(setOf("ad-sdk-hints"), loaded.enabledObserveLists)
+            assertEquals(MatchResult.Observed("ad-sdk-hints", "ads"), loaded.matcher.match("ms.applovin.test"))
+            assertEquals(MatchResult.Blocked("nsfw", "adult"), loaded.matcher.match("adult.test"))
+        }
+
+    @Test
     fun overridesChangeWhatLoads() =
         runTest {
             serve(buildZip(listOf(nsfw, gambling, allow)))

@@ -25,6 +25,7 @@ class FilterEngineTest {
                         TestLists.block("hagezi-multi-normal", "ads", "doubleclick.net"),
                     ),
                 allowLists = listOf(TestLists.allow("marriage-apps-allow", "halal.dating.example", "use-application-dns.net")),
+                observeLists = listOf(TestLists.observe("ad-sdk-hints", "ads", "applovin.com", "doubleclick.net", "bad.com")),
             ),
             TestData.safeSearch,
         )
@@ -37,8 +38,8 @@ class FilterEngineTest {
 
     @Test
     fun `forwards names on no list`() {
-        assertEquals(Decision.Forward, decide("www.example.org"))
-        assertEquals(Decision.Forward, decide("www.example.org", DnsType.HTTPS))
+        assertEquals(Decision.Forward(), decide("www.example.org"))
+        assertEquals(Decision.Forward(), decide("www.example.org", DnsType.HTTPS))
     }
 
     @Test
@@ -51,8 +52,8 @@ class FilterEngineTest {
     @Test
     fun `allow beats block`() {
         assertEquals(Decision.Block("ut1-dating", "dating"), decide("www.dating.example"))
-        assertEquals(Decision.Forward, decide("halal.dating.example"))
-        assertEquals(Decision.Forward, decide("api.halal.dating.example"))
+        assertEquals(Decision.Forward(), decide("halal.dating.example"))
+        assertEquals(Decision.Forward(), decide("api.halal.dating.example"))
     }
 
     @Test
@@ -85,7 +86,7 @@ class FilterEngineTest {
 
     @Test
     fun `matches safe-search hosts exactly`() {
-        assertEquals(Decision.Forward, decide("youtube.com"))
+        assertEquals(Decision.Forward(), decide("youtube.com"))
         assertEquals(Decision.Block("hagezi-nosafesearch", "unsafe-search"), decide("images.google.com"))
     }
 
@@ -102,7 +103,7 @@ class FilterEngineTest {
         val decision = decide("Use-Application-DNS.net.") as Decision.Block
         assertEquals(Decision.Block(BuiltInBlocks.DOH_CANARY, Categories.BYPASS), decision)
         assertEquals(BlockAnswer.NXDOMAIN, decision.answer)
-        assertEquals(Decision.Forward, decide("www.use-application-dns.net"))
+        assertEquals(Decision.Forward(), decide("www.use-application-dns.net"))
     }
 
     @Test
@@ -114,4 +115,16 @@ class FilterEngineTest {
     @ParameterizedTest
     @ValueSource(strings = ["a b.bad.com", "café.bad.com", "x:y.bad.com", "a\\.b.bad.com"])
     fun `odd labels do not hide a blocked parent`(name: String) = assertEquals(Decision.Block("hagezi-nsfw", "adult"), decide(name))
+
+    @Test
+    fun `forwards an observed name and names its observe list`() {
+        assertEquals(Decision.Forward("ad-sdk-hints", "ads"), decide("ms.applovin.com"))
+        assertEquals(Decision.Forward("ad-sdk-hints", "ads"), decide("applovin.com", DnsType.HTTPS))
+    }
+
+    @Test
+    fun `block and safe search beat observe`() {
+        assertEquals(Decision.Block("hagezi-multi-normal", "ads"), decide("ad.doubleclick.net"))
+        assertEquals(Decision.Block("hagezi-nsfw", "adult"), decide("bad.com"))
+    }
 }

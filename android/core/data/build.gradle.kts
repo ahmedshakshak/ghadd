@@ -28,6 +28,7 @@ dependencies {
     api(libs.datastore.preferences)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
+    testImplementation(testFixtures(project(":core:blocklist")))
     testImplementation(libs.junit4)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)

@@ -1,0 +1,80 @@
+# Draft: needs review
+# Ad-serving domains of major mobile ad SDKs and exchanges (decision 0027).
+# Observe only: the play build never blocks these. A match only warns the shield.
+# Parent domains cover their subdomains. Keep this list small and ad-serving only:
+# no analytics, crash reporting or app-config domains.
+
+# Google (AdMob, Ad Manager, IMA)
+doubleclick.net
+googleadservices.com
+googlesyndication.com
+googletagservices.com
+2mdn.net
+admob.com
+imasdk.googleapis.com
+
+# Meta Audience Network
+an.facebook.com
+
+# Amazon
+amazon-adsystem.com
+
+# AppLovin (MAX)
+applovin.com
+applvn.com
+
+# Unity Ads
+unityads.unity3d.com
+
+# ironSource (Unity LevelPlay)
+supersonicads.com
+ironsrc.mobi
+
+# Liftoff (Vungle)
+vungle.com
+liftoff.io
+
+# Digital Turbine (AdColony, Fyber)
+adcolony.com
+fyber.com
+inner-active.mobi
+
+# Mintegral
+mintegral.net
+rayjump.com
+
+# Pangle (ByteDance)
+pangle.io
+pangolin-sdk-toutiao.com
+
+# Other mobile ad networks
+chartboost.com
+inmobi.com
+mopub.com
+startappservice.com
+tapjoy.com
+tapjoyads.com
+smaato.net
+bidmachine.io
+adsmoloco.com
+appodealx.com
+
+# Exchanges and ad servers used inside apps
+adnxs.com
+adsrvr.org
+criteo.com
+criteo.net
+pubmatic.com
+rubiconproject.com
+openx.net
+smartadserver.com
+adform.net
+taboola.com
+outbrain.com
+media.net
+teads.tv
+triplelift.com
+yieldmo.com
+serving-sys.com
+moatads.com
+adsafeprotected.com

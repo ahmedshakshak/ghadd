@@ -29,6 +29,7 @@ func TestParseErrors(t *testing.T) {
 	for name, y := range map[string]string{
 		"dup":      "lists:\n  - {id: a, kind: block, format: domains, sources: [x]}\n  - {id: a, kind: block, format: domains, sources: [x]}\n",
 		"kind":     "lists:\n  - {id: a, kind: nope, format: domains, sources: [x]}\n",
+		"adsplay":  "lists:\n  - {id: a, category: ads, kind: block, format: domains, sources: [x], allowedIn: [play, apk]}\n",
 		"format":   "lists:\n  - {id: a, kind: block, format: csv, sources: [x]}\n",
 		"build":    "lists:\n  - {id: a, kind: block, format: domains, sources: [x], allowedIn: [web]}\n",
 		"nosource": "lists:\n  - {id: a, kind: block, format: domains}\n",
@@ -48,5 +49,18 @@ func TestRepoListsYAMLIsValid(t *testing.T) {
 	}
 	if _, err := Parse(data); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestParseObserveKind(t *testing.T) {
+	lists, err := Parse([]byte(`
+lists:
+  - {id: hints, category: ads, kind: observe, format: domains, sources: [h.txt], license: AGPL-3.0, attribution: z, allowedIn: [play], defaultOn: [play]}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lists[0].Kind != "observe" {
+		t.Fatalf("kind = %q", lists[0].Kind)
 	}
 }

@@ -38,7 +38,13 @@ About 8 MB per million domains. The app memory-maps the file and binary-searches
 A query name `a.b.example.com` is blocked by a list if the hash of any of these is in the list:
 `a.b.example.com`, `b.example.com`, `example.com`, `com`.
 
+Query names are not normalized like list entries. The app only lowercases ASCII letters and drops one trailing dot. It never rejects a query name: a label with a space, a `:` or raw UTF-8 cannot equal an entry, but its parent still matches. So `a b.example.com` is blocked when `example.com` is listed.
+
 Allowlists use the same format and are checked first: if any suffix is allowed, the name is not blocked.
+
+Observe lists use the same format and are checked last: a name on no allow or block list, with a suffix on an observe list, is forwarded as usual and reported as an event with the list's category (decision 0027).
+
+Order: allow, then block, then observe. Within one kind, the most specific suffix wins.
 
 Hash collisions (false positives) are about 1 in 3×10^13 per lookup at 500k entries; accepted.
 
@@ -67,7 +73,15 @@ The compiler writes one manifest per build next to the `.ghbl` files:
 }
 ```
 
-`kind` is `block` or `allow`. A list not in `allowedIn` for a build must never be shipped or downloaded by that build.
+`kind` is one of:
+
+| `kind` | Effect of a match |
+| --- | --- |
+| `block` | The name is blocked (decision 0022 sets the answer). |
+| `allow` | The name is never blocked, even if a block list has it. |
+| `observe` | The name is forwarded normally. The app only emits a `DnsEvent` with the list's `category` (decision 0027). |
+
+Readers reject any other value. A list not in `allowedIn` for a build must never be shipped or downloaded by that build. An `ads` list with kind `block` is never allowed in `play` (decision 0007); the compiler rejects it.
 
 ## Golden fixture
 

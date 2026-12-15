@@ -1,9 +1,7 @@
 package com.ghadd.core.data
 
-import com.ghadd.core.blocklist.DomainHash
+import com.ghadd.core.blocklist.GhblWriter
 import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -18,19 +16,7 @@ class TestList(
     val defaultOn: List<String> = listOf("play", "apk"),
 ) {
     val file = "$id.ghbl"
-    val bytes: ByteArray = ghbl(domains)
-}
-
-fun ghbl(domains: List<String>): ByteArray {
-    val hashes = domains.map { DomainHash.fnv1a64(it) }.sortedWith { a, b -> java.lang.Long.compareUnsigned(a, b) }
-    val buf = ByteBuffer.allocate(16 + hashes.size * 8).order(ByteOrder.LITTLE_ENDIAN)
-    buf
-        .put("GHBL".toByteArray())
-        .putShort(1)
-        .putShort(0)
-        .putLong(hashes.size.toLong())
-    hashes.forEach { buf.putLong(it) }
-    return buf.array()
+    val bytes: ByteArray = GhblWriter.bytesOf(domains)
 }
 
 fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
