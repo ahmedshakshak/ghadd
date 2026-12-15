@@ -46,7 +46,10 @@ def fit(features: np.ndarray, labels: np.ndarray, l2: float = 1.0, iterations: i
 
 
 def fit_with_validation(
-    features: np.ndarray, labels: np.ndarray, l2_values: tuple[float, ...] = (0.1, 1.0, 10.0, 100.0), seed: int = 0
+    features: np.ndarray,
+    labels: np.ndarray,
+    l2_values: tuple[float, ...] = (0.01, 0.1, 1.0, 10.0, 100.0),
+    seed: int = 0,
 ) -> tuple[LinearHead, float]:
     """Picks l2 on a 20% hold-out split by accuracy, then refits on all data. Returns the head and the chosen l2."""
     rng = np.random.default_rng(seed)

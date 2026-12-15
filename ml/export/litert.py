@@ -29,11 +29,7 @@ def convert(module: torch.nn.Module, sample: torch.Tensor, path: Path, precision
     elif precision == "fp16":
         _float16(edge.model_content(), path)
     elif precision == "w8a32":
-        from litert_quantizer import quantizer, recipe
-
-        qt = quantizer.Quantizer(edge.model_content())
-        qt.load_quantization_recipe(recipe.dynamic_wi8_afp32())
-        qt.quantize().export_model(str(path), overwrite=True)
+        _dynamic_int8(edge.model_content(), path)
     else:
         raise ValueError(f"unsupported precision {precision!r}")
     return path
@@ -43,6 +39,18 @@ def float16(source: Path, target: Path) -> Path:
     """Stores the weights of a float32 .tflite as float16. Inputs and outputs stay float32."""
     target.parent.mkdir(parents=True, exist_ok=True)
     return _float16(source.read_bytes(), target)
+
+
+def _dynamic_int8(content: bytes, target: Path) -> Path:
+    """int8 weights, float activations. Only layers with weights: the stock recipe also quantizes BATCH_MATMUL,
+    which breaks when its constant input is on the left (attention pooling probes in PE-Core)."""
+    from litert_quantizer import qtyping, quantizer
+
+    qt = quantizer.Quantizer(content)
+    for op in (qtyping.TFLOperationName.FULLY_CONNECTED, qtyping.TFLOperationName.CONV_2D):
+        qt.add_dynamic_config(".*", op, num_bits=8)
+    qt.quantize().export_model(str(target), overwrite=True)
+    return target
 
 
 def _float16(content: bytes, target: Path) -> Path:
