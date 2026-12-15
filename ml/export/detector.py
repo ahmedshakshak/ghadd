@@ -9,8 +9,10 @@ Needs the `export` extra.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import shutil
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
@@ -27,7 +29,6 @@ from ghadd_ml.tensors import to_input
 from ghadd_ml.yolo import decode_people
 
 QUANTIZE = {"fp32": None, "w8a32": "w8a32", "int8": 8}  # Ultralytics `quantize` values
-PAD = (114, 114, 114)
 EVAL_SCORE_FLOOR = 0.001
 SIZE_BUCKETS = {"small": (0, 32**2), "medium": (32**2, 96**2), "large": (96**2, float("inf"))}
 
@@ -39,6 +40,37 @@ def calibration_yaml(calib_dir: Path) -> Path:
     path = calib_dir / "calib.yaml"
     path.write_text("\n".join(lines) + "\n")
     return path
+
+
+@contextlib.contextmanager
+def channels_last_input() -> Iterator[None]:
+    """Makes Ultralytics' LiteRT export take NHWC input, which it has no option for.
+
+    Wraps the model at conversion time with litert_torch.to_channel_last_io, and transposes the int8
+    calibration images to match. Accuracy is measured afterwards on the exported file.
+    """
+    import litert_torch
+    from litert_quantizer import quantizer
+
+    original_convert, original_calibrate = litert_torch.convert, quantizer.Quantizer.calibrate
+
+    def convert(module, sample_args, *args, **kwargs):
+        (sample,) = sample_args
+        wrapped = litert_torch.to_channel_last_io(module, args=[0])
+        return original_convert(wrapped, (sample.permute(0, 2, 3, 1),), *args, **kwargs)
+
+    def nhwc(value):
+        return np.transpose(value, (0, 2, 3, 1)) if getattr(value, "ndim", 0) == 4 and value.shape[1] == 3 else value
+
+    def calibrate(self, data, *args, **kwargs):
+        data = {key: [{k: nhwc(v) for k, v in sample.items()} for sample in samples] for key, samples in data.items()}
+        return original_calibrate(self, data, *args, **kwargs)
+
+    litert_torch.convert, quantizer.Quantizer.calibrate = convert, calibrate
+    try:
+        yield
+    finally:
+        litert_torch.convert, quantizer.Quantizer.calibrate = original_convert, original_calibrate
 
 
 def export_variant(weights: Path, size: int, precision: str, data_yaml: Path, out: Path) -> Path:
@@ -56,7 +88,8 @@ def export_variant(weights: Path, size: int, precision: str, data_yaml: Path, ou
         kwargs["quantize"] = QUANTIZE[precision]
     if precision == "int8":
         kwargs["data"] = str(data_yaml)
-    produced = Path(model.export(**kwargs))
+    with channels_last_input() if config.LAYOUT == "NHWC" else contextlib.nullcontext():
+        produced = Path(model.export(**kwargs))
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(produced, target)
     return target
@@ -75,7 +108,7 @@ def evaluate(path: Path, size: int, eval_dir: Path) -> dict:
     preds, truths = [], []
     for entry in entries:
         with Image.open(eval_dir / "images" / entry["file"]) as image:
-            square, box = letterbox(image.convert("RGB"), size, PAD)
+            square, box = letterbox(image.convert("RGB"), size, config.PAD_COLOR)
         output = run(to_input(square, (0, 0, 0), (1, 1, 1), layout))
         if coordinates is None:
             # Anchor centers span the whole input: about 1.0 when normalized, about `size` in pixels.
@@ -149,7 +182,7 @@ def main() -> None:
         "inputSize": ship["size"],
         "inputType": "float32",
         "layout": ship["layout"],
-        "resize": {"mode": "letterbox", "padColor": list(PAD)},
+        "resize": {"mode": "letterbox", "padColor": list(config.PAD_COLOR)},
         "normalize": {"mean": [0.0, 0.0, 0.0], "std": [1.0, 1.0, 1.0]},
         "output": {
             "format": "yolo",

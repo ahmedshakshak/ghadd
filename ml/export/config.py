@@ -6,6 +6,10 @@ import json
 import sys
 from dataclasses import dataclass
 
+# Both models: input layout and letterbox padding. core:detection fills NHWC and pads with gray 114.
+LAYOUT = "NHWC"
+PAD_COLOR = (114, 114, 114)
+
 # Detector: Ultralytics YOLO11n (AGPL-3.0), pinned weights.
 DETECTOR_NAME = "yolo11n"
 DETECTOR_WEIGHTS = "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt"

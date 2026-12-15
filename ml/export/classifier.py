@@ -49,11 +49,11 @@ class Exported(torch.nn.Module):
         return embedding @ self.weight + self.bias if self.head else embedding
 
 
-def tensors(directory: Path, entries: list[dict], spec: dict) -> Iterator[np.ndarray]:
+def tensors(directory: Path, entries: list[dict], spec: dict, layout: str | None = None) -> Iterator[np.ndarray]:
     for entry in entries:
         with Image.open(directory / entry["file"]) as image:
             square, _ = letterbox(image.convert("RGB"), spec["inputSize"], tuple(spec["resize"]["padColor"]))
-        yield to_input(square, spec["normalize"]["mean"], spec["normalize"]["std"], spec["layout"])
+        yield to_input(square, spec["normalize"]["mean"], spec["normalize"]["std"], layout or spec["layout"])
 
 
 def embed(run: Callable[[np.ndarray], np.ndarray], batches: Iterator[np.ndarray]) -> np.ndarray:
@@ -113,25 +113,27 @@ def main() -> None:
     backbone = backbones.load(candidate)
     spec = {
         "inputSize": backbone.input_size,
-        "layout": "NCHW",
-        "resize": {"mode": "letterbox", "padColor": [round(255 * m) for m in backbone.mean]},
+        "layout": config.LAYOUT,
+        "resize": {"mode": "letterbox", "padColor": list(config.PAD_COLOR)},
         "normalize": {"mean": [float(m) for m in backbone.mean], "std": [float(s) for s in backbone.std]},
     }
     train_dir, test_dir = args.data / "openimages" / "train", args.data / "openimages" / "test"
     train, test = load_crops(train_dir), load_crops(test_dir)
 
     run = torch_runner(backbone.image)
-    train_embeddings = embed(run, batched(tensors(train_dir, train, spec), BATCH))
-    test_embeddings = embed(run, batched(tensors(test_dir, test, spec), BATCH))
+    train_embeddings = embed(run, batched(tensors(train_dir, train, spec, "NCHW"), BATCH))
+    test_embeddings = embed(run, batched(tensors(test_dir, test, spec, "NCHW"), BATCH))
     prompts = {label: [ensemble(backbone.encode_text(list(texts))).tolist()] for label, texts in config.PROMPTS.items()}
     head, l2 = fit_with_validation(l2_normalize(train_embeddings), np.array([e["gender"] == "female" for e in train]))
     metrics = {"torch": both_methods(test_embeddings, prompts, backbone.logit_scale, head, test)}
     print(json.dumps({args.candidate: metrics["torch"]}, indent=1), flush=True)
 
     sample = torch.zeros(1, 3, backbone.input_size, backbone.input_size)
+    channels_last = config.LAYOUT == "NHWC"
     sizes, latency = {}, {}
     for precision in config.CLASSIFIER_PRECISIONS:
-        path = convert(Exported(backbone.image, None), sample, out / f"embedding-{precision}.tflite", precision)
+        path = out / f"embedding-{precision}.tflite"
+        convert(Exported(backbone.image, None), sample, path, precision, channels_last)
         lite = embed(tflite_runner(path), tensors(test_dir, test, spec))
         metrics[f"tflite-{precision}"] = both_methods(lite, prompts, backbone.logit_scale, head, test)
         metrics[f"tflite-{precision}"]["cosineToTorch"] = float(
@@ -142,7 +144,7 @@ def main() -> None:
 
     ship = out / "gender.tflite"
     if config.SHIP_CLASSIFIER_HEAD == "linear":
-        convert(Exported(backbone.image, head), sample, ship, config.CLASSIFIER_PRECISION)
+        convert(Exported(backbone.image, head), sample, ship, config.CLASSIFIER_PRECISION, channels_last)
         output = {"format": "logits", "labels": ["female", "male"]}
         extra: dict = {}
     else:

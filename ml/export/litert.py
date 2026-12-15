@@ -15,14 +15,18 @@ if TYPE_CHECKING:
     import torch
 
 
-def convert(module: torch.nn.Module, sample: torch.Tensor, path: Path, precision: str) -> Path:
-    """Converts a PyTorch module to .tflite.
+def convert(
+    module: torch.nn.Module, sample: torch.Tensor, path: Path, precision: str, channels_last: bool = False
+) -> Path:
+    """Converts a PyTorch module that takes NCHW input to .tflite, with NHWC input if `channels_last`.
 
     precision: "fp32", "fp16" (float16 weights, float32 math on CPU) or "w8a32" (int8 weights, float activations).
     """
     import litert_torch
 
     path.parent.mkdir(parents=True, exist_ok=True)
+    if channels_last:
+        module, sample = litert_torch.to_channel_last_io(module.eval(), args=[0]), sample.permute(0, 2, 3, 1)
     edge = litert_torch.convert(module.eval(), (sample,))
     if precision == "fp32":
         edge.export(str(path))

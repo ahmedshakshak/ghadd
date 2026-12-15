@@ -17,7 +17,7 @@ All exports and measurements run in the `Models` workflow (`.github/workflows/mo
 
 - **Model:** YOLO11n by Ultralytics, weights `yolo11n.pt` from the [`ultralytics/assets` v8.3.0 release](https://github.com/ultralytics/assets/releases/tag/v8.3.0).
 - **License:** AGPL-3.0 ([ultralytics LICENSE](https://github.com/ultralytics/ultralytics/blob/main/LICENSE), [assets LICENSE](https://github.com/ultralytics/assets/blob/main/LICENSE)).
-- **Export:** Ultralytics' LiteRT exporter (`format="litert"`, built on `litert-torch`). Input `[1, 3, S, S]` float32 (NCHW). Output `[1, 84, anchors]`: normalized `cx, cy, w, h`, then 80 class scores. No NMS inside.
+- **Export:** Ultralytics' LiteRT exporter (`format="litert"`, built on `litert-torch`). It only makes NCHW input, so `ml/export/detector.py` wraps the model with `litert_torch.to_channel_last_io` during conversion. Input `[1, S, S, 3]` float32 (NHWC), letterboxed with gray 114. Output `[1, 84, anchors]`: normalized `cx, cy, w, h`, then 80 class scores. No NMS inside.
 - **Ship:** 320 px, static int8 (int8 weights and activations, float32 input and output), calibrated on 300 COCO val2017 images with permissive licenses. Score threshold 0.25, NMS IoU 0.7.
 
 Measured on persons in 500 COCO val2017 images plus 100 images without people (1,669 persons). CI CPU ms is LiteRT XNNPACK with 4 threads, median of 50 runs, all models timed on one CI runner: compare rows, do not read it as phone latency.
@@ -43,7 +43,7 @@ Measured on persons in 500 COCO val2017 images plus 100 images without people (1
 - **License:** Apache-2.0 ([model card](https://huggingface.co/facebook/PE-Core-T16-384), [LICENSE.PE](https://github.com/facebookresearch/perception_models/blob/main/LICENSE.PE)).
 - **Head:** logistic regression on the L2-normalized embedding, trained on 2,000 person crops (1,000 Man, 1,000 Woman) from the Open Images V7 validation split. The head is inside the `.tflite` file, so the model outputs `[female, male]` logits.
 - **Data license:** Open Images V7 annotations are CC BY 4.0 by Google LLC; images are listed as CC BY 2.0 ([Open Images facts](https://storage.googleapis.com/openimages/web/factsfigures_v7.html)). We use only images listed as CC BY 2.0 and credit the dataset in `NOTICE.txt`.
-- **Ship:** float16 weights, float32 input and output.
+- **Ship:** float16 weights, float32 input and output. Input `[1, 224, 224, 3]` (NHWC), letterboxed with gray 114 like the detector, normalized with mean 0.5 and std 0.5.
 
 Measured on 1,000 crops (500 per class) from the Open Images V7 **test** split. "Linear" is the trained head; "zero-shot" compares with ensembled text prompts. "File" is the shipped float16 file with the head. CI CPU ms is per crop.
 
@@ -82,7 +82,7 @@ Why PE-Core T16 at 224 px:
 - The app must show `NOTICE.txt` on its licenses screen: AGPL-3.0 for YOLO11n, Apache-2.0 for PE-Core, and the Open Images and COCO credits.
 - The detector misses most small people at 320 px (8% recall for COCO "small" persons). The phone test decides between 384 px, tiling, or a crop of the active area.
 - Gender accuracy is about 88% on Open Images photos, so about one person in eight gets the wrong label. `HidePolicy` must lean toward hiding (0006), and "hide all people" stays the honest fallback (0012).
-- The input layout is NCHW. `core:detection` must write planar RGB.
+- Both models take NHWC input and gray-114 letterbox padding, as `core:detection` already does. `core:detection` ignores `resize.padColor` and `crop.expand`; both are safe while they keep these values.
 - A fine-tuned head trained on collected misses can ship later as a new `models.json`, with no app update (0015).
 
 ## Alternatives considered
