@@ -19,11 +19,13 @@ sealed interface Decision {
 
     /**
      * Send the query upstream unchanged. [listId] and [category] name the observe list that
-     * matched the name (decision 0027), or are null when no list did.
+     * matched the name (decision 0027), or are null when no list did. [allowedBy] names the allow
+     * list that kept the name from any block list, or [UserAllow.LIST_ID] (decisions 0032, 0033).
      */
     data class Forward(
         val listId: String? = null,
         val category: String? = null,
+        val allowedBy: String? = null,
     ) : Decision
 }
 
@@ -56,4 +58,28 @@ object BuiltInBlocks {
 
     /** HTTPS and SVCB records of a safe-search host can carry IP hints that skip the rewrite. */
     const val SAFE_SEARCH_HINTS = "builtin-safe-search-hints"
+}
+
+/** Names the user always allows from the activity log, with their subdomains (decision 0033). */
+object UserAllow {
+    /** [Decision.Forward.allowedBy] and [DnsEvent.allowedBy] for a name the user allowed. */
+    const val LIST_ID = "user-allow"
+
+    /** True when [name] or one of its parent domains is in [domains]. [name] is lowercase, without a trailing dot. */
+    fun matches(
+        domains: Set<String>,
+        name: String,
+    ): Boolean {
+        if (domains.isEmpty() || name.isEmpty()) return false
+        var start = 0
+        while (true) {
+            if (name.substring(start) in domains) return true
+            val dot = name.indexOf('.', start)
+            if (dot < 0) return false
+            start = dot + 1
+        }
+    }
+
+    /** Lowercases [domain] and drops a trailing dot, the form stored in settings. Null when empty. */
+    fun normalize(domain: String): String? = normalizeName(domain.trim()).takeIf { it.isNotEmpty() }
 }

@@ -52,8 +52,8 @@ class FilterEngineTest {
     @Test
     fun `allow beats block`() {
         assertEquals(Decision.Block("ut1-dating", "dating"), decide("www.dating.example"))
-        assertEquals(Decision.Forward(), decide("halal.dating.example"))
-        assertEquals(Decision.Forward(), decide("api.halal.dating.example"))
+        assertEquals(Decision.Forward(allowedBy = "marriage-apps-allow"), decide("halal.dating.example"))
+        assertEquals(Decision.Forward(allowedBy = "marriage-apps-allow"), decide("api.halal.dating.example"))
     }
 
     @Test
@@ -103,7 +103,7 @@ class FilterEngineTest {
         val decision = decide("Use-Application-DNS.net.") as Decision.Block
         assertEquals(Decision.Block(BuiltInBlocks.DOH_CANARY, Categories.BYPASS), decision)
         assertEquals(BlockAnswer.NXDOMAIN, decision.answer)
-        assertEquals(Decision.Forward(), decide("www.use-application-dns.net"))
+        assertEquals(Decision.Forward(allowedBy = "marriage-apps-allow"), decide("www.use-application-dns.net"))
     }
 
     @Test
@@ -126,5 +126,36 @@ class FilterEngineTest {
     fun `block and safe search beat observe`() {
         assertEquals(Decision.Block("hagezi-multi-normal", "ads"), decide("ad.doubleclick.net"))
         assertEquals(Decision.Block("hagezi-nsfw", "adult"), decide("bad.com"))
+    }
+
+    private val allowed = moderate.copy(allowedDomains = setOf("cdn.bad.com", "dns.google", "www.youtube.com"))
+
+    @Test
+    fun `the user's allowed domains beat block lists, with their subdomains`() {
+        assertEquals(Decision.Forward(allowedBy = UserAllow.LIST_ID), decide("cdn.bad.com", settings = allowed))
+        assertEquals(Decision.Forward(allowedBy = UserAllow.LIST_ID), decide("img.cdn.bad.com", settings = allowed))
+        assertEquals(Decision.Forward(allowedBy = UserAllow.LIST_ID), decide("DNS.Google.", settings = allowed))
+        // The parent and siblings of an allowed name stay blocked.
+        assertEquals(Decision.Block("hagezi-nsfw", "adult"), decide("bad.com", settings = allowed))
+        assertEquals(Decision.Block("hagezi-nsfw", "adult"), decide("www.bad.com", settings = allowed))
+    }
+
+    @Test
+    fun `the user's allowed domains do not undo safe search or built-in protections`() {
+        val withCanary = allowed.copy(allowedDomains = allowed.allowedDomains + "use-application-dns.net")
+        assertEquals(Decision.Rewrite("restrictmoderate.youtube.com", "youtube"), decide("www.youtube.com", settings = withCanary))
+        assertEquals(Decision.Block(BuiltInBlocks.DOH_CANARY, Categories.BYPASS), decide("use-application-dns.net", settings = withCanary))
+    }
+
+    @Test
+    fun `user allow matching`() {
+        val domains = setOf("example.com")
+        assertEquals(true, UserAllow.matches(domains, "example.com"))
+        assertEquals(true, UserAllow.matches(domains, "a.b.example.com"))
+        assertEquals(false, UserAllow.matches(domains, "myexample.com"))
+        assertEquals(false, UserAllow.matches(domains, "com"))
+        assertEquals(false, UserAllow.matches(emptySet(), "example.com"))
+        assertEquals("example.com", UserAllow.normalize(" Example.COM. "))
+        assertEquals(null, UserAllow.normalize(" . "))
     }
 }

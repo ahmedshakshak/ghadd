@@ -38,4 +38,11 @@ class DnsEventTest {
         assertEquals(DnsEvent(4, "ads.example", DnsType.AAAA, DecisionKind.FORWARD, "ad-sdk-hints", Categories.ADS), event)
         assertTrue(event.isAd)
     }
+
+    @Test
+    fun `allowed forward events name the allow list`() {
+        val event = DnsEvent.of(5, question, Decision.Forward(allowedBy = UserAllow.LIST_ID))
+        assertEquals(DnsEvent(5, "ads.example", DnsType.AAAA, DecisionKind.FORWARD, null, null, UserAllow.LIST_ID), event)
+        assertFalse(event.isAd)
+    }
 }

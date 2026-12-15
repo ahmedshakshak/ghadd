@@ -19,6 +19,8 @@ data class DnsEvent(
     val kind: DecisionKind,
     val listId: String?,
     val category: String?,
+    /** FORWARD only: the allow list that kept the name from a block list, or [UserAllow.LIST_ID]. */
+    val allowedBy: String? = null,
 ) {
     val isAd: Boolean get() = category == Categories.ADS
 
@@ -33,7 +35,15 @@ data class DnsEvent(
                 is Decision.Block -> DnsEvent(timestampMillis, name, question.type, DecisionKind.BLOCK, decision.listId, decision.category)
                 is Decision.Rewrite -> DnsEvent(timestampMillis, name, question.type, DecisionKind.REWRITE, decision.ruleId, null)
                 is Decision.Forward ->
-                    DnsEvent(timestampMillis, name, question.type, DecisionKind.FORWARD, decision.listId, decision.category)
+                    DnsEvent(
+                        timestampMillis,
+                        name,
+                        question.type,
+                        DecisionKind.FORWARD,
+                        decision.listId,
+                        decision.category,
+                        decision.allowedBy,
+                    )
             }
         }
     }

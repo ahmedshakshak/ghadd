@@ -7,7 +7,8 @@ import com.ghadd.core.model.FilterSettings
 /**
  * Decides what to do with a DNS question. Immutable and thread safe; build a new one when lists change.
  *
- * Order: built-in protections, then safe search (exact hosts), then lists (allow beats block, block beats observe).
+ * Order: built-in protections, then safe search (exact hosts), then the user's allowed domains
+ * (decision 0033), then lists (allow beats block, block beats observe).
  */
 class FilterEngine(
     private val matcher: DomainMatcher,
@@ -29,10 +30,12 @@ class FilterEngine(
             }
             return Decision.Rewrite(rule.targetFor(settings.youTubeRestriction), rule.id)
         }
+        if (UserAllow.matches(settings.allowedDomains, name)) return Decision.Forward(allowedBy = UserAllow.LIST_ID)
         return when (val match = matcher.match(name)) {
             is MatchResult.Blocked -> Decision.Block(match.listId, match.category)
             is MatchResult.Observed -> Decision.Forward(match.listId, match.category)
-            is MatchResult.Allowed, MatchResult.NotListed -> Decision.Forward()
+            is MatchResult.Allowed -> Decision.Forward(allowedBy = match.listId)
+            MatchResult.NotListed -> Decision.Forward()
         }
     }
 }
