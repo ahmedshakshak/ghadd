@@ -70,7 +70,9 @@ def _transformers(candidate: Candidate) -> Backbone:
 def _open_clip(candidate: Candidate) -> Backbone:
     import open_clip
 
-    model, _, _ = open_clip.create_model_and_transforms(candidate.model, pretrained=candidate.pretrained)
+    model, _, _ = open_clip.create_model_and_transforms(
+        candidate.model, pretrained=candidate.pretrained, force_image_size=candidate.image_size
+    )
     tokenizer = open_clip.get_tokenizer(candidate.model)
     model = model.eval()
     visual = model.visual

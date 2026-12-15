@@ -27,6 +27,7 @@ class Candidate:
     source: str
     pretrained: str | None = None
     notice: str = ""  # copyright and license text for NOTICE.txt
+    image_size: int | None = None  # open_clip only: resample position embeddings to this input size
 
 
 MIT_MICROSOFT = """MIT License. Copyright (c) Microsoft Corporation.
@@ -74,6 +75,14 @@ CANDIDATES: dict[str, Candidate] = {
         "https://huggingface.co/facebook/PE-Core-T16-384",
         notice=APACHE_META,
     ),
+    "pe-core-t16-224": Candidate(
+        "open_clip",
+        "hf-hub:timm/PE-Core-T-16-384",
+        "Apache-2.0",
+        "https://huggingface.co/facebook/PE-Core-T16-384",
+        notice=APACHE_META,
+        image_size=224,
+    ),
     "pe-core-s16-384": Candidate(
         "open_clip",
         "hf-hub:timm/PE-Core-S-16-384",
@@ -91,9 +100,9 @@ CANDIDATES: dict[str, Candidate] = {
     ),
 }
 
-SHIP_CLASSIFIER = "tinyclip-vit-8m-16"
+SHIP_CLASSIFIER = "pe-core-t16-384"
 SHIP_CLASSIFIER_HEAD = "linear"  # "linear" (logits output) or "zero-shot" (embedding output + prompts)
-CLASSIFIER_PRECISION = "w8a32"
+CLASSIFIER_PRECISION = "fp16"
 CLASSIFIER_PRECISIONS = ("fp32", "fp16", "w8a32")  # measured; CLASSIFIER_PRECISION is shipped
 CROP_EXPAND = 0.0
 
