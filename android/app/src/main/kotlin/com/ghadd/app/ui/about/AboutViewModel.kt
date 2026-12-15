@@ -42,7 +42,7 @@ class AboutViewModel(
                     loaded = true,
                     attributions =
                         lists
-                            .filter { it.kind == ListKind.BLOCK || it.kind == ListKind.ALLOW }
+                            .filter { it.kind == ListKind.BLOCK || it.kind == ListKind.ALLOW || it.kind == ListKind.OBSERVE }
                             .map { Attribution(it.attribution, it.license) }
                             .distinct(),
                 )

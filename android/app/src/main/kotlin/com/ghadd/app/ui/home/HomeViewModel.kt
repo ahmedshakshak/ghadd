@@ -9,6 +9,7 @@ import com.ghadd.app.integration.PrivateDnsMode
 import com.ghadd.app.integration.ProtectionController
 import com.ghadd.app.integration.ShieldStatus
 import com.ghadd.app.integration.SystemEnvironment
+import com.ghadd.app.integration.VpnDetails
 import com.ghadd.app.integration.VpnState
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.ShieldMode
@@ -20,10 +21,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class HomeWarning { OTHER_VPN, PRIVATE_DNS, OLD_ANDROID }
+enum class HomeWarning { OTHER_VPN, PRIVATE_DNS, OLD_ANDROID, NO_LISTS }
 
 data class HomeUiState(
     val vpnState: VpnState = VpnState.STOPPED,
+    val vpnDetails: VpnDetails = VpnDetails(),
     val shieldEnabled: Boolean = false,
     val settings: FilterSettings? = null,
     /** `generatedAt` of the installed lists, or null before the first download. */
@@ -55,15 +57,22 @@ class HomeViewModel(
     private val lists = MutableStateFlow(Lists())
 
     val state: StateFlow<HomeUiState> =
-        combine(settings.settings, protection.vpnState, shield.accessibilityEnabled, env, lists) { s, vpn, shieldOn, e, l ->
+        combine(
+            settings.settings,
+            combine(protection.vpnState, protection.vpnDetails, ::Pair),
+            shield.accessibilityEnabled,
+            env,
+            lists,
+        ) { s, (vpn, details), shieldOn, e, l ->
             HomeUiState(
                 vpnState = vpn,
+                vpnDetails = details,
                 shieldEnabled = shieldOn,
                 settings = s,
                 listsGeneratedAt = l.generatedAt,
                 refreshing = l.refreshing,
                 refreshFailed = l.failed,
-                warnings = warnings(s, vpn, e),
+                warnings = warnings(s, vpn, details, e),
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 
@@ -82,6 +91,8 @@ class HomeViewModel(
 
     fun stopProtection() = protection.stopVpn()
 
+    fun resumeProtection() = protection.resumeVpn()
+
     /** Call after the system VPN prompt returned OK. */
     fun startProtection() = protection.startVpn()
 
@@ -99,11 +110,14 @@ class HomeViewModel(
     private fun warnings(
         settings: FilterSettings?,
         vpn: VpnState,
+        details: VpnDetails,
         e: Env,
     ): Set<HomeWarning> =
         buildSet {
-            if (vpn == VpnState.REPLACED || (vpn != VpnState.RUNNING && vpn != VpnState.STARTING && e.otherVpn)) add(HomeWarning.OTHER_VPN)
-            if (e.privateDns == PrivateDnsMode.SPECIFIC_PROVIDER) add(HomeWarning.PRIVATE_DNS)
+            val active = vpn == VpnState.RUNNING || vpn == VpnState.STARTING || vpn == VpnState.PAUSED
+            if (vpn == VpnState.REPLACED || (!active && e.otherVpn)) add(HomeWarning.OTHER_VPN)
+            if (e.privateDns == PrivateDnsMode.SPECIFIC_PROVIDER || details.privateDnsHostname != null) add(HomeWarning.PRIVATE_DNS)
+            if (vpn == VpnState.RUNNING && details.listsLoaded == 0) add(HomeWarning.NO_LISTS)
             if (settings != null && settings.shieldMode != ShieldMode.BLUR && environment.sdkInt < COVER_FIRST_MIN_SDK) {
                 add(HomeWarning.OLD_ANDROID)
             }

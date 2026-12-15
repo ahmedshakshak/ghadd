@@ -56,6 +56,23 @@ fun ListsContent(
                 )
             }
         }
+        if (state.observe.isNotEmpty()) {
+            SectionTitle(stringResource(R.string.lists_observe_title))
+            Hint(stringResource(R.string.lists_observe_body))
+            state.observe.forEach { item ->
+                SwitchRow(
+                    checked = item.enabled,
+                    onChange = { onToggleList(item.id, it) },
+                    title = listNameRes(item.id)?.let { stringResource(it) } ?: item.id,
+                    details =
+                        listOf(
+                            stringResource(R.string.lists_domains_count, NumberFormat.getIntegerInstance().format(item.count)),
+                            stringResource(R.string.lists_license, item.license),
+                            item.attribution,
+                        ),
+                )
+            }
+        }
         if (state.apps.isNotEmpty()) {
             SectionTitle(stringResource(R.string.lists_apps_title))
             Hint(stringResource(R.string.lists_apps_body))

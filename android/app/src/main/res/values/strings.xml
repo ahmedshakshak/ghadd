@@ -44,7 +44,7 @@
     <string name="disc_vpn_2">Only DNS lookups enter this VPN. A DNS lookup is the question your phone asks to turn a website name into an address. The rest of your traffic does not pass through Ghadd.</string>
     <string name="disc_vpn_3">Ghadd compares each website name with block lists stored on your phone. It blocks adult, gambling, dating, malware and filter-bypass sites, and turns on safe search.</string>
     <string name="disc_vpn_4">Ghadd does not read pages, messages or passwords.</string>
-    <string name="disc_vpn_5">Ghadd has no server and no account. It does not keep or share the sites you visit. Allowed lookups go, encrypted, to a public DNS resolver instead of your network\'s usual DNS. That resolver can see the website names, as your network\'s DNS could before.</string>
+    <string name="disc_vpn_5">Ghadd has no server and no account. It does not keep or share the sites you visit. Allowed lookups go, encrypted, to Cloudflare\'s public DNS (1.1.1.1) instead of your network\'s usual DNS. If Cloudflare cannot be reached, Ghadd uses Quad9 (9.9.9.10). The resolver can see the website names and your IP address, as your network\'s DNS could before. Blocked names never leave your phone.</string>
     <string name="disc_vpn_6">Ghadd downloads updated block lists from GitHub. GitHub sees your IP address, as any website would. No setting or identifier is sent.</string>
     <string name="disc_vpn_7">To turn it off, tap Stop on the home screen, or switch off the VPN in Android settings. There is no PIN.</string>
 
@@ -88,6 +88,9 @@
     <string name="home_vpn_stopped">Off</string>
     <string name="home_vpn_starting">Starting</string>
     <string name="home_vpn_replaced">Off, another VPN took over</string>
+    <string name="home_vpn_paused">Paused</string>
+    <string name="home_vpn_paused_until">Paused until %1$s</string>
+    <string name="home_resume">Resume protection</string>
     <string name="home_mode">Mode: %1$s</string>
     <string name="home_target">Hiding: %1$s</string>
     <string name="home_lists_updated">Lists updated: %1$s</string>
@@ -100,6 +103,9 @@
     <string name="warn_other_vpn_body">Android allows one VPN at a time. While another VPN runs, the domain filter is off. The screen shield still works. Tap Start protection to switch back.</string>
     <string name="warn_private_dns_title">Private DNS is set to a provider</string>
     <string name="warn_private_dns_body">Your phone may send DNS lookups straight to that provider and skip the domain filter. Set Private DNS to Off or Automatic in Android settings.</string>
+    <string name="warn_private_dns_body_host">Private DNS is set to %1$s. Android sends DNS lookups there and skips the domain filter. To fix it: open Android Settings, then Network and internet, then Private DNS. Choose Automatic or Off.</string>
+    <string name="warn_no_lists_title">Lists not downloaded yet</string>
+    <string name="warn_no_lists_body">The filter blocks only a few built-in things until the lists download. Ghadd downloads them when you are online. You can also tap Update now below.</string>
     <string name="warn_private_dns_action">Network settings</string>
     <string name="warn_old_android_title">Android 11 to 13</string>
     <string name="warn_old_android_body">Cover-first needs Android 14. On this phone the shield works like Blur: content may show for a moment before it is hidden.</string>
@@ -134,6 +140,10 @@
     <string name="lists_license">License: %1$s</string>
     <string name="lists_apps_title">Block single apps</string>
     <string name="lists_apps_body">Each switch blocks the app\'s own domains. All are off by default.</string>
+    <string name="lists_observe_title">Ad warnings for the shield</string>
+    <string name="lists_observe_body">This list blocks nothing. It only tells the shield that an ad is loading, so it can cover it sooner. Ghadd sends the lookup on as usual.</string>
+    <string name="refresh_channel_name">List updates</string>
+    <string name="refresh_notification_title">Updating block lists</string>
 
     <string name="category_adult">Adult content</string>
     <string name="category_immodest">Immodest imagery</string>
@@ -158,6 +168,7 @@
     <string name="list_hagezi_multi_normal">Ads and trackers, normal (HaGeZi)</string>
     <string name="list_hagezi_multi_light">Ads and trackers, light (HaGeZi)</string>
     <string name="list_hagezi_pro">Ads and trackers, pro (HaGeZi)</string>
+    <string name="list_ad_sdk_hints">Ad warnings for the shield (ad SDK domains)</string>
 
     <string name="app_tiktok">TikTok</string>
     <string name="app_instagram">Instagram</string>
@@ -182,7 +193,7 @@
     <string name="about_source_title">Source code</string>
     <string name="about_source_url" translatable="false">https://github.com/ahmedshakshak/ghadd</string>
     <string name="about_privacy_title">Privacy</string>
-    <string name="about_privacy_body">Ghadd has no account, no server and no analytics. Block lists download from GitHub, which sees your IP address. Screenshots and screen text stay on your phone.</string>
+    <string name="about_privacy_body">Ghadd has no account, no server and no analytics. Block lists download from GitHub, which sees your IP address. Allowed DNS lookups go, encrypted, to Cloudflare, or to Quad9 if Cloudflare is down. Screenshots and screen text stay on your phone.</string>
     <string name="about_lists_title">Block list sources</string>
     <string name="about_lists_body">The lists are not part of the app. They download at run time under their own licenses.</string>
     <string name="about_lists_none">No lists downloaded yet.</string>

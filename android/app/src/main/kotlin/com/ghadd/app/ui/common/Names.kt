@@ -58,6 +58,7 @@ fun listNameRes(id: String): Int? =
         "app-x" -> R.string.app_x
         "app-reddit" -> R.string.app_reddit
         "app-music" -> R.string.app_music
+        "ad-sdk-hints" -> R.string.list_ad_sdk_hints
         else -> null
     }
 
@@ -88,3 +89,15 @@ fun formatListDate(
             .withZone(ZoneId.systemDefault())
             .format(Instant.parse(iso))
     }.getOrDefault(iso)
+
+/** Formats a wall-clock time (epoch milliseconds) as a short local time, for example "14:30". */
+fun formatClockTime(
+    epochMillis: Long,
+    locale: Locale = Locale.getDefault(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): String =
+    DateTimeFormatter
+        .ofLocalizedTime(FormatStyle.SHORT)
+        .withLocale(locale)
+        .withZone(zone)
+        .format(Instant.ofEpochMilli(epochMillis))

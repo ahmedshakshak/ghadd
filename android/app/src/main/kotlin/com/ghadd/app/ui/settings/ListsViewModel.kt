@@ -41,6 +41,8 @@ data class ListsUiState(
     val generatedAt: String? = null,
     val groups: List<ListGroup> = emptyList(),
     val apps: List<AppBlockItem> = emptyList(),
+    /** Observe-only lists (decision 0027): they block nothing and only warn the shield about ads. */
+    val observe: List<ListItem> = emptyList(),
     val refreshing: Boolean = false,
 )
 
@@ -113,6 +115,7 @@ class ListsViewModel(
     ): ListsUiState {
         if (m == null) return ListsUiState(loaded = isLoaded, firstRun = isLoaded, refreshing = isRefreshing)
         val lists = visible(m)
+        val observeLists = m.listsFor(distribution).filter { it.kind == ListKind.OBSERVE }
 
         fun enabled(list: ManifestList) = settings?.listOverrides?.get(list.id) ?: list.isDefaultOn(distribution)
         val groups =
@@ -123,6 +126,7 @@ class ListsViewModel(
                     ListGroup(category, items.map { ListItem(it.id, enabled(it), it.count, it.license, it.attribution) })
                 }
         val apps = lists.filter { it.category == CATEGORY_APPS }.map { AppBlockItem(it.id, settings?.blockedApps?.contains(it.id) == true) }
-        return ListsUiState(true, false, m.generatedAt, groups, apps, isRefreshing)
+        val observe = observeLists.map { ListItem(it.id, enabled(it), it.count, it.license, it.attribution) }
+        return ListsUiState(true, false, m.generatedAt, groups, apps, observe, isRefreshing)
     }
 }

@@ -15,8 +15,10 @@ interface ListCatalog {
 
 class StoreListCatalog(
     private val store: BlocklistStore,
+    /** Called after a download installed a new set, so a running VPN reloads its lists. */
+    private val onInstalled: () -> Unit = {},
 ) : ListCatalog {
     override suspend fun manifest(): Manifest? = store.load(null).manifest
 
-    override suspend fun refresh(): Result<RefreshOutcome> = store.refresh()
+    override suspend fun refresh(): Result<RefreshOutcome> = store.refresh().onSuccess { onInstalled() }
 }

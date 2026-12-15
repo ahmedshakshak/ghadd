@@ -44,7 +44,7 @@
     <string name="disc_vpn_2">لا يدخل هذه الشبكة إلا استعلامات DNS. استعلام DNS هو السؤال الذي يرسله هاتفك ليحوّل اسم الموقع إلى عنوان. أما بقية بياناتك فلا تمرّ عبر التطبيق.</string>
     <string name="disc_vpn_3">يقارن التطبيق كل اسم موقع بقوائم حجب محفوظة على هاتفك. يحجب مواقع المحتوى الإباحي والقمار والمواعدة والبرمجيات الخبيثة وتجاوز المرشّح، ويفعّل البحث الآمن.</string>
     <string name="disc_vpn_4">لا يقرأ التطبيق الصفحات ولا الرسائل ولا كلمات المرور.</string>
-    <string name="disc_vpn_5">ليس للتطبيق خادم ولا حساب، ولا يحتفظ بالمواقع التي تزورها ولا يشاركها. تُرسَل الاستعلامات المسموح بها مشفّرة إلى خادم DNS عام بدل خادم DNS المعتاد في شبكتك. يستطيع هذا الخادم رؤية أسماء المواقع، كما كان يراها خادم شبكتك من قبل.</string>
+    <string name="disc_vpn_5">ليس للتطبيق خادم ولا حساب، ولا يحتفظ بالمواقع التي تزورها ولا يشاركها. تُرسَل الاستعلامات المسموح بها مشفّرة إلى خادم DNS العام من Cloudflare (‏1.1.1.1) بدل خادم DNS المعتاد في شبكتك. وإذا تعذّر الوصول إلى Cloudflare يستخدم التطبيق Quad9 (‏9.9.9.10). يستطيع الخادم رؤية أسماء المواقع وعنوان IP الخاص بك، كما كان يراها خادم شبكتك من قبل. أما الأسماء المحجوبة فلا تغادر هاتفك أبدًا.</string>
     <string name="disc_vpn_6">ينزّل التطبيق قوائم الحجب المحدّثة من GitHub. يرى GitHub عنوان IP الخاص بك، كأي موقع آخر. ولا يُرسَل أي إعداد أو معرّف.</string>
     <string name="disc_vpn_7">لإيقافه، اضغط «إيقاف» في الشاشة الرئيسية، أو أوقف VPN من إعدادات أندرويد. لا يوجد رمز PIN.</string>
 
@@ -88,6 +88,9 @@
     <string name="home_vpn_stopped">متوقف</string>
     <string name="home_vpn_starting">قيد التشغيل</string>
     <string name="home_vpn_replaced">متوقف، فقد حلّت محلّه شبكة VPN أخرى</string>
+    <string name="home_vpn_paused">متوقف مؤقتًا</string>
+    <string name="home_vpn_paused_until">متوقف مؤقتًا حتى %1$s</string>
+    <string name="home_resume">استئناف الحماية</string>
     <string name="home_mode">الوضع: %1$s</string>
     <string name="home_target">الإخفاء: %1$s</string>
     <string name="home_lists_updated">آخر تحديث للقوائم: %1$s</string>
@@ -100,6 +103,9 @@
     <string name="warn_other_vpn_body">يسمح أندرويد بشبكة VPN واحدة في كل مرة. وما دامت شبكة أخرى تعمل فمرشّح المواقع متوقف. أما درع الشاشة فيعمل. اضغط «تشغيل الحماية» للعودة.</string>
     <string name="warn_private_dns_title">DNS الخاص مضبوط على مزوّد محدّد</string>
     <string name="warn_private_dns_body">قد يرسل هاتفك استعلامات DNS مباشرة إلى ذلك المزوّد فيتجاوز مرشّح المواقع. اضبط «DNS الخاص» على «متوقف» أو «تلقائي» من إعدادات أندرويد.</string>
+    <string name="warn_private_dns_body_host">«DNS الخاص» مضبوط على %1$s. يرسل أندرويد استعلامات DNS إلى هناك فيتجاوز مرشّح المواقع. للإصلاح: افتح إعدادات أندرويد، ثم الشبكة والإنترنت، ثم «DNS الخاص». اختر «تلقائي» أو «متوقف».</string>
+    <string name="warn_no_lists_title">لم تُنزَّل القوائم بعد</string>
+    <string name="warn_no_lists_body">لا يحجب المرشّح سوى القليل من المدمج فيه إلى أن تُنزَّل القوائم. ينزّلها التطبيق عندما تكون متصلًا بالإنترنت. ويمكنك أيضًا الضغط على «حدّث الآن» أدناه.</string>
     <string name="warn_private_dns_action">إعدادات الشبكة</string>
     <string name="warn_old_android_title">أندرويد 11 إلى 13</string>
     <string name="warn_old_android_body">التغطية المسبقة تحتاج أندرويد 14. على هذا الهاتف يعمل الدرع مثل وضع التمويه: قد يظهر المحتوى لحظة قبل إخفائه.</string>
@@ -134,6 +140,10 @@
     <string name="lists_license">الترخيص: %1$s</string>
     <string name="lists_apps_title">حجب تطبيقات بعينها</string>
     <string name="lists_apps_body">كل مفتاح يحجب نطاقات التطبيق نفسه. وكلها متوقفة افتراضيًا.</string>
+    <string name="lists_observe_title">تنبيهات الإعلانات للدرع</string>
+    <string name="lists_observe_body">هذه القائمة لا تحجب شيئًا. هي تخبر الدرع فقط بأن إعلانًا يُحمَّل ليغطّيه أبكر. ويمرّر التطبيق الاستعلام كالمعتاد.</string>
+    <string name="refresh_channel_name">تحديثات القوائم</string>
+    <string name="refresh_notification_title">جارٍ تحديث قوائم الحجب</string>
 
     <string name="category_adult">المحتوى الإباحي</string>
     <string name="category_immodest">الصور غير المحتشمة</string>
@@ -158,6 +168,7 @@
     <string name="list_hagezi_multi_normal">الإعلانات وأدوات التتبّع، عادية (HaGeZi)</string>
     <string name="list_hagezi_multi_light">الإعلانات وأدوات التتبّع، خفيفة (HaGeZi)</string>
     <string name="list_hagezi_pro">الإعلانات وأدوات التتبّع، موسّعة (HaGeZi)</string>
+    <string name="list_ad_sdk_hints">تنبيهات الإعلانات للدرع (نطاقات حزم الإعلانات)</string>
 
     <string name="app_tiktok">TikTok</string>
     <string name="app_instagram">Instagram</string>
@@ -181,7 +192,7 @@
     <string name="about_license_body">«غضّ: حارس البصر» برنامج حر بموجب رخصة غنو العمومية أفيرو الإصدار 3.0 (AGPL-3.0). يحق لك استخدامه ودراسته وتعديله ومشاركته.</string>
     <string name="about_source_title">الشيفرة المصدرية</string>
     <string name="about_privacy_title">الخصوصية</string>
-    <string name="about_privacy_body">ليس للتطبيق حساب ولا خادم ولا أدوات تحليل. تُنزَّل قوائم الحجب من GitHub، وهو يرى عنوان IP الخاص بك. أما صور الشاشة ونصوصها فتبقى على هاتفك.</string>
+    <string name="about_privacy_body">ليس للتطبيق حساب ولا خادم ولا أدوات تحليل. تُنزَّل قوائم الحجب من GitHub، وهو يرى عنوان IP الخاص بك. وتُرسَل استعلامات DNS المسموح بها مشفّرة إلى Cloudflare، أو إلى Quad9 إذا تعطّل Cloudflare. أما صور الشاشة ونصوصها فتبقى على هاتفك.</string>
     <string name="about_lists_title">مصادر قوائم الحجب</string>
     <string name="about_lists_body">القوائم ليست جزءًا من التطبيق. تُنزَّل أثناء التشغيل وفق تراخيصها.</string>
     <string name="about_lists_none">لم تُنزَّل أي قوائم بعد.</string>

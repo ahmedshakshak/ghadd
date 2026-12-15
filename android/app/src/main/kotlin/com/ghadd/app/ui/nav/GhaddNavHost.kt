@@ -47,6 +47,7 @@ fun GhaddNavHost(container: AppContainer) {
                 requestVpnPermission = requestVpn,
                 openAccessibilitySettings = { context.openAccessibilitySettings() },
                 onFinished = {
+                    container.listRefreshScheduler.refreshNow()
                     nav.navigate(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
                 },
             )

@@ -1,11 +1,14 @@
 package com.ghadd.app.ui.common
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.VpnService
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,26 +16,43 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 
 /**
- * Returns a function that asks for the system VPN permission (`VpnService.prepare`) and reports
- * the result. If the permission is already granted, [onResult] gets true at once.
+ * Returns a function that starts the VPN setup. On Android 13+ it first asks for the notification
+ * permission, because the filter runs as a foreground service with a notification. A refusal does not
+ * stop the setup. Then it asks for the system VPN permission (`VpnService.prepare`) and reports the
+ * result. If the permission is already granted, [onResult] gets true at once.
  */
 @Composable
 fun rememberVpnPermissionRequester(onResult: (Boolean) -> Unit): () -> Unit {
     val context = LocalContext.current
     val latest = rememberUpdatedState(onResult)
-    val launcher =
+    val vpnLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             latest.value(it.resultCode == Activity.RESULT_OK)
         }
-    return remember(context, launcher) {
-        {
+    val askVpn =
+        rememberUpdatedState {
             val intent = VpnService.prepare(context)
-            if (intent == null) latest.value(true) else launcher.launch(intent)
+            if (intent == null) latest.value(true) else vpnLauncher.launch(intent)
+        }
+    val notificationLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { askVpn.value() }
+    return remember(context, notificationLauncher) {
+        {
+            if (needsNotificationPermission(context)) {
+                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                askVpn.value()
+            }
         }
     }
 }
+
+private fun needsNotificationPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
 fun Context.openAccessibilitySettings() = startSafely(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
 

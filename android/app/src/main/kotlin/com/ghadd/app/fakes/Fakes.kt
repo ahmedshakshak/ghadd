@@ -105,7 +105,7 @@ object SampleData {
     )
 
     /** Includes an ads list that only `apk` allows, plus app lists and an allow list. */
-    fun manifest(): Manifest =
+    fun manifest(withObserve: Boolean = false): Manifest =
         Manifest(
             formatVersion = 1,
             generatedAt = "2026-12-14T03:00:00Z",
@@ -118,7 +118,20 @@ object SampleData {
                     list("hagezi-multi-normal", "ads", allowedIn = listOf("apk", "ios"), defaultOn = mapOf("apk" to true)),
                     list("app-tiktok", "apps", defaultOn = emptyMap()),
                     list("app-instagram", "apps", defaultOn = emptyMap()),
-                ),
+                ) +
+                    if (withObserve) {
+                        listOf(
+                            list(
+                                "ad-sdk-hints",
+                                "ads",
+                                allowedIn = listOf("play"),
+                                defaultOn = mapOf("play" to true),
+                                kind = ListKind.OBSERVE,
+                            ),
+                        )
+                    } else {
+                        emptyList()
+                    },
         )
 
     val apps =

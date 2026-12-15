@@ -10,24 +10,24 @@ import com.ghadd.app.data.SettingsStore
 import com.ghadd.app.data.SharedPreferencesAppPrefs
 import com.ghadd.app.data.StoreListCatalog
 import com.ghadd.app.integration.AndroidSystemEnvironment
-import com.ghadd.app.integration.InMemoryProtectionController
 import com.ghadd.app.integration.ProtectionController
 import com.ghadd.app.integration.SettingsShieldStatus
 import com.ghadd.app.integration.ShieldStatus
 import com.ghadd.app.integration.SystemEnvironment
+import com.ghadd.app.integration.VpnProtectionController
 import com.ghadd.app.ui.ViewModelFactory
+import com.ghadd.app.work.ListRefreshRunner
+import com.ghadd.app.work.ListRefreshScheduler
+import com.ghadd.app.work.WorkManagerListRefreshScheduler
 import com.ghadd.core.data.BlocklistStore
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.model.Distribution
+import com.ghadd.feature.vpn.VpnController
+import com.ghadd.feature.vpn.VpnDependencies
 import okhttp3.OkHttpClient
 import java.io.File
 
-/**
- * Manual dependency container. All wiring lives here.
- *
- * To plug in the real services, replace [protectionController] with the controller of `feature:vpn`
- * and, if needed, [shieldStatus] with one from `feature:shield`. Nothing else changes.
- */
+/** Manual dependency container. All wiring lives here. */
 class AppContainer(
     context: Context,
 ) {
@@ -38,18 +38,28 @@ class AppContainer(
     /** Decision 0007: false in the `play` flavor. */
     val adListsAllowed: Boolean = BuildConfig.AD_LISTS_ALLOWED
 
-    val settingsStore: SettingsStore = RepositorySettingsStore(SettingsRepository.create(appContext))
+    private val httpClient = OkHttpClient()
+
+    /** One repository and one store for the whole process; the VPN service uses the same ones. */
+    val settingsRepository: SettingsRepository = SettingsRepository.create(appContext)
+    val settingsStore: SettingsStore = RepositorySettingsStore(settingsRepository)
 
     val blocklistStore: BlocklistStore =
-        BlocklistStore(File(appContext.filesDir, "lists"), OkHttpClient(), distribution)
+        BlocklistStore(File(appContext.filesDir, "lists"), httpClient, distribution)
 
-    val listCatalog: ListCatalog = StoreListCatalog(blocklistStore)
+    /** What `feature:vpn` needs. Passed to [VpnController.configure] in `Application.onCreate`. */
+    val vpnDependencies = VpnDependencies(blocklistStore, settingsRepository, httpClient)
+
+    // A running filter loads new lists as soon as they are installed.
+    val listCatalog: ListCatalog = StoreListCatalog(blocklistStore, onInstalled = VpnController::reloadLists)
+    val listRefreshRunner = ListRefreshRunner(blocklistStore::refreshIfDue, VpnController::reloadLists)
+    val listRefreshScheduler: ListRefreshScheduler = WorkManagerListRefreshScheduler(appContext)
     val appPrefs: AppPrefs = SharedPreferencesAppPrefs(appContext)
     val installedApps: InstalledApps = PackageManagerInstalledApps(appContext)
     val systemEnvironment: SystemEnvironment = AndroidSystemEnvironment(appContext)
 
-    // Integration seam. See docs/decisions/0026-app-onboarding-and-settings.md.
-    val protectionController: ProtectionController = InMemoryProtectionController()
+    // Integration seam (decision 0026). Previews and tests use InMemoryProtectionController.
+    val protectionController: ProtectionController = VpnProtectionController(appContext)
     val shieldStatus: ShieldStatus = SettingsShieldStatus(appContext)
 
     val viewModelFactory = ViewModelFactory(this)

@@ -29,6 +29,7 @@ import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.InfoCard
 import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
+import com.ghadd.app.ui.common.formatClockTime
 import com.ghadd.app.ui.common.formatListDate
 import com.ghadd.app.ui.common.label
 import com.ghadd.app.ui.common.openAccessibilitySettings
@@ -47,6 +48,7 @@ fun HomeScreen(
     HomeContent(
         state = state,
         onStop = viewModel::stopProtection,
+        onResume = viewModel::resumeProtection,
         onStart = requestVpn,
         onUpdateLists = viewModel::updateListsNow,
         onOpenSettings = onOpenSettings,
@@ -59,6 +61,7 @@ fun HomeScreen(
 fun HomeContent(
     state: HomeUiState,
     onStop: () -> Unit,
+    onResume: () -> Unit,
     onStart: () -> Unit,
     onUpdateLists: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -74,10 +77,15 @@ fun HomeContent(
         if (HomeWarning.OTHER_VPN in state.warnings) {
             InfoCard(stringResource(R.string.warn_other_vpn_title), stringResource(R.string.warn_other_vpn_body))
         }
+        if (HomeWarning.NO_LISTS in state.warnings) {
+            InfoCard(stringResource(R.string.warn_no_lists_title), stringResource(R.string.warn_no_lists_body))
+        }
         if (HomeWarning.PRIVATE_DNS in state.warnings) {
             InfoCard(
                 stringResource(R.string.warn_private_dns_title),
-                stringResource(R.string.warn_private_dns_body),
+                state.vpnDetails.privateDnsHostname
+                    ?.let { stringResource(R.string.warn_private_dns_body_host, it) }
+                    ?: stringResource(R.string.warn_private_dns_body),
                 action = { TextButton(onClick = onOpenNetwork) { Text(stringResource(R.string.warn_private_dns_action)) } },
             )
         }
@@ -86,7 +94,10 @@ fun HomeContent(
         }
         StatusCard(state)
         val running = state.vpnState == VpnState.RUNNING || state.vpnState == VpnState.STARTING
-        if (running) {
+        if (state.vpnState == VpnState.PAUSED) {
+            Button(onClick = onResume, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_resume)) }
+            OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_stop)) }
+        } else if (running) {
             Button(onClick = onStop, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_stop)) }
         } else {
             Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_start)) }
@@ -105,7 +116,7 @@ private fun StatusCard(state: HomeUiState) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.home_status_title), style = MaterialTheme.typography.titleMedium)
-            StatusLine(stringResource(R.string.home_filter), stringResource(vpnLabel(state.vpnState)))
+            StatusLine(stringResource(R.string.home_filter), vpnText(state))
             StatusLine(
                 stringResource(R.string.home_shield),
                 stringResource(if (state.shieldEnabled) R.string.status_on else R.string.status_off),
@@ -144,11 +155,21 @@ private fun ListsStatus(
     }
 }
 
+@Composable
+private fun vpnText(state: HomeUiState): String {
+    val until = state.vpnDetails.pausedUntilMillis
+    if (state.vpnState == VpnState.PAUSED && until != null) {
+        return stringResource(R.string.home_vpn_paused_until, formatClockTime(until))
+    }
+    return stringResource(vpnLabel(state.vpnState))
+}
+
 @StringRes
 private fun vpnLabel(state: VpnState): Int =
     when (state) {
         VpnState.RUNNING -> R.string.home_vpn_running
         VpnState.STOPPED -> R.string.home_vpn_stopped
         VpnState.STARTING -> R.string.home_vpn_starting
+        VpnState.PAUSED -> R.string.home_vpn_paused
         VpnState.REPLACED -> R.string.home_vpn_replaced
     }
