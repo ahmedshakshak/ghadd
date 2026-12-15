@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/ahmedshakshak/ghadd/tools/blocklist-compiler/internal/config"
@@ -24,6 +25,41 @@ type Options struct {
 	Out string
 	Now func() time.Time
 	Log func(format string, args ...any)
+	// Extras are copied into every build next to the lists and named in its manifest (decision 0034).
+	Extras []Extra
+}
+
+// Extra ids. The app looks extras up by id.
+const (
+	ExtraSafeSearch = "safesearch"
+	ExtraAdRules    = "ad-rules"
+)
+
+// Extra is a data file shipped with every build, such as safesearch.json.
+type Extra struct {
+	ID   string
+	File string
+	Data []byte
+}
+
+func checkExtras(extras []Extra) error {
+	ids := map[string]bool{}
+	files := map[string]bool{}
+	for _, e := range extras {
+		f := e.File
+		if e.ID == "" || ids[e.ID] {
+			return fmt.Errorf("extra %q: id empty or repeated", e.ID)
+		}
+		if f == "" || f == "." || f == ".." || strings.ContainsAny(f, "/\\") || files[f] {
+			return fmt.Errorf("extra %s: file name %q must be flat and unique", e.ID, f)
+		}
+		if f == "manifest.json" || strings.HasSuffix(f, ".ghbl") {
+			return fmt.Errorf("extra %s: file name %q clashes with the manifest or a list", e.ID, f)
+		}
+		ids[e.ID] = true
+		files[f] = true
+	}
+	return nil
 }
 
 type compiled struct {
@@ -64,6 +100,13 @@ func Build(ctx context.Context, src Source, lists []config.List, opt Options) (m
 	if opt.Log == nil {
 		opt.Log = func(string, ...any) {}
 	}
+	if err := checkExtras(opt.Extras); err != nil {
+		return nil, err
+	}
+	var extras []manifest.Extra
+	for _, e := range opt.Extras {
+		extras = append(extras, manifest.Extra{ID: e.ID, File: e.File, SHA256: manifest.SHA256(e.Data)})
+	}
 	var done []compiled
 	for _, l := range lists {
 		hashes, rejected, err := Hashes(ctx, src, l)
@@ -99,7 +142,12 @@ func Build(ctx context.Context, src Source, lists []config.List, opt Options) (m
 			entries = append(entries, entry(c, b, name))
 			totals[b] += ghbl.Count(c.file)
 		}
-		js, err := manifest.New(at, entries).JSON()
+		for _, e := range opt.Extras {
+			if err := os.WriteFile(filepath.Join(dir, e.File), e.Data, 0o644); err != nil {
+				return nil, err
+			}
+		}
+		js, err := manifest.New(at, entries, extras).JSON()
 		if err != nil {
 			return nil, err
 		}

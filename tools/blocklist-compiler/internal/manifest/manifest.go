@@ -21,17 +21,27 @@ type Entry struct {
 	AllowedIn   []string        `json:"allowedIn"`
 }
 
+// Extra is a data file shipped next to the lists, such as safesearch.json or ad_rules.json
+// (decision 0034). Readers fetch the ids they know and skip the rest.
+type Extra struct {
+	ID     string `json:"id"`
+	File   string `json:"file"`
+	SHA256 string `json:"sha256"`
+}
+
 type Manifest struct {
 	FormatVersion int     `json:"formatVersion"`
 	GeneratedAt   string  `json:"generatedAt"`
 	Lists         []Entry `json:"lists"`
+	// Optional. Absent in manifests written before decision 0034.
+	Extras []Extra `json:"extras,omitempty"`
 }
 
-func New(at time.Time, lists []Entry) Manifest {
+func New(at time.Time, lists []Entry, extras []Extra) Manifest {
 	if lists == nil {
 		lists = []Entry{}
 	}
-	return Manifest{FormatVersion: 1, GeneratedAt: at.UTC().Format(time.RFC3339), Lists: lists}
+	return Manifest{FormatVersion: 1, GeneratedAt: at.UTC().Format(time.RFC3339), Lists: lists, Extras: extras}
 }
 
 func (m Manifest) JSON() ([]byte, error) {

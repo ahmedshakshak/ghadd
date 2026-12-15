@@ -13,7 +13,7 @@ func TestManifestJSON(t *testing.T) {
 		License: "MIT", Attribution: "me", Kind: "block",
 		DefaultOn: map[string]bool{"play": true, "apk": false, "ios": false},
 		AllowedIn: []string{"play"},
-	}})
+	}}, nil)
 	b, err := m.JSON()
 	if err != nil {
 		t.Fatal(err)
@@ -40,9 +40,28 @@ func TestManifestJSON(t *testing.T) {
 }
 
 func TestEmptyListsIsArray(t *testing.T) {
-	b, _ := New(time.Unix(0, 0), nil).JSON()
+	b, _ := New(time.Unix(0, 0), nil, nil).JSON()
 	var got struct{ Lists []Entry }
 	if err := json.Unmarshal(b, &got); err != nil || got.Lists == nil {
 		t.Fatalf("lists = %v, %v", got.Lists, err)
+	}
+}
+
+func TestExtrasAreOptional(t *testing.T) {
+	b, _ := New(time.Unix(0, 0), nil, nil).JSON()
+	var got map[string]any
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := got["extras"]; ok {
+		t.Fatal("extras must be left out when empty, like manifests before decision 0034")
+	}
+	b, _ = New(time.Unix(0, 0), nil, []Extra{{ID: "ad-rules", File: "ad_rules.json", SHA256: SHA256([]byte("x"))}}).JSON()
+	var m Manifest
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Extras) != 1 || m.Extras[0].ID != "ad-rules" || m.Extras[0].File != "ad_rules.json" || len(m.Extras[0].SHA256) != 64 {
+		t.Fatalf("extras = %+v", m.Extras)
 	}
 }

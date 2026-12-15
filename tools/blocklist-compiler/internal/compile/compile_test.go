@@ -198,3 +198,52 @@ type fetchRepo struct{}
 func (fetchRepo) Fetch(_ context.Context, s string) ([]byte, error) {
 	return os.ReadFile(filepath.Join("..", "..", "..", "..", filepath.FromSlash(s)))
 }
+
+// Decision 0034: extras ship in every build next to the lists, with their sha256 in the manifest.
+func TestBuildWritesExtras(t *testing.T) {
+	out := t.TempDir()
+	extras := []Extra{
+		{ID: ExtraSafeSearch, File: "safesearch.json", Data: []byte(`{"version":1,"rules":[]}`)},
+		{ID: ExtraAdRules, File: "ad_rules.json", Data: []byte(`{"version":2}`)},
+	}
+	if _, err := Build(context.Background(), testSource, testLists, Options{Out: out, Extras: extras}); err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range config.Builds {
+		var m manifest.Manifest
+		data, _ := os.ReadFile(filepath.Join(out, b, "manifest.json"))
+		if err := json.Unmarshal(data, &m); err != nil {
+			t.Fatal(err)
+		}
+		if len(m.Extras) != 2 || m.Extras[0].ID != ExtraSafeSearch || m.Extras[1].ID != ExtraAdRules {
+			t.Fatalf("%s extras = %+v", b, m.Extras)
+		}
+		for i, e := range m.Extras {
+			file, err := os.ReadFile(filepath.Join(out, b, e.File))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(file, extras[i].Data) || manifest.SHA256(file) != e.SHA256 {
+				t.Errorf("%s/%s: content or sha256 differs", b, e.File)
+			}
+		}
+	}
+}
+
+func TestBuildRejectsBadExtras(t *testing.T) {
+	for name, extras := range map[string][]Extra{
+		"noid":     {{File: "x.json"}},
+		"dupid":    {{ID: "a", File: "x.json"}, {ID: "a", File: "y.json"}},
+		"dupfile":  {{ID: "a", File: "x.json"}, {ID: "b", File: "x.json"}},
+		"path":     {{ID: "a", File: "sub/x.json"}},
+		"dotdot":   {{ID: "a", File: ".."}},
+		"manifest": {{ID: "a", File: "manifest.json"}},
+		"list":     {{ID: "a", File: "adult.ghbl"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Build(context.Background(), testSource, testLists, Options{Out: t.TempDir(), Extras: extras}); err == nil {
+				t.Fatal("want error")
+			}
+		})
+	}
+}

@@ -3,7 +3,6 @@ package safesearch
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -62,22 +61,5 @@ func TestRepoSafesearch(t *testing.T) {
 	var f File
 	if err := json.Unmarshal(b, &f); err != nil || len(f.Rules) != 4 || len(f.Rules[0].Hosts) < 300 {
 		t.Fatalf("rules = %d, err %v", len(f.Rules), err)
-	}
-}
-
-func TestWriteAll(t *testing.T) {
-	dir := t.TempDir()
-	y := filepath.Join(dir, "s.yaml")
-	os.WriteFile(y, []byte(fixture), 0o644)
-	for _, b := range []string{"play", "apk"} {
-		os.MkdirAll(filepath.Join(dir, b), 0o755)
-	}
-	if err := WriteAll(y, dir, []string{"play", "apk"}); err != nil {
-		t.Fatal(err)
-	}
-	a, _ := os.ReadFile(filepath.Join(dir, "play", "safesearch.json"))
-	c, _ := os.ReadFile(filepath.Join(dir, "apk", "safesearch.json"))
-	if len(a) == 0 || string(a) != string(c) {
-		t.Fatal("files differ or empty")
 	}
 }

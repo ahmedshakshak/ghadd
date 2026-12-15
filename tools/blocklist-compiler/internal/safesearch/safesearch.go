@@ -4,8 +4,6 @@ package safesearch
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 
 	"gopkg.in/yaml.v3"
@@ -74,22 +72,4 @@ func Compile(data []byte) ([]byte, error) {
 		return nil, err
 	}
 	return append(b, '\n'), nil
-}
-
-// WriteAll writes safesearch.json into <out>/<build> for each build.
-func WriteAll(yamlPath, out string, builds []string) error {
-	data, err := os.ReadFile(yamlPath)
-	if err != nil {
-		return err
-	}
-	js, err := Compile(data)
-	if err != nil {
-		return err
-	}
-	for _, b := range builds {
-		if err := os.WriteFile(filepath.Join(out, b, "safesearch.json"), js, 0o644); err != nil {
-			return err
-		}
-	}
-	return nil
 }

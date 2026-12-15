@@ -22,7 +22,7 @@ help:
 	@echo "  test   Run Android, Go and Python tests"
 	@echo "  lint   Run ktlint, Android lint, go vet, gofmt and ruff"
 	@echo "  build  Assemble the play and apk debug builds"
-	@echo "  lists  Compile the blocklists into dist/blocklists"
+	@echo "  lists  Compile the blocklists into dist/blocklists and release assets into dist/release"
 	@echo "  clean  Remove build outputs"
 
 test:
@@ -48,7 +48,7 @@ build:
 	cd $(ANDROID_DIR) && $(GRADLE) assemblePlayDebug assembleApkDebug
 
 lists:
-	cd $(COMPILER_DIR) && go run ./cmd/ghbl -config ../../blocklists/lists.yaml -root ../.. -out ../../dist/blocklists
+	cd $(COMPILER_DIR) && go run ./cmd/ghbl -config ../../blocklists/lists.yaml -root ../.. -out ../../dist/blocklists -release ../../dist/release
 
 clean:
 	cd $(ANDROID_DIR) && $(GRADLE) clean

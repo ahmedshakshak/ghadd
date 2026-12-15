@@ -24,13 +24,6 @@ jobs:
       - name: Compile lists
         if: steps.check.outputs.go == 'true'
         run: make lists
-      - name: Zip each build
-        if: steps.check.outputs.go == 'true'
-        run: |
-          mkdir -p dist/release
-          (cd dist/blocklists/play && zip -r ../../release/play.zip .)
-          (cd dist/blocklists/apk && zip -r ../../release/apk.zip .)
-          (cd dist/blocklists/ios && zip -r ../../release/ios.zip .)
       - name: Publish release
         if: steps.check.outputs.go == 'true'
         env:
@@ -45,10 +38,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The app downloads releases/download/lists-latest/<build>.zip (decision 0023).
+          # Older apps download lists-latest/<build>.zip (decision 0023). Newer apps download
+          # <build>-manifest.json, then only the <build>-<file> assets they need (decision 0034).
           NOTES="Newest compiled blocklists. The app downloads these files. Dated lists-YYYYMMDD releases keep the history. Licenses are in decision 0010."
           if ! gh release view lists-latest > /dev/null 2>&1; then
             gh release create lists-latest --title "lists-latest" --notes "$NOTES" --latest=false
           fi
-          gh release upload lists-latest dist/release/play.zip dist/release/apk.zip dist/release/ios.zip --clobber
+          cd dist/release
+          # Manifests go last: an app that reads a new manifest then finds the new files.
+          # An app that reads an old manifest during the upload fails a hash check and keeps its lists.
+          FILES=$(ls | grep -v -- '-manifest\.json$')
+          gh release upload lists-latest $FILES --clobber
+          gh release upload lists-latest play-manifest.json apk-manifest.json ios-manifest.json --clobber
+          # Remove assets of lists that no longer exist.
+          gh release view lists-latest --json assets -q '.assets[].name' | while read -r NAME; do
+            if [ ! -f "$NAME" ]; then
+              gh release delete-asset lists-latest "$NAME" --yes
+            fi
+          done
           gh release edit lists-latest --notes "$NOTES" --latest=false
