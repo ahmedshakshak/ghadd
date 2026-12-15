@@ -1,0 +1,101 @@
+package com.ghadd.app.ui.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.ghadd.app.R
+import com.ghadd.app.ui.common.Body
+import com.ghadd.app.ui.common.HideChoice
+import com.ghadd.app.ui.common.Hint
+import com.ghadd.app.ui.common.RadioRow
+import com.ghadd.app.ui.common.ScreenScaffold
+import com.ghadd.app.ui.common.SectionTitle
+import com.ghadd.app.ui.common.description
+import com.ghadd.app.ui.common.label
+import com.ghadd.core.model.CloseButtonDelay
+import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.model.YouTubeRestriction
+
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+    onOpenLists: () -> Unit,
+    onOpenAllowlist: () -> Unit,
+    onOpenAbout: () -> Unit,
+) {
+    val settings by viewModel.state.collectAsState()
+    ScreenScaffold(stringResource(R.string.settings_title), stringResource(R.string.navigate_up), onBack) {
+        val s = settings
+        if (s == null) {
+            Body(stringResource(R.string.settings_loading))
+        } else {
+            SectionTitle(stringResource(R.string.settings_section_whom))
+            val current = HideChoice.of(s)
+            HideChoice.entries.forEach { choice ->
+                RadioRow(current == choice, { viewModel.setChoice(choice) }, stringResource(choice.label()))
+            }
+
+            SectionTitle(stringResource(R.string.settings_section_mode))
+            ShieldMode.entries.forEach { mode ->
+                RadioRow(
+                    selected = s.shieldMode == mode,
+                    onSelect = { viewModel.setShieldMode(mode) },
+                    title = stringResource(mode.label()),
+                    description = stringResource(mode.description()),
+                )
+            }
+
+            SectionTitle(stringResource(R.string.settings_section_delay))
+            Hint(stringResource(R.string.settings_delay_body))
+            CloseButtonDelay.entries.forEach { delay ->
+                RadioRow(
+                    selected = s.closeButtonDelay == delay,
+                    onSelect = { viewModel.setCloseButtonDelay(delay) },
+                    title = stringResource(R.string.settings_delay_seconds, delay.seconds),
+                )
+            }
+
+            SectionTitle(stringResource(R.string.settings_section_youtube))
+            RadioRow(
+                s.youTubeRestriction == YouTubeRestriction.MODERATE,
+                { viewModel.setYouTube(YouTubeRestriction.MODERATE) },
+                stringResource(R.string.settings_youtube_moderate),
+                description = stringResource(R.string.settings_youtube_moderate_desc),
+            )
+            RadioRow(
+                s.youTubeRestriction == YouTubeRestriction.STRICT,
+                { viewModel.setYouTube(YouTubeRestriction.STRICT) },
+                stringResource(R.string.settings_youtube_strict),
+                description = stringResource(R.string.settings_youtube_strict_desc),
+            )
+        }
+        SectionTitle(stringResource(R.string.settings_section_more))
+        NavRow(stringResource(R.string.settings_lists), stringResource(R.string.settings_lists_desc), onOpenLists)
+        NavRow(stringResource(R.string.settings_allowlist), stringResource(R.string.settings_allowlist_desc), onOpenAllowlist)
+        NavRow(stringResource(R.string.settings_about), null, onOpenAbout)
+    }
+}
+
+@Composable
+private fun NavRow(
+    title: String,
+    description: String?,
+    onClick: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        if (description != null) Hint(description)
+        HorizontalDivider(Modifier.padding(top = 8.dp))
+    }
+}

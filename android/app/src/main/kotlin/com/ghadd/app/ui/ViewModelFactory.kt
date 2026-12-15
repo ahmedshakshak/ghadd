@@ -1,0 +1,37 @@
+package com.ghadd.app.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.ghadd.app.AppContainer
+import com.ghadd.app.ui.about.AboutViewModel
+import com.ghadd.app.ui.home.HomeViewModel
+import com.ghadd.app.ui.onboarding.OnboardingViewModel
+import com.ghadd.app.ui.settings.AllowlistViewModel
+import com.ghadd.app.ui.settings.ListsViewModel
+import com.ghadd.app.ui.settings.SettingsViewModel
+
+/** Builds every ViewModel from the manual [AppContainer]. */
+class ViewModelFactory(
+    private val container: AppContainer,
+) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        when (modelClass) {
+            OnboardingViewModel::class.java ->
+                OnboardingViewModel(container.settingsStore, container.appPrefs, container.protectionController, container.shieldStatus)
+            HomeViewModel::class.java ->
+                HomeViewModel(
+                    container.settingsStore,
+                    container.protectionController,
+                    container.shieldStatus,
+                    container.listCatalog,
+                    container.systemEnvironment,
+                )
+            SettingsViewModel::class.java -> SettingsViewModel(container.settingsStore)
+            ListsViewModel::class.java ->
+                ListsViewModel(container.settingsStore, container.listCatalog, container.distribution, container.adListsAllowed)
+            AllowlistViewModel::class.java -> AllowlistViewModel(container.settingsStore, container.installedApps)
+            AboutViewModel::class.java -> AboutViewModel(container.listCatalog, container.distribution, container.adListsAllowed)
+            else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
+        } as T
+}
