@@ -29,7 +29,7 @@ lists:
     category: adult
     kind: block
     format: domains
-    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/nsfw.txt]
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt]
     license: GPL-3.0
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [play, apk, ios]
@@ -51,7 +51,7 @@ lists:
     category: gambling
     kind: block
     format: domains
-    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/gambling.mini.txt]
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/gambling.mini-onlydomains.txt]
     license: GPL-3.0
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [play, apk, ios]
@@ -81,7 +81,7 @@ lists:
     category: malware
     kind: block
     format: domains
-    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/tif.mini.txt]
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini-onlydomains.txt]
     license: GPL-3.0
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [play, apk, ios]
@@ -91,7 +91,7 @@ lists:
     category: bypass
     kind: block
     format: domains
-    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/doh.txt]
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/doh-onlydomains.txt]
     license: GPL-3.0
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [play, apk, ios]
@@ -101,7 +101,7 @@ lists:
     category: unsafe-search
     kind: block
     format: domains
-    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/nosafesearch.txt]
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nosafesearch-onlydomains.txt]
     license: GPL-3.0
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [play, apk, ios]
@@ -111,7 +111,7 @@ lists:
     category: ads
     kind: block
     format: domains
-    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/multi.txt]
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt]
     license: GPL-3.0
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [apk, ios]
@@ -121,7 +121,7 @@ lists:
     category: ads
     kind: block
     format: domains
-    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/light.txt]
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/light-onlydomains.txt]
     license: GPL-3.0
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [apk, ios]
@@ -131,7 +131,7 @@ lists:
     category: ads
     kind: block
     format: domains
-    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/pro.txt]
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt]
     license: GPL-3.0
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [apk, ios]
@@ -141,7 +141,7 @@ lists:
     category: gambling
     kind: block
     format: domains
-    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/gambling.txt]
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/gambling-onlydomains.txt]
     license: GPL-3.0
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [play, apk, ios]
@@ -151,7 +151,7 @@ lists:
     category: piracy
     kind: block
     format: domains
-    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/anti.piracy.txt]
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/anti.piracy-onlydomains.txt]
     license: GPL-3.0
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [play, apk, ios]
@@ -161,7 +161,7 @@ lists:
     category: bypass
     kind: block
     format: domains
-    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/doh-vpn-proxy-bypass.txt]
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/doh-vpn-proxy-bypass-onlydomains.txt]
     license: GPL-3.0
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [play, apk, ios]
