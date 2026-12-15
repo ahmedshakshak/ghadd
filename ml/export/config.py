@@ -41,7 +41,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 APACHE_META = """Perception Encoder. Copyright (c) Meta Platforms, Inc. and affiliates.
 Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
 Distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND.
-Changes: converted to LiteRT, weights quantized, linear gender head added."""
+Changes: converted to LiteRT, input size and weight precision changed, linear gender head added."""
 
 MIT_OPENCLIP = """MIT License. OpenCLIP weights by LAION and the OpenCLIP authors.
 See https://github.com/mlfoundations/open_clip/blob/main/LICENSE."""

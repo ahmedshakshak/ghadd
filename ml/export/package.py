@@ -46,7 +46,7 @@ def detector_table(report: dict) -> list[str]:
         + " | ".join(f"P/R @{t}" for t in thresholds)
         + " | Recall S/M/L @"
         + f"{config.SCORE_THRESHOLD} | CPU ms |",
-        "|" + " --- |" * (6 + len(thresholds)),
+        "|" + " --- |" * (7 + len(thresholds)),
     ]
     for v in report["variants"]:
         pr = " | ".join(

@@ -30,10 +30,10 @@ Values are shortened. The real file has the full prompt vectors when the classif
     "name": "yolo11n",
     "file": "detector.tflite",
     "sha256": "<64 hex>",
-    "size": 3100000,
+    "size": 3157076,
     "license": "AGPL-3.0",
     "source": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt",
-    "weights": "yolo11n.pt sha256 <64 hex>",
+    "weights": "yolo11n.pt sha256 0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
     "precision": "int8",
     "inputSize": 320,
     "inputType": "float32",
@@ -45,19 +45,19 @@ Values are shortened. The real file has the full prompt vectors when the classif
     "iouThreshold": 0.7
   },
   "genderClassifier": {
-    "name": "tinyclip-vit-8m-16",
+    "name": "pe-core-t16-224",
     "file": "gender.tflite",
     "sha256": "<64 hex>",
-    "size": 9000000,
-    "license": "MIT",
-    "source": "https://huggingface.co/wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M",
-    "weights": "wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M; linear head trained on Open Images V7 crops",
-    "precision": "w8a32",
+    "size": 12669872,
+    "license": "Apache-2.0",
+    "source": "https://huggingface.co/facebook/PE-Core-T16-384",
+    "weights": "hf-hub:timm/PE-Core-T-16-384; linear head trained on Open Images V7 crops (CC BY 4.0 labels, CC BY 2.0 images)",
+    "precision": "fp16",
     "inputSize": 224,
     "inputType": "float32",
     "layout": "NCHW",
-    "resize": {"mode": "letterbox", "padColor": [122, 116, 104]},
-    "normalize": {"mean": [0.4815, 0.4578, 0.4082], "std": [0.2686, 0.2613, 0.2758]},
+    "resize": {"mode": "letterbox", "padColor": [128, 128, 128]},
+    "normalize": {"mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5]},
     "crop": {"expand": 0.0},
     "output": {"format": "logits", "labels": ["female", "male"]}
   }
@@ -67,7 +67,7 @@ Values are shortened. The real file has the full prompt vectors when the classif
 With a zero-shot classifier, `output` and three more fields change:
 
 ```json
-"output": {"format": "embedding", "dim": 256},
+"output": {"format": "embedding", "dim": 512},
 "prompts": {"female": [[0.012, -0.034, "..."]], "male": [[0.021, 0.005, "..."]]},
 "promptTexts": {"female": ["a photo of a woman.", "..."], "male": ["a photo of a man.", "..."]},
 "logitScale": 100.0
@@ -96,7 +96,7 @@ Readers ignore fields they do not know. New optional fields do not raise `versio
 | `license` | string | SPDX id of the weights license. |
 | `source` | string | HTTPS link to the original weights. |
 | `weights` | string | Optional. Exact weights and training notes, in words. |
-| `precision` | string | Optional. How the weights were stored: `fp32`, `w8a32` (int8 weights, float activations), `int8` (int8 weights and activations) or `w8a16`. Information only: `inputType` says what to feed. |
+| `precision` | string | Optional. How the weights are stored: `fp32`, `fp16` (float16 weights, float32 math on CPU), `w8a32` (int8 weights, float activations), `int8` (int8 weights and activations) or `w8a16`. Information only: `inputType` says what to feed. |
 | `inputSize` | integer | Side `S` of the square input image, in pixels. |
 | `inputType` | string | Element type of the input tensor: `float32`, `uint8` or `int8`. |
 | `layout` | string | `NCHW` (shape `[1, 3, S, S]`) or `NHWC` (shape `[1, S, S, 3]`). Channels are R, G, B. |

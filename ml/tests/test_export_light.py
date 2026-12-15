@@ -73,7 +73,9 @@ def test_report_tables_render():
         "recallBySize": {"small": 0.2, "medium": 0.6, "large": float("nan")},
         "latencyMs": 12.3,
     }
-    assert "| 320 | int8 | 3.0 | 70.0% |" in "\n".join(detector_table({"variants": [variant]}))
+    table = detector_table({"variants": [variant]})
+    assert "| 320 | int8 | 3.0 | 70.0% |" in table[2]
+    assert all(line.count("|") == table[0].count("|") for line in table)
     scores = {"accuracy": 0.8, "small": 0.7, "partial": 0.75}
     report = {
         "candidate": "tiny",
@@ -84,7 +86,9 @@ def test_report_tables_render():
         "sizes": {"gender": 9_000_000},
         "latencyMs": {"gender": 5.0},
     }
-    assert "| tiny | MIT | 8.0 | 224 | 80.0% |" in "\n".join(classifier_table([report]))
+    table = classifier_table([report])
+    assert "| tiny | MIT | 8.0 | 224 | 80.0% |" in table[2]
+    assert all(line.count("|") == table[0].count("|") for line in table)
 
 
 def test_config_cli_lists_candidates_for_the_workflow_matrix():
