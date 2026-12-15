@@ -194,6 +194,13 @@ class DnsQueryHandlerTest {
     }
 
     @Test
+    fun rewriteWithAnUpstreamAnswerForAnotherNameGivesServfailAndIsNotCached() {
+        upstream.respond = { q -> TestDns.answer(q.copy(questions = listOf(DnsQuestion("evil.example", DnsType.A)))) }
+        assertEquals(DnsRcode.SERVFAIL, ask(TestDns.query("www.google.com")).rcode)
+        assertEquals(0, cache.size)
+    }
+
+    @Test
     fun negativeAnswersAreForwardedAndNotCachedWithoutSoa() {
         upstream.respond = { TestDns.nxdomain(it) }
         assertEquals(DnsRcode.NXDOMAIN, ask(TestDns.query("nothing.example")).rcode)

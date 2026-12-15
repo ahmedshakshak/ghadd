@@ -128,9 +128,9 @@ class GhaddVpnService : VpnService() {
     }
 
     private fun startVpn() {
-        if (session != null) return
-        // startForeground must come first: Android stops a foreground-started service that skips it.
+        // startForeground must come first, on every start: Android stops a foreground-started service that skips it.
         if (!goForeground()) return fail()
+        if (session != null) return publish()
         val dependencies = VpnController.dependencies
         if (dependencies == null || prepare(this) != null) return fail()
         VpnController.setState(VpnState.Starting)

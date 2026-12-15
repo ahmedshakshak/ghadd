@@ -115,6 +115,7 @@ internal class DnsQueryHandler(
             cache.get(key)?.message ?: run {
                 val raw = upstream.exchange(DnsMessage(0, DnsFlags.RD, listOf(targetQuestion)).toByteArray())
                 val response = DnsMessage.parse(raw) ?: throw IOException("Malformed upstream answer")
+                if (!response.isResponse || !sameQuestion(response, targetQuestion)) throw IOException("Upstream answered another question")
                 cache.put(key, response, raw)
                 response
             }
