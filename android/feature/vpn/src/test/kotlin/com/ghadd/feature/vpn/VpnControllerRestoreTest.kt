@@ -42,7 +42,7 @@ class VpnControllerRestoreTest {
     @Test
     fun `a wanted filter comes back with a restore start`() {
         store.update { FilterIntent(wanted = true) }
-        assertEquals(RestoreAction.START, VpnController.restore(app, RestoreTrigger.PROCESS_START))
+        assertEquals(RestoreAction.START, VpnController.restore(app, RestoreTrigger.BACKGROUND))
         assertEquals(GhaddVpnService.ACTION_RESTORE, shadowOf(app).nextStartedService.action)
         assertEquals(VpnState.Starting, VpnController.state.value)
         assertTrue(notifications.allNotifications.isEmpty())
@@ -59,7 +59,7 @@ class VpnControllerRestoreTest {
     fun `without consent the stale service goes and a calm notice comes, once`() {
         ShadowVpnService.setPrepareResult(Intent("consent"))
         store.update { FilterIntent(wanted = true) }
-        assertEquals(RestoreAction.TELL_STOPPED, VpnController.restore(app, RestoreTrigger.PROCESS_START))
+        assertEquals(RestoreAction.TELL_STOPPED, VpnController.restore(app, RestoreTrigger.BACKGROUND))
         assertEquals(GhaddVpnService::class.java.name, shadowOf(app).nextStoppedService.component?.className)
         val shown = notifications.getNotification(VpnNotifications.STOPPED_NOTIFICATION_ID)
         assertEquals("Filter stopped", shown.extras.getCharSequence("android.title").toString())
@@ -67,7 +67,7 @@ class VpnControllerRestoreTest {
         assertTrue(store.state.value.wanted)
 
         app.getSystemService(NotificationManager::class.java).cancelAll()
-        assertEquals(RestoreAction.NOTHING, VpnController.restore(app, RestoreTrigger.PROCESS_START))
+        assertEquals(RestoreAction.NOTHING, VpnController.restore(app, RestoreTrigger.BACKGROUND))
         assertTrue(notifications.allNotifications.isEmpty())
     }
 
@@ -75,7 +75,7 @@ class VpnControllerRestoreTest {
     fun `under always-on Android's notice is enough`() {
         ShadowVpnService.setPrepareResult(Intent("consent"))
         store.update { FilterIntent(wanted = true, alwaysOn = true) }
-        assertEquals(RestoreAction.TELL_STOPPED, VpnController.restore(app, RestoreTrigger.PROCESS_START))
+        assertEquals(RestoreAction.TELL_STOPPED, VpnController.restore(app, RestoreTrigger.BACKGROUND))
         assertTrue(notifications.allNotifications.isEmpty())
     }
 }

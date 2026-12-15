@@ -1,6 +1,7 @@
 package com.ghadd.app
 
 import android.app.Application
+import com.ghadd.app.work.FilterCheckScheduler
 import com.ghadd.app.work.ListRefreshWorker
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.dns.DnsEvent
@@ -11,6 +12,7 @@ import com.ghadd.feature.vpn.RestoreTrigger
 import com.ghadd.feature.vpn.VpnController
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * The app. It is also the shield's [ShieldHost]: the system creates the accessibility service,
@@ -40,9 +42,13 @@ class GhaddApp :
         VpnController.configure(container.vpnDependencies)
         // Android may have killed the process with the filter on, and it does not restart the
         // service by itself (emulator report 2026-12-16). Bring it back, or say it stopped (0038).
-        VpnController.restore(this, RestoreTrigger.PROCESS_START)
+        VpnController.restore(this, RestoreTrigger.BACKGROUND)
         ListRefreshWorker.schedule(this)
+        val scope = MainScope()
+        // Checks the filter while the user wants it on, since nothing else may start the process.
+        FilterCheckScheduler(VpnController.intentStore(this).state.map { it.wanted }, FilterCheckScheduler.workManager(this))
+            .start(scope)
         // Tells the user when the shield stopped without them (decision 0036).
-        container.shieldV1.watchdog.start(MainScope())
+        container.shieldV1.watchdog.start(scope)
     }
 }

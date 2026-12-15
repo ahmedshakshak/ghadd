@@ -2,8 +2,8 @@ package com.ghadd.feature.vpn
 
 /** When Ghadd checks whether the filter must come back (decision 0038). */
 enum class RestoreTrigger {
-    /** The app's process started, for example after Android killed it. */
-    PROCESS_START,
+    /** Ghadd runs without the user: its process started, for example after a kill, or a periodic check ran. */
+    BACKGROUND,
 
     /** `BOOT_COMPLETED` or `MY_PACKAGE_REPLACED`. Android allows a foreground service start here. */
     BOOT,

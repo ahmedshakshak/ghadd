@@ -85,7 +85,8 @@ object VpnController {
 
     /**
      * Brings the filter back when the user had it on and Android stopped it (decision 0038): call
-     * it at process start, after boot or an update, and when the user opens the app. Main thread.
+     * it at process start, from a periodic check, after boot or an update, and when the user opens
+     * the app. Any thread: a second start is harmless, the service ignores it.
      */
     fun restore(
         context: Context,

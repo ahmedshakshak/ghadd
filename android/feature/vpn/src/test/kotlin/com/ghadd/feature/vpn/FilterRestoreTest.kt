@@ -14,7 +14,7 @@ class FilterRestoreTest {
         intent: FilterIntent,
         consent: Boolean = true,
         otherVpn: Boolean = false,
-        trigger: RestoreTrigger = RestoreTrigger.PROCESS_START,
+        trigger: RestoreTrigger = RestoreTrigger.BACKGROUND,
     ) = FilterRestore.decide(trigger, intent, otherVpn) {
         consentAsked++
         consent
