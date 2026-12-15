@@ -7,8 +7,11 @@ import kotlin.math.ceil
 enum class ShieldMetric(
     val budgetP95Millis: Long,
 ) {
-    /** From the accessibility event to a cover-first shroud. Risk was already HIGH (Android 14+). */
-    COVER_FIRST(50),
+    /**
+     * From the accessibility event to a cover-first shroud. Risk was already HIGH (Android 14+).
+     * Android batches events for up to 50 ms (`notificationTimeout`), so that delay counts too.
+     */
+    COVER_FIRST(100),
 
     /**
      * From the accessibility event to a cover that a check asked for: a new person in a frame, or a
