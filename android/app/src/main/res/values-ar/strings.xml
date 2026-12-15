@@ -12,8 +12,8 @@
     <string name="action_open_source">افتح الشيفرة المصدرية</string>
     <string name="action_update_now">حدّث الآن</string>
     <string name="action_accessibility_settings">إعدادات إمكانية الوصول</string>
-    <string name="state_on">يعمل</string>
-    <string name="state_off">متوقف</string>
+    <string name="status_on">يعمل</string>
+    <string name="status_off">متوقف</string>
     <string name="navigate_up">رجوع</string>
 
     <!-- Hide choices -->

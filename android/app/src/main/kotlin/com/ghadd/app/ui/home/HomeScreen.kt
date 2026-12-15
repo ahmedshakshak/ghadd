@@ -108,7 +108,7 @@ private fun StatusCard(state: HomeUiState) {
             StatusLine(stringResource(R.string.home_filter), stringResource(vpnLabel(state.vpnState)))
             StatusLine(
                 stringResource(R.string.home_shield),
-                stringResource(if (state.shieldEnabled) R.string.state_on else R.string.state_off),
+                stringResource(if (state.shieldEnabled) R.string.status_on else R.string.status_off),
             )
             state.settings?.let { s ->
                 Body(stringResource(R.string.home_mode, stringResource(s.shieldMode.label())))

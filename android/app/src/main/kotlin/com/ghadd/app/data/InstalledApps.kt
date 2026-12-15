@@ -3,6 +3,7 @@ package com.ghadd.app.data
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -27,8 +28,14 @@ class PackageManagerInstalledApps(
         withContext(Dispatchers.IO) {
             val pm = context.packageManager
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            pm
-                .queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+            val resolved =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.queryIntentActivities(intent, 0)
+                }
+            resolved
                 .map { AppEntry(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
                 .filter { it.packageName != context.packageName }
                 .distinctBy { it.packageName }

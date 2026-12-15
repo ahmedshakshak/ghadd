@@ -12,8 +12,8 @@
     <string name="action_open_source">Open source code</string>
     <string name="action_update_now">Update now</string>
     <string name="action_accessibility_settings">Accessibility settings</string>
-    <string name="state_on">On</string>
-    <string name="state_off">Off</string>
+    <string name="status_on">On</string>
+    <string name="status_off">Off</string>
     <string name="navigate_up">Back</string>
 
     <!-- Hide choices -->

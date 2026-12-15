@@ -1,6 +1,7 @@
 package com.ghadd.app.ui.nav
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -35,7 +36,7 @@ object Routes {
 fun GhaddNavHost(container: AppContainer) {
     val nav = rememberNavController()
     val factory = container.viewModelFactory
-    val start = if (container.appPrefs.state.value.onboardingCompleted) Routes.HOME else Routes.ONBOARDING
+    val start = remember { if (container.appPrefs.state.value.onboardingCompleted) Routes.HOME else Routes.ONBOARDING }
     NavHost(nav, startDestination = start) {
         composable(Routes.ONBOARDING) {
             val vm = viewModel<OnboardingViewModel>(factory = factory)

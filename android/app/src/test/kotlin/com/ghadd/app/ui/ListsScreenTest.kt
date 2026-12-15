@@ -2,6 +2,8 @@ package com.ghadd.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import com.ghadd.app.BuildConfig
 import com.ghadd.app.MainDispatcherRule
@@ -65,8 +67,8 @@ class ListsScreenTest {
     @Test
     fun `shows attribution and the per-app section`() {
         show(BuildConfig.AD_LISTS_ALLOWED)
-        compose.onNodeWithText("HaGeZi DNS Blocklists", substring = true).assertExists()
-        compose.onNodeWithText("License: GPL-3.0").assertExists()
+        compose.onAllNodesWithText("HaGeZi DNS Blocklists", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("License: GPL-3.0").onFirst().assertExists()
         compose.onNodeWithText("Block single apps").assertExists()
         compose.onNodeWithText("TikTok").assertExists()
     }

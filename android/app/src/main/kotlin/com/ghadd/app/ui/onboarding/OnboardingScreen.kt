@@ -154,8 +154,8 @@ private fun StepContent(
         OnboardingStep.DONE -> {
             StepTitle(R.string.onb_done_title)
             Body(stringResource(R.string.onb_done_body))
-            val on = stringResource(R.string.state_on)
-            val off = stringResource(R.string.state_off)
+            val on = stringResource(R.string.status_on)
+            val off = stringResource(R.string.status_off)
             Body(stringResource(R.string.onb_done_vpn, if (state.vpnState == VpnState.RUNNING) on else off))
             Body(stringResource(R.string.onb_done_shield, if (state.shieldEnabled) on else off))
             if (state.vpnState != VpnState.RUNNING || !state.shieldEnabled) Hint(stringResource(R.string.onb_done_later))
