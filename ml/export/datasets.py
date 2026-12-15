@@ -272,12 +272,20 @@ def save_smoke_images(
         and (image_dir / f"{i}.jpg").exists()
     ]
     picked = rng.choice(candidates, min(SMOKE_IMAGES, len(candidates)), replace=False)
-    entries = []
+    entries, labels = [], []
     for image_id in sorted(picked):
         with Image.open(image_dir / f"{image_id}.jpg") as opened:
             image = opened.convert("RGB")
         image.thumbnail((1024, 1024), Image.Resampling.BILINEAR)
         image.save(out / f"{image_id}.jpg", quality=92)
+        row = by_image[image_id][0]
+        box = [float(row[k]) * (image.width if k[0] == "X" else image.height) for k in ("XMin", "YMin", "XMax", "YMax")]
+        labels.append(
+            {
+                "file": f"{image_id}.jpg",
+                "people": [{"box": box, "gender": OI_GENDERS[row["LabelName"]], "tags": tags_for(row)}],
+            }
+        )
         source = licensed[image_id]
         entries.append(
             {
@@ -289,6 +297,8 @@ def save_smoke_images(
             }
         )
     (out / "images.json").write_text(json.dumps(entries, indent=1))
+    # Labels in the eval harness format. Other people in these images are not labeled.
+    (out / "labels.json").write_text(json.dumps({"version": 1, "images": labels}, indent=1))
 
 
 def load_crops(directory: Path) -> list[dict]:

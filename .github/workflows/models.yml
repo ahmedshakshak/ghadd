@@ -167,6 +167,11 @@ jobs:
           fail-on-cache-miss: true
       - name: Smoke test with the LiteRT interpreter
         run: python -m export.smoke --models dist/models --images data/smoke
+      - name: Run the eval harness on the smoke images
+        run: |
+          printf '## Eval harness on the smoke images\n\nOnly one person is labeled per image.\n\n' >> "$GITHUB_STEP_SUMMARY"
+          python -m eval --images data/smoke --labels data/smoke/labels.json --models dist/models \
+            --json dist/eval-smoke.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: models
