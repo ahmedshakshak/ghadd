@@ -112,9 +112,9 @@ CANDIDATES: dict[str, Candidate] = {
     ),
 }
 
-SHIP_CLASSIFIER = "pe-core-t16-224"
+SHIP_CLASSIFIER = "tinyclip-vit-8m-16"
 SHIP_CLASSIFIER_HEAD = "linear"  # "linear" (logits output) or "zero-shot" (embedding output + prompts)
-CLASSIFIER_PRECISION = "fp16"
+CLASSIFIER_PRECISION = "w8a32"
 CLASSIFIER_PRECISIONS = ("fp32", "fp16", "w8a32")  # measured; CLASSIFIER_PRECISION is shipped
 CROP_EXPAND = 0.0
 
