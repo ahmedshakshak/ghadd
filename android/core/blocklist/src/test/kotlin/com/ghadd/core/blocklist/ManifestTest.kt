@@ -1,0 +1,92 @@
+package com.ghadd.core.blocklist
+
+import com.ghadd.core.model.Distribution
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class ManifestTest {
+    private fun entry(
+        id: String,
+        allowedIn: String,
+        defaultOn: String = "{}",
+        kind: String = "block",
+    ) = """
+        {"id":"$id","category":"ads","file":"$id.ghbl","count":3,"sha256":"ab","license":"MIT",
+         "attribution":"x","kind":"$kind","defaultOn":$defaultOn,"allowedIn":$allowedIn}
+        """
+
+    private fun manifest(
+        vararg entries: String,
+        version: Int = 1,
+    ) = """{"formatVersion":$version,"generatedAt":"2026-12-15T00:00:00Z","lists":[${entries.joinToString(",")}]}"""
+
+    private val contractExample =
+        """
+        {
+          "formatVersion": 1,
+          "generatedAt": "2026-12-15T00:00:00Z",
+          "lists": [
+            {
+              "id": "hagezi-nsfw", "category": "adult", "file": "hagezi-nsfw.ghbl", "count": 102345,
+              "sha256": "abc", "license": "GPL-3.0",
+              "attribution": "HaGeZi DNS Blocklists, https://github.com/hagezi/dns-blocklists",
+              "kind": "block",
+              "defaultOn": { "play": true, "apk": true, "ios": true },
+              "allowedIn": ["play", "apk", "ios"]
+            }
+          ]
+        }
+        """.trimIndent()
+
+    @Test
+    fun `parses the contract example`() {
+        val list = Manifest.parse(contractExample).lists.single()
+        assertEquals("hagezi-nsfw", list.id)
+        assertEquals(ListKind.BLOCK, list.kind)
+        assertEquals(102345L, list.count)
+        assertTrue(list.isDefaultOn(Distribution.PLAY))
+    }
+
+    @Test
+    fun `listsFor returns only lists allowed in the build`() {
+        val m =
+            Manifest.parse(
+                manifest(
+                    entry("safe", """["play","apk"]"""),
+                    entry("ads", """["apk"]"""),
+                    entry("allow", """["play","apk"]""", kind = "allow"),
+                ),
+            )
+        assertEquals(listOf("safe", "allow"), m.listsFor(Distribution.PLAY).map { it.id })
+        assertEquals(listOf("safe", "ads", "allow"), m.listsFor(Distribution.APK).map { it.id })
+        assertEquals(emptyList<ManifestList>(), m.listsFor(Distribution.IOS))
+    }
+
+    @Test
+    fun `loading a list not allowed in the build is a hard error`() {
+        val m = Manifest.parse(manifest(entry("ads", """["apk"]""")))
+        assertEquals("ads", m.requireAllowed("ads", Distribution.APK).id)
+        val e = assertThrows(GhblFormatException::class.java) { m.requireAllowed("ads", Distribution.PLAY) }
+        assertTrue(e.message!!.contains("not allowed"))
+    }
+
+    @Test
+    fun `unknown list is an error`() {
+        val m = Manifest.parse(manifest(entry("a", """["play"]""")))
+        assertThrows(GhblFormatException::class.java) { m.requireAllowed("b", Distribution.PLAY) }
+    }
+
+    @Test
+    fun `default on in a build that is not allowed is rejected`() {
+        val bad = manifest(entry("ads", """["apk"]""", defaultOn = """{"play":true,"apk":true}"""))
+        assertThrows(GhblFormatException::class.java) { Manifest.parse(bad) }
+    }
+
+    @Test
+    fun `rejects unknown format version and malformed json`() {
+        assertThrows(GhblFormatException::class.java) { Manifest.parse(manifest(version = 2)) }
+        assertThrows(GhblFormatException::class.java) { Manifest.parse("{") }
+    }
+}

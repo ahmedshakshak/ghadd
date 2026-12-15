@@ -1,15 +1,23 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin { jvmToolchain(17) }
 
 dependencies {
     api(project(":core:model"))
+    implementation(libs.serialization.json)
     testImplementation(libs.junit.jupiter.api)
     testImplementation(libs.junit.jupiter.params)
     testRuntimeOnly(libs.junit.jupiter.engine)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    val docs = rootProject.file("../docs/architecture")
+    systemProperty("blocklist.testVectors", docs.resolve("blocklist-test-vectors.json").path)
+    systemProperty("blocklist.goldenGhbl", docs.resolve("blocklist-golden.ghbl").path)
+    systemProperty("blocklist.goldenTxt", docs.resolve("blocklist-golden.txt").path)
+}
