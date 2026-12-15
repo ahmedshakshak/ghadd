@@ -21,12 +21,12 @@ android {
 kotlin { jvmToolchain(17) }
 
 dependencies {
-    implementation(project(":core:dns"))
-    implementation(project(":core:data"))
+    api(project(":core:dns"))
+    api(project(":core:data"))
     implementation(libs.okhttp)
     implementation(libs.coroutines.android)
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.service)
+    testImplementation(testFixtures(project(":core:blocklist")))
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)

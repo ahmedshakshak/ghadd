@@ -1,0 +1,119 @@
+package com.ghadd.feature.vpn
+
+import com.ghadd.core.dns.DecisionKind
+import com.ghadd.core.dns.DnsEvent
+import com.ghadd.core.dns.DnsRcode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+class TunnelLoopTest {
+    /** Packets go in through [incoming]; an empty array closes the device. */
+    private class FakeDevice : PacketDevice {
+        val incoming = LinkedBlockingQueue<ByteArray>()
+        val outgoing = LinkedBlockingQueue<ByteArray>()
+
+        override fun read(buffer: ByteArray): Int {
+            val packet = incoming.take()
+            if (packet.isEmpty()) return -1
+            packet.copyInto(buffer)
+            return packet.size
+        }
+
+        override fun write(packet: ByteArray) {
+            outgoing.put(packet)
+        }
+
+        fun next() = requireNotNull(outgoing.poll(5, TimeUnit.SECONDS)) { "no reply" }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val device = FakeDevice()
+    private val events = CopyOnWriteArrayList<DnsEvent>()
+
+    @After
+    fun tearDown() = scope.cancel()
+
+    private fun start(
+        upstream: DnsUpstream,
+        maxInFlight: Int = 8,
+    ): Thread {
+        val handler = DnsQueryHandler(FilterHolder(TestDns.snapshot()), upstream, AnswerCache(clock = { 0 }), { events += it })
+        val loop = TunnelLoop(device, handler, scope, maxInFlight)
+        return thread { loop.run() }
+    }
+
+    @Test
+    fun answersBlocksAndForwardsThenStopsWhenTheDeviceCloses() {
+        val runner = start(FakeUpstream())
+        device.incoming.put(TestDns.query("bad.com", id = 1))
+        assertEquals(1, TestDns.reply(device.next()).id)
+        device.incoming.put(TestDns.query("example.org", id = 2))
+        val forwarded = TestDns.reply(device.next())
+        assertEquals(2, forwarded.id)
+        assertEquals(DnsRcode.NOERROR, forwarded.rcode)
+        device.incoming.put(ByteArray(0))
+        runner.join(5_000)
+        assertTrue(!runner.isAlive)
+        assertEquals(listOf(DecisionKind.BLOCK, DecisionKind.FORWARD), events.map { it.kind })
+    }
+
+    @Test
+    fun slowUpstreamDoesNotHoldBackLocalAnswers() {
+        val gate = CompletableDeferred<Unit>()
+        val upstream =
+            object : DnsUpstream {
+                override suspend fun exchange(query: ByteArray): ByteArray {
+                    gate.await()
+                    return FakeUpstream().exchange(query)
+                }
+            }
+        start(upstream)
+        device.incoming.put(TestDns.query("example.org", id = 1))
+        device.incoming.put(TestDns.query("bad.com", id = 2))
+        assertEquals(2, TestDns.reply(device.next()).id)
+        gate.complete(Unit)
+        assertEquals(1, TestDns.reply(device.next()).id)
+        device.incoming.put(ByteArray(0))
+    }
+
+    @Test
+    fun queriesBeyondTheInFlightBoundGetServfailAtOnce() {
+        val gate = CompletableDeferred<Unit>()
+        val upstream =
+            object : DnsUpstream {
+                override suspend fun exchange(query: ByteArray): ByteArray {
+                    gate.await()
+                    return FakeUpstream().exchange(query)
+                }
+            }
+        start(upstream, maxInFlight = 1)
+        device.incoming.put(TestDns.query("one.example", id = 1))
+        device.incoming.put(TestDns.query("two.example", id = 2))
+        val shed = TestDns.reply(device.next())
+        assertEquals(2, shed.id)
+        assertEquals(DnsRcode.SERVFAIL, shed.rcode)
+        gate.complete(Unit)
+        assertEquals(DnsRcode.NOERROR, TestDns.reply(device.next()).rcode)
+        device.incoming.put(ByteArray(0))
+    }
+
+    @Test
+    fun badPacketsAreSkipped() {
+        start(FakeUpstream())
+        device.incoming.put(byteArrayOf(0x60, 1, 2))
+        device.incoming.put(TestDns.query("bad.com", id = 9))
+        assertEquals(9, TestDns.reply(device.next()).id)
+        device.incoming.put(ByteArray(0))
+    }
+}
