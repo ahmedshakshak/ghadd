@@ -86,6 +86,8 @@ internal class ShieldController(
     private val platform: ShieldPlatform,
     private val ownPackage: String,
     private val publish: (ShieldState) -> Unit,
+    /** Called when another app's window comes to the front. */
+    private val appInFront: (String) -> Unit = {},
 ) {
     private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel) }
     private val closeFinder: CloseButtonFinder? = rules?.let(::CloseButtonFinder)
@@ -99,6 +101,7 @@ internal class ShieldController(
     private var modelsMissing = false
     private var screenOn = true
     private var coverProtectedScreens = false
+    private var userPause: ShieldPause? = null
     private var stopped = false
 
     private var foregroundPackage: String? = null
@@ -131,7 +134,8 @@ internal class ShieldController(
     private val mode: ShieldMode get() = settings?.shieldMode ?: ShieldMode.SMART_STRICT
 
     private val running: Boolean
-        get() = !stopped && screenOn && !modelsMissing && settings != null && !isAllowlisted(foregroundPackage)
+        get() =
+            !stopped && userPause == null && screenOn && !modelsMissing && settings != null && !isAllowlisted(foregroundPackage)
 
     init {
         publishState()
@@ -164,6 +168,14 @@ internal class ShieldController(
         requestCapture()
     }
 
+    /** The user's pause (null: none). While paused nothing is captured and nothing is drawn. */
+    fun setUserPause(pause: ShieldPause?) {
+        if (pause == userPause) return
+        userPause = pause
+        refresh()
+        requestCapture()
+    }
+
     fun setCoverProtectedScreens(cover: Boolean) {
         coverProtectedScreens = cover
         if (!cover && protectedScreen) {
@@ -182,6 +194,7 @@ internal class ShieldController(
         if (stopped || !isAppWindow) return
         if (packageName != foregroundPackage) {
             foregroundPackage = packageName
+            if (packageName != ownPackage) appInFront(packageName)
             epoch++
             patches = emptyList()
             heldFrames = emptyMap()
@@ -517,6 +530,7 @@ internal class ShieldController(
         val state =
             when {
                 stopped -> ShieldState.Disabled
+                userPause != null -> ShieldState.PausedByUser(userPause?.untilMillis)
                 modelsMissing -> ShieldState.ModelsMissing
                 settings == null || !screenOn || isAllowlisted(foregroundPackage) -> ShieldState.Paused
                 else -> ShieldState.Running(mode, analyzer != null)

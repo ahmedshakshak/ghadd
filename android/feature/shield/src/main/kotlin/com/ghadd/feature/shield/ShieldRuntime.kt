@@ -34,7 +34,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -89,7 +91,11 @@ internal class ShieldRuntime(
             platform = this,
             ownPackage = service.packageName,
             publish = ShieldStatus::set,
+            appInFront = { if (it !in homePackages) ShieldStatus.setLastApp(it) },
         )
+
+    /** Home screen apps. Leaving an app through the launcher must not make the launcher the "last app". */
+    private val homePackages: Set<String> by lazy { homePackages(service) }
 
     private val screenReceiver =
         object : BroadcastReceiver() {
@@ -97,7 +103,10 @@ internal class ShieldRuntime(
                 context: Context,
                 intent: Intent,
             ) {
-                controller.onScreenOn(intent.action == Intent.ACTION_SCREEN_ON)
+                val on = intent.action == Intent.ACTION_SCREEN_ON
+                // The pause timer is a plain delay and stops in deep sleep; check the clock on wake.
+                if (on) ShieldStatus.expirePause(System.currentTimeMillis())
+                controller.onScreenOn(on)
             }
         }
 
@@ -122,6 +131,14 @@ internal class ShieldRuntime(
             .onEach { controller.onAdHint(it.queryName) }
             .catch { Log.w(TAG, "ad hints stopped", it) }
             .launchIn(scope)
+        scope.launch {
+            ShieldStatus.pause.collectLatest { pause ->
+                controller.setUserPause(pause)
+                val until = pause?.untilMillis ?: return@collectLatest
+                delay(until - System.currentTimeMillis())
+                ShieldStatus.expirePause(System.currentTimeMillis())
+            }
+        }
         scope.launch { loadModels() }
     }
 
@@ -350,6 +367,18 @@ internal class ShieldRuntime(
 
         /** `AccessibilityEvent` reports -1 when a scroll delta is unknown. */
         const val UNDEFINED_DELTA = -1
+
+        fun homePackages(context: Context): Set<String> {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val found =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.packageManager.queryIntentActivities(intent, 0)
+                }
+            return found.mapTo(HashSet()) { it.activityInfo.packageName }
+        }
 
         fun loadAdRules(context: Context): AdRules? =
             try {

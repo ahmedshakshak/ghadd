@@ -75,6 +75,7 @@ class ShieldControllerTest {
         val detector = FakePersonDetector(listOf(Detection(person, 0.9f)))
         val classifier = FakeGenderClassifier()
         val states = ArrayList<ShieldState>()
+        val appsInFront = ArrayList<String>()
         val controller =
             ShieldController(
                 // Foreground tasks for advanceUntilIdle, but not children of the test, so pending timers do not block it.
@@ -88,6 +89,7 @@ class ShieldControllerTest {
                 platform = platform,
                 ownPackage = "com.ghadd.app",
                 publish = { states.add(it) },
+                appInFront = { appsInFront.add(it) },
             )
 
         fun start(settings: FilterSettings? = settings()) {
@@ -170,6 +172,58 @@ class ShieldControllerTest {
             advanceUntilIdle()
             assertEquals(ShieldState.Paused, h.state)
             assertTrue(h.platform.captures.isEmpty())
+        }
+
+    @Test
+    fun `a user pause removes covers and stops captures until resumed`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(1, h.platform.scene.patches.size)
+            val captures = h.platform.captures.size
+
+            h.controller.setUserPause(ShieldPause(untilMillis = 5_000L))
+            assertEquals(ShieldState.PausedByUser(5_000L), h.state)
+            assertTrue(h.platform.scene.isEmpty)
+            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onScrolled(app, 0, 40, null)
+            advanceUntilIdle()
+            assertEquals(captures, h.platform.captures.size)
+            assertTrue(h.platform.scene.isEmpty)
+
+            h.controller.setUserPause(null)
+            advanceUntilIdle()
+            assertEquals(ShieldState.Running(ShieldMode.BLUR, modelsReady = true), h.state)
+            assertEquals(captures + 1, h.platform.captures.size)
+            assertEquals(1, h.platform.scene.patches.size)
+        }
+
+    @Test
+    fun `a pause until resumed has no end time and wins over missing models`() =
+        runTest {
+            val h = harness()
+            h.controller.updateSettings(settings())
+            h.controller.onModelsMissing()
+            h.controller.setUserPause(ShieldPause(untilMillis = null))
+            assertEquals(ShieldState.PausedByUser(null), h.state)
+            h.controller.setUserPause(null)
+            assertEquals(ShieldState.ModelsMissing, h.state)
+        }
+
+    @Test
+    fun `other apps coming to the front are reported, ours is not`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            h.controller.onWindowChanged(app, "DetailActivity", 7, true)
+            h.controller.onWindowChanged("com.ghadd.app", "MainActivity", 8, true)
+            h.controller.onWindowChanged("com.android.systemui", "Shade", 9, isAppWindow = false)
+            h.controller.setUserPause(ShieldPause(null))
+            h.controller.onWindowChanged("com.example.bank", "Login", 10, true)
+            assertEquals(listOf(app, "com.example.bank"), h.appsInFront)
         }
 
     @Test

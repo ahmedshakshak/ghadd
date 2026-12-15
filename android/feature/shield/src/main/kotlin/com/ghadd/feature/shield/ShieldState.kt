@@ -4,6 +4,8 @@ import com.ghadd.core.model.ShieldMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlin.time.Duration
 
 /** What the shield is doing, for the app's status screen. */
 sealed interface ShieldState {
@@ -19,17 +21,68 @@ sealed interface ShieldState {
     /** No usable detection models. The app should say so; the shield hides nothing. */
     data object ModelsMissing : ShieldState
 
-    /** Not working right now: screen off, an allowlisted app in front, or onboarding not done. */
+    /** Not working right now: screen off, an allowlisted app or our own app in front, or onboarding not done. */
     data object Paused : ShieldState
+
+    /**
+     * The user paused the shield ([ShieldStatus.pause]): no captures, no overlay. The service itself
+     * stays on; only the user can turn it off, in Android's accessibility settings.
+     */
+    data class PausedByUser(
+        /** Wall-clock end of the pause, or null until the user resumes. */
+        val untilMillis: Long?,
+    ) : ShieldState
 }
 
-/** Process-wide shield status. The service writes it; the app reads [state]. */
+/** A pause the user asked for. [untilMillis] is wall clock; null means until resumed. */
+data class ShieldPause(
+    val untilMillis: Long?,
+) {
+    fun isOver(nowMillis: Long): Boolean = untilMillis != null && nowMillis >= untilMillis
+}
+
+/**
+ * Process-wide shield status. The service writes [state] and [lastApp]; the app reads them and
+ * sets the user's [pause]. The pause is kept in memory only: a restart of the app ends it.
+ */
 object ShieldStatus {
     private val mutableState = MutableStateFlow<ShieldState>(ShieldState.Disabled)
+    private val mutablePause = MutableStateFlow<ShieldPause?>(null)
+    private val mutableLastApp = MutableStateFlow<String?>(null)
 
     val state: StateFlow<ShieldState> = mutableState.asStateFlow()
 
+    /** The user's pause, or null. */
+    val pause: StateFlow<ShieldPause?> = mutablePause.asStateFlow()
+
+    /**
+     * Package of the last app the shield watched: not ours and not the home screen. The app offers
+     * to add it to the allowlist. Null before the first app.
+     */
+    val lastApp: StateFlow<String?> = mutableLastApp.asStateFlow()
+
+    /** Stops captures and removes covers for [duration], or until [resume] when it is null. */
+    fun pause(
+        duration: Duration?,
+        nowMillis: Long = System.currentTimeMillis(),
+    ) {
+        mutablePause.value = ShieldPause(duration?.let { nowMillis + it.inWholeMilliseconds })
+    }
+
+    fun resume() {
+        mutablePause.value = null
+    }
+
+    /** Ends the pause if its time is up. */
+    internal fun expirePause(nowMillis: Long) {
+        mutablePause.update { if (it != null && it.isOver(nowMillis)) null else it }
+    }
+
     internal fun set(state: ShieldState) {
         mutableState.value = state
+    }
+
+    internal fun setLastApp(packageName: String) {
+        mutableLastApp.value = packageName
     }
 }
