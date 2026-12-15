@@ -2,6 +2,7 @@ package com.ghadd.feature.shield
 
 import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.RiskLevel
@@ -16,6 +17,7 @@ import com.ghadd.core.policy.CoverState
 import com.ghadd.core.policy.RiskEvaluator
 import com.ghadd.core.policy.RiskEvent
 import com.ghadd.core.policy.UiNode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -90,6 +92,8 @@ internal class ShieldController(
     private val appInFront: (String) -> Unit = {},
     /** Time-to-cover and detection latency (decision 0035). In memory only. */
     private val metrics: ShieldMetrics = ShieldMetrics(),
+    /** Logs problems the shield recovers from. */
+    private val warn: (String, Throwable?) -> Unit = { _, _ -> },
 ) {
     private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel) }
     private val closeFinder: CloseButtonFinder? = rules?.let(::CloseButtonFinder)
@@ -120,7 +124,13 @@ internal class ShieldController(
     private var treeCloseButton: BoundingBox? = null
     private var glyphCloseButton: BoundingBox? = null
     private var generation = 0L
-    private var failures = 0
+
+    /** When the cover-first shroud rose, or its last successful check, on [clock]. */
+    private var coverFirstSince = 0L
+
+    /** A cover-first shroud timed out unchecked. No new one in this window until a check succeeds. */
+    private var coverLapsed = false
+    private var coverDeadlineJob: Job? = null
     private var scroll: ScrollShift? = null
     private var redrawJob: Job? = null
     private var lastState: ShieldState? = null
@@ -144,9 +154,18 @@ internal class ShieldController(
 
     private val mode: ShieldMode get() = settings?.shieldMode ?: ShieldMode.SMART_STRICT
 
+    /**
+     * With no models the shield still covers HIGH-risk screens first (fail closed, decision 0036).
+     * That needs a cover-first mode on Android 14+; otherwise there is nothing to do.
+     */
     private val running: Boolean
         get() =
-            !stopped && userPause == null && screenOn && !modelsMissing && settings != null && !isAllowlisted(foregroundPackage)
+            !stopped &&
+                userPause == null &&
+                screenOn &&
+                settings != null &&
+                !isAllowlisted(foregroundPackage) &&
+                (!modelsMissing || (mode != ShieldMode.BLUR && apiLevel >= MIN_WINDOW_CAPTURE_API))
 
     init {
         publishState()
@@ -219,7 +238,7 @@ internal class ShieldController(
         this.windowId = windowId
         heldValid = false
         protectedScreen = false
-        failures = 0
+        coverLapsed = false
         risk?.onEvent(RiskEvent.WindowChanged(clock.nowMillis(), packageName, className))
         val adBefore = adCover
         updateAdCover()
@@ -286,6 +305,7 @@ internal class ShieldController(
         scheduler.stop()
         treeScheduler.stop()
         redrawJob?.cancel()
+        coverDeadlineJob?.cancel()
         adCover = null
         patches = emptyList()
         show(OverlayScene.EMPTY)
@@ -309,31 +329,57 @@ internal class ShieldController(
     ): Boolean {
         generation++
         if (uncheckedSince == null) uncheckedSince = atMillis
-        if (analyzer == null) return false
         var raised = false
-        if (structural && adCover == null && !coverFirst && riskIsHigh()) {
-            // Cover first, then check (decision 0009): the shroud goes up before the capture.
+        if (structural && !adCovering() && !coverFirst && !coverLapsed && riskIsHigh()) {
+            // Cover first, then check (decision 0009): the shroud goes up on the event, before any
+            // capture. Also while models load or are missing: fail closed (decision 0036).
             coverFirst = true
+            coverFirstSince = clock.nowMillis()
             raised = true
             render()
+            scheduleCoverDeadline()
         }
         if (shroudUp()) changesUnderShroud = true
-        scheduler.onScreenChanged()
+        if (analyzer != null) scheduler.onScreenChanged()
         return raised
     }
 
-    /** True while a shroud hides the window; computed without asking Android for bounds. */
-    private fun shroudUp(): Boolean {
-        if (coverFirst || protectedScreen) return true
+    /** True while an ad cover hides the window. A revealed ad gets cover-first like any HIGH screen. */
+    private fun adCovering(): Boolean {
         val state = adCover?.state ?: return false
         return state != CoverState.Revealed && state != CoverState.Ended
     }
+
+    /** True while a shroud hides the window; computed without asking Android for bounds. */
+    private fun shroudUp(): Boolean = coverFirst || protectedScreen || adCovering()
+
+    /**
+     * A cover-first shroud that no check confirms lasts at most the user's close-button delay
+     * (decisions 0014, 0036). Then it drops, so a failing camera or model never traps the user.
+     */
+    private fun scheduleCoverDeadline() {
+        coverDeadlineJob?.cancel()
+        if (!coverFirst) return
+        val wait = coverFirstSince + failClosedMillis() - clock.nowMillis()
+        coverDeadlineJob =
+            scope.launch {
+                delay(wait.coerceAtLeast(0))
+                if (!coverFirst) return@launch
+                warn("cover-first shroud lifted unchecked after ${failClosedMillis()} ms", null)
+                coverFirst = false
+                coverLapsed = true
+                render()
+            }
+    }
+
+    private fun failClosedMillis(): Long = (settings?.closeButtonDelay ?: CloseButtonDelay.THIRTY).seconds * 1_000L
 
     private fun riskIsHigh(): Boolean = risk?.assess(clock.nowMillis())?.level == RiskLevel.HIGH
 
     private fun updateAdCover() {
         val screen = risk?.currentAdScreen
-        if (screen != null && analyzer != null && running && riskIsHigh()) {
+        // No analyzer: the ad stays covered until the close-button delay uncovers its edges (0014, 0036).
+        if (screen != null && running && riskIsHigh()) {
             if (adCover == null || screen != adScreen) {
                 adCover = AdCoverController(clock, settings!!.closeButtonDelay, screen.rewarded)
                 adScreen = screen
@@ -374,7 +420,7 @@ internal class ShieldController(
                 return CaptureOutcome.DONE
             }
             CaptureResult.FAILED -> return onCaptureFailed()
-            CaptureResult.CAPTURED -> failures = 0
+            CaptureResult.CAPTURED -> Unit
         }
         if (protectedScreen) protectedScreen = false
         val settings = settings ?: return CaptureOutcome.DONE
@@ -387,7 +433,17 @@ internal class ShieldController(
                 held = heldBoxes(),
                 findCloseGlyph = adCover != null && treeCloseButton == null,
             )
-        val analysis = withContext(inference) { analyzer.analyze(frame, request) }
+        val analysis =
+            try {
+                withContext(inference) { analyzer.analyze(frame, request) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RuntimeException) {
+                // A model that throws counts as a failed check: the cover stays (decision 0036).
+                warn("detection failed", e)
+                if (since != null) uncheckedSince = minOf(since, uncheckedSince ?: since)
+                return onCaptureFailed()
+            }
         metrics.record(ShieldMetric.CAPTURE_TO_RESULT, uptime() - captureStart)
         if (!running || epoch != startEpoch) return CaptureOutcome.DONE
         apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud })
@@ -433,7 +489,11 @@ internal class ShieldController(
                     }
             }
         adCover?.let { checkAd(it, analysis, settings) }
+        coverLapsed = false
         if (coverFirst && startGeneration == generation) coverFirst = false
+        // Checks work. If newer changes still wait under the shroud, restart its unchecked timer.
+        if (coverFirst) coverFirstSince = clock.nowMillis()
+        scheduleCoverDeadline()
         render()
         if (measureFrom != null && analysis.hidden.any { it.trackId !in shownBefore }) {
             metrics.record(ShieldMetric.COVER_AFTER_CHECK, uptime() - measureFrom)
@@ -473,15 +533,8 @@ internal class ShieldController(
         render()
     }
 
-    private fun onCaptureFailed(): CaptureOutcome {
-        failures++
-        if (coverFirst && failures >= MAX_FAILURES) {
-            // Never trap the user under a cover we cannot check.
-            coverFirst = false
-            render()
-        }
-        return if (coverFirst) CaptureOutcome.RETRY else CaptureOutcome.DONE
-    }
+    /** Fail closed (decision 0036): the cover stays and the capture is retried until the deadline. */
+    private fun onCaptureFailed(): CaptureOutcome = if (coverFirst) CaptureOutcome.RETRY else CaptureOutcome.DONE
 
     private fun requestTree(atMillis: Long) {
         val pkg = foregroundPackage ?: return
@@ -545,6 +598,7 @@ internal class ShieldController(
             scheduler.stop()
             treeScheduler.stop()
             redrawJob?.cancel()
+            coverDeadlineJob?.cancel()
             coverFirst = false
             uncheckedSince = null
             changesUnderShroud = false
@@ -616,9 +670,6 @@ internal class ShieldController(
 
         /** A box held under our own patch is re-checked after this many frames (Android 11 to 13). */
         const val MAX_HELD_FRAMES = 9
-
-        /** Failed captures in a row before a cover-first shroud is dropped. */
-        const val MAX_FAILURES = 3
 
         /** Element-tree reads cost many IPC calls; at most two a second. */
         const val TREE_INTERVAL_MILLIS = 500L

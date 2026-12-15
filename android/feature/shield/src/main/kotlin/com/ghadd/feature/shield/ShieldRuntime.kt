@@ -91,6 +91,7 @@ internal class ShieldRuntime(
             publish = ShieldStatus::set,
             appInFront = { if (it !in homePackages) ShieldStatus.setLastApp(it) },
             metrics = ShieldDiagnostics.metrics,
+            warn = { message, e -> Log.w(TAG, message, e) },
         )
 
     /** Home screen apps. Leaving an app through the launcher must not make the launcher the "last app". */

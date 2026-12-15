@@ -2,10 +2,12 @@ package com.ghadd.feature.shield
 
 import com.ghadd.core.detection.Detection
 import com.ghadd.core.detection.GenderResult
+import com.ghadd.core.detection.PersonDetector
 import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.detection.fake.FakeGenderClassifier
 import com.ghadd.core.detection.fake.FakePersonDetector
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.GenderTarget
@@ -555,6 +557,200 @@ class ShieldControllerTest {
             assertEquals(5L, h.summary(ShieldMetric.COVER_FIRST).p50Millis)
             advanceTimeBy(5_000)
             assertEquals(0L, h.summary(ShieldMetric.COVER_AFTER_CHECK).count)
+        }
+
+    @Test
+    fun `on Android 14+ a HIGH-risk change is covered by the event call, before any capture`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.controller.onAdHint("ads.example")
+            h.platform.log.clear()
+            h.controller.onContentChanged(app, 7, structural = true)
+            // No coroutine has run yet: the event call itself drew the shroud.
+            assertEquals(listOf("render COVER_FIRST"), h.platform.log)
+            advanceUntilIdle()
+            assertEquals(listOf("render COVER_FIRST", "capture", "render -"), h.platform.log)
+        }
+
+    @Test
+    fun `a full-screen ad is covered by the window event, before any capture`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.platform.log.clear()
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            assertEquals(listOf("render AD"), h.platform.log)
+            advanceTimeBy(1_000)
+            assertEquals("capture", h.platform.log[1])
+        }
+
+    @Test
+    fun `a scroll to the next Short is covered before its capture`() =
+        runTest {
+            val h = harness()
+            val youTube = "com.google.android.youtube"
+            val player = SnapshotNode(null, null, "com.google.android.youtube:id/reel_recycler", null, false, screen, emptyList())
+            h.platform.tree = TreeSnapshot(youTube, node(children = listOf(player)))
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(youTube, "WatchWhileActivity", 7, true)
+            advanceTimeBy(5_000)
+            assertNull(h.platform.scene.shroud)
+            h.platform.log.clear()
+            h.controller.onScrolled(youTube, dx = null, dy = null, container = null)
+            assertEquals(listOf("render COVER_FIRST"), h.platform.log)
+            advanceTimeBy(1_000)
+            assertEquals("capture", h.platform.log[1])
+        }
+
+    @Test
+    fun `a revealed ad covers its next structural change first`() =
+        runTest {
+            val h = harness()
+            h.detector.detections = emptyList()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(2_000)
+            assertNull("nobody in the ad: revealed", h.platform.scene.shroud)
+            h.platform.log.clear()
+            h.detector.detections = listOf(Detection(person, 0.9f))
+            h.controller.onContentChanged(app, 7, structural = true)
+            assertEquals(listOf("render COVER_FIRST"), h.platform.log)
+            advanceTimeBy(2_000)
+            // The end card shows a person: the ad is flagged and stays covered.
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+        }
+
+    @Test
+    fun `while models load, a HIGH-risk change is covered, then checked once they are ready`() =
+        runTest {
+            val h = harness()
+            h.controller.updateSettings(settings(mode = ShieldMode.STRICT_EVERYWHERE))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            runCurrent()
+            assertEquals(
+                ShroudReason.COVER_FIRST,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertTrue(h.platform.captures.isEmpty())
+            h.controller.onModelsReady(FrameAnalyzer(h.detector, h.classifier))
+            advanceTimeBy(1_000)
+            assertNull(h.platform.scene.shroud)
+            assertEquals(1, h.platform.scene.patches.size)
+        }
+
+    @Test
+    fun `with models missing, smart strict still covers a full-screen ad until the close-button delay`() =
+        runTest {
+            val h = harness()
+            h.controller.updateSettings(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onModelsMissing()
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            runCurrent()
+            assertEquals(ShieldState.ModelsMissing, h.state)
+            assertEquals(
+                screen,
+                h.platform.scene.shroud!!
+                    .bounds,
+            )
+            advanceTimeBy(29_000)
+            assertEquals(
+                screen,
+                h.platform.scene.shroud!!
+                    .bounds,
+            )
+            advanceTimeBy(2_000)
+            assertEquals(
+                OverlayLayout.edgesUncovered(screen),
+                h.platform.scene.shroud!!
+                    .bounds,
+            )
+            assertTrue(h.platform.captures.isEmpty())
+        }
+
+    @Test
+    fun `with models missing, a HIGH-risk change stays covered for the user's delay, then the window is left alone`() =
+        runTest {
+            val h = harness()
+            h.controller.updateSettings(settings(mode = ShieldMode.SMART_STRICT).copy(closeButtonDelay = CloseButtonDelay.TEN))
+            h.controller.onModelsMissing()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            assertNull(h.platform.scene.shroud)
+            h.controller.onAdHint("ads.example")
+            h.controller.onContentChanged(app, 7, structural = true)
+            assertEquals(
+                ShroudReason.COVER_FIRST,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            advanceTimeBy(9_000)
+            assertNotNull(h.platform.scene.shroud)
+            advanceTimeBy(2_000)
+            assertNull(h.platform.scene.shroud)
+            // No new trap in the same window.
+            h.controller.onAdHint("ads.example")
+            h.controller.onContentChanged(app, 7, structural = true)
+            assertNull(h.platform.scene.shroud)
+            // A new window at a HIGH-risk moment is covered again.
+            h.controller.onWindowChanged(app, "DetailActivity", 7, true)
+            assertNotNull(h.platform.scene.shroud)
+            assertTrue(h.platform.captures.isEmpty())
+            assertEquals(ShieldState.ModelsMissing, h.state)
+        }
+
+    @Test
+    fun `failed captures keep the cover until the close-button delay, then lift it`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.STRICT_EVERYWHERE))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceTimeBy(1_000)
+            assertNull(h.platform.scene.shroud)
+            h.platform.result = CaptureResult.FAILED
+            h.controller.onContentChanged(app, 7, structural = true)
+            advanceTimeBy(10_000)
+            assertEquals(
+                ShroudReason.COVER_FIRST,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertTrue("retried well past three failures", h.platform.captures.size > 10)
+            advanceTimeBy(21_000)
+            assertNull(h.platform.scene.shroud)
+            val captures = h.platform.captures.size
+            advanceTimeBy(5_000)
+            assertEquals("no retries once lifted", captures, h.platform.captures.size)
+        }
+
+    @Test
+    fun `a model that throws keeps the cover and never stops the shield`() =
+        runTest {
+            val h = harness()
+            val broken =
+                object : PersonDetector {
+                    override fun detect(frame: PixelFrame): List<Detection> = throw IllegalStateException("GPU lost")
+
+                    override fun close() = Unit
+                }
+            h.controller.updateSettings(settings(mode = ShieldMode.STRICT_EVERYWHERE).copy(closeButtonDelay = CloseButtonDelay.TEN))
+            h.controller.onModelsReady(FrameAnalyzer(broken, h.classifier))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceTimeBy(5_000)
+            assertEquals(
+                ShroudReason.COVER_FIRST,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            advanceTimeBy(6_000)
+            assertNull(h.platform.scene.shroud)
+            assertEquals(ShieldState.Running(ShieldMode.STRICT_EVERYWHERE, modelsReady = true), h.state)
         }
 
     private fun node(
