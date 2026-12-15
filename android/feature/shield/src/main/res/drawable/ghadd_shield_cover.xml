@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A closed eye inside a shield. Drawn on covers so users know Ghadd placed them. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFD5DED9"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:pathData="M12,2.5L4,5.5V11.5C4,16.4 7.4,20.3 12,21.5C16.6,20.3 20,16.4 20,11.5V5.5Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFD5DED9"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M8,11.5C9,13 10.4,13.8 12,13.8C13.6,13.8 15,13 16,11.5M9.2,13.2L8.4,14.6M12,13.8V15.4M14.8,13.2L15.6,14.6" />
+</vector>

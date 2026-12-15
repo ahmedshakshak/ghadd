@@ -1,0 +1,371 @@
+package com.ghadd.feature.shield
+
+import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Rect
+import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
+import android.view.Display
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
+import com.ghadd.core.detection.ModelAvailability
+import com.ghadd.core.detection.ModelStore
+import com.ghadd.core.detection.PixelFrame
+import com.ghadd.core.detection.litert.DetectionModels
+import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.policy.AdRules
+import com.ghadd.core.policy.AdRulesException
+import com.ghadd.core.policy.Clock
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.util.concurrent.Executors
+import kotlin.coroutines.resume
+
+/**
+ * Wires [ShieldController] to Android: accessibility events, screenshots, the element tree, the
+ * overlay, settings, DNS hints and screen on/off. One per connected service.
+ *
+ * Threads: main for events and drawing; one "ghadd-shield" thread for screenshot conversion and
+ * inference (LiteRT and GPU contexts stay on the thread that made them); one for tree reads.
+ */
+internal class ShieldRuntime(
+    private val service: AccessibilityService,
+    private val host: ShieldHost,
+) : ShieldPlatform {
+    private val executor = Executors.newSingleThreadExecutor { Thread(it, "ghadd-shield").apply { isDaemon = true } }
+    private val inference = executor.asCoroutineDispatcher()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val treeDispatcher = Dispatchers.Default.limitedParallelism(1)
+    private val scope =
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.e(TAG, "shield error", e) },
+        )
+    private val renderer = OverlayRenderer(service)
+    private val windowManager = service.getSystemService(WindowManager::class.java)
+
+    /** Inference thread only. */
+    private val frameReader = FrameReader()
+
+    /** Inference thread only. */
+    private var models: DetectionModels? = null
+
+    private var cachedWindow: Pair<Int, BoundingBox>? = null
+    private var cachedScreen: BoundingBox? = null
+
+    private val controller =
+        ShieldController(
+            scope = scope,
+            inference = inference,
+            treeDispatcher = treeDispatcher,
+            clock = Clock { SystemClock.elapsedRealtime() },
+            uptime = { SystemClock.uptimeMillis() },
+            apiLevel = Build.VERSION.SDK_INT,
+            rules = loadAdRules(service),
+            platform = this,
+            ownPackage = service.packageName,
+            publish = ShieldStatus::set,
+        )
+
+    private val screenReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                controller.onScreenOn(intent.action == Intent.ACTION_SCREEN_ON)
+            }
+        }
+
+    fun start() {
+        controller.onScreenOn(service.getSystemService(PowerManager::class.java).isInteractive)
+        val filter =
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            }
+        ContextCompat.registerReceiver(service, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        host.settingsRepository.settings
+            .onEach(controller::updateSettings)
+            .catch { Log.e(TAG, "settings stream failed", it) }
+            .launchIn(scope)
+        host.coverProtectedScreens
+            .onEach(controller::setCoverProtectedScreens)
+            .catch { Log.e(TAG, "protected-screen setting failed", it) }
+            .launchIn(scope)
+        host.adHintSource.events
+            .filter { it.isAd }
+            .onEach { controller.onAdHint(it.queryName) }
+            .catch { Log.w(TAG, "ad hints stopped", it) }
+            .launchIn(scope)
+        scope.launch { loadModels() }
+    }
+
+    fun stop() {
+        controller.stop()
+        scope.cancel()
+        renderer.detach()
+        try {
+            service.unregisterReceiver(screenReceiver)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "screen receiver was not registered", e)
+        }
+        // Release models on the thread that created them, then end it.
+        executor.execute {
+            models?.close()
+            models = null
+            frameReader.close()
+        }
+        executor.shutdown()
+    }
+
+    fun onEvent(event: AccessibilityEvent) {
+        val pkg = event.packageName?.toString() ?: return
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                cachedWindow = null
+                val windowId = resolveWindowId(event.windowId)
+                controller.onWindowChanged(pkg, event.className?.toString().orEmpty(), windowId, isAppWindow(windowId))
+            }
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
+                val types = event.contentChangeTypes
+                val structural =
+                    types == AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED ||
+                        types and AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE != 0
+                controller.onContentChanged(pkg, resolveWindowId(event.windowId), structural)
+            }
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
+                val dx = event.scrollDeltaX
+                val dy = event.scrollDeltaY
+                val known = dx != UNDEFINED_DELTA && dy != UNDEFINED_DELTA
+                controller.onScrolled(pkg, dx.takeIf { known }, dy.takeIf { known }, sourceBounds(event))
+            }
+            else -> Unit
+        }
+    }
+
+    private suspend fun loadModels() {
+        val analyzer =
+            withContext(inference) {
+                when (val availability = ModelStore.create(service).load()) {
+                    is ModelAvailability.Missing -> {
+                        Log.w(TAG, "models missing: ${availability.reason}")
+                        null
+                    }
+                    is ModelAvailability.Ready ->
+                        try {
+                            val opened = DetectionModels.open(availability)
+                            models = opened
+                            Log.i(
+                                TAG,
+                                "models ready (${availability.origin}): detector ${opened.detector.accelerator}, classifier ${opened.classifier.accelerator}",
+                            )
+                            FrameAnalyzer(opened.detector, opened.classifier)
+                        } catch (e: RuntimeException) {
+                            Log.e(TAG, "models do not load", e)
+                            null
+                        }
+                }
+            }
+        if (analyzer != null) controller.onModelsReady(analyzer) else controller.onModelsMissing()
+    }
+
+    override val screenBounds: BoundingBox
+        get() {
+            val bounds = windowManager.maximumWindowMetrics.bounds
+            val box = BoundingBox(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat())
+            if (box != cachedScreen) {
+                cachedScreen = box
+                cachedWindow = null
+            }
+            return box
+        }
+
+    override fun windowBounds(windowId: Int): BoundingBox? {
+        cachedWindow?.let { (id, box) -> if (id == windowId) return box }
+        val box =
+            withWindows { windows ->
+                windows.firstOrNull { it.id == windowId }?.let { window ->
+                    val rect = Rect()
+                    window.getBoundsInScreen(rect)
+                    AccessibilityNodeReader.boxOf(rect)
+                }
+            } ?: return null
+        cachedWindow = windowId to box
+        return box
+    }
+
+    override suspend fun capture(
+        windowId: Int?,
+        allowFullScreen: Boolean,
+        frame: PixelFrame,
+    ): CaptureResult {
+        if (windowId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val bounds = windowBounds(windowId)
+            if (bounds != null) {
+                val result = captureWindow(windowId, bounds, frame)
+                if (result != CaptureResult.FAILED || !allowFullScreen) return result
+            } else if (!allowFullScreen) {
+                return CaptureResult.FAILED
+            }
+        }
+        return captureDisplay(frame)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private suspend fun captureWindow(
+        windowId: Int,
+        bounds: BoundingBox,
+        frame: PixelFrame,
+    ): CaptureResult =
+        suspendCancellableCoroutine { continuation ->
+            val callback = ScreenshotCallback(bounds.left, bounds.top, includesOverlay = false, frame) { continuation.resume(it) }
+            service.takeScreenshotOfWindow(windowId, executor, callback)
+        }
+
+    private suspend fun captureDisplay(frame: PixelFrame): CaptureResult =
+        suspendCancellableCoroutine { continuation ->
+            // The whole display includes our own overlay (Android 11 to 13).
+            val callback = ScreenshotCallback(0f, 0f, includesOverlay = true, frame) { continuation.resume(it) }
+            service.takeScreenshot(Display.DEFAULT_DISPLAY, executor, callback)
+        }
+
+    /** Converts the screenshot on the inference thread, where the callback runs. */
+    private inner class ScreenshotCallback(
+        private val left: Float,
+        private val top: Float,
+        private val includesOverlay: Boolean,
+        private val frame: PixelFrame,
+        private val done: (CaptureResult) -> Unit,
+    ) : AccessibilityService.TakeScreenshotCallback {
+        override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+            val buffer = result.hardwareBuffer
+            val outcome =
+                try {
+                    frameReader.read(buffer, result.colorSpace, left, top, includesOverlay, frame)
+                    CaptureResult.CAPTURED
+                } catch (e: RuntimeException) {
+                    Log.w(TAG, "cannot read the screenshot", e)
+                    CaptureResult.FAILED
+                } finally {
+                    buffer.close()
+                }
+            done(outcome)
+        }
+
+        // The platform's @IntDef for errorCode predates the secure-window error that Android 14 sends.
+        @SuppressLint("SwitchIntDef")
+        override fun onFailure(errorCode: Int) {
+            done(
+                when (errorCode) {
+                    AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> CaptureResult.RATE_LIMITED
+                    AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW -> CaptureResult.PROTECTED
+                    else -> CaptureResult.FAILED
+                },
+            )
+        }
+    }
+
+    override fun snapshotTree(): TreeSnapshot? {
+        val root = service.rootInActiveWindow ?: return null
+        try {
+            val pkg = root.packageName?.toString() ?: return null
+            return TreeSnapshot(pkg, UiSnapshot.capture(root, AccessibilityNodeReader))
+        } finally {
+            AccessibilityNodeReader.release(root)
+        }
+    }
+
+    override fun render(scene: OverlayScene) {
+        renderer.render(scene)
+    }
+
+    /** Events from some apps carry no window id; the active window is the best guess. */
+    private fun resolveWindowId(windowId: Int): Int {
+        if (windowId >= 0) return windowId
+        return withWindows { windows -> windows.firstOrNull { it.isActive }?.id } ?: windowId
+    }
+
+    private fun isAppWindow(windowId: Int): Boolean =
+        withWindows { windows -> windows.firstOrNull { it.id == windowId }?.type }
+            ?.let { it == AccessibilityWindowInfo.TYPE_APPLICATION } ?: true
+
+    private inline fun <T> withWindows(block: (List<AccessibilityWindowInfo>) -> T): T {
+        val windows = service.windows
+        try {
+            return block(windows)
+        } finally {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                @Suppress("DEPRECATION")
+                windows.forEach { it.recycle() }
+            }
+        }
+    }
+
+    private fun sourceBounds(event: AccessibilityEvent): BoundingBox? {
+        val source: AccessibilityNodeInfo = event.source ?: return null
+        return try {
+            val rect = Rect()
+            source.getBoundsInScreen(rect)
+            AccessibilityNodeReader.boxOf(rect)
+        } finally {
+            AccessibilityNodeReader.release(source)
+        }
+    }
+
+    private companion object {
+        const val TAG = "GhaddShield"
+
+        /** `AccessibilityEvent` reports -1 when a scroll delta is unknown. */
+        const val UNDEFINED_DELTA = -1
+
+        fun loadAdRules(context: Context): AdRules? =
+            try {
+                val json = context.assets.open(AD_RULES_ASSET).use { it.readBytes().decodeToString() }
+                AdRules.parse(json, versionCode(context))
+            } catch (e: AdRulesException) {
+                Log.e(TAG, "ad_rules.json rejected (${e.reason}); Smart Strict triggers are off", e)
+                null
+            } catch (e: IOException) {
+                Log.e(TAG, "ad_rules.json missing; Smart Strict triggers are off", e)
+                null
+            }
+
+        private fun versionCode(context: Context): Int {
+            val info =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.packageManager.getPackageInfo(context.packageName, 0)
+                }
+            return info.longVersionCode.toInt()
+        }
+
+        const val AD_RULES_ASSET = "ad_rules.json"
+    }
+}
