@@ -34,14 +34,14 @@ app
 | `core:dns` | JVM | IPv4/IPv6/UDP packet codec, DNS message codec, `FilterEngine` (block / rewrite / forward), `SafeSearchRules`, `DnsEvent` |
 | `core:policy` | JVM | Shield decisions: `HidePolicy` (lean toward hiding), `RiskEvaluator` (Smart Strict triggers), `AdRules` (parses `ad_rules.json`), `CloseButtonFinder` logic over a node abstraction, `Tracker` (IoU) |
 | `core:detection` | Android | `Detector` and `GenderClassifier` interfaces, TFLite implementations, model asset loading |
-| `core:data` | Android | `SettingsRepository` (DataStore), list download/update store |
-| `feature:vpn` | Android | `GhaddVpnService`, tunnel I/O loop, DoH upstream (OkHttp), `DnsEventBus` for the shield |
+| `core:data` | Android | `SettingsRepository` (DataStore), list download/update store (`BlocklistStore`, also the `AdRulesSource` for over-the-air ad rules) |
+| `feature:vpn` | Android | `GhaddVpnService`, tunnel I/O loop, DoH upstream (OkHttp), `DnsEventBus` for the shield, `DnsActivityLog` (last 500 decisions, memory only) |
 | `feature:shield` | Android | `GhaddAccessibilityService`, `CaptureScheduler`, `OverlayRenderer`, `ShieldController` |
 | `app` | Android | Compose UI: onboarding, disclosures, settings; flavors `play` and `apk` |
 
 ## Key flows
 
-**DNS query (feature:vpn)**: tunnel packet in → `core:dns` parses → `FilterEngine.decide(name, type)` → `Block` (answer `0.0.0.0` / `::`, NXDOMAIN for DoH hosts), `Rewrite(target)` (resolve target upstream, answer CNAME + A/AAAA), or `Forward` (DoH upstream) → packet out. Every decision is emitted as a `DnsEvent` on the in-process bus. Ad-domain events reach the shield as early warnings (decision 0007).
+**DNS query (feature:vpn)**: tunnel packet in → `core:dns` parses → `FilterEngine.decide(name, type)` (built-in protections, safe search, the user's allowed sites, then lists; allow lists such as `never-block` beat block lists) → `Block` (answer `0.0.0.0` / `::`, NXDOMAIN for DoH hosts), `Rewrite(target)` (resolve target upstream, answer CNAME + A/AAAA), or `Forward` (DoH upstream) → packet out. Every decision is emitted as a `DnsEvent` on the in-process bus and kept in the in-memory activity log. Ad-domain events reach the shield as early warnings (decision 0007).
 
 **Screen (feature:shield)**: accessibility event → `RiskEvaluator` (window class names, Sponsored labels, Reels/Shorts, DNS ad events) → `CaptureScheduler` (≤3 fps, only on change) → `takeScreenshot` (or `takeScreenshotOfWindow` on Android 14+) → `Detector` → `Tracker` → `GenderClassifier` on new tracks → `HidePolicy` → `OverlayRenderer` (accessibility overlay, pass-through touches, cut-outs over close buttons).
 

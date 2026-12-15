@@ -1,6 +1,6 @@
 # 0023. Blocklist updates: download, verify, swap
 
-- **Status:** Accepted
+- **Status:** Accepted (downloads refined by 0034: per-file assets, selective download, manifest extras)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `android/core/data`, `.github/workflows/blocklists.yml`, `app` (scheduling), privacy text

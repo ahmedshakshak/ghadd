@@ -1,6 +1,6 @@
 # Blocklist binary format (v1)
 
-Contract between `tools/blocklist-compiler` (Go, writes) and `android/core/blocklist` (Kotlin, reads). See decision 0004.
+Contract between `tools/blocklist-compiler` (Go, writes) and `android/core/blocklist` and `android/core/data` (Kotlin, read). See decisions 0004, 0023 and 0034.
 
 ## Domain normalization
 
@@ -69,9 +69,15 @@ The compiler writes one manifest per build next to the `.ghbl` files:
       "defaultOn": { "play": true, "apk": true, "ios": true },
       "allowedIn": ["play", "apk", "ios"]
     }
+  ],
+  "extras": [
+    { "id": "safesearch", "file": "safesearch.json", "sha256": "…" },
+    { "id": "ad-rules", "file": "ad_rules.json", "sha256": "…" }
   ]
 }
 ```
+
+File names (`file`) are flat: no `/`, no `\`, not `.` or `..`. Each file name appears once in the whole manifest, and no extra is named `manifest.json`. Readers reject a manifest that breaks this.
 
 `kind` is one of:
 
@@ -82,6 +88,35 @@ The compiler writes one manifest per build next to the `.ghbl` files:
 | `observe` | The name is forwarded normally. The app only emits a `DnsEvent` with the list's `category` (decision 0027). |
 
 Readers reject any other value. A list not in `allowedIn` for a build must never be shipped or downloaded by that build. An `ads` list with kind `block` is never allowed in `play` (decision 0007); the compiler rejects it.
+
+### `extras` (optional, decision 0034)
+
+Data files that ship next to the lists. Manifests written before decision 0034 have no `extras`; readers treat that as an empty list. Old readers ignore the key.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | What the file is. Unique in the manifest. |
+| `file` | Flat file name. |
+| `sha256` | Lowercase hex SHA-256 of the file. |
+
+| `id` | File | Format |
+| --- | --- | --- |
+| `safesearch` | `safesearch.json` | `safesearch-format.md` |
+| `ad-rules` | `ad_rules.json` | `ad-rules-format.md`; the compiler copies the shield's asset unchanged |
+
+Readers fetch the ids they know and may skip others. A zip must contain every extra its manifest names, with that hash.
+
+## Release assets (decisions 0023, 0034)
+
+The workflow publishes these on the rolling `lists-latest` release, for each build `<build>` (`play`, `apk`, `ios`):
+
+| Asset | Content |
+| --- | --- |
+| `<build>.zip` | `manifest.json` and every file it names, flat. For app versions before decision 0034. |
+| `<build>-manifest.json` | The same `manifest.json`. Uploaded last. |
+| `<build>-<file>` | Each list and extra file, for example `play-hagezi-nsfw.ghbl` and `play-ad_rules.json`. |
+
+The app downloads `<build>-manifest.json`, then only the files it needs, and checks each `sha256`. If `<build>-manifest.json` is missing (HTTP 404), or has no `safesearch` extra, it downloads `<build>.zip` instead.
 
 ## Golden fixture
 
