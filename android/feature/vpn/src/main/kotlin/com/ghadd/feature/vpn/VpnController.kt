@@ -1,5 +1,6 @@
 package com.ghadd.feature.vpn
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
@@ -9,10 +10,12 @@ import androidx.core.content.ContextCompat
 import com.ghadd.core.data.BlocklistStore
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.dns.DnsEvent
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import okhttp3.OkHttpClient
 import kotlin.time.Duration
@@ -24,6 +27,14 @@ class VpnDependencies(
     /** Base client; the DoH upstream adds its own DNS, timeouts and dispatcher. */
     val httpClient: OkHttpClient = OkHttpClient(),
     val upstreams: List<DohEndpoint> = DohEndpoints.DEFAULT,
+    /** One extra button for the filter's notification, such as the shield's pause. Null shows none. */
+    val notificationAction: Flow<NotificationAction?> = flowOf(null),
+)
+
+/** A button on the filter's notification that the app supplies. [title] is already localized. */
+data class NotificationAction(
+    val title: String,
+    val intent: PendingIntent,
 )
 
 /**

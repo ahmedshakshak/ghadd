@@ -24,7 +24,10 @@ internal class VpnNotifications(
         NotificationManagerCompat.from(context).createNotificationChannel(channel)
     }
 
-    fun build(state: VpnState): Notification {
+    fun build(
+        state: VpnState,
+        extra: NotificationAction? = null,
+    ): Notification {
         val builder =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
@@ -56,12 +59,16 @@ internal class VpnNotifications(
                     .addAction(0, context.getString(R.string.ghadd_vpn_action_pause), action(GhaddVpnService.ACTION_PAUSE))
             }
         }
+        extra?.let { builder.addAction(0, it.title, it.intent) }
         return builder.build()
     }
 
     /** Replaces the shown notification. Without notification permission Android hides it; the service keeps running. */
-    fun update(state: VpnState) {
-        context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, build(state))
+    fun update(
+        state: VpnState,
+        extra: NotificationAction? = null,
+    ) {
+        context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, build(state, extra))
     }
 
     private fun action(name: String): PendingIntent =

@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import java.io.IOException
 import kotlin.concurrent.thread
@@ -35,6 +36,7 @@ class GhaddVpnService : VpnService() {
 
     private var session: Session? = null
     private var latest: FilterSnapshot? = null
+    private var extraAction: NotificationAction? = null
     private var refreshJob: Job? = null
 
     /** Everything that lives from start to stop. A pause closes only [tunnel] (Bug B). */
@@ -192,6 +194,14 @@ class GhaddVpnService : VpnService() {
                 if (it.isFirstRun) refreshLists()
             }
         started.jobs += scope.launch { reloader.run() }
+        started.jobs +=
+            scope.launch {
+                // A broken extra button must not take the filter down.
+                dependencies.notificationAction.catch { emit(null) }.collect {
+                    extraAction = it
+                    publish()
+                }
+            }
         privateDns.start()
     }
 
@@ -245,7 +255,7 @@ class GhaddVpnService : VpnService() {
                 else -> VpnState.Running(loaded.listsLoaded, current.privateDns.hostname)
             }
         VpnController.setState(state)
-        notifications.update(state)
+        notifications.update(state, extraAction)
     }
 
     private fun goForeground(): Boolean {
@@ -275,6 +285,7 @@ class GhaddVpnService : VpnService() {
         session?.stop()
         session = null
         latest = null
+        extraAction = null
     }
 
     private fun bundledSafeSearch(): SafeSearchRules =
