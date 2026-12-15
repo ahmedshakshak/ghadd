@@ -3,6 +3,7 @@ package com.ghadd.feature.vpn
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
@@ -39,6 +40,8 @@ class GhaddVpnService : VpnService() {
     private var extraAction: NotificationAction? = null
     private var refreshJob: Job? = null
 
+    private var fetchPolicy = ListFetchPolicy()
+
     /** Everything that lives from start to stop. A pause closes only [tunnel] (Bug B). */
     private inner class Session(
         val holder: FilterHolder,
@@ -51,12 +54,33 @@ class GhaddVpnService : VpnService() {
         private var tunnel: TunDevice? = null
         private var reader: Thread? = null
 
+        /** Apps the filter leaves alone (decision 0032). Each new tunnel excludes them. */
+        private var bypassApps: Set<String> = emptySet()
+
         override val lockdown: Boolean get() = isLockdownEnabled
 
         override fun open(): Boolean {
             // The last reader closes its device right after a wake; wait so the old network is gone first.
             reader?.join(READER_JOIN_MILLIS)
-            val device = TunDevice(establish() ?: return false)
+            start(TunDevice(establish(bypassApps) ?: return false))
+            return true
+        }
+
+        /**
+         * Applies a new bypass set. A running tunnel is rebuilt: the new one comes up before the old
+         * one closes, so DNS never leaves the filter in between. A closed (paused) tunnel picks the
+         * set up when it opens again.
+         */
+        fun setBypassApps(apps: Set<String>) {
+            if (apps == bypassApps) return
+            bypassApps = apps
+            val old = tunnel ?: return
+            // If Android refuses, the old tunnel keeps running; onRevoke handles a lost consent.
+            start(TunDevice(establish(apps) ?: return))
+            old.wake()
+        }
+
+        private fun start(device: TunDevice) {
             val loop = TunnelLoop(device, handler, io)
             tunnel = device
             reader =
@@ -64,7 +88,6 @@ class GhaddVpnService : VpnService() {
                     loop.run()
                     device.close()
                 }
-            return true
         }
 
         /** The reader thread closes the device once it wakes. */
@@ -172,9 +195,17 @@ class GhaddVpnService : VpnService() {
                 holder,
                 DohUpstream.create(dependencies.httpClient, dependencies.upstreams),
                 AnswerCache(clock = System::currentTimeMillis),
-                DnsEventBus::emit,
+                { event ->
+                    DnsEventBus.emit(event)
+                    VpnController.activityLog.record(event)
+                },
             )
-        val privateDns = PrivateDnsMonitor(this, { publish() }, { if (latest?.isFirstRun == true) refreshLists() })
+        val privateDns =
+            PrivateDnsMonitor(this, { publish() }) {
+                // A new network may make a failed download work now.
+                fetchPolicy.onNetworkAvailable()
+                latest?.let(::fetchListsIfNeeded)
+            }
         val started = Session(holder, handler, CoroutineScope(SupervisorJob() + Dispatchers.IO), privateDns)
         if (!started.open()) {
             started.stop()
@@ -190,8 +221,9 @@ class GhaddVpnService : VpnService() {
                 holder,
             ) {
                 latest = it
+                started.setBypassApps(it.settings.filterBypassApps)
                 publish()
-                if (it.isFirstRun) refreshLists()
+                fetchListsIfNeeded(it)
             }
         started.jobs += scope.launch { reloader.run() }
         started.jobs +=
@@ -205,7 +237,7 @@ class GhaddVpnService : VpnService() {
         privateDns.start()
     }
 
-    private fun establish(): ParcelFileDescriptor? {
+    private fun establish(bypassApps: Set<String>): ParcelFileDescriptor? {
         val builder =
             Builder()
                 .setSession(getString(R.string.ghadd_vpn_session))
@@ -222,6 +254,15 @@ class GhaddVpnService : VpnService() {
         for (ip in TunnelConfig.DOH_RESOLVER_IPS) builder.addRoute(ip, TunnelConfig.hostPrefix(ip))
         // Our DoH upstream and list downloads must not enter our own tunnel (decision 0028).
         builder.addDisallowedApplication(packageName)
+        // Per-app bypass (decision 0032). Under always-on lockdown Android blocks these apps instead.
+        for (app in bypassApps) {
+            if (app == packageName) continue
+            try {
+                builder.addDisallowedApplication(app)
+            } catch (_: PackageManager.NameNotFoundException) {
+                // Uninstalled since it was chosen.
+            }
+        }
         packageManager.getLaunchIntentForPackage(packageName)?.let {
             builder.setConfigureIntent(PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE))
         }
@@ -234,13 +275,25 @@ class GhaddVpnService : VpnService() {
         }
     }
 
-    /** Downloads lists on first run. Android starts the VPN before WorkManager may have run. */
-    private fun refreshLists() {
+    /**
+     * Downloads lists on first run, since Android starts the VPN before WorkManager may have run.
+     * Also fetches lists the user just turned on, which a refresh skips until then (decision 0034).
+     */
+    private fun fetchListsIfNeeded(snapshot: FilterSnapshot) {
+        when (fetchPolicy.afterLoad(snapshot)) {
+            ListFetch.IF_DUE -> refreshLists(force = false)
+            ListFetch.NOW -> refreshLists(force = true)
+            null -> Unit
+        }
+    }
+
+    private fun refreshLists(force: Boolean) {
         val store = VpnController.dependencies?.blocklistStore ?: return
         if (refreshJob?.isActive == true) return
         refreshJob =
             scope.launch {
-                store.refreshIfDue()?.onSuccess { VpnController.reloadLists() }
+                val result = if (force) store.refresh() else store.refreshIfDue()
+                result?.onSuccess { VpnController.reloadLists() }
             }
     }
 
@@ -286,6 +339,7 @@ class GhaddVpnService : VpnService() {
         session = null
         latest = null
         extraAction = null
+        fetchPolicy = ListFetchPolicy()
     }
 
     private fun bundledSafeSearch(): SafeSearchRules =

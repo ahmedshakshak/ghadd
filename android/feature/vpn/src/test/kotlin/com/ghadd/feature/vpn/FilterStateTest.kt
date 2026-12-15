@@ -120,4 +120,14 @@ class FilterStateTest {
             assertTrue(endpoint.bootstrapIps.all { it in TunnelConfig.DOH_RESOLVER_IPS })
         }
     }
+
+    @Test
+    fun snapshotCarriesMissingListsAndTheBypassSetting() =
+        runBlocking {
+            val settings = FilterSettings(GenderTarget.BOTH, filterBypassApps = setOf("com.example.bank"))
+            val loaded = lists("bad.com").let { LoadedLists(it.matcher, manifest, null, setOf("list"), missingLists = setOf("hagezi-pro")) }
+            val snapshot = FilterLoader({ loaded }, bundled).load(settings, null)
+            assertEquals(setOf("hagezi-pro"), snapshot.missingLists)
+            assertEquals(setOf("com.example.bank"), snapshot.settings.filterBypassApps)
+        }
 }

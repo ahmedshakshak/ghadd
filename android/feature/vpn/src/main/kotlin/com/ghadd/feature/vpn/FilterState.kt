@@ -24,6 +24,8 @@ internal class FilterSnapshot(
     val listsLoaded: Int,
     /** True before the first list download (decision 0023). */
     val isFirstRun: Boolean,
+    /** Enabled lists not downloaded yet (decision 0034). A refresh fetches them. */
+    val missingLists: Set<String> = emptySet(),
 ) {
     companion object {
         /** Settings before onboarding. Only the YouTube level matters here, and it keeps its default. */
@@ -67,6 +69,7 @@ internal class FilterLoader(
             settings = settings ?: FilterSnapshot.DEFAULT_SETTINGS,
             listsLoaded = lists.enabledBlockLists.size + lists.enabledObserveLists.size,
             isFirstRun = lists.isFirstRun,
+            missingLists = lists.missingLists,
         )
     }
 

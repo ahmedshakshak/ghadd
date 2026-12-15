@@ -50,6 +50,9 @@ object VpnController {
     /** One event per filtered query. Same as [DnsEventBus.events]. */
     val events: SharedFlow<DnsEvent> get() = DnsEventBus.events
 
+    /** The last 500 decisions, in memory only, for the "Recent activity" screen (decision 0033). */
+    val activityLog = DnsActivityLog()
+
     @Volatile internal var dependencies: VpnDependencies? = null
         private set
 
