@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -22,9 +23,13 @@ kotlin { jvmToolchain(17) }
 
 dependencies {
     api(project(":core:model"))
-    implementation(libs.datastore.preferences)
+    api(project(":core:blocklist"))
+    api(libs.okhttp)
+    api(libs.datastore.preferences)
+    implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 }

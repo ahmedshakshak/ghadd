@@ -1,0 +1,73 @@
+package com.ghadd.core.data
+
+import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.ShieldMode
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class SettingsRepositoryTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private fun TestScope.repo(name: String = "s.json") = SettingsRepository.create(tmp.root.resolve(name), backgroundScope)
+
+    @Test
+    fun emptyBeforeOnboarding() =
+        runTest(UnconfinedTestDispatcher()) {
+            assertNull(repo().settings.first())
+        }
+
+    @Test
+    fun roundTrip() =
+        runTest(UnconfinedTestDispatcher()) {
+            val saved =
+                FilterSettings(
+                    genderTarget = GenderTarget.WOMEN,
+                    blockedApps = setOf("app-tiktok"),
+                    listOverrides = mapOf("hagezi-nsfw" to false),
+                    shieldMode = ShieldMode.BLUR,
+                )
+            val repo = repo()
+            repo.set(saved)
+            assertEquals(saved, repo.settings.first())
+        }
+
+    @Test
+    fun updateChangesStoredValue() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = repo()
+            repo.set(FilterSettings(genderTarget = GenderTarget.WOMEN))
+            repo.update { it.copy(hideAllPeople = true) }
+            assertEquals(true, repo.settings.first()?.hideAllPeople)
+        }
+
+    @Test
+    fun updateBeforeOnboardingDoesNothing() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = repo()
+            repo.update { it.copy(hideAllPeople = true) }
+            assertNull(repo.settings.first())
+        }
+
+    @Test
+    fun corruptFileReadsAsNull() =
+        runTest(UnconfinedTestDispatcher()) {
+            tmp.root.resolve("bad.json").writeText("{ not json ]")
+            assertNull(repo("bad.json").settings.first())
+        }
+
+    @Test
+    fun unknownEnumReadsAsNull() =
+        runTest(UnconfinedTestDispatcher()) {
+            tmp.root.resolve("bad.json").writeText("""{"settings":{"genderTarget":"NOPE"}}""")
+            assertNull(repo("bad.json").settings.first())
+        }
+}
