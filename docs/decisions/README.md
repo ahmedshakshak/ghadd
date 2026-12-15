@@ -23,3 +23,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0017](0017-min-sdk-30.md) | `minSdk = 30` (Android 11) | Technical | Accepted |
 | [0018](0018-filtered-browser.md) | Filtered browser (v2) | Technical | Accepted |
 | [0019](0019-android-toolchain-baseline.md) | Android toolchain baseline | Technical | Accepted |
+| [0020](0020-blocklist-compiler-go.md) | Blocklist compiler in Go | Technical | Accepted |

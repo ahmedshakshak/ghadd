@@ -17,6 +17,7 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     val docs = rootProject.file("../docs/architecture")
+    inputs.dir(docs).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("contractFiles")
     systemProperty("blocklist.testVectors", docs.resolve("blocklist-test-vectors.json").path)
     systemProperty("blocklist.goldenGhbl", docs.resolve("blocklist-golden.ghbl").path)
     systemProperty("blocklist.goldenTxt", docs.resolve("blocklist-golden.txt").path)
