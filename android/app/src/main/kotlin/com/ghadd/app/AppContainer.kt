@@ -25,6 +25,7 @@ import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.model.Distribution
 import com.ghadd.feature.vpn.VpnController
 import com.ghadd.feature.vpn.VpnDependencies
+import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -32,7 +33,7 @@ import java.io.File
 class AppContainer(
     context: Context,
 ) {
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     val distribution: Distribution = Distribution.fromId(BuildConfig.DISTRIBUTION)
 
@@ -45,8 +46,9 @@ class AppContainer(
     val settingsRepository: SettingsRepository = SettingsRepository.create(appContext)
     val settingsStore: SettingsStore = RepositorySettingsStore(settingsRepository)
 
+    // A refresh downloads only the lists the current settings use (decision 0034).
     val blocklistStore: BlocklistStore =
-        BlocklistStore(File(appContext.filesDir, "lists"), httpClient, distribution)
+        BlocklistStore(File(appContext.filesDir, "lists"), httpClient, distribution, settings = { settingsRepository.settings.first() })
 
     // Integration seam (decision 0026). Previews and tests use fakes.
     val shieldStatus: ShieldStatus = ServiceShieldStatus()

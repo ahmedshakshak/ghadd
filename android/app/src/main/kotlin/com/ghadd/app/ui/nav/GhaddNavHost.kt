@@ -12,6 +12,10 @@ import com.ghadd.app.ui.about.AboutScreen
 import com.ghadd.app.ui.about.AboutViewModel
 import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.rememberVpnPermissionRequester
+import com.ghadd.app.ui.filter.ActivityScreen
+import com.ghadd.app.ui.filter.ActivityViewModel
+import com.ghadd.app.ui.filter.FilterBypassScreen
+import com.ghadd.app.ui.filter.FilterBypassViewModel
 import com.ghadd.app.ui.home.HomeScreen
 import com.ghadd.app.ui.home.HomeViewModel
 import com.ghadd.app.ui.onboarding.OnboardingScreen
@@ -30,6 +34,8 @@ object Routes {
     const val LISTS = "settings/lists"
     const val ALLOWLIST = "settings/allowlist"
     const val ABOUT = "about"
+    const val ACTIVITY = "settings/activity"
+    const val FILTER_BYPASS = "settings/filter-bypass"
 }
 
 @Composable
@@ -62,10 +68,14 @@ fun GhaddNavHost(container: AppContainer) {
                 onOpenLists = { nav.navigate(Routes.LISTS) },
                 onOpenAllowlist = { nav.navigate(Routes.ALLOWLIST) },
                 onOpenAbout = { nav.navigate(Routes.ABOUT) },
+                onOpenActivity = { nav.navigate(Routes.ACTIVITY) },
+                onOpenFilterBypass = { nav.navigate(Routes.FILTER_BYPASS) },
             )
         }
         composable(Routes.LISTS) { ListsScreen(viewModel<ListsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.ALLOWLIST) { AllowlistScreen(viewModel<AllowlistViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.ABOUT) { AboutScreen(viewModel<AboutViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.ACTIVITY) { ActivityScreen(viewModel<ActivityViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.FILTER_BYPASS) { FilterBypassScreen(viewModel<FilterBypassViewModel>(factory = factory)) { nav.popBackStack() } }
     }
 }

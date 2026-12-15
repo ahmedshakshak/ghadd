@@ -3,7 +3,11 @@ package com.ghadd.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.ghadd.app.AppContainer
+import com.ghadd.app.data.PackageManagerBypassCandidates
+import com.ghadd.app.data.VpnActivitySource
 import com.ghadd.app.ui.about.AboutViewModel
+import com.ghadd.app.ui.filter.ActivityViewModel
+import com.ghadd.app.ui.filter.FilterBypassViewModel
 import com.ghadd.app.ui.home.HomeViewModel
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
 import com.ghadd.app.ui.settings.AllowlistViewModel
@@ -33,6 +37,12 @@ class ViewModelFactory(
                 ListsViewModel(container.settingsStore, container.listCatalog, container.distribution, container.adListsAllowed)
             AllowlistViewModel::class.java -> AllowlistViewModel(container.settingsStore, container.installedApps)
             AboutViewModel::class.java -> AboutViewModel(container.listCatalog, container.distribution, container.adListsAllowed)
+            ActivityViewModel::class.java -> ActivityViewModel(container.settingsStore, VpnActivitySource(), container.listCatalog)
+            FilterBypassViewModel::class.java ->
+                FilterBypassViewModel(
+                    container.settingsStore,
+                    PackageManagerBypassCandidates(container.appContext, container.installedApps),
+                )
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         } as T
 }

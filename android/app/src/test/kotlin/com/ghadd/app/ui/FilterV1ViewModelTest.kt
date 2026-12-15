@@ -1,0 +1,130 @@
+package com.ghadd.app.ui
+
+import com.ghadd.app.MainDispatcherRule
+import com.ghadd.app.data.AppEntry
+import com.ghadd.app.fakes.FakeListCatalog
+import com.ghadd.app.fakes.FakeSettingsStore
+import com.ghadd.app.fakes.SampleData
+import com.ghadd.app.ui.filter.ActivityStatus
+import com.ghadd.app.ui.filter.ActivityViewModel
+import com.ghadd.app.ui.filter.FilterBypassViewModel
+import com.ghadd.core.dns.DecisionKind
+import com.ghadd.core.dns.DnsEvent
+import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GenderTarget
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class FilterV1ViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    private val store = FakeSettingsStore(FilterSettings(GenderTarget.WOMEN, allowedDomains = setOf("mine.example")))
+    private val source = FakeActivitySource(SampleActivity.all)
+
+    private fun activity() = ActivityViewModel(store, source, FakeListCatalog(SampleData.manifest()), throttleMillis = 0)
+
+    @Test
+    fun `rows show status, list and attribution, newest first`() {
+        val rows = activity().state.value.rows
+        assertEquals(SampleActivity.all.map { it.queryName }, rows.map { it.name })
+        val blocked = rows.first()
+        assertEquals(ActivityStatus.BLOCKED, blocked.status)
+        assertEquals("hagezi-nsfw", blocked.listId)
+        assertEquals("HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)", blocked.attribution)
+        assertTrue(blocked.canAllow)
+        assertEquals(ActivityStatus.REWRITTEN, rows[2].status)
+        assertEquals("google", rows[2].listId)
+        assertEquals(ActivityStatus.ALLOWED, rows[3].status)
+        assertEquals("never-block", rows[3].listId)
+        assertEquals("user-allow", rows[4].listId)
+        assertNull(rows[5].listId)
+    }
+
+    @Test
+    fun `built-in protections cannot be allowed`() {
+        val canary = activity().state.value.rows[1]
+        assertEquals(ActivityStatus.BLOCKED, canary.status)
+        assertFalse(canary.canAllow)
+    }
+
+    @Test
+    fun `always allow stores the site and hides the button`() {
+        val vm = activity()
+        vm.allow("www.bad.example")
+        assertEquals(setOf("mine.example", "www.bad.example"), store.state.value!!.allowedDomains)
+        assertFalse(
+            vm.state.value.rows
+                .first()
+                .canAllow,
+        )
+        assertEquals(listOf("mine.example", "www.bad.example"), vm.state.value.allowedDomains)
+        vm.removeAllowed("mine.example")
+        assertEquals(setOf("www.bad.example"), store.state.value!!.allowedDomains)
+    }
+
+    @Test
+    fun `an allowed parent domain covers a blocked subdomain`() {
+        source.record(DnsEvent(4_000, "ads.mine.example", 1, DecisionKind.BLOCK, "hagezi-nsfw", "adult"))
+        assertFalse(
+            activity()
+                .state.value.rows
+                .first()
+                .canAllow,
+        )
+    }
+
+    @Test
+    fun `blocked only hides the rest and new events show up`() {
+        val vm = activity()
+        vm.setBlockedOnly(true)
+        assertEquals(
+            listOf("www.bad.example", "use-application-dns.net"),
+            vm.state.value.rows
+                .map { it.name },
+        )
+        source.record(DnsEvent(5_000, "new.bad.example", 1, DecisionKind.BLOCK, "hagezi-nsfw", "adult"))
+        assertEquals(
+            "new.bad.example",
+            vm.state.value.rows
+                .first()
+                .name,
+        )
+    }
+
+    @Test
+    fun `clear empties the log`() {
+        val vm = activity()
+        vm.clear()
+        assertEquals(1, source.cleared)
+        assertTrue(
+            vm.state.value.rows
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun `bypass lists launcher apps and Android Auto and toggles packages`() {
+        val apps = SampleData.apps + AppEntry("com.google.android.projection.gearhead", "Android Auto")
+        val vm = FilterBypassViewModel(store, FakeBypassCandidates(apps))
+        assertFalse(vm.state.value.loading)
+        assertTrue(
+            vm.state.value.items
+                .none { it.bypassed },
+        )
+        vm.setBypassed("com.google.android.projection.gearhead", true)
+        vm.setBypassed("com.example.bank", true)
+        assertEquals(setOf("com.google.android.projection.gearhead", "com.example.bank"), store.state.value!!.filterBypassApps)
+        vm.setBypassed("com.example.bank", false)
+        assertEquals(setOf("com.google.android.projection.gearhead"), store.state.value!!.filterBypassApps)
+        vm.setQuery("auto")
+        assertEquals(
+            listOf(true),
+            vm.state.value.items
+                .map { it.bypassed },
+        )
+    }
+}

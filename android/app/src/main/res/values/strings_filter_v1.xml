@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Domain filter v1: recent activity, always-allowed sites, per-app bypass (decisions 0032, 0033). -->
+<resources>
+    <!-- Settings entries -->
+    <string name="settings_activity">Recent activity</string>
+    <string name="settings_activity_desc">See what the filter blocked. Allow a site with one tap.</string>
+    <string name="settings_bypass">Apps the filter skips</string>
+    <string name="settings_bypass_desc">For banking, Wi-Fi calling or Android Auto if they fail while the filter is on.</string>
+
+    <!-- Recent activity -->
+    <string name="activity_title">Recent activity</string>
+    <string name="activity_body">The filter\'s last 500 decisions. They stay in memory only. Ghadd never saves them, and they are gone when the app closes.</string>
+    <string name="activity_empty">Nothing yet. Start the filter and open a website.</string>
+    <string name="activity_blocked_only">Blocked only</string>
+    <string name="activity_clear">Clear</string>
+    <string name="activity_blocked">Blocked</string>
+    <string name="activity_allowed">Allowed</string>
+    <string name="activity_rewritten">Safe search</string>
+    <string name="activity_list">List: %1$s</string>
+    <string name="activity_source">Source: %1$s</string>
+    <string name="activity_by_you">Allowed by you</string>
+    <string name="activity_builtin">Built-in protection</string>
+    <string name="activity_always_allow">Always allow this site</string>
+    <string name="activity_allowed_title">Sites you always allow</string>
+    <string name="activity_allowed_body">These sites and their subdomains are never blocked. Safe search still applies. Apps can take up to a minute to see a change.</string>
+    <string name="activity_allowed_empty">None yet. Tap \"Always allow this site\" under a blocked site.</string>
+    <string name="activity_remove">Remove</string>
+
+    <!-- List names that only the activity log shows -->
+    <string name="list_never_block">Never blocked: system and connectivity</string>
+    <string name="list_marriage_apps_allow">Muslim marriage apps</string>
+
+    <!-- Apps the filter skips -->
+    <string name="bypass_title">Apps the filter skips</string>
+    <string name="bypass_body">The domain filter does not check the apps you switch on here. Use it only for apps that fail while the filter is on, such as banking, Wi-Fi calling or Android Auto. No app is chosen at first.</string>
+    <string name="bypass_lockdown">If \"Block connections without VPN\" is on in Android settings, Android blocks the internet for these apps instead.</string>
+    <string name="bypass_search">Search apps</string>
+    <string name="bypass_loading">Loading apps.</string>
+    <string name="bypass_empty">No apps found.</string>
+</resources>

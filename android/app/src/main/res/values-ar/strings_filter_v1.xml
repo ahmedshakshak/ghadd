@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- مرشّح المواقع، الإصدار 1: النشاط الأخير، والمواقع المسموح بها دائمًا، وتجاوز التطبيقات (القراران 0032 و0033). -->
+<resources>
+    <string name="settings_activity">النشاط الأخير</string>
+    <string name="settings_activity_desc">اطّلع على ما حجبه المرشّح، واسمح بموقع بضغطة واحدة.</string>
+    <string name="settings_bypass">تطبيقات يتجاوزها المرشّح</string>
+    <string name="settings_bypass_desc">لتطبيقات البنوك أو الاتصال عبر Wi-Fi أو Android Auto إذا تعطّلت والمرشّح يعمل.</string>
+
+    <string name="activity_title">النشاط الأخير</string>
+    <string name="activity_body">آخر 500 قرار اتخذه المرشّح. تبقى في الذاكرة فقط، ولا يحفظها التطبيق أبدًا، وتُمحى عند إغلاقه.</string>
+    <string name="activity_empty">لا شيء بعد. شغّل المرشّح وافتح موقعًا.</string>
+    <string name="activity_blocked_only">المحجوبة فقط</string>
+    <string name="activity_clear">مسح</string>
+    <string name="activity_blocked">محجوب</string>
+    <string name="activity_allowed">مسموح</string>
+    <string name="activity_rewritten">بحث آمن</string>
+    <string name="activity_list">القائمة: %1$s</string>
+    <string name="activity_source">المصدر: %1$s</string>
+    <string name="activity_by_you">سمحتَ به أنت</string>
+    <string name="activity_builtin">حماية مدمجة</string>
+    <string name="activity_always_allow">اسمح بهذا الموقع دائمًا</string>
+    <string name="activity_allowed_title">مواقع تسمح بها دائمًا</string>
+    <string name="activity_allowed_body">لا تُحجب هذه المواقع ولا نطاقاتها الفرعية أبدًا، ويبقى البحث الآمن مفعّلًا. قد تحتاج التطبيقات إلى دقيقة لترى التغيير.</string>
+    <string name="activity_allowed_empty">لا يوجد بعد. اضغط «اسمح بهذا الموقع دائمًا» تحت موقع محجوب.</string>
+    <string name="activity_remove">إزالة</string>
+
+    <string name="list_never_block">لا يُحجب أبدًا: النظام والاتصال</string>
+    <string name="list_marriage_apps_allow">تطبيقات الزواج للمسلمين</string>
+
+    <string name="bypass_title">تطبيقات يتجاوزها المرشّح</string>
+    <string name="bypass_body">لا يفحص مرشّح المواقع التطبيقاتِ التي تشغّلها هنا. استخدم ذلك فقط للتطبيقات التي تتعطّل والمرشّح يعمل، مثل تطبيقات البنوك أو الاتصال عبر Wi-Fi أو Android Auto. لا يُختار أي تطبيق في البداية.</string>
+    <string name="bypass_lockdown">إذا كان خيار «حظر الاتصالات بدون VPN» مفعّلًا في إعدادات أندرويد، فسيقطع أندرويد الإنترنت عن هذه التطبيقات بدلًا من ذلك.</string>
+    <string name="bypass_search">ابحث في التطبيقات</string>
+    <string name="bypass_loading">جارٍ تحميل التطبيقات.</string>
+    <string name="bypass_empty">لا توجد تطبيقات.</string>
+</resources>
