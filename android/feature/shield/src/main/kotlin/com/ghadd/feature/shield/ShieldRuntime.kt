@@ -90,6 +90,7 @@ internal class ShieldRuntime(
             ownPackage = service.packageName,
             publish = ShieldStatus::set,
             appInFront = { if (it !in homePackages) ShieldStatus.setLastApp(it) },
+            metrics = ShieldDiagnostics.metrics,
         )
 
     /** Home screen apps. Leaving an app through the launcher must not make the launcher the "last app". */
@@ -164,20 +165,26 @@ internal class ShieldRuntime(
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 cachedWindow = null
                 val windowId = resolveWindowId(event.windowId)
-                controller.onWindowChanged(pkg, event.className?.toString().orEmpty(), windowId, isAppWindow(pkg, windowId))
+                controller.onWindowChanged(
+                    pkg,
+                    event.className?.toString().orEmpty(),
+                    windowId,
+                    isAppWindow(pkg, windowId),
+                    event.eventTime,
+                )
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
                 val types = event.contentChangeTypes
                 val structural =
                     types == AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED ||
                         types and AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE != 0
-                controller.onContentChanged(pkg, resolveWindowId(event.windowId), structural)
+                controller.onContentChanged(pkg, resolveWindowId(event.windowId), structural, event.eventTime)
             }
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 val dx = event.scrollDeltaX
                 val dy = event.scrollDeltaY
                 val known = dx != UNDEFINED_DELTA && dy != UNDEFINED_DELTA
-                controller.onScrolled(pkg, dx.takeIf { known }, dy.takeIf { known }, sourceBounds(event))
+                controller.onScrolled(pkg, dx.takeIf { known }, dy.takeIf { known }, sourceBounds(event), event.eventTime)
             }
             else -> Unit
         }

@@ -79,8 +79,8 @@ internal class ShieldController(
     private val treeDispatcher: CoroutineDispatcher,
     /** Monotonic clock for risk windows and ad timers. */
     private val clock: Clock,
-    /** Clock of the scope's `delay`, for the capture scheduler. */
-    uptime: () -> Long,
+    /** Clock of the scope's `delay` and of `AccessibilityEvent.getEventTime`. Also times [metrics]. */
+    private val uptime: () -> Long,
     private val apiLevel: Int,
     private val rules: AdRules?,
     private val platform: ShieldPlatform,
@@ -88,6 +88,8 @@ internal class ShieldController(
     private val publish: (ShieldState) -> Unit,
     /** Called when another app's window comes to the front. */
     private val appInFront: (String) -> Unit = {},
+    /** Time-to-cover and detection latency (decision 0035). In memory only. */
+    private val metrics: ShieldMetrics = ShieldMetrics(),
 ) {
     private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel) }
     private val closeFinder: CloseButtonFinder? = rules?.let(::CloseButtonFinder)
@@ -123,6 +125,15 @@ internal class ShieldController(
     private var redrawJob: Job? = null
     private var lastState: ShieldState? = null
     private var lastScene: OverlayScene? = null
+
+    /** Event time of the oldest change no capture has started for yet. */
+    private var uncheckedSince: Long? = null
+
+    /** True when those changes happened under a shroud, so the user never saw them. */
+    private var changesUnderShroud = false
+
+    /** Event time of the oldest change since the last element-tree read. */
+    private var treeEventsSince: Long? = null
 
     /** Scrolling since the running capture started; applied to its result. */
     private class ScrollShift(
@@ -190,6 +201,7 @@ internal class ShieldController(
         className: String,
         windowId: Int,
         isAppWindow: Boolean,
+        atMillis: Long = uptime(),
     ) {
         if (stopped || !isAppWindow) return
         if (packageName != foregroundPackage) {
@@ -201,17 +213,21 @@ internal class ShieldController(
             treeCloseButton = null
             glyphCloseButton = null
             coverFirst = false
+            uncheckedSince = null
+            changesUnderShroud = false
         }
         this.windowId = windowId
         heldValid = false
         protectedScreen = false
         failures = 0
         risk?.onEvent(RiskEvent.WindowChanged(clock.nowMillis(), packageName, className))
+        val adBefore = adCover
         updateAdCover()
         refresh()
         if (!running) return
-        onScreenChange(structural = true)
-        requestTree()
+        val raised = onScreenChange(structural = true, atMillis)
+        if (raised || (adCover != null && adCover !== adBefore)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
+        requestTree(atMillis)
     }
 
     /** `TYPE_WINDOW_CONTENT_CHANGED`. [structural] is false for text-only changes. */
@@ -219,16 +235,17 @@ internal class ShieldController(
         packageName: String,
         windowId: Int,
         structural: Boolean,
+        atMillis: Long = uptime(),
     ) {
         if (stopped) return
         if (foregroundPackage == null) {
-            onWindowChanged(packageName, "", windowId, isAppWindow = true)
+            onWindowChanged(packageName, "", windowId, isAppWindow = true, atMillis)
             return
         }
         if (packageName != foregroundPackage || !running) return
         this.windowId = windowId
-        onScreenChange(structural)
-        requestTree()
+        if (onScreenChange(structural, atMillis)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
+        requestTree(atMillis)
     }
 
     /**
@@ -240,6 +257,7 @@ internal class ShieldController(
         dx: Int?,
         dy: Int?,
         container: BoundingBox?,
+        atMillis: Long = uptime(),
     ) {
         if (packageName != foregroundPackage || !running) return
         risk?.onEvent(RiskEvent.Scrolled(clock.nowMillis(), packageName))
@@ -254,7 +272,7 @@ internal class ShieldController(
         } else {
             heldValid = false
         }
-        onScreenChange(structural = true)
+        if (onScreenChange(structural = true, atMillis)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
     }
 
     /** A DNS ad-domain lookup (decision 0009). A hint only. */
@@ -284,15 +302,31 @@ internal class ShieldController(
         }
     }
 
-    private fun onScreenChange(structural: Boolean) {
+    /** A change to check. Returns true when it raised a cover-first shroud. */
+    private fun onScreenChange(
+        structural: Boolean,
+        atMillis: Long,
+    ): Boolean {
         generation++
-        if (analyzer == null) return
+        if (uncheckedSince == null) uncheckedSince = atMillis
+        if (analyzer == null) return false
+        var raised = false
         if (structural && adCover == null && !coverFirst && riskIsHigh()) {
             // Cover first, then check (decision 0009): the shroud goes up before the capture.
             coverFirst = true
+            raised = true
             render()
         }
+        if (shroudUp()) changesUnderShroud = true
         scheduler.onScreenChanged()
+        return raised
+    }
+
+    /** True while a shroud hides the window; computed without asking Android for bounds. */
+    private fun shroudUp(): Boolean {
+        if (coverFirst || protectedScreen) return true
+        val state = adCover?.state ?: return false
+        return state != CoverState.Revealed && state != CoverState.Ended
     }
 
     private fun riskIsHigh(): Boolean = risk?.assess(clock.nowMillis())?.level == RiskLevel.HIGH
@@ -320,9 +354,19 @@ internal class ShieldController(
         val startGeneration = generation
         val startEpoch = epoch
         scroll = null
+        val since = uncheckedSince
+        val underShroud = changesUnderShroud
+        uncheckedSince = null
+        changesUnderShroud = false
+        val captureStart = uptime()
         val window = if (apiLevel >= MIN_WINDOW_CAPTURE_API) windowId else null
         val result = platform.capture(window, allowFullScreen = currentShroud() == null, frame)
         if (!running || epoch != startEpoch) return CaptureOutcome.DONE
+        if (since != null && (result == CaptureResult.RATE_LIMITED || result == CaptureResult.FAILED)) {
+            // Not checked: those changes wait for the next capture, measured from the oldest.
+            uncheckedSince = minOf(since, uncheckedSince ?: since)
+            changesUnderShroud = underShroud
+        }
         when (result) {
             CaptureResult.RATE_LIMITED -> return CaptureOutcome.RETRY
             CaptureResult.PROTECTED -> {
@@ -344,8 +388,9 @@ internal class ShieldController(
                 findCloseGlyph = adCover != null && treeCloseButton == null,
             )
         val analysis = withContext(inference) { analyzer.analyze(frame, request) }
+        metrics.record(ShieldMetric.CAPTURE_TO_RESULT, uptime() - captureStart)
         if (!running || epoch != startEpoch) return CaptureOutcome.DONE
-        apply(analysis, startGeneration, settings)
+        apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud })
         return CaptureOutcome.DONE
     }
 
@@ -355,11 +400,14 @@ internal class ShieldController(
         return patches.filter { (heldFrames[it.trackId] ?: 0) < MAX_HELD_FRAMES }.map { it.box }
     }
 
+    /** [measureFrom]: event time of the oldest change this check covers, if the user could see it. */
     private fun apply(
         analysis: FrameAnalysis,
         startGeneration: Long,
         settings: FilterSettings,
+        measureFrom: Long?,
     ) {
+        val shownBefore = patches.mapTo(HashSet()) { it.trackId }
         heldValid = true
         val shift = scroll
         patches =
@@ -387,6 +435,9 @@ internal class ShieldController(
         adCover?.let { checkAd(it, analysis, settings) }
         if (coverFirst && startGeneration == generation) coverFirst = false
         render()
+        if (measureFrom != null && analysis.hidden.any { it.trackId !in shownBefore }) {
+            metrics.record(ShieldMetric.COVER_AFTER_CHECK, uptime() - measureFrom)
+        }
     }
 
     /**
@@ -432,17 +483,22 @@ internal class ShieldController(
         return if (coverFirst) CaptureOutcome.RETRY else CaptureOutcome.DONE
     }
 
-    private fun requestTree() {
+    private fun requestTree(atMillis: Long) {
         val pkg = foregroundPackage ?: return
         val rules = rules ?: return
         val smartTriggers =
             mode == ShieldMode.SMART_STRICT &&
                 apiLevel >= RiskEvaluator.MIN_COVER_FIRST_API &&
                 (rules.hasSponsoredRules(pkg) || rules.hasShortVideoRules(pkg))
-        if (adCover != null || smartTriggers) treeScheduler.onScreenChanged()
+        if (adCover != null || smartTriggers) {
+            if (treeEventsSince == null) treeEventsSince = atMillis
+            treeScheduler.onScreenChanged()
+        }
     }
 
     private suspend fun readTree(): CaptureOutcome {
+        val since = treeEventsSince ?: uptime()
+        treeEventsSince = null
         val snapshot = withContext(treeDispatcher) { platform.snapshotTree() } ?: return CaptureOutcome.DONE
         if (!running || snapshot.packageName != foregroundPackage) return CaptureOutcome.DONE
         val wasHigh = riskIsHigh()
@@ -456,7 +512,7 @@ internal class ShieldController(
         }
         if (!wasHigh && riskIsHigh() && adCover == null) {
             // A Sponsored label or a Reel just appeared: cover now, check, then reveal.
-            onScreenChange(structural = true)
+            if (onScreenChange(structural = true, since)) metrics.record(ShieldMetric.COVER_AFTER_CHECK, uptime() - since)
         } else {
             render()
         }
@@ -490,6 +546,9 @@ internal class ShieldController(
             treeScheduler.stop()
             redrawJob?.cancel()
             coverFirst = false
+            uncheckedSince = null
+            changesUnderShroud = false
+            treeEventsSince = null
             show(OverlayScene.EMPTY)
         }
     }

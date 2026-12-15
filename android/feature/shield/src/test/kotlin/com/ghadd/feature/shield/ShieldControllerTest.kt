@@ -16,10 +16,12 @@ import com.ghadd.core.policy.UiNode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -45,6 +47,12 @@ class ShieldControllerTest {
         var gate: CompletableDeferred<Unit>? = null
         var tree: TreeSnapshot? = null
 
+        /** Virtual time one capture takes. */
+        var captureMillis = 0L
+
+        /** "capture" and "render" calls in order, with a shroud's reason, to check what comes first. */
+        val log = ArrayList<String>()
+
         val scene: OverlayScene get() = scenes.lastOrNull() ?: OverlayScene.EMPTY
 
         override fun windowBounds(windowId: Int): BoundingBox = screenBounds
@@ -55,7 +63,9 @@ class ShieldControllerTest {
             frame: PixelFrame,
         ): CaptureResult {
             captures.add(windowId)
+            log.add("capture")
             gate?.await()
+            if (captureMillis > 0) delay(captureMillis)
             frame.reset(540, 1200, screenScale = 2f, includesOverlay = windowId == null)
             return result
         }
@@ -64,6 +74,7 @@ class ShieldControllerTest {
 
         override fun render(scene: OverlayScene) {
             scenes.add(scene)
+            log.add("render ${scene.shroud?.reason ?: "-"}")
         }
     }
 
@@ -76,6 +87,7 @@ class ShieldControllerTest {
         val classifier = FakeGenderClassifier()
         val states = ArrayList<ShieldState>()
         val appsInFront = ArrayList<String>()
+        val metrics = ShieldMetrics()
         val controller =
             ShieldController(
                 // Foreground tasks for advanceUntilIdle, but not children of the test, so pending timers do not block it.
@@ -90,6 +102,7 @@ class ShieldControllerTest {
                 ownPackage = "com.ghadd.app",
                 publish = { states.add(it) },
                 appInFront = { appsInFront.add(it) },
+                metrics = metrics,
             )
 
         fun start(settings: FilterSettings? = settings()) {
@@ -98,6 +111,8 @@ class ShieldControllerTest {
         }
 
         val state: ShieldState get() = states.last()
+
+        fun summary(metric: ShieldMetric): MetricSummary = metrics.summary().single { it.metric == metric }
     }
 
     private fun settings(
@@ -492,6 +507,54 @@ class ShieldControllerTest {
             h.controller.stop()
             assertTrue(h.platform.scene.isEmpty)
             assertEquals(ShieldState.Disabled, h.state)
+        }
+
+    @Test
+    fun `time to cover after a check runs from the event to the patch`() =
+        runTest {
+            val h = harness()
+            h.platform.captureMillis = 60
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true, atMillis = currentTime - 20)
+            advanceUntilIdle()
+            val cover = h.summary(ShieldMetric.COVER_AFTER_CHECK)
+            assertEquals(1L, cover.count)
+            // 20 ms of dispatch, the 80 ms debounce, then a 60 ms capture.
+            assertEquals(20 + CaptureScheduler.DEBOUNCE_MILLIS + 60, cover.p50Millis)
+            assertEquals(60L, h.summary(ShieldMetric.CAPTURE_TO_RESULT).p50Millis)
+            assertEquals(0L, h.summary(ShieldMetric.COVER_FIRST).count)
+
+            // The same person in the next frame was covered all along: no new sample.
+            h.controller.onContentChanged(app, 7, structural = true)
+            advanceUntilIdle()
+            assertEquals(1L, h.summary(ShieldMetric.COVER_AFTER_CHECK).count)
+            assertEquals(2L, h.summary(ShieldMetric.CAPTURE_TO_RESULT).count)
+        }
+
+    @Test
+    fun `cover first is timed from the event, and its check adds no second sample`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.STRICT_EVERYWHERE))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.controller.onContentChanged(app, 7, structural = true, atMillis = currentTime - 12)
+            advanceUntilIdle()
+            val first = h.summary(ShieldMetric.COVER_FIRST)
+            assertEquals(2L, first.count)
+            assertEquals(12L, first.p95Millis)
+            assertEquals(0L, h.summary(ShieldMetric.COVER_AFTER_CHECK).count)
+        }
+
+    @Test
+    fun `an ad cover counts as cover first`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true, atMillis = currentTime - 5)
+            assertEquals(5L, h.summary(ShieldMetric.COVER_FIRST).p50Millis)
+            advanceTimeBy(5_000)
+            assertEquals(0L, h.summary(ShieldMetric.COVER_AFTER_CHECK).count)
         }
 
     private fun node(
