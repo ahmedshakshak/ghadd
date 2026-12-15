@@ -68,7 +68,7 @@ class BlocklistStore(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** The user's current settings, read at each refresh. Null means defaults (before onboarding). */
     private val settings: suspend () -> FilterSettings? = { null },
-) : AdRulesSource {
+) {
     private val sets = ListSetDirectory(root)
     private val installer = ListInstaller(client, distribution)
     private val selective = SelectiveInstaller(client, distribution)
@@ -136,7 +136,12 @@ class BlocklistStore(
             null
         }
 
-    override fun downloadedAdRules(): String? =
+    /**
+     * Text of the installed `ad_rules.json`, or null when none is installed. Blocking file I/O.
+     * The app passes it to the shield as an `AdRulesProvider`; the shield keeps the highest
+     * readable `version` of this and its bundled asset (decisions 0034, 0036).
+     */
+    fun downloadedAdRules(): String? =
         try {
             adRulesFile()?.readText()
         } catch (_: IOException) {
