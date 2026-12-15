@@ -1,0 +1,9 @@
+[Adblock Plus 2.0]
+! comment
+||ads.example.com^
+||track.example.org^$third-party
+@@||allowed.example.com^
+||path.example.com/x^
+/regex/
+||Upper.Example.NET^
+plain.example.com

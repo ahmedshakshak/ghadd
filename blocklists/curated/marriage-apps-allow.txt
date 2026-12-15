@@ -1,0 +1,5 @@
+# Draft: needs review
+# Muslim marriage apps. Allowed even when the dating category blocks them (parent domains cover subdomains).
+muzz.com
+muzmatch.com
+salams.app

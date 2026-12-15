@@ -1,0 +1,10 @@
+# Draft: needs review
+# Spotify, Anghami, SoundCloud.
+spotify.com
+scdn.co
+spotifycdn.com
+spoti.fi
+anghami.com
+anghamicdn.com
+soundcloud.com
+sndcdn.com

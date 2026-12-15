@@ -1,0 +1,7 @@
+# hosts
+127.0.0.1 localhost
+0.0.0.0 ads.example.com
+0.0.0.0 a.example.net b.example.net # two
+::1 ip6-localhost
+
+127.0.0.1	tab.example.com

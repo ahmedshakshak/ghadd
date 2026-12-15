@@ -1,0 +1,9 @@
+# Draft: needs review
+# TikTok. Parent domains only.
+tiktok.com
+tiktokv.com
+tiktokcdn.com
+tiktokcdn-us.com
+tiktokd.net
+ttwstatic.com
+musical.ly

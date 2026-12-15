@@ -1,0 +1,6 @@
+# Draft: needs review
+# Instagram. No fbcdn.net or facebook.com here: they are shared with Facebook and WhatsApp. Use the Facebook list for those.
+instagram.com
+cdninstagram.com
+instagr.am
+ig.me

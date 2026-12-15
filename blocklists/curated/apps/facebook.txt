@@ -1,0 +1,9 @@
+# Draft: needs review
+# Facebook and Messenger. Blocks WhatsApp and Instagram sign-in too, because they share facebook.com and fbcdn.net.
+facebook.com
+fb.com
+fb.me
+fbcdn.net
+facebook.net
+messenger.com
+fbsbx.com
