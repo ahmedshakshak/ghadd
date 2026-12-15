@@ -1,0 +1,131 @@
+package com.ghadd.app.ui
+
+import com.ghadd.app.MainDispatcherRule
+import com.ghadd.app.fakes.FakeListCatalog
+import com.ghadd.app.fakes.FakeSettingsStore
+import com.ghadd.app.fakes.FakeShieldStatus
+import com.ghadd.app.fakes.FakeSystemEnvironment
+import com.ghadd.app.fakes.SampleData
+import com.ghadd.app.integration.InMemoryProtectionController
+import com.ghadd.app.integration.PrivateDnsMode
+import com.ghadd.app.integration.VpnState
+import com.ghadd.app.ui.home.HomeViewModel
+import com.ghadd.app.ui.home.HomeWarning
+import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.ShieldMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class HomeViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    private val settings = FakeSettingsStore(FilterSettings(GenderTarget.WOMEN))
+    private val protection = InMemoryProtectionController(VpnState.RUNNING)
+    private val shield = FakeShieldStatus(true)
+    private val catalog = FakeListCatalog(SampleData.manifest())
+    private val env = FakeSystemEnvironment()
+
+    private fun vm() = HomeViewModel(settings, protection, shield, catalog, env)
+
+    @Test
+    fun `reports status and the list date`() {
+        val state = vm().state.value
+        assertEquals(VpnState.RUNNING, state.vpnState)
+        assertTrue(state.shieldEnabled)
+        assertEquals("2026-12-14T03:00:00Z", state.listsGeneratedAt)
+        assertTrue(state.warnings.isEmpty())
+    }
+
+    @Test
+    fun `no list date before the first download`() {
+        catalog.manifest = null
+        assertEquals(null, vm().state.value.listsGeneratedAt)
+    }
+
+    @Test
+    fun `stop protection stops the vpn in one call`() {
+        val vm = vm()
+        vm.stopProtection()
+        assertEquals(VpnState.STOPPED, vm.state.value.vpnState)
+        vm.startProtection()
+        assertEquals(VpnState.RUNNING, vm.state.value.vpnState)
+    }
+
+    @Test
+    fun `warns when another vpn took over`() {
+        val vm = vm()
+        protection.emit(VpnState.REPLACED)
+        assertTrue(HomeWarning.OTHER_VPN in vm.state.value.warnings)
+    }
+
+    @Test
+    fun `warns about a foreign vpn network only while ours is off`() {
+        env.vpnActive = true
+        val vm = vm()
+        assertFalse(HomeWarning.OTHER_VPN in vm.state.value.warnings)
+        protection.emit(VpnState.STOPPED)
+        assertTrue(HomeWarning.OTHER_VPN in vm.state.value.warnings)
+    }
+
+    @Test
+    fun `refresh rereads the environment`() {
+        val vm = vm()
+        env.privateDns = PrivateDnsMode.SPECIFIC_PROVIDER
+        vm.refresh()
+        assertTrue(HomeWarning.PRIVATE_DNS in vm.state.value.warnings)
+    }
+
+    @Test
+    fun `private dns automatic or off gives no warning`() {
+        env.privateDns = PrivateDnsMode.OFF
+        assertTrue(
+            vm()
+                .state.value.warnings
+                .isEmpty(),
+        )
+        env.privateDns = PrivateDnsMode.UNKNOWN
+        assertTrue(
+            vm()
+                .state.value.warnings
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun `warns on android 11 to 13 when the mode needs cover-first`() {
+        env.sdkInt = 33
+        assertTrue(HomeWarning.OLD_ANDROID in vm().state.value.warnings)
+        env.sdkInt = 30
+        assertTrue(HomeWarning.OLD_ANDROID in vm().state.value.warnings)
+    }
+
+    @Test
+    fun `no old android warning on 14 or for blur`() {
+        env.sdkInt = 34
+        assertFalse(HomeWarning.OLD_ANDROID in vm().state.value.warnings)
+        env.sdkInt = 31
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.BLUR)
+        assertFalse(HomeWarning.OLD_ANDROID in vm().state.value.warnings)
+    }
+
+    @Test
+    fun `update now refreshes and reports failure`() {
+        val vm = vm()
+        catalog.refreshResult = Result.failure(java.io.IOException("offline"))
+        vm.updateListsNow()
+        assertEquals(1, catalog.refreshCalls)
+        assertTrue(vm.state.value.refreshFailed)
+        assertFalse(vm.state.value.refreshing)
+        catalog.refreshResult =
+            Result.success(
+                com.ghadd.core.data
+                    .RefreshOutcome("x", 1),
+            )
+        vm.updateListsNow()
+        assertFalse(vm.state.value.refreshFailed)
+    }
+}
