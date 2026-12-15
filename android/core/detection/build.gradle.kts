@@ -22,7 +22,7 @@ kotlin { jvmToolchain(17) }
 
 dependencies {
     api(project(":core:policy"))
-    implementation(libs.tflite)
+    implementation(libs.litert)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
