@@ -34,6 +34,7 @@ fun SettingsScreen(
     onOpenLists: () -> Unit,
     onOpenAllowlist: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenKeepRunning: () -> Unit = {},
 ) {
     val settings by viewModel.state.collectAsState()
     ScreenScaffold(stringResource(R.string.settings_title), stringResource(R.string.navigate_up), onBack) {
@@ -92,6 +93,7 @@ fun SettingsScreen(
         SectionTitle(stringResource(R.string.settings_section_more))
         NavRow(stringResource(R.string.settings_lists), stringResource(R.string.settings_lists_desc), onOpenLists)
         NavRow(stringResource(R.string.settings_allowlist), stringResource(R.string.settings_allowlist_desc), onOpenAllowlist)
+        NavRow(stringResource(R.string.settings_keep_running), stringResource(R.string.settings_keep_running_desc), onOpenKeepRunning)
         NavRow(stringResource(R.string.settings_about), null, onOpenAbout)
     }
 }

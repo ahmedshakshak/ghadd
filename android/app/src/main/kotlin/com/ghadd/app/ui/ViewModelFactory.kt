@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.ghadd.app.AppContainer
 import com.ghadd.app.ui.about.AboutViewModel
+import com.ghadd.app.ui.diagnostics.DiagnosticsViewModel
 import com.ghadd.app.ui.home.HomeViewModel
+import com.ghadd.app.ui.keeprunning.KeepRunningViewModel
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
 import com.ghadd.app.ui.settings.AllowlistViewModel
 import com.ghadd.app.ui.settings.ListsViewModel
@@ -27,12 +29,16 @@ class ViewModelFactory(
                     container.listCatalog,
                     container.systemEnvironment,
                     container.installedApps,
+                    container.shieldV1.wrongCoverLog,
                 )
             SettingsViewModel::class.java -> SettingsViewModel(container.settingsStore)
             ListsViewModel::class.java ->
                 ListsViewModel(container.settingsStore, container.listCatalog, container.distribution, container.adListsAllowed)
             AllowlistViewModel::class.java -> AllowlistViewModel(container.settingsStore, container.installedApps)
             AboutViewModel::class.java -> AboutViewModel(container.listCatalog, container.distribution, container.adListsAllowed)
+            DiagnosticsViewModel::class.java ->
+                DiagnosticsViewModel(container.shieldV1.diagnostics, container.shieldV1.wrongCoverLog, container.installedApps)
+            KeepRunningViewModel::class.java -> KeepRunningViewModel(container.shieldV1.batteryStatus, container.shieldV1.oemBrand)
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         } as T
 }
