@@ -122,7 +122,8 @@ class ShieldV1ScreensTest {
     @Test
     fun `settings lead to keep the shield running`() {
         var opened = false
-        show { SettingsScreen(SettingsViewModel(settings), {}, {}, {}, {}, onOpenKeepRunning = { opened = true }) }
+        val vm = SettingsViewModel(settings)
+        show { SettingsScreen(vm, {}, {}, {}, {}, onOpenKeepRunning = { opened = true }) }
         text("Keep the shield running").performScrollTo().performClick()
         assertTrue(opened)
     }

@@ -1,6 +1,7 @@
 package com.ghadd.app.shield
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,12 +46,12 @@ class SharedPreferencesWrongCoverLog(
 
     override fun record(packageName: String) {
         val next = (flow.value[packageName] ?: 0) + 1
-        prefs.edit().putInt(packageName, next).apply()
+        prefs.edit { putInt(packageName, next) }
         flow.update { it + (packageName to next) }
     }
 
     override fun clear() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
         flow.value = emptyMap()
     }
 
