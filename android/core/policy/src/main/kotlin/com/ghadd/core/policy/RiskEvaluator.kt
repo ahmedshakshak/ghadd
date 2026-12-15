@@ -1,0 +1,129 @@
+package com.ghadd.core.policy
+
+import com.ghadd.core.model.RiskLevel
+import com.ghadd.core.model.ShieldMode
+
+/**
+ * Smart Strict triggers (decision 0009). HIGH makes the shield cover first, then check.
+ *
+ * Triggers, strongest first: a full-screen ad window, a Sponsored label on screen,
+ * the start of a Reel or Short, a recent DNS ad lookup. Not thread-safe.
+ */
+class RiskEvaluator(
+    private val rules: AdRules,
+    var mode: ShieldMode,
+    /** `Build.VERSION.SDK_INT`. */
+    private val apiLevel: Int,
+) {
+    private var packageName: String? = null
+    private var shortVideoWindow = false
+    private var shortVideoInTree = false
+    private var sponsoredOnScreen = false
+    private var shortVideoUntil = Long.MIN_VALUE
+    private var dnsHintUntil = Long.MIN_VALUE
+
+    /** The ad SDK window in front, or null. Tracked in every mode, for the ad cover. */
+    var currentAdScreen: AdScreenMatch? = null
+        private set
+
+    private val coverFirstSupported: Boolean get() = apiLevel >= MIN_COVER_FIRST_API
+    private val smartTriggersMatter: Boolean get() = mode == ShieldMode.SMART_STRICT && coverFirstSupported
+    private val onShortVideo: Boolean get() = shortVideoWindow || shortVideoInTree
+
+    fun onEvent(event: RiskEvent): RiskAssessment {
+        when (event) {
+            is RiskEvent.WindowChanged -> onWindowChanged(event)
+            is RiskEvent.TreeSnapshot -> onTreeSnapshot(event)
+            is RiskEvent.Scrolled -> if (event.packageName == packageName && onShortVideo) startShortVideo(event.timeMillis)
+            is RiskEvent.DnsAdDomain -> dnsHintUntil = maxOf(dnsHintUntil, event.timeMillis + DNS_HINT_MILLIS)
+        }
+        return assess(event.timeMillis)
+    }
+
+    /** The risk at [nowMillis]. Call it again later: timed triggers end without new events. */
+    fun assess(nowMillis: Long): RiskAssessment =
+        when {
+            mode == ShieldMode.BLUR -> normal(RiskReason.BLUR_MODE)
+            !coverFirstSupported -> normal(RiskReason.COVER_FIRST_UNSUPPORTED)
+            mode == ShieldMode.STRICT_EVERYWHERE -> high(RiskReason.STRICT_EVERYWHERE, null)
+            currentAdScreen != null -> high(RiskReason.AD_SCREEN, null)
+            sponsoredOnScreen -> high(RiskReason.SPONSORED_POST, null)
+            nowMillis < shortVideoUntil -> high(RiskReason.SHORT_VIDEO_START, shortVideoUntil)
+            nowMillis < dnsHintUntil -> high(RiskReason.DNS_AD_HINT, dnsHintUntil)
+            else -> normal(RiskReason.NONE)
+        }
+
+    private fun onWindowChanged(event: RiskEvent.WindowChanged) {
+        switchPackage(event.packageName)
+        currentAdScreen = rules.adScreen(event.className)
+        val wasShortVideo = onShortVideo
+        shortVideoWindow = rules.isShortVideoWindow(event.packageName, event.className)
+        if (!wasShortVideo && onShortVideo) startShortVideo(event.timeMillis)
+    }
+
+    private fun onTreeSnapshot(event: RiskEvent.TreeSnapshot) {
+        if (packageName == null) switchPackage(event.packageName)
+        // Window changes decide the front app; a stale snapshot of another app is dropped.
+        if (event.packageName != packageName || !smartTriggersMatter) return
+        val pkg = event.packageName
+        val checkSponsored = rules.hasSponsoredRules(pkg)
+        val checkShortVideo = rules.hasShortVideoRules(pkg)
+        if (!checkSponsored && !checkShortVideo) return
+        var sponsored = false
+        var shortVideo = false
+        walk(event.root, MAX_TREE_NODES) { node ->
+            if (checkSponsored && !sponsored) sponsored = isSponsored(pkg, node)
+            if (checkShortVideo && !shortVideo) shortVideo = rules.isShortVideoNode(pkg, node)
+            (sponsored || !checkSponsored) && (shortVideo || !checkShortVideo)
+        }
+        sponsoredOnScreen = sponsored
+        val wasShortVideo = onShortVideo
+        shortVideoInTree = shortVideo
+        if (!wasShortVideo && onShortVideo) startShortVideo(event.timeMillis)
+    }
+
+    private fun isSponsored(
+        pkg: String,
+        node: UiNode,
+    ): Boolean {
+        val text = node.text
+        if (text != null && rules.isSponsoredLabel(pkg, text)) return true
+        val description = node.contentDescription
+        return description != null && rules.isSponsoredLabel(pkg, description)
+    }
+
+    private fun switchPackage(pkg: String) {
+        if (pkg == packageName) return
+        packageName = pkg
+        currentAdScreen = null
+        shortVideoWindow = false
+        shortVideoInTree = false
+        sponsoredOnScreen = false
+        shortVideoUntil = Long.MIN_VALUE
+    }
+
+    private fun startShortVideo(timeMillis: Long) {
+        shortVideoUntil = timeMillis + SHORT_VIDEO_HIGH_MILLIS
+    }
+
+    private fun normal(reason: RiskReason) = RiskAssessment(RiskLevel.NORMAL, reason, null)
+
+    private fun high(
+        reason: RiskReason,
+        until: Long?,
+    ) = RiskAssessment(RiskLevel.HIGH, reason, until)
+
+    companion object {
+        /** Android 14: `takeScreenshotOfWindow` captures an app window without our cover (decision 0005). */
+        const val MIN_COVER_FIRST_API = 34
+
+        /** HIGH after a Reel or Short starts: about 6 frames at 3 fps, so its opening seconds are checked first. */
+        const val SHORT_VIDEO_HIGH_MILLIS = 2_000L
+
+        /** HIGH after a DNS ad lookup. Ads render within a few seconds of the lookup; longer makes scrolling choppy. */
+        const val DNS_HINT_MILLIS = 3_000L
+
+        /** Upper bound on nodes read per snapshot, to cap the cost on huge trees. */
+        const val MAX_TREE_NODES = 3_000
+    }
+}
