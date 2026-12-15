@@ -62,4 +62,13 @@ class SettingsViewModelTest {
         assertEquals(CloseButtonDelay.TEN, s.closeButtonDelay)
         assertEquals(YouTubeRestriction.STRICT, s.youTubeRestriction)
     }
+
+    @Test
+    fun `cover protected screens is off by default and can be turned on`() {
+        assertFalse(vm.state.value!!.coverProtectedScreens)
+        vm.setCoverProtectedScreens(true)
+        assertTrue(store.state.value!!.coverProtectedScreens)
+        vm.setCoverProtectedScreens(false)
+        assertFalse(store.state.value!!.coverProtectedScreens)
+    }
 }

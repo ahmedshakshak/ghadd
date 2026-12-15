@@ -67,6 +67,15 @@ class SettingsRepositoryTest {
         }
 
     @Test
+    fun fileWrittenBeforeCoverProtectedScreensStillLoads() =
+        runTest(UnconfinedTestDispatcher()) {
+            tmp.root.resolve("old.json").writeText("""{"settings":{"genderTarget":"MEN","hideAllPeople":false,"shieldMode":"BLUR"}}""")
+            val loaded = repo("old.json").settings.first()
+            assertEquals(GenderTarget.MEN, loaded?.genderTarget)
+            assertEquals(false, loaded?.coverProtectedScreens)
+        }
+
+    @Test
     fun unknownEnumReadsAsNull() =
         runTest(UnconfinedTestDispatcher()) {
             tmp.root.resolve("bad.json").writeText("""{"settings":{"genderTarget":"NOPE"}}""")

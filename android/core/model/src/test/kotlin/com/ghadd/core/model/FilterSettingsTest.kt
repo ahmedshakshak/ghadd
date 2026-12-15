@@ -13,6 +13,16 @@ class FilterSettingsTest {
         assertEquals(30, settings.closeButtonDelay.seconds)
         assertEquals(YouTubeRestriction.MODERATE, settings.youTubeRestriction)
         assertEquals(false, settings.hideAllPeople)
+        assertEquals(false, settings.coverProtectedScreens)
+    }
+
+    @Test
+    fun `settings stored before coverProtectedScreens existed still load`() {
+        val old = """{"genderTarget":"WOMEN","shieldMode":"BLUR","shieldAllowlist":["com.example.bank"]}"""
+        val settings = Json.decodeFromString(FilterSettings.serializer(), old)
+        assertEquals(false, settings.coverProtectedScreens)
+        assertEquals(ShieldMode.BLUR, settings.shieldMode)
+        assertEquals(setOf("com.example.bank"), settings.shieldAllowlist)
     }
 
     @Test
@@ -23,6 +33,7 @@ class FilterSettingsTest {
                 shieldAllowlist = setOf("com.example.bank"),
                 blockedApps = setOf("app-tiktok"),
                 listOverrides = mapOf("hagezi-pro" to true),
+                coverProtectedScreens = true,
             )
         val json = Json.encodeToString(FilterSettings.serializer(), settings)
         assertEquals(settings, Json.decodeFromString(FilterSettings.serializer(), json))

@@ -119,6 +119,9 @@
     <string name="settings_section_delay">مهلة زر الإغلاق</string>
     <string name="settings_delay_body">يُظهر الإعلان المغطّى أطرافه بعد هذه المهلة لتتمكن من إغلاقه. التطبيق لا ينقر نيابةً عنك أبدًا.</string>
     <string name="settings_delay_seconds">%1$d ث</string>
+    <string name="settings_section_protected">الشاشات المحمية</string>
+    <string name="settings_cover_protected">تغطية الشاشات المحمية</string>
+    <string name="settings_cover_protected_desc">بعض التطبيقات تمنع لقطات الشاشة، مثل تطبيقات البنوك والفيديو المدفوع، فلا يستطيع الدرع فحصها. إذا فعّلت هذا الخيار يغطّي الدرع شاشة هذه التطبيقات كلها. وإذا أوقفته يتركها كما هي.</string>
     <string name="settings_section_youtube">الوضع المقيّد في يوتيوب</string>
     <string name="settings_youtube_moderate">معتدل</string>
     <string name="settings_youtube_moderate_desc">يخفي ما يصنّفه يوتيوب محتوى صريحًا.</string>

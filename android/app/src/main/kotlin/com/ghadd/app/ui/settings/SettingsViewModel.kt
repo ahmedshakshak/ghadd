@@ -28,6 +28,8 @@ class SettingsViewModel(
 
     fun setYouTube(level: YouTubeRestriction) = change { it.copy(youTubeRestriction = level) }
 
+    fun setCoverProtectedScreens(cover: Boolean) = change { it.copy(coverProtectedScreens = cover) }
+
     private fun change(transform: (FilterSettings) -> FilterSettings) {
         viewModelScope.launch { store.update(transform) }
     }

@@ -31,4 +31,9 @@ data class FilterSettings(
     val blockedApps: Set<String> = emptySet(),
     /** User changes to list defaults: list id to on or off. Lists not here use `defaultOn`. */
     val listOverrides: Map<String, Boolean> = emptyMap(),
+    /**
+     * Cover screens that block screenshots (`FLAG_SECURE`), such as banking apps and DRM video,
+     * instead of leaving them alone (decisions 0005, 0029). Off by default.
+     */
+    val coverProtectedScreens: Boolean = false,
 )

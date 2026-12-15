@@ -20,6 +20,7 @@ import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.RadioRow
 import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
+import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.app.ui.common.description
 import com.ghadd.app.ui.common.label
 import com.ghadd.core.model.CloseButtonDelay
@@ -65,6 +66,14 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_delay_seconds, delay.seconds),
                 )
             }
+
+            SectionTitle(stringResource(R.string.settings_section_protected))
+            SwitchRow(
+                checked = s.coverProtectedScreens,
+                onChange = viewModel::setCoverProtectedScreens,
+                title = stringResource(R.string.settings_cover_protected),
+                details = listOf(stringResource(R.string.settings_cover_protected_desc)),
+            )
 
             SectionTitle(stringResource(R.string.settings_section_youtube))
             RadioRow(

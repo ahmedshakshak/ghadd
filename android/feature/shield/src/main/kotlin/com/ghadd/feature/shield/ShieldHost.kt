@@ -3,8 +3,9 @@ package com.ghadd.feature.shield
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.dns.DnsEvent
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /**
  * DNS filter decisions for Smart Strict (decision 0009). The app wires this to `feature:vpn`'s
@@ -35,8 +36,9 @@ interface ShieldHost {
 
     /**
      * Cover screens that block screenshots (`FLAG_SECURE`), such as banking apps and DRM video,
-     * instead of leaving them alone (decision 0005). Off by default. Should move into
-     * `FilterSettings` once that has a field for it.
+     * instead of leaving them alone (decision 0005). Reads `FilterSettings.coverProtectedScreens`,
+     * which is off by default.
      */
-    val coverProtectedScreens: Flow<Boolean> get() = flowOf(false)
+    val coverProtectedScreens: Flow<Boolean>
+        get() = settingsRepository.settings.map { it?.coverProtectedScreens == true }.distinctUntilChanged()
 }

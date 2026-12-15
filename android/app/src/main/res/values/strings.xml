@@ -119,6 +119,9 @@
     <string name="settings_section_delay">Close-button delay</string>
     <string name="settings_delay_body">A covered ad shows its edges again after this delay, so you can close it. Ghadd never taps for you.</string>
     <string name="settings_delay_seconds">%1$d s</string>
+    <string name="settings_section_protected">Protected screens</string>
+    <string name="settings_cover_protected">Cover protected screens</string>
+    <string name="settings_cover_protected_desc">Some apps block screenshots, such as banking apps and paid video. The shield cannot check them. When this is on, the shield covers the whole screen of these apps. When it is off, it leaves them alone.</string>
     <string name="settings_section_youtube">YouTube Restricted Mode</string>
     <string name="settings_youtube_moderate">Moderate</string>
     <string name="settings_youtube_moderate_desc">Hides content YouTube marks as explicit.</string>
