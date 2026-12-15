@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ghadd-ml"
+version = "0.1.0"
+description = "Model export and evaluation for the Ghadd screen shield"
+license = "AGPL-3.0-only"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "pillow>=10",
+]
+
+[project.optional-dependencies]
+dev = [
+  "jsonschema>=4.21",
+  "pytest>=8",
+  "ruff>=0.8",
+]
+# Heavy. Install only in CI (.github/workflows/models.yml).
+export = [
+  "jsonschema>=4.21",
+  "torch>=2.4,<2.16",
+  "torchvision",
+  "ultralytics[export-litert]>=8.4.188",
+  "litert-torch>=0.11.1",
+  "ai-edge-litert>=2.4.1",
+  "open-clip-torch>=3.0",
+  "transformers>=4.50",
+]
+
+[tool.setuptools]
+packages = ["ghadd_ml"]
+
+[tool.setuptools.package-data]
+ghadd_ml = ["*.json"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["build", "data", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

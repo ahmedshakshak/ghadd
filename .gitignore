@@ -1,1 +1,9 @@
 dist/
+ml/build/
+ml/data/
+ml/dist/
+ml/runs/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
