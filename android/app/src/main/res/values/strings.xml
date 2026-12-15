@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ghadd: Gaze Guard</string>
+
+    <!-- Common -->
+    <string name="action_continue">Continue</string>
+    <string name="action_back">Back</string>
+    <string name="action_agree">Agree</string>
+    <string name="action_not_now">Not now</string>
+    <string name="action_skip">Skip for now</string>
+    <string name="action_open_app">Open Ghadd</string>
+    <string name="action_open_source">Open source code</string>
+    <string name="action_update_now">Update now</string>
+    <string name="action_accessibility_settings">Accessibility settings</string>
+    <string name="status_on">On</string>
+    <string name="status_off">Off</string>
+    <string name="navigate_up">Back</string>
+
+    <!-- Hide choices -->
+    <string name="choice_women">Women</string>
+    <string name="choice_men">Men</string>
+    <string name="choice_both">Women and men</string>
+    <string name="choice_all">All people, with no gender check</string>
+
+    <!-- Shield modes -->
+    <string name="mode_blur">Blur</string>
+    <string name="mode_blur_desc">Hides people right after they appear.</string>
+    <string name="mode_smart_strict">Smart Strict</string>
+    <string name="mode_smart_strict_desc">Blurs in normal use. Covers first at risky moments, such as full-screen ads.</string>
+    <string name="mode_strict_everywhere">Strict everywhere (Beta)</string>
+    <string name="mode_strict_everywhere_desc">Covers every screen change first, then shows the safe parts. May feel choppy and use more battery.</string>
+
+    <!-- Onboarding -->
+    <string name="onb_step_format">Step %1$d of %2$d</string>
+    <string name="onb_welcome_title">Lower your gaze, with help</string>
+    <string name="onb_welcome_body">Ghadd helps you follow the command to lower the gaze (Surah An-Nur, verse 30). It has two layers: a filter for website names, and a shield that hides people on your screen. Setup takes about two minutes.</string>
+    <string name="onb_welcome_point_1">Free and open source (AGPL-3.0).</string>
+    <string name="onb_welcome_point_2">No account, no ads, no tracking.</string>
+    <string name="onb_welcome_point_3">You can stop everything with one tap.</string>
+
+    <string name="disc_vpn_title">Domain filter: how Ghadd uses the VPN</string>
+    <string name="disc_vpn_intro">Before Android asks for VPN access, here is what Ghadd does with it.</string>
+    <string name="disc_vpn_1">Ghadd sets up a local VPN on your phone. Android shows a VPN icon while it runs.</string>
+    <string name="disc_vpn_2">Only DNS lookups enter this VPN. A DNS lookup is the question your phone asks to turn a website name into an address. The rest of your traffic does not pass through Ghadd.</string>
+    <string name="disc_vpn_3">Ghadd compares each website name with block lists stored on your phone. It blocks adult, gambling, dating, malware and filter-bypass sites, and turns on safe search.</string>
+    <string name="disc_vpn_4">Ghadd does not read pages, messages or passwords.</string>
+    <string name="disc_vpn_5">Ghadd has no server and no account. It does not keep or share the sites you visit. Allowed lookups go, encrypted, to a public DNS resolver instead of your network\'s usual DNS. That resolver can see the website names, as your network\'s DNS could before.</string>
+    <string name="disc_vpn_6">Ghadd downloads updated block lists from GitHub. GitHub sees your IP address, as any website would. No setting or identifier is sent.</string>
+    <string name="disc_vpn_7">To turn it off, tap Stop on the home screen, or switch off the VPN in Android settings. There is no PIN.</string>
+
+    <string name="disc_shield_title">Screen shield: how Ghadd uses Accessibility</string>
+    <string name="disc_shield_intro">Before you turn on the Accessibility service, here is what Ghadd does with it.</string>
+    <string name="disc_shield_1">The shield uses Android\'s Accessibility Service. You turn it on yourself in Android settings.</string>
+    <string name="disc_shield_2">While it runs, Ghadd takes screenshots of your screen, up to three per second and only when the screen changes. It also reads labels and class names in the screen, such as Close, Skip and Sponsored.</string>
+    <string name="disc_shield_3">Ghadd uses them to find people in the picture, on your phone only. It then blurs or covers them as you chose. Each screenshot is checked in memory and discarded. It is never saved or sent.</string>
+    <string name="disc_shield_4">Ghadd does not record or store what you type, and it does not collect passwords or messages.</string>
+    <string name="disc_shield_5">Nothing leaves your device. Ghadd sends no screenshots, screen text or app usage anywhere.</string>
+    <string name="disc_shield_6">The shield never taps, types or acts for you. It only draws a cover over people. Your taps always pass through to the app below.</string>
+    <string name="disc_shield_7">The shield is not perfect. It can hide too much or miss someone.</string>
+    <string name="disc_shield_8">To turn it off, open Android Settings, then Accessibility, then Ghadd, and switch it off. The home screen has a shortcut.</string>
+
+    <string name="onb_target_title">Whom should Ghadd hide?</string>
+    <string name="onb_target_body">Ghadd guesses gender from the whole body, so it can be wrong. It leans toward hiding when it is unsure. Choosing all people is the safest option. You can change this later.</string>
+
+    <string name="onb_vpn_title">Start the domain filter</string>
+    <string name="onb_vpn_body">Android will now ask you to allow a VPN connection. Only DNS lookups use it. Tap OK in the Android box.</string>
+    <string name="onb_vpn_start">Start the filter</string>
+    <string name="onb_vpn_running">The domain filter is on.</string>
+
+    <string name="onb_shield_title">Turn on the screen shield</string>
+    <string name="onb_shield_body">Android Settings will open. Find Ghadd in the list, switch it on, and confirm. Android warns that the service can read the screen. This matches what you agreed to on the earlier screen. Then come back here.</string>
+    <string name="onb_shield_restricted">If the switch is grey and says Restricted setting, open Ghadd\'s App info, tap the three-dot menu, choose Allow restricted settings, then try again.</string>
+    <string name="onb_shield_waiting">Waiting for you to turn it on.</string>
+    <string name="onb_shield_enabled">The screen shield is on.</string>
+
+    <string name="onb_done_title">You are set</string>
+    <string name="onb_done_body">Ghadd is ready. You can change anything in Settings.</string>
+    <string name="onb_done_vpn">Domain filter: %1$s</string>
+    <string name="onb_done_shield">Screen shield: %1$s</string>
+    <string name="onb_done_later">Anything you skipped can be finished from the home screen.</string>
+
+    <!-- Home -->
+    <string name="home_title">Ghadd</string>
+    <string name="home_status_title">Protection</string>
+    <string name="home_filter">Domain filter</string>
+    <string name="home_shield">Screen shield</string>
+    <string name="home_vpn_running">On</string>
+    <string name="home_vpn_stopped">Off</string>
+    <string name="home_vpn_starting">Starting</string>
+    <string name="home_vpn_replaced">Off, another VPN took over</string>
+    <string name="home_mode">Mode: %1$s</string>
+    <string name="home_target">Hiding: %1$s</string>
+    <string name="home_lists_updated">Lists updated: %1$s</string>
+    <string name="home_lists_never">Lists not downloaded yet</string>
+    <string name="home_lists_failed">The update failed. Check your connection.</string>
+    <string name="home_stop">Stop protection</string>
+    <string name="home_start">Start protection</string>
+    <string name="home_open_settings">Settings</string>
+    <string name="warn_other_vpn_title">Another VPN is active</string>
+    <string name="warn_other_vpn_body">Android allows one VPN at a time. While another VPN runs, the domain filter is off. The screen shield still works. Tap Start protection to switch back.</string>
+    <string name="warn_private_dns_title">Private DNS is set to a provider</string>
+    <string name="warn_private_dns_body">Your phone may send DNS lookups straight to that provider and skip the domain filter. Set Private DNS to Off or Automatic in Android settings.</string>
+    <string name="warn_private_dns_action">Network settings</string>
+    <string name="warn_old_android_title">Android 11 to 13</string>
+    <string name="warn_old_android_body">Cover-first needs Android 14. On this phone the shield works like Blur: content may show for a moment before it is hidden.</string>
+    <string name="home_shield_off_hint">The shield is off. Turn it on in Accessibility settings.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_loading">Loading settings.</string>
+    <string name="settings_section_whom">Whom to hide</string>
+    <string name="settings_section_mode">Shield mode</string>
+    <string name="settings_section_delay">Close-button delay</string>
+    <string name="settings_delay_body">A covered ad shows its edges again after this delay, so you can close it. Ghadd never taps for you.</string>
+    <string name="settings_delay_seconds">%1$d s</string>
+    <string name="settings_section_youtube">YouTube Restricted Mode</string>
+    <string name="settings_youtube_moderate">Moderate</string>
+    <string name="settings_youtube_moderate_desc">Hides content YouTube marks as explicit.</string>
+    <string name="settings_youtube_strict">Strict</string>
+    <string name="settings_youtube_strict_desc">Also hides many harmless lectures and news videos.</string>
+    <string name="settings_section_more">More</string>
+    <string name="settings_lists">Block lists and apps</string>
+    <string name="settings_lists_desc">Choose which lists filter websites. Block single apps.</string>
+    <string name="settings_allowlist">Apps the shield ignores</string>
+    <string name="settings_allowlist_desc">The shield does nothing in apps you choose.</string>
+    <string name="settings_about">About and licenses</string>
+
+    <!-- Lists -->
+    <string name="lists_title">Block lists</string>
+    <string name="lists_first_run">The lists have not been downloaded yet. They download when you are online.</string>
+    <string name="lists_updated">Lists updated: %1$s</string>
+    <string name="lists_refreshing">Updating</string>
+    <string name="lists_domains_count">%1$s domains</string>
+    <string name="lists_license">License: %1$s</string>
+    <string name="lists_apps_title">Block single apps</string>
+    <string name="lists_apps_body">Each switch blocks the app\'s own domains. All are off by default.</string>
+
+    <string name="category_adult">Adult content</string>
+    <string name="category_immodest">Immodest imagery</string>
+    <string name="category_gambling">Gambling</string>
+    <string name="category_dating">Dating</string>
+    <string name="category_malware">Malware and phishing</string>
+    <string name="category_bypass">Filter bypass (encrypted DNS, VPN, proxy)</string>
+    <string name="category_unsafe_search">Search engines without safe search</string>
+    <string name="category_ads">Ads and trackers</string>
+    <string name="category_piracy">Piracy</string>
+
+    <string name="list_hagezi_nsfw">Adult sites (HaGeZi NSFW)</string>
+    <string name="list_ut1_immodest">Lingerie and mixed adult sites (UT1)</string>
+    <string name="list_hagezi_gambling_mini">Gambling, short list (HaGeZi)</string>
+    <string name="list_hagezi_gambling_full">Gambling, full list (HaGeZi)</string>
+    <string name="list_ut1_dating">Dating sites (UT1)</string>
+    <string name="list_hagezi_tif_mini">Threat intelligence, short list (HaGeZi)</string>
+    <string name="list_hagezi_doh">Encrypted DNS servers (HaGeZi)</string>
+    <string name="list_hagezi_bypass_full">DNS, VPN and proxy bypass, full list (HaGeZi)</string>
+    <string name="list_hagezi_nosafesearch">Search engines without safe search (HaGeZi)</string>
+    <string name="list_hagezi_anti_piracy">Anti-piracy (HaGeZi)</string>
+    <string name="list_hagezi_multi_normal">Ads and trackers, normal (HaGeZi)</string>
+    <string name="list_hagezi_multi_light">Ads and trackers, light (HaGeZi)</string>
+    <string name="list_hagezi_pro">Ads and trackers, pro (HaGeZi)</string>
+
+    <string name="app_tiktok">TikTok</string>
+    <string name="app_instagram">Instagram</string>
+    <string name="app_snapchat">Snapchat</string>
+    <string name="app_facebook">Facebook</string>
+    <string name="app_x">X (Twitter)</string>
+    <string name="app_reddit">Reddit</string>
+    <string name="app_music">Music apps (Spotify, Anghami, SoundCloud)</string>
+
+    <!-- Allowlist -->
+    <string name="allowlist_title">Apps the shield ignores</string>
+    <string name="allowlist_body">The shield does nothing in the apps you switch on here. Use it for apps that are safe for you.</string>
+    <string name="allowlist_search">Search apps</string>
+    <string name="allowlist_empty">No apps found.</string>
+    <string name="allowlist_loading">Loading apps.</string>
+
+    <!-- About -->
+    <string name="about_title">About and licenses</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_license_title">License</string>
+    <string name="about_license_body">Ghadd: Gaze Guard is free software under the GNU Affero General Public License v3.0 (AGPL-3.0). You may use, study, change and share it.</string>
+    <string name="about_source_title">Source code</string>
+    <string name="about_source_url" translatable="false">https://github.com/ahmedshakshak/ghadd</string>
+    <string name="about_privacy_title">Privacy</string>
+    <string name="about_privacy_body">Ghadd has no account, no server and no analytics. Block lists download from GitHub, which sees your IP address. Screenshots and screen text stay on your phone.</string>
+    <string name="about_lists_title">Block list sources</string>
+    <string name="about_lists_body">The lists are not part of the app. They download at run time under their own licenses.</string>
+    <string name="about_lists_none">No lists downloaded yet.</string>
+
+    <!-- Accessibility service label shown in system settings is defined by feature:shield. -->
+    <string name="vpn_permission_failed">VPN permission was not granted.</string>
+</resources>
