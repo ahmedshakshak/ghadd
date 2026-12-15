@@ -108,4 +108,45 @@ class ManifestTest {
         assertThrows(GhblFormatException::class.java) { Manifest.parse(manifest(version = 2)) }
         assertThrows(GhblFormatException::class.java) { Manifest.parse("{") }
     }
+
+    private fun withExtras(extras: String) =
+        """{"formatVersion":1,"generatedAt":"x","lists":[${entry("a", """["play"]""")}],"extras":$extras}"""
+
+    @Test
+    fun `manifests without extras still parse`() {
+        assertEquals(emptyList<ManifestExtra>(), Manifest.parse(contractExample).extras)
+        assertEquals(null, Manifest.parse(contractExample).extra(ManifestExtra.AD_RULES))
+    }
+
+    @Test
+    fun `parses extras and finds them by id`() {
+        val m =
+            Manifest.parse(
+                withExtras(
+                    """[{"id":"safesearch","file":"safesearch.json","sha256":"aa"},
+                        {"id":"ad-rules","file":"ad_rules.json","sha256":"bb"},
+                        {"id":"future","file":"future.bin","sha256":"cc"}]""",
+                ),
+            )
+        assertEquals("ad_rules.json", m.extra(ManifestExtra.AD_RULES)?.file)
+        assertEquals("aa", m.extra(ManifestExtra.SAFE_SEARCH)?.sha256)
+        assertEquals(3, m.extras.size)
+    }
+
+    @Test
+    fun `rejects unsafe or clashing file names`() {
+        for (extras in listOf(
+            """[{"id":"x","file":"../x.json","sha256":"aa"}]""",
+            """[{"id":"x","file":"sub/x.json","sha256":"aa"}]""",
+            """[{"id":"x","file":"..","sha256":"aa"}]""",
+            """[{"id":"x","file":"manifest.json","sha256":"aa"}]""",
+            """[{"id":"x","file":"a.ghbl","sha256":"aa"}]""",
+            """[{"id":"x","file":"x.json","sha256":"aa"},{"id":"x","file":"y.json","sha256":"aa"}]""",
+            """[{"id":"x","file":"x.json","sha256":"aa"},{"id":"y","file":"x.json","sha256":"aa"}]""",
+        )) {
+            assertThrows(GhblFormatException::class.java, { Manifest.parse(withExtras(extras)) }, extras)
+        }
+        val badList = """{"formatVersion":1,"generatedAt":"x","lists":[${entry("a", """["play"]""").replace("a.ghbl", "../a.ghbl")}]}"""
+        assertThrows(GhblFormatException::class.java) { Manifest.parse(badList) }
+    }
 }
