@@ -149,7 +149,7 @@ internal class ShieldRuntime(
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 cachedWindow = null
                 val windowId = resolveWindowId(event.windowId)
-                controller.onWindowChanged(pkg, event.className?.toString().orEmpty(), windowId, isAppWindow(windowId))
+                controller.onWindowChanged(pkg, event.className?.toString().orEmpty(), windowId, isAppWindow(pkg, windowId))
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
                 val types = event.contentChangeTypes
@@ -310,9 +310,17 @@ internal class ShieldRuntime(
         return withWindows { windows -> windows.firstOrNull { it.isActive }?.id } ?: windowId
     }
 
-    private fun isAppWindow(windowId: Int): Boolean =
-        withWindows { windows -> windows.firstOrNull { it.id == windowId }?.type }
-            ?.let { it == AccessibilityWindowInfo.TYPE_APPLICATION } ?: true
+    /**
+     * True for app windows. A window missing from the list counts as an app window, except our own:
+     * our overlay must never look like our app coming to the front, which would pause the shield.
+     */
+    private fun isAppWindow(
+        pkg: String,
+        windowId: Int,
+    ): Boolean {
+        val type = withWindows { windows -> windows.firstOrNull { it.id == windowId }?.type }
+        return if (type == null) pkg != service.packageName else type == AccessibilityWindowInfo.TYPE_APPLICATION
+    }
 
     private inline fun <T> withWindows(block: (List<AccessibilityWindowInfo>) -> T): T {
         val windows = service.windows
