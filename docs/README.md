@@ -6,6 +6,7 @@ Start here. Agents: read this, then `AGENTS.md`, then the decisions that affect 
 
 - [Product spec](https://claude.ai/artifact/4REeNZKGN11RXMg8UVyBry): features, research, store policy, release plan.
 - [Handover](HANDOVER.md): current status, next steps, known risks.
+- [Competitor research](research/competitors.md): what other filters do, and lessons for v1.
 
 ## Architecture
 
