@@ -148,4 +148,42 @@ class ListsViewModelTest {
         assertFalse(vm.state.value.firstRun)
         assertFalse(vm.state.value.refreshing)
     }
+
+    @Test
+    fun `play shows the observe list in its own section, on by default`() {
+        catalog.manifest = SampleData.manifest(withObserve = true)
+        val vm = vm(Distribution.PLAY, adListsAllowed = false)
+        val item =
+            vm.state.value.observe
+                .single()
+        assertEquals("ad-sdk-hints", item.id)
+        assertTrue(item.enabled)
+        assertTrue(
+            vm.state.value.groups
+                .flatMap { it.items }
+                .none { it.id == "ad-sdk-hints" },
+        )
+    }
+
+    @Test
+    fun `observe list can be switched off`() {
+        catalog.manifest = SampleData.manifest(withObserve = true)
+        val vm = vm(Distribution.PLAY, adListsAllowed = false)
+        vm.toggleList("ad-sdk-hints", false)
+        assertFalse(
+            vm.state.value.observe
+                .single()
+                .enabled,
+        )
+    }
+
+    @Test
+    fun `apk has no observe section`() {
+        catalog.manifest = SampleData.manifest(withObserve = true)
+        assertTrue(
+            vm(Distribution.APK, adListsAllowed = true)
+                .state.value.observe
+                .isEmpty(),
+        )
+    }
 }

@@ -8,6 +8,7 @@ import com.ghadd.app.fakes.FakeSystemEnvironment
 import com.ghadd.app.fakes.SampleData
 import com.ghadd.app.integration.InMemoryProtectionController
 import com.ghadd.app.integration.PrivateDnsMode
+import com.ghadd.app.integration.VpnDetails
 import com.ghadd.app.integration.VpnState
 import com.ghadd.app.ui.home.HomeViewModel
 import com.ghadd.app.ui.home.HomeWarning
@@ -127,5 +128,39 @@ class HomeViewModelTest {
             )
         vm.updateListsNow()
         assertFalse(vm.state.value.refreshFailed)
+    }
+
+    @Test
+    fun `paused state keeps the end time`() {
+        val vm = vm()
+        protection.emit(VpnState.PAUSED, VpnDetails(pausedUntilMillis = 123L))
+        assertEquals(VpnState.PAUSED, vm.state.value.vpnState)
+        assertEquals(123L, vm.state.value.vpnDetails.pausedUntilMillis)
+        assertFalse(HomeWarning.OTHER_VPN in vm.state.value.warnings)
+    }
+
+    @Test
+    fun `resume ends a pause`() {
+        val vm = vm()
+        protection.emit(VpnState.PAUSED, VpnDetails(pausedUntilMillis = 123L))
+        vm.resumeProtection()
+        assertEquals(VpnState.RUNNING, vm.state.value.vpnState)
+    }
+
+    @Test
+    fun `warns when the service reports a private dns host`() {
+        val vm = vm()
+        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 3, privateDnsHostname = "dns.example"))
+        assertTrue(HomeWarning.PRIVATE_DNS in vm.state.value.warnings)
+        assertEquals("dns.example", vm.state.value.vpnDetails.privateDnsHostname)
+    }
+
+    @Test
+    fun `warns when the filter runs without lists`() {
+        val vm = vm()
+        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 0))
+        assertTrue(HomeWarning.NO_LISTS in vm.state.value.warnings)
+        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 4))
+        assertFalse(HomeWarning.NO_LISTS in vm.state.value.warnings)
     }
 }
