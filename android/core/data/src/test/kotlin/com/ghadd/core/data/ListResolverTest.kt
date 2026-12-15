@@ -17,6 +17,14 @@ class ListResolverTest {
                     TestList("ads", listOf("c.test"), category = "ads", allowedIn = listOf("apk"), defaultOn = listOf("apk")),
                     TestList("app-tiktok", listOf("d.test"), category = "apps", defaultOn = emptyList()),
                     TestList("marriage-allow", listOf("e.test"), kind = "allow", defaultOn = emptyList()),
+                    TestList(
+                        "ad-hints",
+                        listOf("f.test"),
+                        kind = "observe",
+                        category = "ads",
+                        allowedIn = listOf("play"),
+                        defaultOn = listOf("play"),
+                    ),
                 ),
             ),
         )
@@ -33,19 +41,22 @@ class ListResolverTest {
 
     @Test
     fun defaultsWithoutSettings() {
-        assertEquals(setOf("nsfw", "marriage-allow"), ids(Distribution.PLAY, null))
+        assertEquals(setOf("nsfw", "marriage-allow", "ad-hints"), ids(Distribution.PLAY, null))
         assertEquals(setOf("nsfw", "ads", "marriage-allow"), ids(Distribution.APK, null))
     }
 
     @Test
     fun overrideTurnsListOffAndOn() {
         val s = settings(mapOf("nsfw" to false, "gambling-full" to true))
-        assertEquals(setOf("gambling-full", "marriage-allow"), ids(Distribution.PLAY, s))
+        assertEquals(setOf("gambling-full", "marriage-allow", "ad-hints"), ids(Distribution.PLAY, s))
     }
 
     @Test
     fun blockedAppEnablesAppList() {
-        assertEquals(setOf("nsfw", "app-tiktok", "marriage-allow"), ids(Distribution.PLAY, settings(apps = setOf("app-tiktok"))))
+        assertEquals(
+            setOf("nsfw", "app-tiktok", "marriage-allow", "ad-hints"),
+            ids(Distribution.PLAY, settings(apps = setOf("app-tiktok"))),
+        )
     }
 
     @Test
@@ -57,5 +68,12 @@ class ListResolverTest {
     fun playNeverEnablesAdListEvenWhenForced() {
         val s = settings(mapOf("ads" to true), apps = setOf("ads"))
         assertEquals(false, "ads" in ids(Distribution.PLAY, s))
+    }
+
+    @Test
+    fun observeListFollowsDefaultsAndOverrides() {
+        assertEquals(true, "ad-hints" in ids(Distribution.PLAY, settings()))
+        assertEquals(false, "ad-hints" in ids(Distribution.PLAY, settings(mapOf("ad-hints" to false))))
+        assertEquals(false, "ad-hints" in ids(Distribution.APK, settings(mapOf("ad-hints" to true))))
     }
 }

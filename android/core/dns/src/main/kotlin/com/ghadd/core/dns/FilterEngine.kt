@@ -7,7 +7,7 @@ import com.ghadd.core.model.FilterSettings
 /**
  * Decides what to do with a DNS question. Immutable and thread safe; build a new one when lists change.
  *
- * Order: built-in protections, then safe search (exact hosts), then lists (allow beats block).
+ * Order: built-in protections, then safe search (exact hosts), then lists (allow beats block, block beats observe).
  */
 class FilterEngine(
     private val matcher: DomainMatcher,
@@ -31,7 +31,8 @@ class FilterEngine(
         }
         return when (val match = matcher.match(name)) {
             is MatchResult.Blocked -> Decision.Block(match.listId, match.category)
-            is MatchResult.Allowed, MatchResult.NotListed -> Decision.Forward
+            is MatchResult.Observed -> Decision.Forward(match.listId, match.category)
+            is MatchResult.Allowed, MatchResult.NotListed -> Decision.Forward()
         }
     }
 }

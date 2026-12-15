@@ -140,3 +140,26 @@ func TestBuildFailsOnMissingSourceOrEmptyList(t *testing.T) {
 		t.Fatal("want error for empty list")
 	}
 }
+
+func TestBuildWritesObserveKind(t *testing.T) {
+	lists := []config.List{{ID: "hints", Category: "ads", Kind: "observe", Format: "domains", Sources: []string{"ads.txt"},
+		License: "AGPL-3.0", Attribution: "x", AllowedIn: []string{"play"}, DefaultOn: []string{"play"}}}
+	out := t.TempDir()
+	if _, err := Build(context.Background(), testSource, lists, Options{Out: out}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(out, "play", "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m manifest.Manifest
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Lists) != 1 || m.Lists[0].Kind != "observe" || !m.Lists[0].DefaultOn["play"] {
+		t.Fatalf("play manifest = %+v", m.Lists)
+	}
+	if _, err := os.Stat(filepath.Join(out, "apk", "hints.ghbl")); !os.IsNotExist(err) {
+		t.Fatal("hints.ghbl must not exist for apk")
+	}
+}

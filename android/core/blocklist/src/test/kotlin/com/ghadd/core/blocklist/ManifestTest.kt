@@ -65,6 +65,25 @@ class ManifestTest {
     }
 
     @Test
+    fun `parses all three kinds`() {
+        val m =
+            Manifest.parse(
+                manifest(
+                    entry("a", """["play"]"""),
+                    entry("b", """["play"]""", kind = "allow"),
+                    entry("c", """["play"]""", defaultOn = """{"play":true}""", kind = "observe"),
+                ),
+            )
+        assertEquals(listOf(ListKind.BLOCK, ListKind.ALLOW, ListKind.OBSERVE), m.lists.map { it.kind })
+        assertTrue(m.lists[2].isDefaultOn(Distribution.PLAY))
+    }
+
+    @Test
+    fun `rejects an unknown kind`() {
+        assertThrows(GhblFormatException::class.java) { Manifest.parse(manifest(entry("a", """["play"]""", kind = "warn"))) }
+    }
+
+    @Test
     fun `loading a list not allowed in the build is a hard error`() {
         val m = Manifest.parse(manifest(entry("ads", """["apk"]""")))
         assertEquals("ads", m.requireAllowed("ads", Distribution.APK).id)

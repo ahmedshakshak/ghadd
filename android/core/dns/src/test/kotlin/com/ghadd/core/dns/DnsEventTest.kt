@@ -26,6 +26,16 @@ class DnsEventTest {
 
     @Test
     fun `forward events carry no list`() {
-        assertEquals(DnsEvent(3, "ads.example", DnsType.AAAA, DecisionKind.FORWARD, null, null), DnsEvent.of(3, question, Decision.Forward))
+        assertEquals(
+            DnsEvent(3, "ads.example", DnsType.AAAA, DecisionKind.FORWARD, null, null),
+            DnsEvent.of(3, question, Decision.Forward()),
+        )
+    }
+
+    @Test
+    fun `observed forward events carry the observe list and count as ads`() {
+        val event = DnsEvent.of(4, question, Decision.Forward("ad-sdk-hints", Categories.ADS))
+        assertEquals(DnsEvent(4, "ads.example", DnsType.AAAA, DecisionKind.FORWARD, "ad-sdk-hints", Categories.ADS), event)
+        assertTrue(event.isAd)
     }
 }

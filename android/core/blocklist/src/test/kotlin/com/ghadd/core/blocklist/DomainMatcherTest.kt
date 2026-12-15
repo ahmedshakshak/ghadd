@@ -81,6 +81,32 @@ class DomainMatcherTest {
         assertEquals("", DomainHash.normalizeQuery("."))
     }
 
+    private val withObserve =
+        DomainMatcher(
+            blockLists = listOf(BlockList("adult", "adult", GhblWriter.setOf("bad.com", "ads.bad.com"))),
+            allowLists = listOf(AllowList("allow", GhblWriter.setOf("ok.adsdk.example"))),
+            observeLists = listOf(ObserveList("ad-sdk-hints", "ads", GhblWriter.setOf("adsdk.example", "bad.com"))),
+        )
+
+    @Test
+    fun `observe lists report a match without blocking it`() {
+        val expected = MatchResult.Observed("ad-sdk-hints", "ads")
+        assertEquals(expected, withObserve.match("adsdk.example"))
+        assertEquals(expected, withObserve.match("Cdn.AdSdk.Example."))
+    }
+
+    @Test
+    fun `block beats observe even when the observe entry is more specific`() {
+        assertEquals(MatchResult.Blocked("adult", "adult"), withObserve.match("bad.com"))
+        assertEquals(MatchResult.Blocked("adult", "adult"), withObserve.match("x.ads.bad.com"))
+    }
+
+    @Test
+    fun `allow beats observe`() = assertEquals(MatchResult.Allowed("allow"), withObserve.match("a.ok.adsdk.example"))
+
+    @Test
+    fun `observe lists do not change other names`() = assertEquals(MatchResult.NotListed, withObserve.match("example"))
+
     @Test
     fun `works with no allow lists`() = assertEquals(MatchResult.NotListed, DomainMatcher(emptyList()).match("a.com"))
 }

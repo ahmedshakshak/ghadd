@@ -7,6 +7,7 @@ import com.ghadd.core.blocklist.GhblFormatException
 import com.ghadd.core.blocklist.HashedDomainSet
 import com.ghadd.core.blocklist.ListKind
 import com.ghadd.core.blocklist.Manifest
+import com.ghadd.core.blocklist.ObserveList
 import com.ghadd.core.model.Distribution
 import com.ghadd.core.model.FilterSettings
 import kotlinx.coroutines.CoroutineDispatcher
@@ -31,6 +32,8 @@ class LoadedLists(
     val safeSearchFile: File?,
     /** Ids of the block lists in [matcher]. */
     val enabledBlockLists: Set<String>,
+    /** Ids of the observe lists in [matcher] (decision 0027). */
+    val enabledObserveLists: Set<String> = emptySet(),
 ) {
     /** True before the first successful download. Safe search and an empty matcher still work. */
     val isFirstRun: Boolean get() = manifest == null
@@ -107,18 +110,21 @@ class BlocklistStore(
         val enabled = ListResolver.enabled(manifest, distribution, settings)
         val blocks = ArrayList<BlockList>()
         val allows = ArrayList<AllowList>()
+        val observes = ArrayList<ObserveList>()
         for (list in enabled) {
             val set = FileChannel.open(File(dir, list.file).toPath()).use { HashedDomainSet.read(it.mapReadOnly()) }
             when (list.kind) {
                 ListKind.BLOCK -> blocks += BlockList(list.id, list.category, set)
                 ListKind.ALLOW -> allows += AllowList(list.id, set)
+                ListKind.OBSERVE -> observes += ObserveList(list.id, list.category, set)
             }
         }
         return LoadedLists(
-            matcher = DomainMatcher(blocks, allows),
+            matcher = DomainMatcher(blocks, allows, observes),
             manifest = manifest,
             safeSearchFile = File(dir, ListInstaller.SAFE_SEARCH),
             enabledBlockLists = blocks.map { it.id }.toSet(),
+            enabledObserveLists = observes.map { it.id }.toSet(),
         )
     }
 

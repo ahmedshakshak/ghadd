@@ -70,8 +70,14 @@ func validate(l List) error {
 	if l.ID == "" {
 		return fmt.Errorf("list without id")
 	}
-	if l.Kind != "block" && l.Kind != "allow" {
-		return fmt.Errorf("list %s: kind must be block or allow, got %q", l.ID, l.Kind)
+	switch l.Kind {
+	case "block", "allow", "observe":
+	default:
+		return fmt.Errorf("list %s: kind must be block, allow or observe, got %q", l.ID, l.Kind)
+	}
+	// Decision 0007: play never blocks ads. It may only observe them (decision 0027).
+	if l.Category == "ads" && l.Kind == "block" && Contains(l.AllowedIn, "play") {
+		return fmt.Errorf("list %s: an ads block list must not be allowed in play; use kind observe", l.ID)
 	}
 	switch l.Format {
 	case "domains", "hosts", "adblock":

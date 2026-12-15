@@ -1,12 +1,13 @@
 package com.ghadd.core.blocklist
 
 /**
- * Matches DNS query names against allow and block lists. Immutable and thread safe.
- * Allow lists win over block lists. Within one kind, the most specific suffix wins, then list order.
+ * Matches DNS query names against allow, block and observe lists. Immutable and thread safe.
+ * Allow beats block, and block beats observe. Within one kind, the most specific suffix wins, then list order.
  */
 class DomainMatcher(
     private val blockLists: List<BlockList>,
     private val allowLists: List<AllowList> = emptyList(),
+    private val observeLists: List<ObserveList> = emptyList(),
 ) {
     /**
      * Matches [queryName] as it came in a DNS query. Called once per query.
@@ -22,6 +23,11 @@ class DomainMatcher(
         for (hash in hashes) {
             for (list in blockLists) {
                 if (list.set.contains(hash)) return MatchResult.Blocked(list.id, list.category)
+            }
+        }
+        for (hash in hashes) {
+            for (list in observeLists) {
+                if (list.set.contains(hash)) return MatchResult.Observed(list.id, list.category)
             }
         }
         return MatchResult.NotListed

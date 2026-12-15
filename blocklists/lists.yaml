@@ -5,11 +5,12 @@
 # Fields:
 #   id         stable identifier, used as the file name and in user settings
 #   category   shown in the app; see `categories` below
-#   kind       block | allow
+#   kind       block | allow | observe (forwarded, only reported to the shield; decision 0027)
 #   format     domains (one per line) | hosts (0.0.0.0 domain) | adblock (||domain^)
 #   sources    URLs (merged) or repo-relative paths (curated lists)
 #   license    SPDX id; attribution is shown in the app
-#   allowedIn  builds that may ship or download this list. Never add "play" to an ads list.
+#   allowedIn  builds that may ship or download this list. Never add "play" to an ads block list
+#              (decision 0007; the compiler rejects it). Play gets ad hints from an observe list.
 #   defaultOn  builds where the list is enabled on first launch
 
 categories:
@@ -126,6 +127,18 @@ lists:
     attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
     allowedIn: [apk, ios]
     defaultOn: [ios]
+
+  # Play only: early ad warnings for the shield without blocking (decisions 0011, 0027).
+  # apk and ios block ads with the lists above and need no observe list.
+  - id: ad-sdk-hints
+    category: ads
+    kind: observe
+    format: domains
+    sources: [blocklists/curated/ad-sdk-hints.txt]
+    license: AGPL-3.0
+    attribution: Ghadd curated list
+    allowedIn: [play]
+    defaultOn: [play]
 
   - id: hagezi-pro
     category: ads

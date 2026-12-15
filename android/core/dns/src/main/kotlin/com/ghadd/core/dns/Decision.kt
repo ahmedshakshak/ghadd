@@ -17,8 +17,14 @@ sealed interface Decision {
             get() = if (category == Categories.BYPASS) BlockAnswer.NXDOMAIN else BlockAnswer.UNSPECIFIED_ADDRESS
     }
 
-    /** Send the query upstream unchanged. */
-    data object Forward : Decision
+    /**
+     * Send the query upstream unchanged. [listId] and [category] name the observe list that
+     * matched the name (decision 0027), or are null when no list did.
+     */
+    data class Forward(
+        val listId: String? = null,
+        val category: String? = null,
+    ) : Decision
 }
 
 /** How a [Decision.Block] is answered. */
