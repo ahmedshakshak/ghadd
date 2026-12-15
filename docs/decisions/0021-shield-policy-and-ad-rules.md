@@ -56,7 +56,7 @@ Decisions 0006, 0009, 0011, 0012 and 0014 say what the shield does. They leave t
 
 - Non-target people are hidden for at least one frame. Expect brief over-hiding.
 - Uncertain people are re-classified every frame. This costs one crop classification per frame each.
-- Strict everywhere does nothing on Android 11 to 13. The settings screen should say so, or hide it.
+- Strict everywhere acts like Blur on Android 11 to 13. The settings screen should say so, or hide it.
 - New SDKs, labels and Reels signals ship as data. A field change needs a new `minAppVersion`.
 - Most entries in `ad_rules.json` are not checked on a device yet. The format doc lists the least certain ones.
 - `AdRulesTest` parses the shipped file, so a bad edit fails the build.
