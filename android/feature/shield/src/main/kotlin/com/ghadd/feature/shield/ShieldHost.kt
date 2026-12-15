@@ -41,4 +41,10 @@ interface ShieldHost {
      */
     val coverProtectedScreens: Flow<Boolean>
         get() = settingsRepository.settings.map { it?.coverProtectedScreens == true }.distinctUntilChanged()
+
+    /**
+     * Downloaded `ad_rules.json` files, if any. The bundled asset is always tried too; the highest
+     * readable `version` wins (decision 0036).
+     */
+    val adRulesProviders: List<AdRulesProvider> get() = emptyList()
 }

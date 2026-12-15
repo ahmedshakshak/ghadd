@@ -25,7 +25,6 @@ import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.detection.litert.DetectionModels
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.policy.AdRules
-import com.ghadd.core.policy.AdRulesException
 import com.ghadd.core.policy.Clock
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -43,7 +42,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import java.io.IOException
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 
@@ -87,7 +85,7 @@ internal class ShieldRuntime(
             clock = Clock { SystemClock.elapsedRealtime() },
             uptime = { SystemClock.uptimeMillis() },
             apiLevel = Build.VERSION.SDK_INT,
-            rules = loadAdRules(service),
+            rules = loadAdRules(service, host),
             platform = this,
             ownPackage = service.packageName,
             publish = ShieldStatus::set,
@@ -380,18 +378,6 @@ internal class ShieldRuntime(
             return found.mapTo(HashSet()) { it.activityInfo.packageName }
         }
 
-        fun loadAdRules(context: Context): AdRules? =
-            try {
-                val json = context.assets.open(AD_RULES_ASSET).use { it.readBytes().decodeToString() }
-                AdRules.parse(json, versionCode(context))
-            } catch (e: AdRulesException) {
-                Log.e(TAG, "ad_rules.json rejected (${e.reason}); Smart Strict triggers are off", e)
-                null
-            } catch (e: IOException) {
-                Log.e(TAG, "ad_rules.json missing; Smart Strict triggers are off", e)
-                null
-            }
-
         private fun versionCode(context: Context): Int {
             val info =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -403,6 +389,13 @@ internal class ShieldRuntime(
             return info.longVersionCode.toInt()
         }
 
-        const val AD_RULES_ASSET = "ad_rules.json"
+        /** Downloaded rules first, then the asset; the highest readable version wins (decision 0036). */
+        fun loadAdRules(
+            context: Context,
+            host: ShieldHost,
+        ): AdRules? =
+            AdRulesLoader.load(host.adRulesProviders + AssetAdRulesProvider(context), versionCode(context)) { message, e ->
+                Log.w(TAG, message, e)
+            }
     }
 }
