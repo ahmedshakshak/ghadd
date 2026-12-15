@@ -142,8 +142,6 @@
     <string name="lists_apps_body">كل مفتاح يحجب نطاقات التطبيق نفسه. وكلها متوقفة افتراضيًا.</string>
     <string name="lists_observe_title">تنبيهات الإعلانات للدرع</string>
     <string name="lists_observe_body">هذه القائمة لا تحجب شيئًا. هي تخبر الدرع فقط بأن إعلانًا يُحمَّل ليغطّيه أبكر. ويمرّر التطبيق الاستعلام كالمعتاد.</string>
-    <string name="refresh_channel_name">تحديثات القوائم</string>
-    <string name="refresh_notification_title">جارٍ تحديث قوائم الحجب</string>
 
     <string name="category_adult">المحتوى الإباحي</string>
     <string name="category_immodest">الصور غير المحتشمة</string>

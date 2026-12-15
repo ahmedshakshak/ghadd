@@ -10,7 +10,7 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import com.ghadd.core.data.RefreshOutcome
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -77,9 +77,9 @@ class ListRefreshWorkerTest {
     }
 
     @Test
-    fun `expedited request needs a network`() {
-        val spec = ListRefreshWorker.expeditedRequest().workSpec
-        assertTrue(spec.expedited)
+    fun `immediate request needs a network and is one-time`() {
+        val spec = ListRefreshWorker.immediateRequest().workSpec
+        assertFalse(spec.isPeriodic)
         assertEquals(NetworkType.CONNECTED, spec.constraints.requiredNetworkType)
     }
 }

@@ -19,7 +19,7 @@ Before Android asks for VPN access, here is what Ghadd does with it.
 - Only DNS lookups enter this VPN. A DNS lookup is the question your phone asks to turn a website name into an address. The rest of your traffic does not pass through Ghadd.
 - Ghadd compares each website name with block lists stored on your phone. It blocks adult, gambling, dating, malware and filter-bypass sites, and turns on safe search.
 - Ghadd does not read pages, messages or passwords.
-- Ghadd has no server and no account. It does not keep or share the sites you visit. Allowed lookups go, encrypted, to a public DNS resolver instead of your network's usual DNS. That resolver can see the website names, as your network's DNS could before.
+- Ghadd has no server and no account. It does not keep or share the sites you visit. Allowed lookups go, encrypted, to Cloudflare's public DNS (1.1.1.1) instead of your network's usual DNS. If Cloudflare cannot be reached, Ghadd uses Quad9 (9.9.9.10). The resolver can see the website names and your IP address, as your network's DNS could before. Blocked names never leave your phone.
 - Ghadd downloads updated block lists from GitHub. GitHub sees your IP address, as any website would. No setting or identifier is sent.
 - To turn it off, tap Stop on the home screen, or switch off the VPN in Android settings. There is no PIN.
 
@@ -54,7 +54,7 @@ Buttons: "Agree" and "Not now".
 - لا يدخل هذه الشبكة إلا استعلامات DNS. استعلام DNS هو السؤال الذي يرسله هاتفك ليحوّل اسم الموقع إلى عنوان. أما بقية بياناتك فلا تمرّ عبر التطبيق.
 - يقارن التطبيق كل اسم موقع بقوائم حجب محفوظة على هاتفك. يحجب مواقع المحتوى الإباحي والقمار والمواعدة والبرمجيات الخبيثة وتجاوز المرشّح، ويفعّل البحث الآمن.
 - لا يقرأ التطبيق الصفحات ولا الرسائل ولا كلمات المرور.
-- ليس للتطبيق خادم ولا حساب، ولا يحتفظ بالمواقع التي تزورها ولا يشاركها. تُرسَل الاستعلامات المسموح بها مشفّرة إلى خادم DNS عام بدل خادم DNS المعتاد في شبكتك. يستطيع هذا الخادم رؤية أسماء المواقع، كما كان يراها خادم شبكتك من قبل.
+- ليس للتطبيق خادم ولا حساب، ولا يحتفظ بالمواقع التي تزورها ولا يشاركها. تُرسَل الاستعلامات المسموح بها مشفّرة إلى خادم DNS العام من Cloudflare (‏1.1.1.1) بدل خادم DNS المعتاد في شبكتك. وإذا تعذّر الوصول إلى Cloudflare يستخدم التطبيق Quad9 (‏9.9.9.10). يستطيع الخادم رؤية أسماء المواقع وعنوان IP الخاص بك، كما كان يراها خادم شبكتك من قبل. أما الأسماء المحجوبة فلا تغادر هاتفك أبدًا.
 - ينزّل التطبيق قوائم الحجب المحدّثة من GitHub. يرى GitHub عنوان IP الخاص بك، كأي موقع آخر. ولا يُرسَل أي إعداد أو معرّف.
 - لإيقافه، اضغط «إيقاف» في الشاشة الرئيسية، أو أوقف VPN من إعدادات أندرويد. لا يوجد رمز PIN.
 
@@ -109,10 +109,14 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 **Data handling:**
 
 - The app does not collect, store or share browsing history.
-- Allowed DNS lookups go, encrypted (DNS over HTTPS), to a public DNS resolver in place of the network's DNS.
+- Allowed DNS lookups go, encrypted (DNS over HTTPS), to Cloudflare (`cloudflare-dns.com`) in place of the network's DNS. If Cloudflare cannot be reached, they go to Quad9 without its threat filter (`dns10.quad9.net`). The resolver sees the queried names and the device IP address. Cloudflare's and Quad9's own privacy policies apply to that traffic (decision 0028).
+- Blocked names are answered on the device and are never sent to any resolver.
+- The app sends no client subnet (ECS) with these lookups.
 - The app downloads block lists from GitHub. GitHub sees the device IP address. No setting or identifier is sent.
 - The app does not route traffic through its own servers. It has none.
 - The app does not use the VPN to change ads, to insert ads, or to block ads in other apps in the `play` build.
+
+**Foreground service and notification:** the filter runs as a foreground service of type `systemExempted` (decision 0028), with a notification. On Android 13 and later the app asks for the notification permission just before the VPN prompt. If the user refuses, the filter still runs.
 
 **User control:** Stop on the home screen, or the VPN switch in Android settings. No PIN.
 
@@ -125,7 +129,7 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 | Can users ask for data deletion? | Not applicable: no data is collected |
 | Account required? | No |
 
-Settings (whom to hide, mode, allowlist) stay on the device. Note on lookups: allowed DNS lookups reach a public resolver, as DNS lookups do without the app. Review the wording with the resolver chosen in `feature:vpn` before submitting.
+Settings (whom to hide, mode, allowlist) stay on the device. Note on lookups: allowed DNS lookups reach Cloudflare, or Quad9 if Cloudflare is down, as DNS lookups reach the network's resolver without the app (decision 0028). Check whether the "No" in the first row still fits Play's definition of sharing before submitting.
 
 ## 7. Permissions and queries
 
@@ -134,6 +138,8 @@ Settings (whom to hide, mode, allowlist) stay on the device. Note on lookups: al
 | `INTERNET` | Download block lists. DoH lookups (VPN feature). |
 | `ACCESS_NETWORK_STATE` | Check that the phone is online. Detect another active VPN. |
 | `BIND_VPN_SERVICE` (VPN feature) | Local DNS filter. |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` (VPN feature) | Keep the filter alive with a notification (decision 0028). |
+| `POST_NOTIFICATIONS` (VPN feature) | Show that notification on Android 13 and later. Optional: the filter runs without it. |
 | `BIND_ACCESSIBILITY_SERVICE` (shield feature) | Screen shield. |
 | `<queries>` launcher intent | Show launcher apps in the shield allowlist. The app does not request `QUERY_ALL_PACKAGES`. |
 

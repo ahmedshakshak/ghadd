@@ -142,8 +142,6 @@
     <string name="lists_apps_body">Each switch blocks the app\'s own domains. All are off by default.</string>
     <string name="lists_observe_title">Ad warnings for the shield</string>
     <string name="lists_observe_body">This list blocks nothing. It only tells the shield that an ad is loading, so it can cover it sooner. Ghadd sends the lookup on as usual.</string>
-    <string name="refresh_channel_name">List updates</string>
-    <string name="refresh_notification_title">Updating block lists</string>
 
     <string name="category_adult">Adult content</string>
     <string name="category_immodest">Immodest imagery</string>
