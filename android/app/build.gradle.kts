@@ -3,6 +3,14 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Decision 0030: the `apk` flavor's release ships one APK per ABI plus a universal APK. AGP sets
+// splits for the whole module, so they are on only when an apk release build is requested.
+// Debug builds and the Play bundle (AAB) keep their single output.
+val abiSplits =
+    gradle.startParameter.taskNames.any {
+        it.contains("ApkRelease", ignoreCase = true) || it.substringAfterLast(':') == "assembleRelease"
+    }
+
 android {
     namespace = "com.ghadd.app"
     compileSdk {
@@ -30,6 +38,15 @@ android {
             dimension = "distribution"
             buildConfigField("String", "DISTRIBUTION", "\"apk\"")
             buildConfigField("boolean", "AD_LISTS_ALLOWED", "true")
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = abiSplits
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
         }
     }
 
