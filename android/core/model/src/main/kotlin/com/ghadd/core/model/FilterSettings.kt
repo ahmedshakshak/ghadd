@@ -36,4 +36,14 @@ data class FilterSettings(
      * instead of leaving them alone (decisions 0005, 0029). Off by default.
      */
     val coverProtectedScreens: Boolean = false,
+    /**
+     * Package names the domain filter leaves alone, such as banking, Wi-Fi calling or Android Auto
+     * (decision 0032). The VPN excludes them. None by default.
+     */
+    val filterBypassApps: Set<String> = emptySet(),
+    /**
+     * Domains the user always allows, each with its subdomains (decision 0033). Lowercase, without a
+     * trailing dot. Checked before every block list; safe search still applies.
+     */
+    val allowedDomains: Set<String> = emptySet(),
 )
