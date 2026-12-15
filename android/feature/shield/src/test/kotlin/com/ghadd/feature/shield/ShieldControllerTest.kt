@@ -1,0 +1,449 @@
+package com.ghadd.feature.shield
+
+import com.ghadd.core.detection.Detection
+import com.ghadd.core.detection.GenderResult
+import com.ghadd.core.detection.PixelFrame
+import com.ghadd.core.detection.fake.FakeGenderClassifier
+import com.ghadd.core.detection.fake.FakePersonDetector
+import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.Gender
+import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.policy.AdRules
+import com.ghadd.core.policy.Clock
+import com.ghadd.core.policy.UiNode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class ShieldControllerTest {
+    private val app = "com.example.feed"
+    private val adActivity = "com.google.android.gms.ads.AdActivity"
+    private val screen = BoundingBox(0f, 0f, 1080f, 2400f)
+    private val person = BoundingBox(100f, 200f, 400f, 900f)
+    private val rules = AdRules.parse(File("src/main/assets/ad_rules.json").readText(), appVersionCode = 1)
+
+    private class FakePlatform(
+        override val screenBounds: BoundingBox,
+    ) : ShieldPlatform {
+        val scenes = ArrayList<OverlayScene>()
+        val captures = ArrayList<Int?>()
+        var result = CaptureResult.CAPTURED
+        var gate: CompletableDeferred<Unit>? = null
+        var tree: TreeSnapshot? = null
+
+        val scene: OverlayScene get() = scenes.lastOrNull() ?: OverlayScene.EMPTY
+
+        override fun windowBounds(windowId: Int): BoundingBox = screenBounds
+
+        override suspend fun capture(
+            windowId: Int?,
+            allowFullScreen: Boolean,
+            frame: PixelFrame,
+        ): CaptureResult {
+            captures.add(windowId)
+            gate?.await()
+            frame.reset(540, 1200, screenScale = 2f, includesOverlay = windowId == null)
+            return result
+        }
+
+        override fun snapshotTree(): TreeSnapshot? = tree
+
+        override fun render(scene: OverlayScene) {
+            scenes.add(scene)
+        }
+    }
+
+    private inner class Harness(
+        val scope: TestScope,
+        api: Int,
+    ) {
+        val platform = FakePlatform(screen)
+        val detector = FakePersonDetector(listOf(Detection(person, 0.9f)))
+        val classifier = FakeGenderClassifier()
+        val states = ArrayList<ShieldState>()
+        val controller =
+            ShieldController(
+                // Foreground tasks for advanceUntilIdle, but not children of the test, so pending timers do not block it.
+                scope = CoroutineScope(StandardTestDispatcher(scope.testScheduler) + SupervisorJob()),
+                inference = StandardTestDispatcher(scope.testScheduler),
+                treeDispatcher = StandardTestDispatcher(scope.testScheduler),
+                clock = Clock { scope.testScheduler.currentTime },
+                uptime = { scope.testScheduler.currentTime },
+                apiLevel = api,
+                rules = rules,
+                platform = platform,
+                ownPackage = "com.ghadd.app",
+                publish = { states.add(it) },
+            )
+
+        fun start(settings: FilterSettings? = settings()) {
+            controller.updateSettings(settings)
+            controller.onModelsReady(FrameAnalyzer(detector, classifier))
+        }
+
+        val state: ShieldState get() = states.last()
+    }
+
+    private fun settings(
+        mode: ShieldMode = ShieldMode.BLUR,
+        target: GenderTarget = GenderTarget.WOMEN,
+        allowlist: Set<String> = emptySet(),
+    ) = FilterSettings(genderTarget = target, shieldMode = mode, shieldAllowlist = allowlist)
+
+    private fun TestScope.harness(api: Int = 34) = Harness(this, api)
+
+    private fun expanded(box: BoundingBox) = OverlayLayout.patchRect(box, screen)
+
+    @Test
+    fun `a window change is captured, detected and blurred`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", windowId = 7, isAppWindow = true)
+            advanceUntilIdle()
+            assertEquals(7, h.platform.captures.last())
+            val scene = h.platform.scene
+            assertEquals(HideStyle.BLUR, scene.style)
+            assertEquals(expanded(person), scene.patches.single().box)
+            assertNotNull(scene.patches.single().blur)
+            assertNull(scene.shroud)
+            assertEquals(ShieldState.Running(ShieldMode.BLUR, modelsReady = true), h.state)
+        }
+
+    @Test
+    fun `a confident non-target person is revealed on the second frame`() =
+        runTest {
+            val h = harness()
+            h.classifier.answer = { GenderResult(Gender.MALE, 0.95f) }
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(1, h.platform.scene.patches.size)
+            h.controller.onContentChanged(app, 7, structural = true)
+            advanceUntilIdle()
+            assertTrue(
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `strict modes draw covers`() =
+        runTest {
+            val h = harness(api = 33)
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(HideStyle.COVER, h.platform.scene.style)
+            assertNull(
+                h.platform.scene.patches
+                    .single()
+                    .blur,
+            )
+        }
+
+    @Test
+    fun `allowlisted apps and our own app pause the shield`() =
+        runTest {
+            val h = harness()
+            h.start(settings(allowlist = setOf(app)))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(ShieldState.Paused, h.state)
+            assertTrue(h.platform.captures.isEmpty())
+            assertTrue(h.platform.scene.isEmpty)
+            h.controller.onWindowChanged("com.ghadd.app", "MainActivity", 8, true)
+            advanceUntilIdle()
+            assertEquals(ShieldState.Paused, h.state)
+            assertTrue(h.platform.captures.isEmpty())
+        }
+
+    @Test
+    fun `no settings yet means paused`() =
+        runTest {
+            val h = harness()
+            h.start(settings = null)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(ShieldState.Paused, h.state)
+            assertTrue(h.platform.captures.isEmpty())
+        }
+
+    @Test
+    fun `missing models are reported and nothing is captured`() =
+        runTest {
+            val h = harness()
+            h.controller.updateSettings(settings())
+            h.controller.onModelsMissing()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(ShieldState.ModelsMissing, h.state)
+            assertTrue(h.platform.captures.isEmpty())
+        }
+
+    @Test
+    fun `screen off clears the overlay and stops work`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.controller.onScreenOn(false)
+            assertEquals(ShieldState.Paused, h.state)
+            assertTrue(h.platform.scene.isEmpty)
+            val captures = h.platform.captures.size
+            h.controller.onContentChanged(app, 7, true)
+            advanceUntilIdle()
+            assertEquals(captures, h.platform.captures.size)
+            h.controller.onScreenOn(true)
+            advanceUntilIdle()
+            assertEquals(captures + 1, h.platform.captures.size)
+        }
+
+    @Test
+    fun `keyboard and system windows do not change the app in front`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.controller.onWindowChanged("com.google.android.inputmethod.latin", "Keyboard", 9, isAppWindow = false)
+            advanceUntilIdle()
+            assertEquals(1, h.platform.scene.patches.size)
+        }
+
+    @Test
+    fun `known scroll deltas move covers with the content`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.platform.gate = CompletableDeferred()
+            h.controller.onScrolled(app, dx = 0, dy = 100, container = screen)
+            runCurrent()
+            val moved = OverlayLayout.shifted(person, 0f, -100f)
+            assertEquals(
+                expanded(moved),
+                h.platform.scene.patches
+                    .single()
+                    .box,
+            )
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a refused screenshot is retried`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.platform.result = CaptureResult.RATE_LIMITED
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceTimeBy(CaptureScheduler.DEBOUNCE_MILLIS + 1)
+            h.platform.result = CaptureResult.CAPTURED
+            advanceUntilIdle()
+            assertTrue(h.platform.captures.size >= 2)
+            assertEquals(1, h.platform.scene.patches.size)
+        }
+
+    @Test
+    fun `protected screens are left alone, or covered when the user asks`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.platform.result = CaptureResult.PROTECTED
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertTrue(h.platform.scene.isEmpty)
+            h.controller.setCoverProtectedScreens(true)
+            h.controller.onContentChanged(app, 7, true)
+            advanceUntilIdle()
+            assertEquals(
+                ShroudReason.PROTECTED_SCREEN,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+        }
+
+    @Test
+    fun `Android 11 to 13 keep people under our own patch hidden`() =
+        runTest {
+            val h = harness(api = 33)
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertNull(h.platform.captures.last())
+            // Our patch now hides the person in the capture; the detector finds nobody.
+            h.detector.detections = emptyList()
+            repeat(4) {
+                h.controller.onContentChanged(app, 7, true)
+                advanceUntilIdle()
+                assertEquals(1, h.platform.scene.patches.size)
+            }
+        }
+
+    @Test
+    fun `smart strict covers a full-screen ad first, and keeps it covered when a person is in it`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.platform.gate = CompletableDeferred()
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            runCurrent()
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertTrue(
+                h.platform.scene.shroud!!
+                    .cutouts
+                    .isEmpty(),
+            )
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceTimeBy(5_000)
+            assertTrue("two frames settle the person", h.platform.captures.size >= 2)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+        }
+
+    @Test
+    fun `an ad with nobody in it is revealed`() =
+        runTest {
+            val h = harness()
+            h.detector.detections = emptyList()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(2_000)
+            assertNull(h.platform.scene.shroud)
+        }
+
+    @Test
+    fun `a close button in the tree gets a cut-out, and edges uncover after the delay`() =
+        runTest {
+            val h = harness()
+            val close = BoundingBox(980f, 60f, 1060f, 140f)
+            h.platform.tree = TreeSnapshot(app, node(children = listOf(node(text = "Close", clickable = true, bounds = close))))
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(2_000)
+            val shroud = h.platform.scene.shroud!!
+            assertEquals(OverlayLayout.cutoutRect(close, screen), shroud.cutouts.single())
+
+            h.platform.tree = TreeSnapshot(app, node())
+            h.controller.onContentChanged(app, 7, true)
+            advanceTimeBy(31_000)
+            assertEquals(
+                OverlayLayout.edgesUncovered(screen),
+                h.platform.scene.shroud!!
+                    .bounds,
+            )
+        }
+
+    @Test
+    fun `below Android 14 smart strict falls back to blur-after-detection`() =
+        runTest {
+            val h = harness(api = 33)
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceUntilIdle()
+            assertTrue(h.platform.scenes.none { it.shroud != null })
+        }
+
+    @Test
+    fun `strict everywhere covers each change until it is checked`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.STRICT_EVERYWHERE))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.platform.gate = CompletableDeferred()
+            h.controller.onContentChanged(app, 7, structural = true)
+            runCurrent()
+            assertEquals(
+                ShroudReason.COVER_FIRST,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+            assertNull(h.platform.scene.shroud)
+            assertEquals(1, h.platform.scene.patches.size)
+        }
+
+    @Test
+    fun `text-only changes do not cover first`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.STRICT_EVERYWHERE))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            val before = h.platform.scenes.size
+            h.controller.onContentChanged(app, 7, structural = false)
+            runCurrent()
+            assertTrue(
+                h.platform.scenes
+                    .drop(before)
+                    .none { it.shroud != null },
+            )
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a DNS ad hint makes the next change cover first`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.controller.onAdHint("ads.example")
+            h.platform.gate = CompletableDeferred()
+            h.controller.onContentChanged(app, 7, structural = true)
+            runCurrent()
+            assertEquals(
+                ShroudReason.COVER_FIRST,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `stop clears the overlay and reports disabled`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.controller.stop()
+            assertTrue(h.platform.scene.isEmpty)
+            assertEquals(ShieldState.Disabled, h.state)
+        }
+
+    private fun node(
+        text: String? = null,
+        clickable: Boolean = false,
+        bounds: BoundingBox = screen,
+        children: List<UiNode> = emptyList(),
+    ): UiNode = SnapshotNode(text, null, null, null, clickable, bounds, children)
+}

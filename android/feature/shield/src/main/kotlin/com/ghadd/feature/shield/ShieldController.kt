@@ -1,0 +1,554 @@
+package com.ghadd.feature.shield
+
+import com.ghadd.core.detection.PixelFrame
+import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.RiskLevel
+import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.policy.AdCoverController
+import com.ghadd.core.policy.AdRules
+import com.ghadd.core.policy.AdScreenMatch
+import com.ghadd.core.policy.CheckResult
+import com.ghadd.core.policy.Clock
+import com.ghadd.core.policy.CloseButtonFinder
+import com.ghadd.core.policy.CoverState
+import com.ghadd.core.policy.RiskEvaluator
+import com.ghadd.core.policy.RiskEvent
+import com.ghadd.core.policy.UiNode
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Result of one screenshot request. */
+internal enum class CaptureResult {
+    CAPTURED,
+
+    /** Android said the last screenshot was too recent. */
+    RATE_LIMITED,
+
+    /** The window blocks screenshots (`FLAG_SECURE`). */
+    PROTECTED,
+    FAILED,
+}
+
+/** A copied element tree of the active window. */
+internal class TreeSnapshot(
+    val packageName: String,
+    val root: UiNode,
+)
+
+/** What the controller needs from Android. The service implements it; tests fake it. */
+internal interface ShieldPlatform {
+    /** The whole display, in screen pixels. */
+    val screenBounds: BoundingBox
+
+    /** Bounds of [windowId] in screen pixels, or null if unknown. */
+    fun windowBounds(windowId: Int): BoundingBox?
+
+    /**
+     * Fills [frame]. With a [windowId] (Android 14+) only that window is captured, without our
+     * overlay. [allowFullScreen] permits falling back to the whole display if that fails; the
+     * display capture would include our covers.
+     */
+    suspend fun capture(
+        windowId: Int?,
+        allowFullScreen: Boolean,
+        frame: PixelFrame,
+    ): CaptureResult
+
+    /** Copies the active window's element tree. Called off the main thread. */
+    fun snapshotTree(): TreeSnapshot?
+
+    fun render(scene: OverlayScene)
+}
+
+/**
+ * The shield pipeline (decisions 0005, 0006, 0009, 0011, 0014, 0021, 0029):
+ * accessibility events, then [CaptureScheduler], capture, [FrameAnalyzer] on the inference
+ * thread, then the overlay. Smart Strict cover-first and the ad cover run here too.
+ *
+ * Main thread only, except the work it sends to [inference] and [treeDispatcher].
+ */
+internal class ShieldController(
+    private val scope: CoroutineScope,
+    private val inference: CoroutineDispatcher,
+    private val treeDispatcher: CoroutineDispatcher,
+    /** Monotonic clock for risk windows and ad timers. */
+    private val clock: Clock,
+    /** Clock of the scope's `delay`, for the capture scheduler. */
+    uptime: () -> Long,
+    private val apiLevel: Int,
+    private val rules: AdRules?,
+    private val platform: ShieldPlatform,
+    private val ownPackage: String,
+    private val publish: (ShieldState) -> Unit,
+) {
+    private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel) }
+    private val closeFinder: CloseButtonFinder? = rules?.let(::CloseButtonFinder)
+    private val frame = PixelFrame()
+    private val scheduler = CaptureScheduler(scope, uptime) { captureAndAnalyze() }
+    private val treeScheduler =
+        CaptureScheduler(scope, uptime, TREE_INTERVAL_MILLIS, TREE_DEBOUNCE_MILLIS, TREE_INTERVAL_MILLIS) { readTree() }
+
+    private var settings: FilterSettings? = null
+    private var analyzer: FrameAnalyzer? = null
+    private var modelsMissing = false
+    private var screenOn = true
+    private var coverProtectedScreens = false
+    private var stopped = false
+
+    private var foregroundPackage: String? = null
+    private var windowId: Int? = null
+    private var epoch = 0
+
+    private var patches: List<Patch> = emptyList()
+    private var heldFrames: Map<Int, Int> = emptyMap()
+    private var heldValid = true
+    private var coverFirst = false
+    private var protectedScreen = false
+    private var adCover: AdCoverController? = null
+    private var adScreen: AdScreenMatch? = null
+    private var treeCloseButton: BoundingBox? = null
+    private var glyphCloseButton: BoundingBox? = null
+    private var generation = 0L
+    private var failures = 0
+    private var scroll: ScrollShift? = null
+    private var redrawJob: Job? = null
+    private var lastState: ShieldState? = null
+    private var lastScene: OverlayScene? = null
+
+    /** Scrolling since the running capture started; applied to its result. */
+    private class ScrollShift(
+        val dx: Float,
+        val dy: Float,
+        val container: BoundingBox?,
+    )
+
+    private val mode: ShieldMode get() = settings?.shieldMode ?: ShieldMode.SMART_STRICT
+
+    private val running: Boolean
+        get() = !stopped && screenOn && !modelsMissing && settings != null && !isAllowlisted(foregroundPackage)
+
+    init {
+        publishState()
+    }
+
+    fun updateSettings(new: FilterSettings?) {
+        settings = new
+        risk?.mode = mode
+        updateAdCover()
+        refresh()
+        requestCapture()
+    }
+
+    fun onModelsReady(analyzer: FrameAnalyzer) {
+        this.analyzer = analyzer
+        modelsMissing = false
+        refresh()
+        requestCapture()
+    }
+
+    fun onModelsMissing() {
+        analyzer = null
+        modelsMissing = true
+        refresh()
+    }
+
+    fun onScreenOn(on: Boolean) {
+        screenOn = on
+        refresh()
+        requestCapture()
+    }
+
+    fun setCoverProtectedScreens(cover: Boolean) {
+        coverProtectedScreens = cover
+        if (!cover && protectedScreen) {
+            protectedScreen = false
+            render()
+        }
+    }
+
+    /** `TYPE_WINDOW_STATE_CHANGED`. Windows that are not app windows (keyboard, system UI) are ignored. */
+    fun onWindowChanged(
+        packageName: String,
+        className: String,
+        windowId: Int,
+        isAppWindow: Boolean,
+    ) {
+        if (stopped || !isAppWindow) return
+        if (packageName != foregroundPackage) {
+            foregroundPackage = packageName
+            epoch++
+            patches = emptyList()
+            heldFrames = emptyMap()
+            treeCloseButton = null
+            glyphCloseButton = null
+            coverFirst = false
+        }
+        this.windowId = windowId
+        heldValid = false
+        protectedScreen = false
+        failures = 0
+        risk?.onEvent(RiskEvent.WindowChanged(clock.nowMillis(), packageName, className))
+        updateAdCover()
+        refresh()
+        if (!running) return
+        onScreenChange(structural = true)
+        requestTree()
+    }
+
+    /** `TYPE_WINDOW_CONTENT_CHANGED`. [structural] is false for text-only changes. */
+    fun onContentChanged(
+        packageName: String,
+        windowId: Int,
+        structural: Boolean,
+    ) {
+        if (stopped) return
+        if (foregroundPackage == null) {
+            onWindowChanged(packageName, "", windowId, isAppWindow = true)
+            return
+        }
+        if (packageName != foregroundPackage || !running) return
+        this.windowId = windowId
+        onScreenChange(structural)
+        requestTree()
+    }
+
+    /**
+     * `TYPE_VIEW_SCROLLED`. [dx] and [dy] are the content's scroll in pixels, or null when Android
+     * did not report them. [container] is the scrolled view's bounds, if known.
+     */
+    fun onScrolled(
+        packageName: String,
+        dx: Int?,
+        dy: Int?,
+        container: BoundingBox?,
+    ) {
+        if (packageName != foregroundPackage || !running) return
+        risk?.onEvent(RiskEvent.Scrolled(clock.nowMillis(), packageName))
+        if (dx != null && dy != null) {
+            // Content moves opposite to the scroll position; covers follow it until the next frame.
+            val shiftX = -dx.toFloat()
+            val shiftY = -dy.toFloat()
+            patches = patches.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
+            val previous = scroll
+            scroll = ScrollShift((previous?.dx ?: 0f) + shiftX, (previous?.dy ?: 0f) + shiftY, container)
+            render()
+        } else {
+            heldValid = false
+        }
+        onScreenChange(structural = true)
+    }
+
+    /** A DNS ad-domain lookup (decision 0009). A hint only. */
+    fun onAdHint(domain: String) {
+        if (!running) return
+        risk?.onEvent(RiskEvent.DnsAdDomain(clock.nowMillis(), domain))
+    }
+
+    fun stop() {
+        stopped = true
+        scheduler.stop()
+        treeScheduler.stop()
+        redrawJob?.cancel()
+        adCover = null
+        patches = emptyList()
+        show(OverlayScene.EMPTY)
+        publishState()
+    }
+
+    private fun isAllowlisted(packageName: String?): Boolean =
+        packageName != null && (packageName == ownPackage || packageName in settings?.shieldAllowlist.orEmpty())
+
+    private fun requestCapture() {
+        if (running && analyzer != null) {
+            generation++
+            scheduler.onScreenChanged()
+        }
+    }
+
+    private fun onScreenChange(structural: Boolean) {
+        generation++
+        if (analyzer == null) return
+        if (structural && adCover == null && !coverFirst && riskIsHigh()) {
+            // Cover first, then check (decision 0009): the shroud goes up before the capture.
+            coverFirst = true
+            render()
+        }
+        scheduler.onScreenChanged()
+    }
+
+    private fun riskIsHigh(): Boolean = risk?.assess(clock.nowMillis())?.level == RiskLevel.HIGH
+
+    private fun updateAdCover() {
+        val screen = risk?.currentAdScreen
+        if (screen != null && analyzer != null && running && riskIsHigh()) {
+            if (adCover == null || screen != adScreen) {
+                adCover = AdCoverController(clock, settings!!.closeButtonDelay, screen.rewarded)
+                adScreen = screen
+                treeCloseButton = null
+                glyphCloseButton = null
+                coverFirst = false
+            }
+        } else if (adCover != null) {
+            adCover?.onAdEnded()
+            adCover = null
+            adScreen = null
+        }
+    }
+
+    private suspend fun captureAndAnalyze(): CaptureOutcome {
+        val analyzer = analyzer ?: return CaptureOutcome.DONE
+        if (!running) return CaptureOutcome.DONE
+        val startGeneration = generation
+        val startEpoch = epoch
+        scroll = null
+        val window = if (apiLevel >= MIN_WINDOW_CAPTURE_API) windowId else null
+        val result = platform.capture(window, allowFullScreen = currentShroud() == null, frame)
+        if (!running || epoch != startEpoch) return CaptureOutcome.DONE
+        when (result) {
+            CaptureResult.RATE_LIMITED -> return CaptureOutcome.RETRY
+            CaptureResult.PROTECTED -> {
+                onProtectedScreen()
+                return CaptureOutcome.DONE
+            }
+            CaptureResult.FAILED -> return onCaptureFailed()
+            CaptureResult.CAPTURED -> failures = 0
+        }
+        if (protectedScreen) protectedScreen = false
+        val settings = settings ?: return CaptureOutcome.DONE
+        val request =
+            AnalysisRequest(
+                target = settings.genderTarget,
+                hideAllPeople = settings.hideAllPeople,
+                style = HideStyle.forMode(settings.shieldMode),
+                epoch = epoch,
+                held = heldBoxes(),
+                findCloseGlyph = adCover != null && treeCloseButton == null,
+            )
+        val analysis = withContext(inference) { analyzer.analyze(frame, request) }
+        if (!running || epoch != startEpoch) return CaptureOutcome.DONE
+        apply(analysis, startGeneration, settings)
+        return CaptureOutcome.DONE
+    }
+
+    /** Boxes our own overlay hides in this frame. Only Android 11 to 13 captures show the overlay. */
+    private fun heldBoxes(): List<BoundingBox> {
+        if (!frame.includesOverlay || !heldValid) return emptyList()
+        return patches.filter { (heldFrames[it.trackId] ?: 0) < MAX_HELD_FRAMES }.map { it.box }
+    }
+
+    private fun apply(
+        analysis: FrameAnalysis,
+        startGeneration: Long,
+        settings: FilterSettings,
+    ) {
+        heldValid = true
+        val shift = scroll
+        patches =
+            analysis.hidden.map { person ->
+                val box =
+                    if (shift != null && inside(person.box, shift.container)) {
+                        OverlayLayout.shifted(person.box, shift.dx, shift.dy)
+                    } else {
+                        person.box
+                    }
+                Patch(person.trackId, box, person.blur)
+            }
+        // Held counts grow while a box stays under our patch. Once at the cap, the track is released
+        // and keeps that mark until it expires, so the detector must find the person again.
+        heldFrames =
+            analysis.hidden.associate { person ->
+                val previous = heldFrames[person.trackId] ?: 0
+                person.trackId to
+                    when {
+                        person.held -> previous + 1
+                        previous >= MAX_HELD_FRAMES -> previous
+                        else -> 0
+                    }
+            }
+        adCover?.let { checkAd(it, analysis, settings) }
+        if (coverFirst && startGeneration == generation) coverFirst = false
+        render()
+    }
+
+    /**
+     * An ad is flagged when someone stays hidden after the policy had its chance: seen in two
+     * frames, or hidden regardless of gender. A person seen once asks for one more frame.
+     */
+    private fun checkAd(
+        ad: AdCoverController,
+        analysis: FrameAnalysis,
+        settings: FilterSettings,
+    ) {
+        val hideAll = settings.hideAllPeople || settings.genderTarget == GenderTarget.BOTH
+        when {
+            analysis.hidden.isEmpty() -> ad.onChecked(CheckResult.SAFE)
+            hideAll || analysis.hidden.any { it.settled } -> ad.onChecked(CheckResult.FLAGGED)
+            else -> requestCapture()
+        }
+        if (treeCloseButton == null) {
+            analysis.closeGlyph?.let {
+                glyphCloseButton = it
+                ad.onCloseButton(it)
+            }
+        }
+    }
+
+    private fun onProtectedScreen() {
+        protectedScreen = coverProtectedScreens
+        if (!coverProtectedScreens) {
+            // Leave protected screens alone (decision 0005): nothing to check, nothing to cover.
+            patches = emptyList()
+            coverFirst = false
+        }
+        render()
+    }
+
+    private fun onCaptureFailed(): CaptureOutcome {
+        failures++
+        if (coverFirst && failures >= MAX_FAILURES) {
+            // Never trap the user under a cover we cannot check.
+            coverFirst = false
+            render()
+        }
+        return if (coverFirst) CaptureOutcome.RETRY else CaptureOutcome.DONE
+    }
+
+    private fun requestTree() {
+        val pkg = foregroundPackage ?: return
+        val rules = rules ?: return
+        val smartTriggers =
+            mode == ShieldMode.SMART_STRICT &&
+                apiLevel >= RiskEvaluator.MIN_COVER_FIRST_API &&
+                (rules.hasSponsoredRules(pkg) || rules.hasShortVideoRules(pkg))
+        if (adCover != null || smartTriggers) treeScheduler.onScreenChanged()
+    }
+
+    private suspend fun readTree(): CaptureOutcome {
+        val snapshot = withContext(treeDispatcher) { platform.snapshotTree() } ?: return CaptureOutcome.DONE
+        if (!running || snapshot.packageName != foregroundPackage) return CaptureOutcome.DONE
+        val wasHigh = riskIsHigh()
+        risk?.onEvent(RiskEvent.TreeSnapshot(clock.nowMillis(), snapshot.packageName, snapshot.root))
+        val ad = adCover
+        if (ad != null && closeFinder != null) {
+            val screen = platform.screenBounds
+            val button = closeFinder.best(snapshot.root, screen.width.toInt(), screen.height.toInt())?.bounds
+            treeCloseButton = button
+            if (button != null || glyphCloseButton == null) ad.onCloseButton(button ?: glyphCloseButton)
+        }
+        if (!wasHigh && riskIsHigh() && adCover == null) {
+            // A Sponsored label or a Reel just appeared: cover now, check, then reveal.
+            onScreenChange(structural = true)
+        } else {
+            render()
+        }
+        return CaptureOutcome.DONE
+    }
+
+    private fun currentShroud(): Shroud? {
+        val bounds = windowId?.let(platform::windowBounds) ?: platform.screenBounds
+        if (protectedScreen) return Shroud(bounds, ShroudReason.PROTECTED_SCREEN)
+        val ad = adCover
+        if (ad != null) {
+            when (val state = ad.state) {
+                CoverState.Covered -> return Shroud(bounds, ShroudReason.AD)
+                is CoverState.CloseButtonCutout ->
+                    return Shroud(bounds, ShroudReason.AD, listOfNotNull(OverlayLayout.cutoutRect(state.bounds, bounds)))
+                CoverState.EdgesUncovered -> return Shroud(OverlayLayout.edgesUncovered(bounds), ShroudReason.AD)
+                is CoverState.RewardedCountdown ->
+                    return Shroud(bounds, ShroudReason.AD, countdownSeconds = OverlayLayout.countdownSeconds(state.remainingMillis))
+                CoverState.Revealed, CoverState.Ended -> Unit
+            }
+        }
+        return if (coverFirst) Shroud(bounds, ShroudReason.COVER_FIRST) else null
+    }
+
+    private fun refresh() {
+        publishState()
+        if (running) {
+            render()
+        } else {
+            scheduler.stop()
+            treeScheduler.stop()
+            redrawJob?.cancel()
+            coverFirst = false
+            show(OverlayScene.EMPTY)
+        }
+    }
+
+    private fun render() {
+        if (!running) return
+        val screen = platform.screenBounds
+        val visible = patches.mapNotNull { p -> OverlayLayout.patchRect(p.box, screen)?.let { p.copy(box = it) } }
+        show(OverlayScene(HideStyle.forMode(mode), visible, currentShroud()))
+        scheduleRedraw()
+    }
+
+    private fun show(scene: OverlayScene) {
+        if (scene == lastScene) return
+        lastScene = scene
+        platform.render(scene)
+    }
+
+    /** Ad covers change with time: edges uncover, countdowns tick. */
+    private fun scheduleRedraw() {
+        redrawJob?.cancel()
+        val ad = adCover ?: return
+        val state = ad.state
+        val wait =
+            if (state is CoverState.RewardedCountdown) {
+                (state.remainingMillis - 1) % 1_000 + 1
+            } else {
+                ad.nextChangeAtMillis?.let { it - clock.nowMillis() } ?: return
+            }
+        redrawJob =
+            scope.launch {
+                delay(wait.coerceAtLeast(1))
+                render()
+            }
+    }
+
+    private fun publishState() {
+        val state =
+            when {
+                stopped -> ShieldState.Disabled
+                modelsMissing -> ShieldState.ModelsMissing
+                settings == null || !screenOn || isAllowlisted(foregroundPackage) -> ShieldState.Paused
+                else -> ShieldState.Running(mode, analyzer != null)
+            }
+        if (state != lastState) {
+            lastState = state
+            publish(state)
+        }
+    }
+
+    private fun inside(
+        box: BoundingBox,
+        container: BoundingBox?,
+    ): Boolean {
+        if (container == null) return true
+        val cx = (box.left + box.right) / 2
+        val cy = (box.top + box.bottom) / 2
+        return cx >= container.left && cx <= container.right && cy >= container.top && cy <= container.bottom
+    }
+
+    companion object {
+        /** Android 14: `takeScreenshotOfWindow` leaves our overlay out (decision 0005). */
+        const val MIN_WINDOW_CAPTURE_API = 34
+
+        /** A box held under our own patch is re-checked after this many frames (Android 11 to 13). */
+        const val MAX_HELD_FRAMES = 9
+
+        /** Failed captures in a row before a cover-first shroud is dropped. */
+        const val MAX_FAILURES = 3
+
+        /** Element-tree reads cost many IPC calls; at most two a second. */
+        const val TREE_INTERVAL_MILLIS = 500L
+        const val TREE_DEBOUNCE_MILLIS = 150L
+    }
+}

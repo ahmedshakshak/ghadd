@@ -1,0 +1,42 @@
+package com.ghadd.core.detection
+
+import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.Gender
+import java.io.Closeable
+
+/** One person found in a frame. [box] is in screen pixels. [score] is the detector's confidence, 0 to 1. */
+data class Detection(
+    val box: BoundingBox,
+    val score: Float,
+)
+
+/** The classifier's answer for one person. [confidence] is the probability of [gender], 0 to 1. */
+data class GenderResult(
+    val gender: Gender,
+    val confidence: Float,
+) {
+    companion object {
+        val UNKNOWN = GenderResult(Gender.UNKNOWN, 0f)
+    }
+}
+
+/**
+ * Finds whole people in a frame (decision 0006).
+ * Not thread-safe: create, use and close an instance on one thread.
+ */
+interface PersonDetector : Closeable {
+    /** People in [frame], best first, with boxes in screen pixels. */
+    fun detect(frame: PixelFrame): List<Detection>
+}
+
+/**
+ * Guesses the gender of one person crop (decisions 0006, 0012).
+ * Not thread-safe: create, use and close an instance on one thread.
+ */
+interface GenderClassifier : Closeable {
+    /** Classifies the crop of [frame] inside [box], in screen pixels. */
+    fun classify(
+        frame: PixelFrame,
+        box: BoundingBox,
+    ): GenderResult
+}
