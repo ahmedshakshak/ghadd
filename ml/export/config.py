@@ -90,15 +90,6 @@ PROMPTS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# Evaluation data, downloaded in CI only.
-COCO_EVAL_PERSON_IMAGES = 500
-COCO_EVAL_EMPTY_IMAGES = 100
-COCO_CALIBRATION_IMAGES = 300
-OPENIMAGES_TRAIN_PER_CLASS = 1000
-OPENIMAGES_TEST_PER_CLASS = 500
-SMOKE_IMAGES = 4
-SEED = 20261215
-
 if __name__ == "__main__":
     if sys.argv[1:] == ["--candidates"]:
         print(json.dumps(sorted(CANDIDATES)))

@@ -25,8 +25,14 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from export import config
-
+# Changing anything in this file changes the dataset cache key in models.yml.
+COCO_EVAL_PERSON_IMAGES = 500
+COCO_EVAL_EMPTY_IMAGES = 100
+COCO_CALIBRATION_IMAGES = 300
+OPENIMAGES_TRAIN_PER_CLASS = 1000
+OPENIMAGES_TEST_PER_CLASS = 500
+SMOKE_IMAGES = 4
+SEED = 20261215
 USER_AGENT = "ghadd-ml-dataset/1.0"
 COCO_ANNOTATIONS = "http://images.cocodataset.org/annotations/annotations_trainval2017.zip"
 COCO_IMAGE = "http://images.cocodataset.org/val2017/{}"
@@ -101,12 +107,12 @@ def build_coco(out: Path, raw: Path, rng: np.random.Generator) -> None:
     ids = sorted(images)
     with_people = [i for i in ids if has_person(i, False) and not has_person(i, True)]
     without_people = [i for i in ids if not any(a["category_id"] == person for a in by_image[i])]
-    eval_ids = list(rng.choice(with_people, config.COCO_EVAL_PERSON_IMAGES, replace=False))
-    eval_ids += list(rng.choice(without_people, config.COCO_EVAL_EMPTY_IMAGES, replace=False))
+    eval_ids = list(rng.choice(with_people, COCO_EVAL_PERSON_IMAGES, replace=False))
+    eval_ids += list(rng.choice(without_people, COCO_EVAL_EMPTY_IMAGES, replace=False))
     allowed = permissive_licenses(data["licenses"])
     taken = set(eval_ids)
     rest = [i for i in ids if i not in taken and images[i]["license"] in allowed]
-    calib_ids = list(rng.choice(rest, config.COCO_CALIBRATION_IMAGES, replace=False))
+    calib_ids = list(rng.choice(rest, COCO_CALIBRATION_IMAGES, replace=False))
 
     eval_dir, calib_dir = out / "coco" / "eval", out / "coco" / "calib"
     jobs = [(COCO_IMAGE.format(images[i]["file_name"]), eval_dir / "images" / images[i]["file_name"]) for i in eval_ids]
@@ -265,7 +271,7 @@ def save_smoke_images(
         and float(rows[0]["YMax"]) - float(rows[0]["YMin"]) >= 0.5
         and (image_dir / f"{i}.jpg").exists()
     ]
-    picked = rng.choice(candidates, min(config.SMOKE_IMAGES, len(candidates)), replace=False)
+    picked = rng.choice(candidates, min(SMOKE_IMAGES, len(candidates)), replace=False)
     entries = []
     for image_id in sorted(picked):
         with Image.open(image_dir / f"{image_id}.jpg") as opened:
@@ -294,10 +300,10 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("data"))
     parser.add_argument("--raw", type=Path, default=Path("build/raw"))
     args = parser.parse_args()
-    rng = np.random.default_rng(config.SEED)
+    rng = np.random.default_rng(SEED)
     build_coco(args.out, args.raw, rng)
-    build_openimages("validation", "train", config.OPENIMAGES_TRAIN_PER_CLASS, args.out, args.raw, rng)
-    build_openimages("test", "test", config.OPENIMAGES_TEST_PER_CLASS, args.out, args.raw, rng)
+    build_openimages("validation", "train", OPENIMAGES_TRAIN_PER_CLASS, args.out, args.raw, rng)
+    build_openimages("test", "test", OPENIMAGES_TEST_PER_CLASS, args.out, args.raw, rng)
     shutil.rmtree(args.raw, ignore_errors=True)
 
 

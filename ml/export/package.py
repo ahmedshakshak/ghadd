@@ -12,7 +12,7 @@ import os
 import shutil
 from pathlib import Path
 
-from export import config
+from export import config, datasets
 from ghadd_ml import contract
 
 NOTICE = """Ghadd detection models
@@ -93,15 +93,16 @@ def main() -> None:
     parser.add_argument("--detector", type=Path, default=Path("build/detector"))
     parser.add_argument("--classifiers", type=Path, default=Path("build/classifier"))
     parser.add_argument("--out", type=Path, default=Path("dist/models"))
-    parser.add_argument("--report", type=Path, default=Path("dist/report.md"))
+    parser.add_argument("--report", type=Path, default=Path("dist/models/report.md"))
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
     detector_report = json.loads((args.detector / "detector.json").read_text())
     detector = shutil.copyfile(args.detector / "detector.tflite", args.out / "detector.tflite")
-    reports = [json.loads(p.read_text()) for p in sorted(args.classifiers.glob("*/classifier.json"))]
-    chosen = next(r for r in reports if r["candidate"] == config.SHIP_CLASSIFIER)
-    gender = shutil.copyfile(args.classifiers / config.SHIP_CLASSIFIER / "gender.tflite", args.out / "gender.tflite")
+    found = {path.parent: json.loads(path.read_text()) for path in sorted(args.classifiers.glob("*/classifier.json"))}
+    reports = list(found.values())
+    folder, chosen = next((d, r) for d, r in found.items() if r["candidate"] == config.SHIP_CLASSIFIER)
+    gender = shutil.copyfile(folder / "gender.tflite", args.out / "gender.tflite")
 
     document = {
         "version": 1,
@@ -129,7 +130,8 @@ def main() -> None:
         f"Shipped: detector `{detector_report['ship']}`, classifier `{config.SHIP_CLASSIFIER}` "
         f"({config.SHIP_CLASSIFIER_HEAD}, {config.CLASSIFIER_PRECISION}).",
         "",
-        "## Detector: persons in 500 COCO val2017 images plus 100 without people",
+        f"## Detector: persons in {datasets.COCO_EVAL_PERSON_IMAGES} COCO val2017 images, "
+        f"plus {datasets.COCO_EVAL_EMPTY_IMAGES} without people",
         "",
         "CPU ms: LiteRT XNNPACK, 4 threads, on the CI runner. Compare rows; do not quote as phone latency.",
         "",

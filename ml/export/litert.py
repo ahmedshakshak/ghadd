@@ -5,11 +5,14 @@ from __future__ import annotations
 import statistics
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
-import torch
 
 from ghadd_ml.shield import tflite_runner
+
+if TYPE_CHECKING:
+    import torch
 
 
 def convert(module: torch.nn.Module, sample: torch.Tensor, path: Path, precision: str) -> Path:
