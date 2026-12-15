@@ -21,6 +21,15 @@ Start here. Agents: read this, then `AGENTS.md`, then the decisions that affect 
 - [Decision index](decisions/README.md): every accepted decision.
 - [Template](decisions/0000-template.md).
 
+## Store and release
+
+- [Play Console answers](store/play-console.md), [disclosures](store/play-disclosures.md), [privacy policy](store/privacy-policy.md).
+- [Signing](store/signing.md), [release checklist](store/release-checklist.md), [F-Droid](store/fdroid.md).
+
+## Testing
+
+- [Emulator: domain filter](testing/2026-12-16-emulator-domain-filter.md), [emulator: regression](testing/2026-12-16-emulator-regression.md).
+
 ## Configuration
 
 - [`blocklists/lists.yaml`](../blocklists/lists.yaml): list sources, licenses, per-build defaults.

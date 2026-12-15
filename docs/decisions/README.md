@@ -34,3 +34,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Accepted |
 | [0030](0030-apk-abi-splits.md) | APK ABI splits; Play uses App Bundles | Technical | Accepted |
 | [0031](0031-pause-behaviour.md) | Pausing the filter and the shield | Technical | Accepted |
+| [0037](0037-release-channels-and-signing.md) | Release channels and signing | Policy | Accepted |
