@@ -1,0 +1,31 @@
+Ghadd comes from "ghadd al-basar", lowering the gaze (Quran 24:30). It is a free, open-source tool that helps you guard your gaze on your phone. No account. No tracking. No payment.
+
+It has two layers. Use either one or both.
+
+<b>Domain filter (a local VPN, DNS only)</b>
+• Blocks adult, immodest, gambling and dating sites, malware, and ways around the filter.
+• Turns on safe search for major search engines and YouTube Restricted Mode (Moderate).
+• This build can also block ad networks. You can turn that off.
+• Block lists are stored on your phone. They update from GitHub.
+• The VPN sees DNS lookups only. A DNS lookup is the question your phone asks to turn a site name into an address. Your other traffic does not pass through Ghadd. This is not a privacy VPN and does not hide your IP address.
+• Allowed lookups go, encrypted, to Cloudflare's public DNS. If Cloudflare is down, they go to Quad9. Blocked names never leave your phone.
+
+<b>Screen shield (Accessibility Service)</b>
+• Finds people on your screen with a model that runs on your phone. It blurs or covers the people you chose: women, men, both, or all people.
+• Blur mode blurs people.
+• Smart Strict (default) covers first at risky moments, such as full-screen ads and the start of short videos. It checks, then uncovers if it is safe. Cover-first needs Android 14 or later. Older phones use Blur.
+• Strict everywhere (beta) covers more of the screen.
+• A per-app allowlist and a one-tap pause.
+• Screenshots are checked in memory and thrown away. They are never saved or sent. The shield never taps, types or acts in other apps.
+
+<b>Honest limits</b>
+• It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain, so Ghadd leans toward hiding.
+• In Blur mode a person can show for a moment before the blur appears, for example while you scroll.
+• There is no PIN or lock. Ghadd is for people who chose to install it, and one tap turns it off. It is not a parental-control lock app.
+• Ghadd is not an accessibility tool for people with disabilities. It uses the Accessibility Service only for the shield.
+• Android 11 or later. There is no iPhone version yet: iOS does not let apps see other apps' screens.
+
+<b>Privacy</b>
+Ghadd has no server, no account, no analytics and no ads. Settings stay on your phone. The only network use is the block-list download (GitHub sees your IP address) and the encrypted DNS lookups described above.
+
+Free software under the AGPL-3.0. Source code, issues and block-list sources: https://github.com/ahmedshakshak/ghadd

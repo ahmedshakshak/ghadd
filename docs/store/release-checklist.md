@@ -1,0 +1,83 @@
+# v1 release checklist
+
+Order: GitHub APK first, then F-Droid (optional, slow), then Play (decisions 0011 and 0015: an APK release means a Play rejection does not block launch). Mark each box when done. Steps marked **(you)** need your own accounts or secrets. Decision: `docs/decisions/0037-release-channels-and-signing.md`.
+
+## A. Before any release
+
+- [ ] `main` is green in CI (`ktlintCheck lint test assemblePlayDebug assembleApkDebug`).
+- [ ] The shield passed the real-phone test (handover step 11), including the Play fallback switch for cover-first ads (decision 0011).
+- [ ] Models are published (`models-latest` release) and the build bundles them (decision 0029). Their licenses are written down (see `fdroid.md`, section 5).
+- [ ] Block lists are published (`lists-latest` has `play.zip`, `apk.zip`). The `play.zip` holds no ad-network list (decision 0007).
+- [ ] `versionName` and `versionCode` in `android/app/build.gradle.kts` are set for the release (`versionName = "1.0.0"` for tag `v1.0.0`). The release workflow fails if the tag and `versionName` differ. `versionCode` goes up on every release.
+- [ ] `fastlane/metadata/android/*/changelogs/<versionCode>.txt` exists for this `versionCode`.
+- [ ] The README says which APK to pick (decision 0030) and that GitHub, Play and F-Droid builds cannot update each other.
+- [ ] The merged `play` manifest has no unused foreground service permission (`dataSync`, see `play-console.md`, section 4).
+- [ ] The accessibility config does not declare `isAccessibilityTool`.
+- [ ] The in-app disclosure text equals `play-disclosures.md` sections 1 to 3.
+
+## B. Signing and secrets (you)
+
+- [ ] Release keystore created and backed up twice (`signing.md`, sections 2 and 3).
+- [ ] The four GitHub secrets set (`signing.md`, section 4).
+- [ ] Certificate SHA-256 fingerprint written down in your password manager.
+
+## C. Privacy policy hosting
+
+- [ ] Fill in `<DATE>` and `<CONTACT EMAIL>` in `docs/store/privacy-policy.md`.
+- [ ] Publish it at a stable public URL that needs no login and shows plain text or HTML (not a PDF). Options: GitHub Pages for the repo (`https://ahmedshakshak.github.io/ghadd/privacy/`), or the rendered file on GitHub as a fallback (`https://github.com/ahmedshakshak/ghadd/blob/main/docs/store/privacy-policy.md`). A Pages site is better: Play wants a page about the app, not a source file view. (you)
+- [ ] The Arabic text is on the same page or at a linked URL.
+- [ ] The URL is linked from the app's About screen (an app change, outside this checklist's files), the Play listing, and the README.
+- [ ] The text still matches the code and `play-console.md`, section 5.
+
+## D. Release 1: GitHub APK
+
+- [ ] Tag the commit: `git tag v1.0.0` then `git push origin v1.0.0` (you).
+- [ ] The Release workflow is green. Check the logs have no "Signing secrets are missing" warning.
+- [ ] The GitHub release has four APKs (arm64-v8a, armeabi-v7a, x86_64, universal) and `SHA256SUMS.txt`.
+- [ ] Verify one APK with `apksigner verify --print-certs`. The fingerprint equals yours.
+- [ ] Install the universal APK on a clean test phone (Android 11, 14, and the newest you have). Test:
+  - [ ] Onboarding, both disclosures, Agree and Not now.
+  - [ ] Android 13+ "Restricted setting" step for a sideloaded accessibility service.
+  - [ ] VPN start, a blocked name, safe search, Stop, Pause and Resume.
+  - [ ] Shield: Blur, Smart Strict, Close-button gap, pause, allowlist.
+  - [ ] Arabic and RTL.
+- [ ] Edit the release notes. Mark it a pre-release if you want a soft launch.
+
+## E. F-Droid (optional, slow)
+
+- [ ] Read `docs/store/fdroid.md`. Settle the model-file question (section 3) first.
+- [ ] Add the screenshots and icon under `fastlane/metadata/android/*/images/` (no people).
+- [ ] Open a merge request to `fdroiddata` with the recipe. Expect review questions about native libraries and the DNS resolvers.
+
+## F. Release 2: Google Play (you)
+
+Account and app:
+
+- [ ] Play Developer account is verified (identity check; a new personal account may need a closed test before production access).
+- [ ] Create the app: name, default language, free, app (see `play-console.md`, section 1).
+- [ ] Enroll in Play App Signing (`signing.md`, section 5).
+
+Forms (copy from `play-console.md`):
+
+- [ ] Privacy policy URL.
+- [ ] VpnService declaration (section 2).
+- [ ] Accessibility API declaration and the video link (section 3). Record the video first.
+- [ ] Foreground service declarations (section 4).
+- [ ] Data safety (section 5).
+- [ ] Content rating, target audience 18+, ads: none (section 6).
+- [ ] Store listing in English and Arabic, screenshots without people (section 7).
+- [ ] Reviewer notes from sections 2 and 8.
+
+Release:
+
+- [ ] Upload the AAB from the Release workflow artifacts to an internal or closed test track first.
+- [ ] Install from the test track on a real phone and repeat the tests in D.
+- [ ] Promote to production with a staged rollout (for example 20 percent).
+- [ ] Watch the policy status page and your email for review messages.
+- [ ] If cover-first is rejected, follow the fallback plan (`play-console.md`, section 8).
+
+## G. After launch
+
+- [ ] Check Play vitals and GitHub issues daily for the first week.
+- [ ] Add the three store links and the signing fingerprints to the README.
+- [ ] Record the release in `docs/HANDOVER.md` (the lead agent does this).

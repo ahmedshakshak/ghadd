@@ -1,0 +1,128 @@
+# F-Droid: draft build recipe and notes
+
+Status: draft. Nothing is submitted. Decision: `docs/decisions/0037-release-channels-and-signing.md` (channel rules: 0007, 0030).
+
+F-Droid builds the app from source and signs it with its own key. So the F-Droid app is a separate update line from the GitHub APK and from Play. Users cannot switch between them without reinstalling. The README should say so.
+
+## 1. Metadata in this repo
+
+F-Droid reads Fastlane files from `fastlane/metadata/android/<locale>/`:
+
+| File | Notes |
+| --- | --- |
+| `title.txt` | App name (limit 50) |
+| `short_description.txt` | Limit 80 characters |
+| `full_description.txt` | Limit 4000. F-Droid allows a few HTML tags (`<b>`, `<i>`, `<br>`). |
+| `changelogs/<versionCode>.txt` | Limit 500 bytes. `1.txt` is for `versionCode = 1`. Add one file per release. |
+
+Locales: `en-US` and `ar`. Not yet present, because the app has no pictures of people and the screenshots are not made: `images/icon.png`, `images/featureGraphic.png`, `images/phoneScreenshots/`. Add them after the UI is final. No image may show a person.
+
+The F-Droid text includes the ad-network blocking line, because the `apk` flavor has it (decision 0007). The Play text does not.
+
+## 2. Build recipe (draft)
+
+Goes into a merge request to `fdroiddata` as `metadata/com.ghadd.app.yml`. Replace the placeholders when you tag the first release.
+
+```yaml
+Categories:
+  - Security
+  - System
+License: AGPL-3.0-only
+AuthorName: Ahmed Shakshak
+WebSite: https://github.com/ahmedshakshak/ghadd
+SourceCode: https://github.com/ahmedshakshak/ghadd
+IssueTracker: https://github.com/ahmedshakshak/ghadd/issues
+
+AutoName: Ghadd: Gaze Guard
+
+RepoType: git
+Repo: https://github.com/ahmedshakshak/ghadd.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y openjdk-17-jdk-headless
+      - update-alternatives --auto java
+    gradle:
+      - apk
+    prebuild: <see section 3: models>
+    ndk: <only if a dependency needs it>
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1
+```
+
+Notes on the recipe:
+
+- `gradle: [apk]` builds the `apk` flavor. The `play` flavor is never built for F-Droid.
+- Decision 0030: the `apk` release makes four APKs (three ABIs plus a universal one). F-Droid should publish one APK per ABI or the universal one. Check what its current practice is for apps with native libraries. If it wants one APK per ABI, F-Droid gives each build its own `versionCode` offset itself. Do not change the app's `versionCode` for that.
+- The build needs Android compileSdk 37.2 and build-tools 37.0.0. Confirm F-Droid's build server has them. The server's SDK is limited. If it does not, the first merge request has to wait or `compileSdk` has to drop. That is a decision for later.
+- The toolchain is Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0, JDK 17 (decision 0019).
+- `AutoUpdateMode: Version` with `UpdateCheckMode: Tags` follows the `v*` tags that the release workflow also uses. The tag must match `versionName`. The release workflow enforces that.
+- The version name must match: tag `v1.0.0` goes with `versionName = "1.0.0"`.
+- Check the F-Droid category names at submission time.
+
+## 3. Reproducible build notes
+
+F-Droid signs its own build. A reproducible build also lets F-Droid publish the project's own signature on the same APK, so users can pick either source. That is a later goal.
+
+What helps:
+
+- Pinned versions: the Gradle wrapper and `gradle/libs.versions.toml`.
+- No timestamps in the app. Check `BuildConfig` fields stay constant.
+- AGP builds APKs reproducibly when the inputs are equal and the `apksigner` output is the same.
+
+What can break it, to check on the first run:
+
+- **Model files.** `:core:detection:fetchModels` downloads `models.json` and the two model files from the `models-latest` release into generated assets at build time (decision 0029). F-Droid's build server blocks network access during the build, and the models are binary files that F-Droid cannot audit from source. Options, in order of preference:
+  1. Pin a release tag for the model files with fixed sha256 values in the repo, and let F-Droid fetch them in `prebuild` from that URL. F-Droid expects every download in `prebuild` to be pinned by hash. Check its current rules.
+  2. Commit the model files in the repo (they are AGPL or compatible; the size is a concern for the git history).
+  3. Build the models from source in `ml/`. A reproducible training run is not realistic for v1.
+  Use `-Pghadd.fetchModels=false` plus the pinned download in `prebuild`. This is an open item: it needs a decision when `ml/` publishes its first model release.
+- **The Play asset-pack library.** LiteRT pulls in Google's `play-core` asset-pack classes (see the disabled `ExtractionForegroundService` in the merged manifest). F-Droid forbids proprietary Google Play Services libraries. LiteRT is Apache-2.0 and hosted on Google Maven; F-Droid's scanner may flag these classes. Check the scanner output on the first merge request. This risk is open and not yet checked.
+- **Native libraries.** `libLiteRt.so` and related `.so` files come from Maven as prebuilt binaries. F-Droid wants binaries built from source or from a trusted source. Expect a question about it. LiteRT's source is public, but F-Droid may ask for a source build.
+- **Dependency verification.** Keep exact versions. Do not use dynamic versions.
+
+## 4. Inclusion policy check
+
+Checked on 2026-12-16 against https://f-droid.org/docs/Inclusion_Policy/. The page says:
+
+- All apps must be FLOSS. Ghadd is AGPL-3.0: fine.
+- Apps must not download extra executable files without opt-in consent. At run time Ghadd downloads block lists only, which are data, not code. The model files are bundled into the APK at build time (decision 0029); the app has no run-time model download yet. The app downloads no code. State this in the merge request.
+- No proprietary tracking, analytics or ad libraries. Ghadd has none.
+- Proprietary binaries are limited. See the native libraries note above.
+- The policy page does not mention VPN apps, accessibility services, or GPL data. Other filter apps with a DNS-only VPN (for example personalDNSfilter) are on F-Droid. That is a precedent, not a rule.
+- Apps should be "suitable for all users". Ghadd's lists are about adult sites, but the app contains no adult content.
+
+Rules can change. Re-read the page before you open the merge request.
+
+## 5. Anti-features: what to declare, truthfully
+
+F-Droid lists anti-features in the app metadata. Current names: Ads, Tracking, NonFreeNet, NonFreeAssets, NonFreeDep, NonFreeAdd, UpstreamNonFree, NoSourceSince, KnownVuln, DisabledAlgorithm, TetheredNet (checked against https://f-droid.org/docs/Anti-Features/ on 2026-12-16; the page's own names may differ in small ways).
+
+| Anti-feature | Verdict | Reason |
+| --- | --- | --- |
+| Ads | No | The app shows no ads. It blocks ad networks in the `apk` flavor. That is not an anti-feature. |
+| Tracking | No | No analytics. The app sends no identifiers. |
+| NonFreeNet | Not claimed, but think | It means the app promotes or relies on a proprietary online service. Ghadd uses GitHub (block lists, updates) and Cloudflare and Quad9 public DNS (DoH). GitHub is a proprietary host of free data. The lists are free data under GPL-3.0 and CC BY-SA 4.0. Cloudflare DNS is a proprietary service. The app works without it only if the user's network DNS is used instead, which the app does not offer yet. Be ready for F-Droid to ask for `NonFreeNet`. If the maintainers ask, accept it. Adding a "custom DoH resolver" setting would make the case for dropping it stronger. That is an app change and a new decision. |
+| TetheredNet | Think | It means the app depends on one network service instance that is hard to replace. The DoH resolvers are hard-coded (decision 0028). Same remedy as above. |
+| NonFreeAssets | No | Icon and strings are original and AGPL. Model files: confirm their licenses. YOLO11 is AGPL-3.0. The gender crop classifier's weights license is not recorded yet. If any weight file is not free, declare `NonFreeAssets`. Do not guess. |
+| NonFreeDep | No | No Google Play Services needed. |
+| UpstreamNonFree | No | Upstream is this repo. |
+| NoSourceSince | No | |
+| KnownVuln | No | Re-check dependencies at release. |
+
+Before submitting: write the model license facts into decision 0037's follow-up list, or in a new decision, once `ml/` names the final weights.
+
+## 6. After inclusion
+
+- Releases: push a `v*` tag. F-Droid detects it in a day or more and builds it. It can take days.
+- Keep `fastlane/metadata/android/*/changelogs/<versionCode>.txt` up to date: one per release.
+- Keep `versionCode` strictly rising.
+- F-Droid users get the `apk` flavor: ad lists on by default for that build (decision 0010), `AD_LISTS_ALLOWED = true`.

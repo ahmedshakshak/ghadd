@@ -122,6 +122,8 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 
 ## 6. Data safety form
 
+Superseded for submission by `docs/store/play-console.md`, section 5 (decision 0037). That file recommends declaring the DNS lookups as web browsing history. The table below is the earlier short answer.
+
 | Question | Answer |
 | --- | --- |
 | Does the app collect or share user data? | No |

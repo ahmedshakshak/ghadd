@@ -1,0 +1,120 @@
+name: Release
+
+# Decision 0037. Push a tag like v1.0.0 to build the release.
+# Signing secrets: GHADD_KEYSTORE_BASE64, GHADD_KEYSTORE_PASSWORD, GHADD_KEY_ALIAS, GHADD_KEY_PASSWORD.
+# Without them the build still runs, but nothing is published (an unsigned APK cannot be installed).
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
+    env:
+      TAG: ${{ github.ref_name }}
+      KEYSTORE_BASE64: ${{ secrets.GHADD_KEYSTORE_BASE64 }}
+      GHADD_KEYSTORE_PASSWORD: ${{ secrets.GHADD_KEYSTORE_PASSWORD }}
+      GHADD_KEY_ALIAS: ${{ secrets.GHADD_KEY_ALIAS }}
+      GHADD_KEY_PASSWORD: ${{ secrets.GHADD_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the tag against versionName
+        run: |
+          version_name="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts | head -n 1)"
+          if [ "v${version_name}" != "${TAG}" ]; then
+            echo "::error::Tag ${TAG} does not match versionName ${version_name} in android/app/build.gradle.kts"
+            exit 1
+          fi
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare signing
+        id: signing
+        run: |
+          if [ -n "${KEYSTORE_BASE64}" ] && [ -n "${GHADD_KEYSTORE_PASSWORD}" ] \
+            && [ -n "${GHADD_KEY_ALIAS}" ] && [ -n "${GHADD_KEY_PASSWORD}" ]; then
+            keystore_path="${RUNNER_TEMP}/ghadd-release.jks"
+            printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > "${keystore_path}"
+            echo "GHADD_KEYSTORE_FILE=${keystore_path}" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Signing secrets are missing. Artifacts are UNSIGNED and no GitHub release will be created."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build apk flavor (ABI splits and universal) and play bundle
+        working-directory: android
+        run: ./gradlew assembleApkRelease bundlePlayRelease
+      - name: Collect outputs
+        run: |
+          mkdir -p dist
+          for apk in android/app/build/outputs/apk/apk/release/*.apk; do
+            base="$(basename "${apk}")"
+            cp "${apk}" "dist/ghadd-${TAG}-${base#app-apk-}"
+          done
+          cp android/app/build/outputs/bundle/playRelease/*.aab "dist/ghadd-${TAG}-play.aab"
+          cd dist
+          sha256sum -- *.apk *.aab > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Verify APK signatures
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          apksigner="$(ls "${ANDROID_HOME}"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          for apk in dist/*.apk; do
+            "${apksigner}" verify --print-certs "${apk}"
+          done
+      - name: Remove keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/ghadd-release.jks"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ghadd-${{ github.ref_name }}-play-bundle
+          path: dist/*.aab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ghadd-${{ github.ref_name }}-apks
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ghadd-${{ github.ref_name }}-apks
+          path: dist
+      - name: Create the GitHub release
+        run: |
+          prerelease_flag=""
+          case "${TAG}" in
+            *-*) prerelease_flag="--prerelease" ;;
+          esac
+          gh release create "${TAG}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Ghadd ${TAG}" \
+            --generate-notes \
+            ${prerelease_flag}
