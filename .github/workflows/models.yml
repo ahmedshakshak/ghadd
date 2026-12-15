@@ -159,8 +159,9 @@ jobs:
           path: ml/build/classifier
       - name: Write models.json
         run: |
-          python -m export.package --detector build/detector --classifiers build/classifier --out dist/models
+          python -m export.package --detector build/detector --classifiers build/classifier --out dist/models --time
           cat dist/models/report.md >> "$GITHUB_STEP_SUMMARY"
+          cat dist/models/models.json dist/models/NOTICE.txt
       - uses: actions/cache/restore@v6
         with:
           path: ml/data

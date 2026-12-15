@@ -83,6 +83,14 @@ CANDIDATES: dict[str, Candidate] = {
         notice=APACHE_META,
         image_size=224,
     ),
+    "pe-core-s16-224": Candidate(
+        "open_clip",
+        "hf-hub:timm/PE-Core-S-16-384",
+        "Apache-2.0",
+        "https://huggingface.co/facebook/PE-Core-S16-384",
+        notice=APACHE_META,
+        image_size=224,
+    ),
     "pe-core-s16-384": Candidate(
         "open_clip",
         "hf-hub:timm/PE-Core-S-16-384",

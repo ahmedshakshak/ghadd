@@ -79,12 +79,23 @@ def classifier_table(reports: list[dict]) -> list[str]:
     return lines
 
 
+def retime(detector_dir: Path, detector_report: dict, classifiers: dict[Path, dict]) -> None:
+    """Times every model again on this one machine, so rows compare fairly. Jobs on other runners vary a lot."""
+    from export.litert import latency_ms
+
+    for variant in detector_report["variants"]:
+        variant["latencyMs"] = latency_ms(detector_dir / "variants" / variant["file"], runs=50)
+    for folder, report in classifiers.items():
+        report["latencyMs"]["gender"] = latency_ms(folder / "gender.tflite", runs=50)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--detector", type=Path, default=Path("build/detector"))
     parser.add_argument("--classifiers", type=Path, default=Path("build/classifier"))
     parser.add_argument("--out", type=Path, default=Path("dist/models"))
     parser.add_argument("--report", type=Path, default=Path("dist/models/report.md"))
+    parser.add_argument("--time", action="store_true", help="time all models here (needs ai-edge-litert)")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
@@ -92,6 +103,8 @@ def main() -> None:
     detector = shutil.copyfile(args.detector / "detector.tflite", args.out / "detector.tflite")
     found = {path.parent: json.loads(path.read_text()) for path in sorted(args.classifiers.glob("*/classifier.json"))}
     reports = list(found.values())
+    if args.time:
+        retime(args.detector, detector_report, found)
     folder, chosen = next((d, r) for d, r in found.items() if r["candidate"] == config.SHIP_CLASSIFIER)
     gender = shutil.copyfile(folder / "gender.tflite", args.out / "gender.tflite")
 
@@ -124,7 +137,8 @@ def main() -> None:
         f"## Detector: persons in {datasets.COCO_EVAL_PERSON_IMAGES} COCO val2017 images, "
         f"plus {datasets.COCO_EVAL_EMPTY_IMAGES} without people",
         "",
-        "CPU ms: LiteRT XNNPACK, 4 threads, on the CI runner. Compare rows; do not quote as phone latency.",
+        "CPU ms: LiteRT XNNPACK, 4 threads, median of 50 runs, all on one CI runner. "
+        "Compare rows; do not quote as phone latency.",
         "",
     ]
     lines += detector_table(detector_report)
