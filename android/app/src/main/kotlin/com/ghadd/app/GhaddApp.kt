@@ -7,6 +7,7 @@ import com.ghadd.core.dns.DnsEvent
 import com.ghadd.feature.shield.AdHintSource
 import com.ghadd.feature.shield.ShieldHost
 import com.ghadd.feature.vpn.VpnController
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -32,5 +33,7 @@ class GhaddApp :
         // Before anything else: Android can start the always-on VPN service right after boot.
         VpnController.configure(container.vpnDependencies)
         ListRefreshWorker.schedule(this)
+        // Tells the user when the shield stopped without them (decision 0036).
+        container.shieldV1.watchdog.start(MainScope())
     }
 }

@@ -124,7 +124,7 @@
     <string name="home_shield_allow_app">اجعل الدرع يتجاهل %1$s</string>
     <string name="home_shield_app_allowed">الدرع يتجاهل %1$s.</string>
     <string name="warn_models_missing_title">الدرع يحتاج إلى نماذج الكشف</string>
-    <string name="warn_models_missing_body">هذه النسخة من غضّ لا تحتوي على نماذج الكشف، لذلك لا يخفي الدرع شيئًا. ثبّت أحدث إصدار من غضّ، فهو يتضمّنها.</string>
+    <string name="warn_models_missing_body">هذه النسخة من غضّ لا تحتوي على نماذج الكشف، لذلك لا يستطيع الدرع العثور على الأشخاص. لكنه في الوضعين الصارمين على أندرويد 14 وما بعده يظل يغطي الإعلانات واللحظات الخطرة الأخرى حتى تنتهي مهلة زر الإغلاق. ثبّت أحدث إصدار من غضّ، فهو يتضمّنها.</string>
     <string name="notif_shield_pause">إيقاف الدرع 15 دقيقة</string>
     <string name="notif_shield_resume">استئناف الدرع</string>
 

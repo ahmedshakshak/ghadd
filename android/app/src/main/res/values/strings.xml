@@ -124,7 +124,7 @@
     <string name="home_shield_allow_app">Let the shield ignore %1$s</string>
     <string name="home_shield_app_allowed">The shield ignores %1$s.</string>
     <string name="warn_models_missing_title">Shield needs its detection models</string>
-    <string name="warn_models_missing_body">This copy of Ghadd has no detection models, so the shield hides nothing. Install the latest Ghadd release. It includes them.</string>
+    <string name="warn_models_missing_body">This copy of Ghadd has no detection models, so the shield cannot find people. In the strict modes on Android 14 and later, it still covers ads and other risky moments until your close-button delay ends. Install the latest Ghadd release. It includes them.</string>
     <string name="notif_shield_pause">Pause shield 15 min</string>
     <string name="notif_shield_resume">Resume shield</string>
 
