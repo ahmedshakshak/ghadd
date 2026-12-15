@@ -4,7 +4,7 @@ Read this first if you are picking up the project (human or AI agent). Then foll
 
 - **Repo:** https://github.com/ahmedshakshak/ghadd (empty until this scaffold is pushed)
 - **Full product spec (with research):** https://claude.ai/artifact/4REeNZKGN11RXMg8UVyBry
-- **Status (2026-12-15):** decision records 0001–0019 written. Android build green with empty modules (both flavors, lint, ktlint). No app code yet. Not pushed yet.
+- **Status (2026-12-16):** prototype built and tested on an Android 16 emulator (domain filter, shield wiring, pause). v1 features built. Detection models are being exported in CI (`ml-export` branch). Not yet tried on a real phone. CI green on `main`.
 
 ## 1. What the app is
 
@@ -46,33 +46,24 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 
 | Path | State |
 | --- | --- |
-| `AGENTS.md`, `CLAUDE.md` | Agent rules: read docs first, record decisions, test everything, contracts |
-| `LICENSE` | AGPL-3.0 text |
-| `docs/architecture/overview.md` | Module map and data flows |
-| `docs/architecture/blocklist-format.md` | Binary `.ghbl` format + manifest contract |
-| `docs/architecture/blocklist-test-vectors.json` | FNV-1a test vectors for Go and Kotlin tests |
-| `docs/README.md` | Index of all docs |
-| `docs/decisions/` | Template, records 0001–0019, index table in `README.md` |
-| `blocklists/lists.yaml` | List sources, licenses, per-build defaults (URLs not yet verified) |
-| `blocklists/safesearch.yaml` | Safe-search rewrite rules (Google, YouTube Moderate, Bing, DuckDuckGo) |
-| `android/` | Gradle skeleton, builds green (decision 0019): Gradle 9.9.4, AGP 9.5.3 with built-in Kotlin, Kotlin 2.5.0, `compileSdk` 37.2, `targetSdk` 36. **No Kotlin sources yet** |
-
-Not created yet: `blocklists/curated/*` (marriage-apps allowlist, per-app lists), `tools/blocklist-compiler/`, `ml/`, `.github/workflows/`, `Makefile`.
+| `docs/` | Spec index (`README.md`), architecture and contracts, decisions 0001–0037 (index in `decisions/README.md`), competitor research, store and release docs, emulator test reports |
+| `blocklists/` | `lists.yaml` (verified URLs), `safesearch.yaml`, curated drafts (`curated/`, marked "needs review") |
+| `tools/blocklist-compiler/` | Go compiler: `.ghbl` + manifest + `safesearch.json` + per-file release assets (0020, 0034) |
+| `android/core/*` | `model`, `blocklist` (hash, `.ghbl`, matcher), `dns` (packet + DNS codecs, filter engine), `policy` (hide policy, tracker, Smart Strict risk, ad rules, close button, cover controller), `data` (settings, list updates), `detection` (LiteRT detector + classifier) |
+| `android/feature/vpn` | DNS-only VPN, DoH upstream, cache, pause, per-app bypass, activity log (0028, 0031–0033) |
+| `android/feature/shield` | Accessibility shield: capture, detection, blur/cover overlays, Smart Strict, ad cover, metrics, watchdog (0029, 0035, 0036) |
+| `android/app` | Compose app, en + ar: onboarding with Play disclosures, Home, Settings, Lists, Recent activity, Diagnostics |
+| `ml/` | On branch `ml-export` until merged: export scripts, eval harness, `models.yml` workflow (0025, `docs/architecture/model-format.md`) |
+| `.github/workflows/` | `ci.yml`, weekly `blocklists.yml` (rolling `lists-latest` release), `release.yml` (signed APKs + AAB on `v*` tags) |
+| `Makefile` | `make test`, `lint`, `build`, `lists` |
 
 ## 4. Next steps, in order
 
-1. **Push this scaffold** to `ahmedshakshak/ghadd`.
-2. ~~Write decision records 0001–0018 and the doc indexes.~~ Done.
-3. ~~Make the Android build green.~~ Done. Open item: move `core:detection` from `tensorflow-lite` to LiteRT, with a decision record (see 0019).
-4. **Automation**: root `Makefile` (`make test`, `make lint`, `make build`, `make lists`) and GitHub Actions: Android (lint, unit tests, `assemblePlayDebug`, `assembleApkDebug`), Go (vet, test), Python (ruff, pytest), scheduled blocklist build publishing `.ghbl` files as a release.
-5. **Blocklist compiler (Go)** in `tools/blocklist-compiler`: read `lists.yaml`, download, parse `domains`/`hosts`/`adblock` formats, normalize, hash, write `.ghbl` + `manifest.json` per build. Tests against `blocklist-test-vectors.json` and fixture files. Verify every URL in `lists.yaml`.
-6. **`core:model`, `core:blocklist`, `core:dns`, `core:policy`** (pure Kotlin, JUnit 5): hash + matcher passing the same test vectors; DNS/IP/UDP codecs; `FilterEngine`; safe-search rules; `HidePolicy`, `RiskEvaluator`, `AdRules`, IoU `Tracker`.
-7. **`feature:vpn`**: DNS-only `VpnService` (route only the virtual DNS IPs plus known DoH resolver IPs), DoH upstream via OkHttp with `protect()`ed sockets, `DnsEventBus`, foreground service, always-on support, IPv6, Private DNS detection.
-8. **`ml/`**: export YOLO11n (person) and a gender crop classifier (MobileCLIP-S0 linear head, or zero-shot to start) to TFLite int8; evaluation harness reporting recall per subgroup (veiled, back view, small, partial).
-9. **`core:detection` + `feature:shield`**: Accessibility Service, capture scheduler, TFLite detector, tracker, accessibility overlay (blur/cover, pass-through touches), Blur mode first.
-10. **`app`**: Compose onboarding with disclosure screens (required by Play for VPN and Accessibility), settings (gender, shield mode, lists, per-app allowlist, close-button delay).
-11. **Prototype test on a real phone**: collect missed and wrongly hidden cases as the evaluation set.
-12. Then v1 items: Smart Strict, `ad_rules.json`, close-button reveal, Strict everywhere beta, Play declarations, APK release first.
+1. **Models**: merge `ml-export`, publish `models-latest`, rebuild (the build fetches models), then test the shield on the emulator and a real phone.
+2. **Real-phone test** (handover step 11): collect missed and wrongly hidden cases as the evaluation set; measure time to cover against the budgets in 0035.
+3. **Ahmed's review items**: curated draft lists (`blocklists/curated/*`), Arabic wording, the Data safety answer (`docs/store/play-console.md`), unverified `ad_rules.json` entries (`docs/architecture/ad-rules-format.md`).
+4. **Release**: create the signing key and GitHub secrets (`docs/store/signing.md`), bump `versionName`, tag `v1.0.0`, release the APK first, then submit to Play (`docs/store/release-checklist.md`).
+5. **Later (v2)**: filtered browser and iOS (0015, 0016, 0018).
 
 ## 5. Known risks
 
