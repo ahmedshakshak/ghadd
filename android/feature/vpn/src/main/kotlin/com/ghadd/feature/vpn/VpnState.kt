@@ -18,7 +18,10 @@ sealed interface VpnState {
         val privateDnsHostname: String? = null,
     ) : VpnState
 
-    /** Filtering is off until [untilMillis] (wall clock). DNS still goes through us, unfiltered. */
+    /**
+     * Filtering is off until [untilMillis] (wall clock). The tunnel is closed, so DNS goes to the
+     * phone's network directly. Under always-on lockdown it goes through us, unfiltered.
+     */
     data class Paused(
         val untilMillis: Long,
     ) : VpnState

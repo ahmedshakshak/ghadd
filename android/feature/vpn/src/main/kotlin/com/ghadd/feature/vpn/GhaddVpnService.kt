@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
 import kotlin.concurrent.thread
@@ -28,6 +27,7 @@ import kotlin.time.Duration.Companion.minutes
  *
  * Started by [VpnController.start], or by Android for an always-on VPN. All methods run on the
  * main thread; the tunnel reads packets on its own thread and calls upstream on [Dispatchers.IO].
+ * A pause closes the tunnel and keeps the service and its notification ([FilterPause]).
  */
 class GhaddVpnService : VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -35,22 +35,51 @@ class GhaddVpnService : VpnService() {
 
     private var session: Session? = null
     private var latest: FilterSnapshot? = null
-    private var pausedUntil = 0L
-    private var resumeJob: Job? = null
     private var refreshJob: Job? = null
 
-    /** One running tunnel and everything that lives exactly as long as it. */
-    private class Session(
-        val device: TunDevice,
+    /** Everything that lives from start to stop. A pause closes only [tunnel] (Bug B). */
+    private inner class Session(
         val holder: FilterHolder,
+        val handler: DnsQueryHandler,
         val io: CoroutineScope,
-        val jobs: List<Job>,
         val privateDns: PrivateDnsMonitor,
-    ) {
-        fun close() {
+    ) : PausableTunnel {
+        val pause = FilterPause(scope, System::currentTimeMillis, this, ::onPauseChanged)
+        val jobs = mutableListOf<Job>()
+        private var tunnel: TunDevice? = null
+        private var reader: Thread? = null
+
+        override val lockdown: Boolean get() = isLockdownEnabled
+
+        override fun open(): Boolean {
+            // The last reader closes its device right after a wake; wait so the old network is gone first.
+            reader?.join(READER_JOIN_MILLIS)
+            val device = TunDevice(establish() ?: return false)
+            val loop = TunnelLoop(device, handler, io)
+            tunnel = device
+            reader =
+                thread(name = "ghadd-tunnel") {
+                    loop.run()
+                    device.close()
+                }
+            return true
+        }
+
+        /** The reader thread closes the device once it wakes. */
+        override fun close() {
+            tunnel?.wake()
+            tunnel = null
+        }
+
+        override fun passThrough(on: Boolean) {
+            holder.paused = on
+        }
+
+        fun stop() {
+            pause.cancel()
             jobs.forEach { it.cancel() }
             privateDns.stop()
-            device.wake()
+            close()
             io.cancel()
         }
     }
@@ -105,41 +134,37 @@ class GhaddVpnService : VpnService() {
         stopSelf()
     }
 
+    /** Turns filtering off for [duration]. The tunnel closes, except under always-on lockdown. */
     internal fun pause(duration: Duration) {
-        val current = session ?: return
-        current.holder.paused = true
-        pausedUntil = System.currentTimeMillis() + duration.inWholeMilliseconds
-        resumeJob?.cancel()
-        // A plain delay: no alarm or wake lock. In deep sleep the resume may come late.
-        resumeJob =
-            scope.launch {
-                delay(duration)
-                resume()
-            }
-        publish()
+        session?.pause?.pause(duration)
     }
 
     internal fun resume() {
-        val current = session ?: return
-        resumeJob?.cancel()
-        resumeJob = null
-        current.holder.paused = false
-        publish()
+        session?.pause?.resume()
+    }
+
+    private fun onPauseChanged(ok: Boolean) {
+        if (ok) return publish()
+        // The tunnel did not come back. Without consent, another VPN has it now.
+        val byOtherVpn = prepare(this) != null
+        teardown()
+        VpnController.setState(if (byOtherVpn) VpnState.Revoked(byOtherVpn = true) else VpnState.Stopped)
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     private fun startVpn() {
         // startForeground must come first, on every start: Android stops a foreground-started service that skips it.
-        if (!goForeground()) return fail()
+        val foreground = goForeground()
+        // Already running or paused: keep it as it is.
         if (session != null) return publish()
+        if (!foreground) return fail()
         val dependencies = VpnController.dependencies
         if (dependencies == null || prepare(this) != null) return fail()
         VpnController.setState(VpnState.Starting)
 
         val bundled = bundledSafeSearch()
         val holder = FilterHolder(FilterSnapshot.empty(bundled))
-        val tun = establish() ?: return fail()
-        val device = TunDevice(tun)
-        val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val handler =
             DnsQueryHandler(
                 holder,
@@ -147,11 +172,13 @@ class GhaddVpnService : VpnService() {
                 AnswerCache(clock = System::currentTimeMillis),
                 DnsEventBus::emit,
             )
-        val loop = TunnelLoop(device, handler, io)
-        thread(name = "ghadd-tunnel") {
-            loop.run()
-            device.close()
+        val privateDns = PrivateDnsMonitor(this, { publish() }, { if (latest?.isFirstRun == true) refreshLists() })
+        val started = Session(holder, handler, CoroutineScope(SupervisorJob() + Dispatchers.IO), privateDns)
+        if (!started.open()) {
+            started.stop()
+            return fail()
         }
+        session = started
 
         val reloader =
             FilterReloader(
@@ -164,8 +191,7 @@ class GhaddVpnService : VpnService() {
                 publish()
                 if (it.isFirstRun) refreshLists()
             }
-        val privateDns = PrivateDnsMonitor(this, { publish() }, { if (latest?.isFirstRun == true) refreshLists() })
-        session = Session(device, holder, io, listOf(scope.launch { reloader.run() }), privateDns)
+        started.jobs += scope.launch { reloader.run() }
         privateDns.start()
     }
 
@@ -211,9 +237,10 @@ class GhaddVpnService : VpnService() {
     private fun publish() {
         val current = session ?: return
         val loaded = latest
+        val until = current.pause.until
         val state =
             when {
-                current.holder.paused -> VpnState.Paused(pausedUntil)
+                until != null -> VpnState.Paused(until)
                 loaded == null -> VpnState.Starting
                 else -> VpnState.Running(loaded.listsLoaded, current.privateDns.hostname)
             }
@@ -244,9 +271,8 @@ class GhaddVpnService : VpnService() {
     }
 
     private fun teardown() {
-        resumeJob?.cancel()
         refreshJob?.cancel()
-        session?.close()
+        session?.stop()
         session = null
         latest = null
     }
@@ -270,6 +296,9 @@ class GhaddVpnService : VpnService() {
         val NOTIFICATION_PAUSE: Duration = 15.minutes
 
         private const val BUNDLED_SAFE_SEARCH = "safesearch-fallback.json"
+
+        /** How long a resume waits for the last tunnel's reader to close it. It needs only a moment. */
+        private const val READER_JOIN_MILLIS = 1_000L
 
         internal fun intent(
             context: Context,

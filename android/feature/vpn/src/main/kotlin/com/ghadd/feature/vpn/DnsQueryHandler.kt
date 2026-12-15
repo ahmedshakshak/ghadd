@@ -6,6 +6,7 @@ import com.ghadd.core.dns.DnsEvent
 import com.ghadd.core.dns.DnsFlags
 import com.ghadd.core.dns.DnsMessage
 import com.ghadd.core.dns.DnsQuestion
+import com.ghadd.core.dns.DnsRecord
 import com.ghadd.core.dns.DnsResponses
 import com.ghadd.core.dns.DnsType
 import com.ghadd.core.dns.PacketCodec
@@ -28,6 +29,8 @@ internal sealed interface Step {
         internal val packet: UdpPacket,
         internal val query: DnsMessage,
         internal val rewriteTarget: String?,
+        /** Asked while paused: forwarded unfiltered, uncached, with short TTLs. */
+        internal val passThrough: Boolean = false,
     ) : Step
 }
 
@@ -57,7 +60,7 @@ internal class DnsQueryHandler(
         if (query.questions.size != 1) return reply(packet, DnsResponses.formErr(query))
         val question = query.questions.single()
 
-        if (filter.paused) return forward(packet, query)
+        if (filter.paused) return Step.Pending(packet, query, null, passThrough = true)
         val snapshot = filter.snapshot
         val decision = snapshot.engine.decide(question, snapshot.settings)
         events(DnsEvent.of(clock(), question, decision))
@@ -72,7 +75,11 @@ internal class DnsQueryHandler(
     suspend fun resolve(step: Step.Pending): ByteArray {
         val answer =
             try {
-                if (step.rewriteTarget != null) rewrite(step.query, step.rewriteTarget) else forwardUpstream(step)
+                when {
+                    step.rewriteTarget != null -> rewrite(step.query, step.rewriteTarget)
+                    step.passThrough -> passThrough(step)
+                    else -> forwardUpstream(step)
+                }
             } catch (_: IOException) {
                 DnsResponses.servfail(step.query).toByteArray()
             }
@@ -92,17 +99,43 @@ internal class DnsQueryHandler(
 
     private suspend fun forwardUpstream(step: Step.Pending): ByteArray {
         val query = step.query
+        val (response, raw) = exchange(step)
+        cache.put(AnswerCache.keyFor(query), response, raw)
+        return fit(query, response.copy(id = query.id), withId(raw, query.id))
+    }
+
+    /**
+     * A query asked while paused under always-on lockdown, where the tunnel stays up. TTLs are cut to
+     * [PAUSED_TTL], so Android asks again soon after the resume and the filter applies. Our cache
+     * neither serves nor keeps these answers.
+     */
+    private suspend fun passThrough(step: Step.Pending): ByteArray {
+        val query = step.query
+        val (response, _) = exchange(step)
+        val short =
+            response.copy(
+                id = query.id,
+                answers = response.answers.map(::capTtl),
+                authorities = response.authorities.map(::capTtl),
+                additionals = response.additionals.map { if (it.type == DnsType.OPT) it else capTtl(it) },
+            )
+        return fit(query, short, null)
+    }
+
+    /** Sends the client's query upstream and checks the answer. Returns it parsed and as raw bytes. */
+    private suspend fun exchange(step: Step.Pending): Pair<DnsMessage, ByteArray> {
         // RFC 8484 section 4.1: use id 0 so HTTP caches can share answers. The client's id goes back on the reply.
         val raw = upstream.exchange(withId(step.packet.payload, 0))
         val response = DnsMessage.parse(raw) ?: throw IOException("Malformed upstream answer")
         if (!response.isResponse ||
-            !sameQuestion(response, query.questions.single())
+            !sameQuestion(response, step.query.questions.single())
         ) {
             throw IOException("Upstream answered another question")
         }
-        cache.put(AnswerCache.keyFor(query), response, raw)
-        return fit(query, response.copy(id = query.id), withId(raw, query.id))
+        return response to raw
     }
+
+    private fun capTtl(record: DnsRecord): DnsRecord = if (record.ttl <= PAUSED_TTL) record else record.copy(ttl = PAUSED_TTL)
 
     private suspend fun rewrite(
         query: DnsMessage,
@@ -162,6 +195,9 @@ internal class DnsQueryHandler(
         private const val OPCODE_QUERY = 0
         private const val RCODE_NOTIMP = 4
         private const val CLASSIC_UDP_LIMIT = 512
+
+        /** Longest TTL of an answer forwarded while paused, in seconds. */
+        const val PAUSED_TTL = 30L
 
         /** Largest DNS payload in one tunnel packet: MTU minus IPv6 and UDP headers. */
         const val MAX_UDP_PAYLOAD = TunnelConfig.MTU - 40 - 8

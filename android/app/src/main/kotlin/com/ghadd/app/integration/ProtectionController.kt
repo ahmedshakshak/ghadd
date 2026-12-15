@@ -11,7 +11,7 @@ enum class VpnState {
     STARTING,
     RUNNING,
 
-    /** The tunnel is up but DNS goes through unfiltered until [VpnDetails.pausedUntilMillis]. */
+    /** Filtering is off until [VpnDetails.pausedUntilMillis]. The service and its notification stay. */
     PAUSED,
 
     /** Another VPN app took over, or the user revoked the permission. */

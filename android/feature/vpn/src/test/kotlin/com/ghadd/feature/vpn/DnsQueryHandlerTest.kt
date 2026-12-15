@@ -228,6 +228,31 @@ class DnsQueryHandlerTest {
     }
 
     @Test
+    fun pausedAnswersHaveShortTtlsAndAreNotCached() {
+        holder.paused = true
+        val reply = ask(TestDns.query("example.org"))
+        assertEquals(DnsQueryHandler.PAUSED_TTL, reply.answers.single().ttl)
+        assertTrue("paused answers must not be cached", step(TestDns.query("example.org")) is Step.Pending)
+        holder.paused = false
+        assertTrue("nor served after the resume", step(TestDns.query("example.org")) is Step.Pending)
+    }
+
+    @Test
+    fun pausedKeepsShorterTtls() {
+        holder.paused = true
+        upstream.respond = { TestDns.answer(it, ttl = 5) }
+        assertEquals(5L, ask(TestDns.query("example.org")).answers.single().ttl)
+    }
+
+    @Test
+    fun blockedAnswersExpireWithinAMinute() {
+        val reply = ask(TestDns.query("www.bad.com"))
+        assertTrue(reply.answers.single().ttl <= 60)
+        val negative = ask(TestDns.query("dns.google"))
+        assertTrue(negative.authorities.single().ttl <= 60)
+    }
+
+    @Test
     fun dropsWhatIsNotADnsQuery() {
         val toHttps = TestDns.packet(TestDns.message("example.org"), port = 443)
         val response = TestDns.packet(TestDns.answer(TestDns.message("example.org")))

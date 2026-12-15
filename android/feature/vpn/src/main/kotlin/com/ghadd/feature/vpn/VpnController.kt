@@ -65,7 +65,11 @@ object VpnController {
     /** Stops the filter and the service. */
     fun stop() = onService { it.stopVpn() }
 
-    /** Forwards DNS unfiltered for [duration], then filters again. The tunnel stays up. */
+    /**
+     * Turns filtering off for [duration], then on again. The tunnel closes during the pause, so
+     * Android forgets the answers it cached on it. Under always-on lockdown it stays up and forwards
+     * unfiltered with short TTLs.
+     */
     fun pause(duration: Duration) = onService { it.pause(duration) }
 
     fun resume() = onService { it.resume() }
