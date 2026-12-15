@@ -1,0 +1,42 @@
+name: Blocklists
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Detect compiler
+        id: check
+        run: |
+          test -f tools/blocklist-compiler/go.mod && echo "go=true" >> "$GITHUB_OUTPUT" || echo "go=false" >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.go == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: tools/blocklist-compiler/go.mod
+      - name: Compile lists
+        if: steps.check.outputs.go == 'true'
+        run: make lists
+      - name: Zip each build
+        if: steps.check.outputs.go == 'true'
+        run: |
+          mkdir -p dist/release
+          (cd dist/blocklists/play && zip -r ../../release/play.zip .)
+          (cd dist/blocklists/apk && zip -r ../../release/apk.zip .)
+          (cd dist/blocklists/ios && zip -r ../../release/ios.zip .)
+      - name: Publish release
+        if: steps.check.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="lists-$(date -u +%Y%m%d)"
+          NOTES="Compiled blocklists for the play, apk and ios builds. The lists are licensed GPL-3.0 or CC BY-SA 4.0. The app downloads them at runtime and does not bundle them (decision 0010)."
+          gh release create "$TAG" dist/release/play.zip dist/release/apk.zip dist/release/ios.zip \
+            --title "$TAG" --notes "$NOTES"
