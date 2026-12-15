@@ -11,10 +11,11 @@ import com.ghadd.app.data.SharedPreferencesAppPrefs
 import com.ghadd.app.data.StoreListCatalog
 import com.ghadd.app.integration.AndroidSystemEnvironment
 import com.ghadd.app.integration.ProtectionController
-import com.ghadd.app.integration.SettingsShieldStatus
+import com.ghadd.app.integration.ServiceShieldStatus
 import com.ghadd.app.integration.ShieldStatus
 import com.ghadd.app.integration.SystemEnvironment
 import com.ghadd.app.integration.VpnProtectionController
+import com.ghadd.app.integration.shieldNotificationAction
 import com.ghadd.app.ui.ViewModelFactory
 import com.ghadd.app.work.ListRefreshRunner
 import com.ghadd.app.work.ListRefreshScheduler
@@ -47,8 +48,20 @@ class AppContainer(
     val blocklistStore: BlocklistStore =
         BlocklistStore(File(appContext.filesDir, "lists"), httpClient, distribution)
 
-    /** What `feature:vpn` needs. Passed to [VpnController.configure] in `Application.onCreate`. */
-    val vpnDependencies = VpnDependencies(blocklistStore, settingsRepository, httpClient)
+    // Integration seam (decision 0026). Previews and tests use fakes.
+    val shieldStatus: ShieldStatus = ServiceShieldStatus()
+
+    /**
+     * What `feature:vpn` needs. Passed to [VpnController.configure] in `Application.onCreate`.
+     * The filter's notification also carries the shield's Pause or Resume button.
+     */
+    val vpnDependencies =
+        VpnDependencies(
+            blocklistStore = blocklistStore,
+            settings = settingsRepository,
+            httpClient = httpClient,
+            notificationAction = shieldNotificationAction(appContext, shieldStatus.state),
+        )
 
     // A running filter loads new lists as soon as they are installed.
     val listCatalog: ListCatalog = StoreListCatalog(blocklistStore, onInstalled = VpnController::reloadLists)
@@ -60,7 +73,6 @@ class AppContainer(
 
     // Integration seam (decision 0026). Previews and tests use InMemoryProtectionController.
     val protectionController: ProtectionController = VpnProtectionController(appContext)
-    val shieldStatus: ShieldStatus = SettingsShieldStatus(appContext)
 
     val viewModelFactory = ViewModelFactory(this)
 }

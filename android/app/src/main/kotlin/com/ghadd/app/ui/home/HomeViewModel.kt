@@ -2,6 +2,8 @@ package com.ghadd.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ghadd.app.data.AppEntry
+import com.ghadd.app.data.InstalledApps
 import com.ghadd.app.data.ListCatalog
 import com.ghadd.app.data.SettingsStore
 import com.ghadd.app.integration.COVER_FIRST_MIN_SDK
@@ -13,34 +15,48 @@ import com.ghadd.app.integration.VpnDetails
 import com.ghadd.app.integration.VpnState
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.ShieldMode
+import com.ghadd.feature.shield.ShieldState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
 
 enum class HomeWarning { OTHER_VPN, PRIVATE_DNS, OLD_ANDROID, NO_LISTS }
 
 data class HomeUiState(
     val vpnState: VpnState = VpnState.STOPPED,
     val vpnDetails: VpnDetails = VpnDetails(),
-    val shieldEnabled: Boolean = false,
+    val shield: ShieldState = ShieldState.Disabled,
+    /** The last app the shield watched, for "allow this app". Null when unknown or not a launcher app. */
+    val lastApp: AppEntry? = null,
     val settings: FilterSettings? = null,
     /** `generatedAt` of the installed lists, or null before the first download. */
     val listsGeneratedAt: String? = null,
     val refreshing: Boolean = false,
     val refreshFailed: Boolean = false,
     val warnings: Set<HomeWarning> = emptySet(),
-)
+) {
+    /** True while the accessibility service runs, paused or not. */
+    val shieldEnabled: Boolean get() = shield !is ShieldState.Disabled
+
+    /** True when the shield already ignores [lastApp]. */
+    val lastAppAllowed: Boolean get() = lastApp != null && settings?.shieldAllowlist.orEmpty().contains(lastApp.packageName)
+}
 
 class HomeViewModel(
-    settings: SettingsStore,
+    private val settings: SettingsStore,
     private val protection: ProtectionController,
-    shield: ShieldStatus,
+    private val shield: ShieldStatus,
     private val catalog: ListCatalog,
     private val environment: SystemEnvironment,
+    private val apps: InstalledApps,
 ) : ViewModel() {
     private data class Env(
         val privateDns: PrivateDnsMode,
@@ -56,18 +72,24 @@ class HomeViewModel(
     private val env = MutableStateFlow(readEnv())
     private val lists = MutableStateFlow(Lists())
 
+    // Only launcher apps can go on the allowlist (decision 0026), so others get no quick action.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val lastApp: Flow<AppEntry?> =
+        shield.lastApp.mapLatest { pkg -> pkg?.let { apps.launchable().firstOrNull { app -> app.packageName == it } } }
+
     val state: StateFlow<HomeUiState> =
         combine(
             settings.settings,
             combine(protection.vpnState, protection.vpnDetails, ::Pair),
-            shield.accessibilityEnabled,
+            combine(shield.state, lastApp, ::Pair),
             env,
             lists,
-        ) { s, (vpn, details), shieldOn, e, l ->
+        ) { s, (vpn, details), (shieldState, last), e, l ->
             HomeUiState(
                 vpnState = vpn,
                 vpnDetails = details,
-                shieldEnabled = shieldOn,
+                shield = shieldState,
+                lastApp = last,
                 settings = s,
                 listsGeneratedAt = l.generatedAt,
                 refreshing = l.refreshing,
@@ -95,6 +117,21 @@ class HomeViewModel(
 
     /** Call after the system VPN prompt returned OK. */
     fun startProtection() = protection.startVpn()
+
+    /** Pauses the shield for [duration], or until [resumeShield] when it is null. */
+    fun pauseShield(duration: Duration?) = shield.pause(duration)
+
+    fun resumeShield() = shield.resume()
+
+    /** Adds the last app to the shield allowlist, or takes it off again with [allowed] false. */
+    fun setLastAppAllowed(allowed: Boolean) {
+        val app = state.value.lastApp ?: return
+        viewModelScope.launch {
+            settings.update {
+                it.copy(shieldAllowlist = if (allowed) it.shieldAllowlist + app.packageName else it.shieldAllowlist - app.packageName)
+            }
+        }
+    }
 
     fun updateListsNow() {
         viewModelScope.launch {

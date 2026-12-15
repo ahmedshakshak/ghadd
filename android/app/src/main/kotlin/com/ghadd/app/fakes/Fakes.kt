@@ -14,10 +14,13 @@ import com.ghadd.core.blocklist.Manifest
 import com.ghadd.core.blocklist.ManifestList
 import com.ghadd.core.data.RefreshOutcome
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.ShieldMode
+import com.ghadd.feature.shield.ShieldState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.time.Duration
 
 /** In-memory fakes for previews and tests. */
 class FakeSettingsStore(
@@ -47,10 +50,34 @@ class FakeAppPrefs(
 }
 
 class FakeShieldStatus(
-    initial: Boolean = false,
+    initial: ShieldState = ShieldState.Disabled,
 ) : ShieldStatus {
-    val enabled = MutableStateFlow(initial)
-    override val accessibilityEnabled: Flow<Boolean> = enabled
+    constructor(enabled: Boolean) : this(if (enabled) RUNNING else ShieldState.Disabled)
+
+    val current = MutableStateFlow(initial)
+    override val state: Flow<ShieldState> = current
+    val last = MutableStateFlow<String?>(null)
+    override val lastApp: Flow<String?> = last
+
+    /** The user switched the accessibility service on or off. */
+    fun setEnabled(on: Boolean) {
+        current.value = if (on) RUNNING else ShieldState.Disabled
+    }
+
+    override fun pause(duration: Duration?) {
+        current.value = ShieldState.PausedByUser(duration?.let { PAUSE_START + it.inWholeMilliseconds })
+    }
+
+    override fun resume() {
+        current.value = RUNNING
+    }
+
+    companion object {
+        val RUNNING = ShieldState.Running(ShieldMode.SMART_STRICT, modelsReady = true)
+
+        /** Wall clock the fake starts pauses at. */
+        const val PAUSE_START = 1_000_000L
+    }
 }
 
 class FakeSystemEnvironment(

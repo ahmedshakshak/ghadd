@@ -1,6 +1,7 @@
 package com.ghadd.app.ui
 
 import com.ghadd.app.MainDispatcherRule
+import com.ghadd.app.fakes.FakeInstalledApps
 import com.ghadd.app.fakes.FakeListCatalog
 import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.fakes.FakeShieldStatus
@@ -15,11 +16,14 @@ import com.ghadd.app.ui.home.HomeWarning
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.ShieldMode
+import com.ghadd.feature.shield.ShieldState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 class HomeViewModelTest {
     @get:Rule val main = MainDispatcherRule()
@@ -30,7 +34,9 @@ class HomeViewModelTest {
     private val catalog = FakeListCatalog(SampleData.manifest())
     private val env = FakeSystemEnvironment()
 
-    private fun vm() = HomeViewModel(settings, protection, shield, catalog, env)
+    private val apps = FakeInstalledApps(SampleData.apps)
+
+    private fun vm() = HomeViewModel(settings, protection, shield, catalog, env, apps)
 
     @Test
     fun `reports status and the list date`() {
@@ -162,5 +168,65 @@ class HomeViewModelTest {
         assertTrue(HomeWarning.NO_LISTS in vm.state.value.warnings)
         protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 4))
         assertFalse(HomeWarning.NO_LISTS in vm.state.value.warnings)
+    }
+
+    @Test
+    fun `shows what the shield service reports`() {
+        val vm = vm()
+        assertEquals(FakeShieldStatus.RUNNING, vm.state.value.shield)
+        shield.current.value = ShieldState.ModelsMissing
+        assertEquals(ShieldState.ModelsMissing, vm.state.value.shield)
+        assertTrue(vm.state.value.shieldEnabled)
+        shield.setEnabled(false)
+        assertFalse(vm.state.value.shieldEnabled)
+    }
+
+    @Test
+    fun `pauses the shield for a time or until resumed`() {
+        val vm = vm()
+        vm.pauseShield(15.minutes)
+        assertEquals(ShieldState.PausedByUser(FakeShieldStatus.PAUSE_START + 15 * 60_000L), vm.state.value.shield)
+        vm.pauseShield(1.hours)
+        assertEquals(ShieldState.PausedByUser(FakeShieldStatus.PAUSE_START + 3_600_000L), vm.state.value.shield)
+        vm.pauseShield(null)
+        assertEquals(ShieldState.PausedByUser(null), vm.state.value.shield)
+        assertTrue("a paused shield is still switched on", vm.state.value.shieldEnabled)
+        vm.resumeShield()
+        assertEquals(FakeShieldStatus.RUNNING, vm.state.value.shield)
+    }
+
+    @Test
+    fun `offers to allow the last app and to undo it`() {
+        val vm = vm()
+        assertEquals(null, vm.state.value.lastApp)
+        shield.last.value = "com.example.bank"
+        assertEquals(
+            "Bank",
+            vm.state.value.lastApp
+                ?.label,
+        )
+        assertFalse(vm.state.value.lastAppAllowed)
+        vm.setLastAppAllowed(true)
+        assertEquals(setOf("com.example.bank"), settings.state.value?.shieldAllowlist)
+        assertTrue(vm.state.value.lastAppAllowed)
+        vm.setLastAppAllowed(false)
+        assertTrue(
+            settings.state.value!!
+                .shieldAllowlist
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun `no allow action for apps without a launcher icon`() {
+        val vm = vm()
+        shield.last.value = "com.example.launcher"
+        assertEquals(null, vm.state.value.lastApp)
+        vm.setLastAppAllowed(true)
+        assertTrue(
+            settings.state.value!!
+                .shieldAllowlist
+                .isEmpty(),
+        )
     }
 }

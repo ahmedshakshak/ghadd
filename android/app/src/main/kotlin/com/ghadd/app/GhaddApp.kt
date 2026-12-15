@@ -2,10 +2,30 @@ package com.ghadd.app
 
 import android.app.Application
 import com.ghadd.app.work.ListRefreshWorker
+import com.ghadd.core.data.SettingsRepository
+import com.ghadd.core.dns.DnsEvent
+import com.ghadd.feature.shield.AdHintSource
+import com.ghadd.feature.shield.ShieldHost
 import com.ghadd.feature.vpn.VpnController
+import kotlinx.coroutines.flow.Flow
 
-class GhaddApp : Application() {
+/**
+ * The app. It is also the shield's [ShieldHost]: the system creates the accessibility service,
+ * which reads the app's single settings store and the filter's DNS events from here.
+ * `coverProtectedScreens` comes from the stored settings (the interface default).
+ */
+class GhaddApp :
+    Application(),
+    ShieldHost {
     val container: AppContainer by lazy { AppContainer(this) }
+
+    override val settingsRepository: SettingsRepository get() = container.settingsRepository
+
+    /** Ad-domain lookups seen by the filter, as early hints for Smart Strict (decision 0027). */
+    override val adHintSource: AdHintSource =
+        object : AdHintSource {
+            override val events: Flow<DnsEvent> get() = VpnController.events
+        }
 
     override fun onCreate() {
         super.onCreate()

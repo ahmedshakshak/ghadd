@@ -26,6 +26,7 @@ class ViewModelFactory(
                     container.shieldStatus,
                     container.listCatalog,
                     container.systemEnvironment,
+                    container.installedApps,
                 )
             SettingsViewModel::class.java -> SettingsViewModel(container.settingsStore)
             ListsViewModel::class.java ->

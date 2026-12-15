@@ -58,7 +58,7 @@ class OnboardingViewModelTest {
         vm.onVpnPermissionResult(true)
         assertEquals(VpnState.RUNNING, vm.state.value.vpnState)
         assertEquals(OnboardingStep.SHIELD_ENABLE, step())
-        shield.enabled.value = true
+        shield.setEnabled(true)
         assertEquals(OnboardingStep.DONE, step())
         vm.finish()
         assertTrue(prefs.state.value.onboardingCompleted)
@@ -155,7 +155,7 @@ class OnboardingViewModelTest {
         vm.selectChoice(HideChoice.BOTH)
         vm.next()
         vm.onVpnPermissionResult(true)
-        shield.enabled.value = true
+        shield.setEnabled(true)
         assertEquals(OnboardingStep.DONE, step())
     }
 

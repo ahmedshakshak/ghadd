@@ -15,6 +15,7 @@
     <string name="status_on">On</string>
     <string name="status_off">Off</string>
     <string name="navigate_up">Back</string>
+    <string name="action_undo">Undo</string>
 
     <!-- Hide choices -->
     <string name="choice_women">Women</string>
@@ -110,6 +111,22 @@
     <string name="warn_old_android_title">Android 11 to 13</string>
     <string name="warn_old_android_body">Cover-first needs Android 14. On this phone the shield works like Blur: content may show for a moment before it is hidden.</string>
     <string name="home_shield_off_hint">The shield is off. Turn it on in Accessibility settings.</string>
+    <string name="home_shield_loading">On, loading detection models</string>
+    <string name="home_shield_no_models">Needs detection models</string>
+    <string name="home_shield_paused_until">Paused until %1$s</string>
+    <string name="home_shield_paused_manual">Paused until you resume</string>
+    <string name="home_shield_pause">Pause shield</string>
+    <string name="home_shield_pause_15">For 15 minutes</string>
+    <string name="home_shield_pause_60">For 1 hour</string>
+    <string name="home_shield_pause_manual">Until I resume</string>
+    <string name="home_shield_resume">Resume shield</string>
+    <string name="home_shield_pause_hint">A pause stops screenshots and removes covers. Android still shows the shield as on, because only you can switch off an accessibility service. If an app, such as a banking app, still refuses to run, switch the shield off in Accessibility settings.</string>
+    <string name="home_shield_allow_app">Let the shield ignore %1$s</string>
+    <string name="home_shield_app_allowed">The shield ignores %1$s.</string>
+    <string name="warn_models_missing_title">Shield needs its detection models</string>
+    <string name="warn_models_missing_body">This copy of Ghadd has no detection models, so the shield hides nothing. Install the latest Ghadd release. It includes them.</string>
+    <string name="notif_shield_pause">Pause shield 15 min</string>
+    <string name="notif_shield_resume">Resume shield</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

@@ -15,6 +15,7 @@
     <string name="status_on">يعمل</string>
     <string name="status_off">متوقف</string>
     <string name="navigate_up">رجوع</string>
+    <string name="action_undo">تراجع</string>
 
     <!-- Hide choices -->
     <string name="choice_women">النساء</string>
@@ -110,6 +111,22 @@
     <string name="warn_old_android_title">أندرويد 11 إلى 13</string>
     <string name="warn_old_android_body">التغطية المسبقة تحتاج أندرويد 14. على هذا الهاتف يعمل الدرع مثل وضع التمويه: قد يظهر المحتوى لحظة قبل إخفائه.</string>
     <string name="home_shield_off_hint">الدرع متوقف. فعّله من إعدادات إمكانية الوصول.</string>
+    <string name="home_shield_loading">يعمل، جارٍ تحميل نماذج الكشف</string>
+    <string name="home_shield_no_models">يحتاج إلى نماذج الكشف</string>
+    <string name="home_shield_paused_until">متوقف مؤقتًا حتى %1$s</string>
+    <string name="home_shield_paused_manual">متوقف مؤقتًا حتى تستأنفه</string>
+    <string name="home_shield_pause">إيقاف الدرع مؤقتًا</string>
+    <string name="home_shield_pause_15">لمدة 15 دقيقة</string>
+    <string name="home_shield_pause_60">لمدة ساعة</string>
+    <string name="home_shield_pause_manual">حتى أستأنفه</string>
+    <string name="home_shield_resume">استئناف الدرع</string>
+    <string name="home_shield_pause_hint">الإيقاف المؤقت يوقف لقطات الشاشة ويزيل الأغطية. لكن أندرويد يظل يعرض الدرع مفعّلًا، لأنك وحدك من يستطيع إيقاف خدمة إمكانية الوصول. إذا ظل تطبيق ما يرفض العمل، مثل تطبيقات البنوك، فأوقف الدرع من إعدادات إمكانية الوصول.</string>
+    <string name="home_shield_allow_app">اجعل الدرع يتجاهل %1$s</string>
+    <string name="home_shield_app_allowed">الدرع يتجاهل %1$s.</string>
+    <string name="warn_models_missing_title">الدرع يحتاج إلى نماذج الكشف</string>
+    <string name="warn_models_missing_body">هذه النسخة من غضّ لا تحتوي على نماذج الكشف، لذلك لا يخفي الدرع شيئًا. ثبّت أحدث إصدار من غضّ، فهو يتضمّنها.</string>
+    <string name="notif_shield_pause">إيقاف الدرع 15 دقيقة</string>
+    <string name="notif_shield_resume">استئناف الدرع</string>
 
     <!-- Settings -->
     <string name="settings_title">الإعدادات</string>

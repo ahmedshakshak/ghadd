@@ -4,12 +4,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasText
 import com.ghadd.app.fakes.FakeAppPrefs
 import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.fakes.FakeShieldStatus
@@ -83,7 +83,7 @@ class OnboardingFlowTest {
         assertStep(OnboardingStep.SHIELD_ENABLE)
         click("Accessibility settings")
         assertEquals(1, accessibilityOpened)
-        shield.enabled.value = true
+        shield.setEnabled(true)
         compose.waitForIdle()
         assertStep(OnboardingStep.DONE)
         click("Open Ghadd")

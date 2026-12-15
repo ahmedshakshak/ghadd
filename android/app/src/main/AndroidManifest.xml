@@ -30,5 +30,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The shield's Pause and Resume button on the filter's notification. Our PendingIntents only. -->
+        <receiver
+            android:name=".integration.ShieldActionReceiver"
+            android:exported="false" />
     </application>
 </manifest>

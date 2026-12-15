@@ -1,59 +1,40 @@
 package com.ghadd.app.integration
 
-import android.content.ComponentName
-import android.content.Context
-import android.database.ContentObserver
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
-import kotlinx.coroutines.channels.awaitClose
+import com.ghadd.feature.shield.ShieldState
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlin.time.Duration
+import com.ghadd.feature.shield.ShieldStatus as ShieldServiceStatus
 
 /** Seam between the app and `feature:shield`. */
 interface ShieldStatus {
-    /** True while the user has the accessibility service switched on. */
+    /** What the shield service is doing. [ShieldState.Disabled] while the user has it switched off. */
+    val state: Flow<ShieldState>
+
+    /** True while the accessibility service runs. */
     val accessibilityEnabled: Flow<Boolean>
+        get() = state.map { it !is ShieldState.Disabled }.distinctUntilChanged()
+
+    /** Package of the last app the shield watched, for "allow this app". Null before any. */
+    val lastApp: Flow<String?> get() = flowOf(null)
+
+    /** Stops captures and covers for [duration], or until [resume] when it is null. The service stays on. */
+    fun pause(duration: Duration?) = Unit
+
+    fun resume() = Unit
 }
 
-/** Reads `ENABLED_ACCESSIBILITY_SERVICES`. Needs nothing from `feature:shield` but its component name. */
-class SettingsShieldStatus(
-    private val context: Context,
-    private val component: ComponentName = SHIELD_SERVICE,
-) : ShieldStatus {
-    override val accessibilityEnabled: Flow<Boolean> =
-        callbackFlow {
-            val resolver = context.contentResolver
-            val uri = Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+/**
+ * Reads the shield service's process-wide status. The service runs in the app's process and
+ * reports [ShieldState.Disabled] until the user switches it on in Android's accessibility settings.
+ */
+class ServiceShieldStatus : ShieldStatus {
+    override val state: Flow<ShieldState> = ShieldServiceStatus.state
+    override val lastApp: Flow<String?> = ShieldServiceStatus.lastApp
 
-            fun read() = isServiceEnabled(Settings.Secure.getString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), component)
-            val observer =
-                object : ContentObserver(Handler(Looper.getMainLooper())) {
-                    override fun onChange(selfChange: Boolean) {
-                        trySend(read())
-                    }
-                }
-            resolver.registerContentObserver(uri, false, observer)
-            trySend(read())
-            awaitClose { resolver.unregisterContentObserver(observer) }
-        }.distinctUntilChanged()
+    override fun pause(duration: Duration?) = ShieldServiceStatus.pause(duration)
 
-    companion object {
-        /** `com.ghadd.feature.shield/.GhaddAccessibilityService` */
-        val SHIELD_SERVICE = ComponentName("com.ghadd.feature.shield", "com.ghadd.feature.shield.GhaddAccessibilityService")
-
-        /**
-         * [raw] is the colon-separated setting value. Entries may use the short form (`pkg/.Class`).
-         */
-        fun isServiceEnabled(
-            raw: String?,
-            component: ComponentName,
-        ): Boolean =
-            raw
-                .orEmpty()
-                .split(':')
-                .mapNotNull { ComponentName.unflattenFromString(it.trim()) }
-                .any { it == component }
-    }
+    override fun resume() = ShieldServiceStatus.resume()
 }
