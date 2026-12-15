@@ -68,3 +68,7 @@ The compiler writes one manifest per build next to the `.ghbl` files:
 ```
 
 `kind` is `block` or `allow`. A list not in `allowedIn` for a build must never be shipped or downloaded by that build.
+
+## Golden fixture
+
+`blocklist-golden.txt` lists 7 domains; `blocklist-golden.ghbl` is its exact compiled output. Kotlin tests must parse it and match these hashes.

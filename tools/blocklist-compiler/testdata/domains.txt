@@ -1,0 +1,6 @@
+# comment
+
+example.com
+Ads.Example.org # trailing
+  spaced.net  
+﻿bom.com
