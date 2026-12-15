@@ -69,6 +69,7 @@ fun HomeScreen(
                 pause = viewModel::pauseShield,
                 resume = viewModel::resumeShield,
                 allowLastApp = viewModel::setLastAppAllowed,
+                reportWrongCover = viewModel::reportWrongCover,
             ),
     )
 }
@@ -79,6 +80,8 @@ class ShieldActions(
     val resume: () -> Unit = {},
     /** True adds the last app to the allowlist; false takes it off again. */
     val allowLastApp: (Boolean) -> Unit = {},
+    /** "This was wrong" for the last app (decision 0036). */
+    val reportWrongCover: () -> Unit = {},
 )
 
 @Composable
@@ -186,6 +189,7 @@ private fun ShieldControls(
     }
     Hint(stringResource(R.string.home_shield_pause_hint))
     val app = state.lastApp ?: return
+    WrongCoverFeedback(app, state.lastAppAllowed, actions.reportWrongCover)
     if (state.lastAppAllowed) {
         Hint(stringResource(R.string.home_shield_app_allowed, app.label))
         TextButton(onClick = { actions.allowLastApp(false) }) { Text(stringResource(R.string.action_undo)) }

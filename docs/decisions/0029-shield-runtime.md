@@ -1,6 +1,6 @@
 # 0029. Shield runtime: capture, rendering, models and battery
 
-- **Status:** Accepted
+- **Status:** Accepted (fail-closed rules amended by 0036)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `core:detection` (`ModelSpec`, `ModelStore`, LiteRT runners, `fetchModels` task), `feature:shield` (`CaptureScheduler`, `ShieldController`, `FrameAnalyzer`, `OverlayRenderer`, `GhaddAccessibilityService`)

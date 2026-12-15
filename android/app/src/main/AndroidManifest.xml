@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- LiteRT pulls in Play asset-pack downloads we do not use (models ship as plain assets). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
 
     <!-- Launcher apps only, for the shield allowlist. We do not use QUERY_ALL_PACKAGES (decision 0026). -->
     <queries>
@@ -37,5 +41,8 @@
         <receiver
             android:name=".integration.ShieldActionReceiver"
             android:exported="false" />
+        <service android:name="com.google.android.play.core.assetpacks.AssetPackExtractionService" tools:node="remove" tools:ignore="MissingClass" />
+        <service android:name="com.google.android.play.core.assetpacks.ExtractionForegroundService" tools:node="remove" tools:ignore="MissingClass" />
+        <receiver android:name="com.google.android.play.core.assetpacks.SessionStateBroadcastReceiver" tools:node="remove" tools:ignore="MissingClass" />
     </application>
 </manifest>

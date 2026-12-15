@@ -1,10 +1,13 @@
 package com.ghadd.app.ui.about
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.ghadd.app.BuildConfig
@@ -19,12 +22,17 @@ import com.ghadd.app.ui.common.openUrl
 fun AboutScreen(
     viewModel: AboutViewModel,
     onBack: () -> Unit,
+    onOpenDiagnostics: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     val sourceUrl = stringResource(R.string.about_source_url)
     ScreenScaffold(stringResource(R.string.about_title), stringResource(R.string.navigate_up), onBack) {
-        Hint(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
+        Hint(
+            stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+            // Hidden entry to Diagnostics (decision 0035).
+            Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onOpenDiagnostics() }) },
+        )
         SectionTitle(stringResource(R.string.about_license_title))
         Body(stringResource(R.string.about_license_body))
         SectionTitle(stringResource(R.string.about_source_title))

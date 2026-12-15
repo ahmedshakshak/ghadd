@@ -6,9 +6,11 @@ import com.ghadd.app.AppContainer
 import com.ghadd.app.data.PackageManagerBypassCandidates
 import com.ghadd.app.data.VpnActivitySource
 import com.ghadd.app.ui.about.AboutViewModel
+import com.ghadd.app.ui.diagnostics.DiagnosticsViewModel
 import com.ghadd.app.ui.filter.ActivityViewModel
 import com.ghadd.app.ui.filter.FilterBypassViewModel
 import com.ghadd.app.ui.home.HomeViewModel
+import com.ghadd.app.ui.keeprunning.KeepRunningViewModel
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
 import com.ghadd.app.ui.settings.AllowlistViewModel
 import com.ghadd.app.ui.settings.ListsViewModel
@@ -31,6 +33,7 @@ class ViewModelFactory(
                     container.listCatalog,
                     container.systemEnvironment,
                     container.installedApps,
+                    container.shieldV1.wrongCoverLog,
                 )
             SettingsViewModel::class.java -> SettingsViewModel(container.settingsStore)
             ListsViewModel::class.java ->
@@ -43,6 +46,9 @@ class ViewModelFactory(
                     container.settingsStore,
                     PackageManagerBypassCandidates(container.appContext, container.installedApps),
                 )
+            DiagnosticsViewModel::class.java ->
+                DiagnosticsViewModel(container.shieldV1.diagnostics, container.shieldV1.wrongCoverLog, container.installedApps)
+            KeepRunningViewModel::class.java -> KeepRunningViewModel(container.shieldV1.batteryStatus, container.shieldV1.oemBrand)
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         } as T
 }

@@ -50,8 +50,24 @@ android {
         }
     }
 
+    // Decision 0037: release signing comes only from environment variables (the release workflow
+    // sets them). Without them the release build stays unsigned and nothing secret is in the repo.
+    val releaseKeystore = System.getenv("GHADD_KEYSTORE_FILE")
+    val releaseSigning =
+        if (!releaseKeystore.isNullOrBlank() && file(releaseKeystore).isFile) {
+            signingConfigs.create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("GHADD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("GHADD_KEY_ALIAS")
+                keyPassword = System.getenv("GHADD_KEY_PASSWORD")
+            }
+        } else {
+            null
+        }
+
     buildTypes {
         release {
+            signingConfig = releaseSigning
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

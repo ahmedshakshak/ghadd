@@ -1,6 +1,7 @@
 package com.ghadd.app.ui.nav
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -12,12 +13,16 @@ import com.ghadd.app.ui.about.AboutScreen
 import com.ghadd.app.ui.about.AboutViewModel
 import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.rememberVpnPermissionRequester
+import com.ghadd.app.ui.diagnostics.DiagnosticsScreen
+import com.ghadd.app.ui.diagnostics.DiagnosticsViewModel
 import com.ghadd.app.ui.filter.ActivityScreen
 import com.ghadd.app.ui.filter.ActivityViewModel
 import com.ghadd.app.ui.filter.FilterBypassScreen
 import com.ghadd.app.ui.filter.FilterBypassViewModel
 import com.ghadd.app.ui.home.HomeScreen
 import com.ghadd.app.ui.home.HomeViewModel
+import com.ghadd.app.ui.keeprunning.KeepRunningScreen
+import com.ghadd.app.ui.keeprunning.KeepRunningViewModel
 import com.ghadd.app.ui.onboarding.OnboardingScreen
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
 import com.ghadd.app.ui.settings.AllowlistScreen
@@ -36,10 +41,16 @@ object Routes {
     const val ABOUT = "about"
     const val ACTIVITY = "settings/activity"
     const val FILTER_BYPASS = "settings/filter-bypass"
+    const val DIAGNOSTICS = "about/diagnostics"
+    const val KEEP_RUNNING = "settings/keep-running"
 }
 
 @Composable
-fun GhaddNavHost(container: AppContainer) {
+fun GhaddNavHost(
+    container: AppContainer,
+    /** A screen to open over Home, from a notification. */
+    openRoute: String? = null,
+) {
     val nav = rememberNavController()
     val factory = container.viewModelFactory
     val start = remember { if (container.appPrefs.state.value.onboardingCompleted) Routes.HOME else Routes.ONBOARDING }
@@ -70,12 +81,18 @@ fun GhaddNavHost(container: AppContainer) {
                 onOpenAbout = { nav.navigate(Routes.ABOUT) },
                 onOpenActivity = { nav.navigate(Routes.ACTIVITY) },
                 onOpenFilterBypass = { nav.navigate(Routes.FILTER_BYPASS) },
+                onOpenKeepRunning = { nav.navigate(Routes.KEEP_RUNNING) },
             )
         }
         composable(Routes.LISTS) { ListsScreen(viewModel<ListsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.ALLOWLIST) { AllowlistScreen(viewModel<AllowlistViewModel>(factory = factory)) { nav.popBackStack() } }
-        composable(Routes.ABOUT) { AboutScreen(viewModel<AboutViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.ACTIVITY) { ActivityScreen(viewModel<ActivityViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.FILTER_BYPASS) { FilterBypassScreen(viewModel<FilterBypassViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.ABOUT) {
+            AboutScreen(viewModel<AboutViewModel>(factory = factory), { nav.popBackStack() }, { nav.navigate(Routes.DIAGNOSTICS) })
+        }
+        composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(viewModel<DiagnosticsViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.KEEP_RUNNING) { KeepRunningScreen(viewModel<KeepRunningViewModel>(factory = factory)) { nav.popBackStack() } }
     }
+    LaunchedEffect(openRoute) { if (openRoute != null && start == Routes.HOME) nav.navigate(openRoute) }
 }

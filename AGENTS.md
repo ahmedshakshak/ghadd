@@ -21,12 +21,12 @@ These files are contracts between components. Change them only with a decision r
 
 | Contract | Producers | Consumers |
 | --- | --- | --- |
-| `docs/architecture/blocklist-format.md` | `tools/blocklist-compiler` (Go) | `android/core/blocklist` (Kotlin) |
+| `docs/architecture/blocklist-format.md` (`.ghbl`, `manifest.json` with `extras`, release asset names) | `tools/blocklist-compiler` (Go), `.github/workflows/blocklists.yml` | `android/core/blocklist`, `android/core/data` (Kotlin) |
 | `docs/architecture/blocklist-test-vectors.json` | spec | Go and Kotlin unit tests |
 | `blocklists/lists.yaml` | maintainers | compiler, app defaults |
 | `blocklists/safesearch.yaml` | maintainers | compiler, `android/core/dns` |
 | `safesearch.json` (`docs/architecture/safesearch-format.md`) | `tools/blocklist-compiler` (Go) | `android/core/dns` (Kotlin) |
-| `android/feature/shield/src/main/assets/ad_rules.json` (format: `docs/architecture/ad-rules-format.md`) | maintainers | `core:policy` (`AdRules`), shield |
+| `android/feature/shield/src/main/assets/ad_rules.json` (format: `docs/architecture/ad-rules-format.md`) | maintainers | `core:policy` (`AdRules`), shield; the compiler ships it over the air (decision 0034) |
 
 ## 4. Testing and automation
 

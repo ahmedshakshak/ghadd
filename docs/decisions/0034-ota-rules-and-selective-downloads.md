@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-16
 - **Type:** Technical
-- **Affects:** `docs/architecture/blocklist-format.md` (manifest `extras`, release assets), `docs/architecture/ad-rules-format.md`, `tools/blocklist-compiler`, `.github/workflows/blocklists.yml`, `core:blocklist` (`Manifest`, `ManifestExtra`), `core:data` (`BlocklistStore`, `SelectiveInstaller`, `AdRulesSource`), `core:policy` (`AdRulesPicker`), `feature:vpn`, `feature:shield`. Refines 0023.
+- **Affects:** `docs/architecture/blocklist-format.md` (manifest `extras`, release assets), `docs/architecture/ad-rules-format.md`, `tools/blocklist-compiler`, `.github/workflows/blocklists.yml`, `core:blocklist` (`Manifest`, `ManifestExtra`), `core:data` (`BlocklistStore`, `SelectiveInstaller`), `feature:vpn`, `app` (`GhaddApp.adRulesProviders`). Refines 0023.
 
 ## Context
 
@@ -13,7 +13,7 @@ Decisions 0009 and 0021 say fragile screen signals (ad SDK classes, Sponsored la
 
 **Manifest `extras`.** `manifest.json` gets an optional `extras` array of `{id, file, sha256}`. The compiler adds `safesearch` (`safesearch.json`) and `ad-rules` (the shield's `ad_rules.json`, copied unchanged after a header check). Old manifests without it still parse; old apps ignore the key. Readers now also reject list or extra file names that are not flat, or that repeat.
 
-**Ad rules over the air.** `BlocklistStore` installs `ad_rules.json` with the lists and implements `AdRulesSource.downloadedAdRules()` (`core:data`); `adRulesFile()` gives its path. `AdRulesPicker.pick(bundled, downloaded, versionCode)` (`core:policy`) keeps the file with the higher `version` that parses for this app; on a tie the download wins. A broken or too-new download never replaces good rules. The shield wires it: read the asset, read `AdRulesSource`, pick.
+**Ad rules over the air.** `BlocklistStore` installs `ad_rules.json` with the lists; `adRulesFile()` gives its path and `downloadedAdRules()` its text. The app hands it to the shield as an `AdRulesProvider` in `ShieldHost.adRulesProviders`. The shield's own selection (decision 0036) keeps the higher `version` that parses for this app, with ties to the download. A broken or too-new download never replaces good rules.
 
 **Per-file release assets.** `ghbl -release` writes `<build>.zip` (kept for older apps) and every file of a build as `<build>-<file>`, including `<build>-manifest.json`. The workflow uploads the manifests last, so a client that reads a new manifest finds the new files, and deletes assets of removed lists. Dated releases keep only the zips.
 
@@ -38,6 +38,7 @@ Decisions 0009 and 0021 say fragile screen signals (ad SDK classes, Sponsored la
 
 ## Alternatives considered
 
+- **A second rules picker outside the shield:** the shield already chooses among its sources (0036); one place is enough.
 - **Separate download for `ad_rules.json`:** a second URL, schedule and verification path. Shipping it as a manifest extra reuses all of 0023.
 - **Lists as extras too:** lists already have their own manifest entries with counts and licenses.
 - **One zip per list:** zipping `.ghbl` hashes barely shrinks them; plain files are simpler.

@@ -13,6 +13,8 @@ import com.ghadd.app.integration.ShieldStatus
 import com.ghadd.app.integration.SystemEnvironment
 import com.ghadd.app.integration.VpnDetails
 import com.ghadd.app.integration.VpnState
+import com.ghadd.app.shield.InMemoryWrongCoverLog
+import com.ghadd.app.shield.WrongCoverLog
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.feature.shield.ShieldState
@@ -57,6 +59,7 @@ class HomeViewModel(
     private val catalog: ListCatalog,
     private val environment: SystemEnvironment,
     private val apps: InstalledApps,
+    private val wrongCovers: WrongCoverLog = InMemoryWrongCoverLog(),
 ) : ViewModel() {
     private data class Env(
         val privateDns: PrivateDnsMode,
@@ -131,6 +134,11 @@ class HomeViewModel(
                 it.copy(shieldAllowlist = if (allowed) it.shieldAllowlist + app.packageName else it.shieldAllowlist - app.packageName)
             }
         }
+    }
+
+    /** "This was wrong" for the last app: a local count only (decision 0036). */
+    fun reportWrongCover() {
+        state.value.lastApp?.let { wrongCovers.record(it.packageName) }
     }
 
     fun updateListsNow() {

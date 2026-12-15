@@ -6,7 +6,7 @@ The file lives at `android/feature/shield/src/main/assets/ad_rules.json`. The ap
 
 ## Over the air (decision 0034)
 
-The weekly list workflow copies this file, unchanged, into every list release as the `ad-rules` extra of `manifest.json` (`blocklist-format.md`). The app installs it with the lists and checks its `sha256`. `BlocklistStore` (`core:data`) serves it through `AdRulesSource`. `AdRulesPicker` (`core:policy`) parses the bundled and the downloaded file and keeps the one with the higher `version` that this app can read. On a tie the download wins. So a rules change reaches users within a week of merging, without an app release.
+The weekly list workflow copies this file, unchanged, into every list release as the `ad-rules` extra of `manifest.json` (`blocklist-format.md`). The app installs it with the lists and checks its `sha256`. `BlocklistStore.downloadedAdRules()` (`core:data`) reads it, and the app passes it to the shield as an `AdRulesProvider` (`ShieldHost.adRulesProviders`). The shield parses it and its bundled asset and keeps the higher `version` that this app can read; on a tie the download wins (decision 0036). So a rules change reaches users within a week of merging, without an app release.
 
 ## Versions
 

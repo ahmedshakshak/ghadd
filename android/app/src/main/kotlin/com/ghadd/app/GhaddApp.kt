@@ -5,8 +5,10 @@ import com.ghadd.app.work.ListRefreshWorker
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.dns.DnsEvent
 import com.ghadd.feature.shield.AdHintSource
+import com.ghadd.feature.shield.AdRulesProvider
 import com.ghadd.feature.shield.ShieldHost
 import com.ghadd.feature.vpn.VpnController
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -27,10 +29,16 @@ class GhaddApp :
             override val events: Flow<DnsEvent> get() = VpnController.events
         }
 
+    /** The `ad_rules.json` that came with the lists (decision 0034). The shield also reads its asset. */
+    override val adRulesProviders: List<AdRulesProvider> =
+        listOf(AdRulesProvider { container.blocklistStore.downloadedAdRules() })
+
     override fun onCreate() {
         super.onCreate()
         // Before anything else: Android can start the always-on VPN service right after boot.
         VpnController.configure(container.vpnDependencies)
         ListRefreshWorker.schedule(this)
+        // Tells the user when the shield stopped without them (decision 0036).
+        container.shieldV1.watchdog.start(MainScope())
     }
 }

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shield v1: wrong-cover feedback, diagnostics, keep running (decisions 0035, 0036). -->
+<resources>
+    <!-- Home: wrong-cover feedback -->
+    <string name="wrong_cover_action">A cover in %1$s was wrong</string>
+    <string name="wrong_cover_noted">Noted on this phone only. No picture was saved or sent. If %1$s often gets wrong covers, let the shield ignore it.</string>
+
+    <!-- Diagnostics -->
+    <string name="diag_title">Diagnostics</string>
+    <string name="diag_intro">These numbers stay on this phone. Ghadd never sends them. Times reset when the shield restarts.</string>
+    <string name="diag_section_latency">Time to cover</string>
+    <string name="diag_metric_cover_first">Cover first: event to cover</string>
+    <string name="diag_metric_cover_after_check">Cover after a check: event to cover</string>
+    <string name="diag_metric_capture">Screenshot to detection result</string>
+    <string name="diag_metric_values">p50: %1$s. p95: %2$s. Samples: %3$d.</string>
+    <string name="diag_millis">%1$d ms</string>
+    <string name="diag_no_value">none</string>
+    <string name="diag_budget_ok">Budget: p95 up to %1$d ms. Within budget.</string>
+    <string name="diag_budget_over">Budget: p95 up to %1$d ms. Over budget.</string>
+    <string name="diag_section_wrong">Wrong covers you reported</string>
+    <string name="diag_wrong_none">None yet.</string>
+    <string name="diag_wrong_count">%1$s: %2$d</string>
+    <string name="diag_refresh">Refresh</string>
+    <string name="diag_clear_wrong">Clear the counts</string>
+
+    <!-- Keep the shield running -->
+    <string name="settings_keep_running">Keep the shield running</string>
+    <string name="settings_keep_running_desc">Battery settings and steps for your phone</string>
+    <string name="keep_title">Keep the shield running</string>
+    <string name="keep_intro">Some phones stop apps in the background to save battery. This can switch the shield off without a warning. These steps help it keep running.</string>
+    <string name="keep_battery_title">Battery optimization</string>
+    <string name="keep_battery_ok">Android does not limit Ghadd\'s battery use.</string>
+    <string name="keep_battery_limited">Android may stop Ghadd to save battery.</string>
+    <string name="keep_battery_steps">In the list, choose All apps, find Ghadd, then choose Don\'t optimize.</string>
+    <string name="keep_battery_action">Open battery optimization</string>
+    <string name="keep_brand_title">Steps for %1$s phones</string>
+    <string name="keep_brand_other_title">Steps for your phone</string>
+    <string name="keep_brand_hint">Menu names differ between phone models and versions. If you cannot find a step, skip it.</string>
+    <string name="keep_more_help">More help on dontkillmyapp.com</string>
+    <string name="keep_stopped_title">If the shield still stops</string>
+    <string name="keep_stopped_body">Ghadd shows a notification when the shield stops. Tap it, then switch Ghadd off and on again in Accessibility settings.</string>
+
+    <string name="brand_xiaomi">Xiaomi, Redmi and POCO</string>
+    <string name="brand_samsung">Samsung</string>
+    <string name="brand_huawei">Huawei and Honor</string>
+    <string name="brand_oppo">OPPO and realme</string>
+    <string name="brand_vivo">vivo and iQOO</string>
+    <string name="brand_oneplus">OnePlus</string>
+
+    <string-array name="keep_steps_xiaomi">
+        <item>Open Settings, then Apps, then Manage apps, then Ghadd.</item>
+        <item>Turn on Autostart.</item>
+        <item>Tap Battery saver, then choose No restrictions.</item>
+        <item>Open Recent apps. Long-press Ghadd\'s card and tap the lock.</item>
+    </string-array>
+    <string-array name="keep_steps_samsung">
+        <item>Open Settings, then Apps, then Ghadd, then Battery. Choose Unrestricted.</item>
+        <item>Open Settings, then Battery, then Background usage limits.</item>
+        <item>Remove Ghadd from Sleeping apps and Deep sleeping apps.</item>
+        <item>Add Ghadd to Never sleeping apps.</item>
+    </string-array>
+    <string-array name="keep_steps_huawei">
+        <item>Open Settings, then Battery, then App launch.</item>
+        <item>Find Ghadd and turn off Manage automatically.</item>
+        <item>Turn on Auto-launch, Secondary launch and Run in background.</item>
+    </string-array>
+    <string-array name="keep_steps_oppo">
+        <item>Open Settings, then Apps, then App management, then Ghadd.</item>
+        <item>Tap Battery usage. Turn on Allow background activity and Allow auto launch.</item>
+        <item>Open Recent apps. Tap the menu on Ghadd\'s card and choose Lock.</item>
+    </string-array>
+    <string-array name="keep_steps_vivo">
+        <item>Open Settings, then Battery, then Background power consumption management.</item>
+        <item>Find Ghadd and choose Don\'t restrict.</item>
+        <item>Open Settings, then Apps, then Autostart. Turn on Ghadd.</item>
+    </string-array>
+    <string-array name="keep_steps_oneplus">
+        <item>Open Settings, then Apps, then App management, then Ghadd.</item>
+        <item>Tap Battery usage. Turn on Allow background activity.</item>
+        <item>Open Recent apps. Tap the menu on Ghadd\'s card and choose Lock.</item>
+    </string-array>
+    <string-array name="keep_steps_other">
+        <item>Open Settings, then Apps, then Ghadd, then Battery.</item>
+        <item>Choose Unrestricted, or turn off battery optimization for Ghadd.</item>
+    </string-array>
+
+    <!-- Notification when the shield stops -->
+    <string name="notif_shield_channel">Screen shield status</string>
+    <string name="notif_shield_stopped_title">The screen shield stopped</string>
+    <string name="notif_shield_stopped_text">Your phone stopped it, often to save battery. Tap to switch it back on in Accessibility settings.</string>
+    <string name="notif_shield_keep_running">Keep it running</string>
+</resources>
