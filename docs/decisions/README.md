@@ -29,3 +29,5 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted |
 | [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted |
 | [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted |
+| [0027](0027-observe-only-ad-hints.md) | Observe-only ad hints for the Play build | Policy | Accepted |
+| [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Accepted |
