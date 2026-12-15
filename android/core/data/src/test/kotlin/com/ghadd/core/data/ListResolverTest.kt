@@ -1,0 +1,61 @@
+package com.ghadd.core.data
+
+import com.ghadd.core.blocklist.Manifest
+import com.ghadd.core.model.Distribution
+import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GenderTarget
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ListResolverTest {
+    private val manifest =
+        Manifest.parse(
+            manifestJson(
+                listOf(
+                    TestList("nsfw", listOf("a.test")),
+                    TestList("gambling-full", listOf("b.test"), defaultOn = emptyList()),
+                    TestList("ads", listOf("c.test"), category = "ads", allowedIn = listOf("apk"), defaultOn = listOf("apk")),
+                    TestList("app-tiktok", listOf("d.test"), category = "apps", defaultOn = emptyList()),
+                    TestList("marriage-allow", listOf("e.test"), kind = "allow", defaultOn = emptyList()),
+                ),
+            ),
+        )
+
+    private fun ids(
+        distribution: Distribution,
+        settings: FilterSettings?,
+    ) = ListResolver.enabled(manifest, distribution, settings).map { it.id }.toSet()
+
+    private fun settings(
+        overrides: Map<String, Boolean> = emptyMap(),
+        apps: Set<String> = emptySet(),
+    ) = FilterSettings(genderTarget = GenderTarget.BOTH, listOverrides = overrides, blockedApps = apps)
+
+    @Test
+    fun defaultsWithoutSettings() {
+        assertEquals(setOf("nsfw", "marriage-allow"), ids(Distribution.PLAY, null))
+        assertEquals(setOf("nsfw", "ads", "marriage-allow"), ids(Distribution.APK, null))
+    }
+
+    @Test
+    fun overrideTurnsListOffAndOn() {
+        val s = settings(mapOf("nsfw" to false, "gambling-full" to true))
+        assertEquals(setOf("gambling-full", "marriage-allow"), ids(Distribution.PLAY, s))
+    }
+
+    @Test
+    fun blockedAppEnablesAppList() {
+        assertEquals(setOf("nsfw", "app-tiktok", "marriage-allow"), ids(Distribution.PLAY, settings(apps = setOf("app-tiktok"))))
+    }
+
+    @Test
+    fun allowListIgnoresOverrides() {
+        assertEquals(true, "marriage-allow" in ids(Distribution.PLAY, settings(mapOf("marriage-allow" to false))))
+    }
+
+    @Test
+    fun playNeverEnablesAdListEvenWhenForced() {
+        val s = settings(mapOf("ads" to true), apps = setOf("ads"))
+        assertEquals(false, "ads" in ids(Distribution.PLAY, s))
+    }
+}
