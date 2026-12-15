@@ -49,7 +49,7 @@ def _transformers(candidate: Candidate) -> Backbone:
     model = CLIPModel.from_pretrained(candidate.model, attn_implementation="eager").eval()
     processor = CLIPImageProcessor.from_pretrained(candidate.model)
     tokenizer = AutoTokenizer.from_pretrained(candidate.model)
-    size = processor.crop_size["height"] if isinstance(processor.crop_size, dict) else int(processor.crop_size)
+    size = model.config.vision_config.image_size
 
     @torch.no_grad()
     def encode_text(texts: list[str]) -> np.ndarray:

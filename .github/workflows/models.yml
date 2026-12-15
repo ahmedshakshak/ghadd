@@ -20,6 +20,7 @@ permissions:
 
 env:
   PYTHON_VERSION: "3.12"
+  # CPU-only PyTorch wheels. Their +cpu versions sort above PyPI's CUDA builds.
   TORCH_INDEX: https://download.pytorch.org/whl/cpu
   HF_HUB_DISABLE_TELEMETRY: "1"
   YOLO_OFFLINE: "true"
@@ -74,8 +75,8 @@ jobs:
           cache-dependency-path: ml/pyproject.toml
       - name: Install export tools
         run: |
-          pip install "torch>=2.4,<2.16" torchvision --index-url "$TORCH_INDEX"
-          pip install ".[export]" pytest
+          pip install --extra-index-url "$TORCH_INDEX" ".[export]" pytest
+          python -c "import torch, torchvision; print(torch.__version__, torchvision.__version__, torch.version.cuda)"
       - name: Heavy tests
         run: pytest
       - uses: actions/cache/restore@v6
@@ -118,8 +119,8 @@ jobs:
           cache-dependency-path: ml/pyproject.toml
       - name: Install export tools
         run: |
-          pip install "torch>=2.4,<2.16" torchvision --index-url "$TORCH_INDEX"
-          pip install ".[export]"
+          pip install --extra-index-url "$TORCH_INDEX" ".[export]"
+          python -c "import torch, torchvision; print(torch.__version__, torchvision.__version__, torch.version.cuda)"
       - uses: actions/cache/restore@v6
         with:
           path: ml/data
