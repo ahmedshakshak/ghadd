@@ -26,7 +26,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0020](0020-blocklist-compiler-go.md) | Blocklist compiler in Go | Technical | Accepted |
 | [0021](0021-shield-policy-and-ad-rules.md) | Shield policy thresholds and ad rules format | Technical | Accepted |
 | [0022](0022-dns-filter-answers.md) | DNS filter answers and bypass protection | Technical | Accepted |
-| [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted |
+| [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted (refined by 0034) |
 | [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted |
 | [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted |
 | [0027](0027-observe-only-ad-hints.md) | Observe-only ad hints for the Play build | Policy | Accepted |
@@ -34,6 +34,9 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Accepted (amended by 0036) |
 | [0030](0030-apk-abi-splits.md) | APK ABI splits; Play uses App Bundles | Technical | Accepted |
 | [0031](0031-pause-behaviour.md) | Pausing the filter and the shield | Technical | Accepted |
+| [0032](0032-never-block-and-app-bypass.md) | Never-block list and per-app VPN bypass | Technical | Accepted |
+| [0033](0033-dns-activity-log.md) | In-memory DNS activity log with one-tap allow | Technical | Accepted |
+| [0034](0034-ota-rules-and-selective-downloads.md) | Over-the-air ad rules and selective list downloads | Technical | Accepted |
 | [0035](0035-shield-performance-budgets.md) | Shield performance budgets | Technical | Accepted |
 | [0036](0036-shield-feedback-and-reliability.md) | Shield feedback and reliability | Technical | Accepted |
 | [0037](0037-release-channels-and-signing.md) | Release channels and signing | Policy | Accepted |
