@@ -58,7 +58,7 @@ Measured on 1,000 crops (500 per class) from the Open Images V7 **test** split. 
 | TinyCLIP ViT-40M/32 | MIT | 39.7 M | 224 | 81.8% | 87.9% | 87.9% | 87.7% / 86.8% | 80.0 | 24.1 |
 | OpenCLIP ViT-B/32 LAION-2B | MIT | 87.8 M | 224 | 86.4% | 89.0% | 89.0% | 89.0% / 88.6% | 176.3 | 58.5 |
 
-The test set has 500 crops per class, so one point is five crops. Differences under about two points are noise.
+The test set has 1,000 crops, so one point is ten crops. Differences under about two points are noise.
 
 Why PE-Core T16 at 224 px:
 
