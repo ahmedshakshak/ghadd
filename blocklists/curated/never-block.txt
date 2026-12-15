@@ -1,0 +1,82 @@
+# Never-block list (decision 0032).
+# An allow list: these names are never blocked, whatever block list has them.
+# Each entry also covers its subdomains, so keep entries narrow. Never add a whole
+# shared domain such as google.com or googleapis.com: it would unblock ad and tracker hosts.
+# Safe search still applies: www.google.com is rewritten, not listed here.
+# "uncertain" marks names from a single source or not checked on a device.
+
+# Captive portals and connectivity checks
+# AOSP NetworkStack probes: HTTP, and the older Android 5-7 hosts.
+connectivitycheck.gstatic.com
+connectivitycheck.android.com
+clients3.google.com
+# Chrome's captive-portal probe (www.gstatic.com/generate_204).
+www.gstatic.com
+# Microsoft network connectivity status (Windows, some Microsoft apps).
+msftconnecttest.com
+msftncsi.com
+# Firefox captive-portal detection.
+detectportal.firefox.com
+# Apple captive-portal detection (iOS build).
+captive.apple.com
+# Xiaomi (MIUI, HyperOS) and Huawei (EMUI) probes. uncertain
+connect.rom.miui.com
+connectivitycheck.platform.hicloud.com
+# GrapheneOS probe. uncertain
+connectivitycheck.grapheneos.network
+
+# Wi-Fi calling (ePDG) and carrier entitlement, 3GPP TS 23.003 and GSMA TS.43:
+# epdg.epc.mnc<MNC>.mcc<MCC>.pub.3gppnetwork.org, aes.mnc<MNC>.mcc<MCC>.pub.3gppnetwork.org
+pub.3gppnetwork.org
+# Carriers with their own ePDG names. uncertain
+wo.vzwwo.com
+epdg.epc.att.net
+
+# Time sync (NTP)
+# AOSP default NTP server, and the older AOSP default N.android.pool.ntp.org.
+time.android.com
+pool.ntp.org
+time.google.com
+time1.google.com
+time2.google.com
+time3.google.com
+time4.google.com
+# Apple time (iOS build).
+time.apple.com
+
+# Google Play Store, Play services and system updates
+# From Google's Android Enterprise network requirements.
+play.google.com
+play.googleapis.com
+play-fe.googleapis.com
+android.clients.google.com
+android.googleapis.com
+play-lh.googleusercontent.com
+# App and update downloads.
+gvt1.com
+dl.google.com
+dl-ssl.google.com
+# Push messages (Firebase Cloud Messaging); every app's notifications depend on it.
+mtalk.google.com
+alt1-mtalk.google.com
+alt2-mtalk.google.com
+alt3-mtalk.google.com
+alt4-mtalk.google.com
+alt5-mtalk.google.com
+alt6-mtalk.google.com
+alt7-mtalk.google.com
+alt8-mtalk.google.com
+# System (OTA) updates. uncertain
+ota.googlezip.net
+ota-cache1.googlezip.net
+ota-cache2.googlezip.net
+
+# Android Auto: no own hostnames confirmed. It needs the Play services and push hosts
+# above. If it still fails, exclude it with the per-app bypass setting.
+
+# Ghadd's own downloads: GitHub releases (APK and lists).
+# Checked 2026-12-16: release downloads redirect to release-assets.githubusercontent.com.
+github.com
+release-assets.githubusercontent.com
+# The older GitHub release download host.
+objects.githubusercontent.com

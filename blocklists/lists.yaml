@@ -24,8 +24,22 @@ categories:
   ads: Ads and trackers
   piracy: Piracy
   apps: Individual apps
+  system: System and connectivity (never blocked)
 
 lists:
+  # Never blocked: connectivity checks, Wi-Fi calling, time sync, Play and system updates,
+  # our own GitHub downloads (decision 0032). Allow lists always load and the app shows no
+  # switch for them, so the user cannot turn this off. Allow beats every block list.
+  - id: never-block
+    category: system
+    kind: allow
+    format: domains
+    sources: [blocklists/curated/never-block.txt]
+    license: AGPL-3.0
+    attribution: Ghadd curated list
+    allowedIn: [play, apk, ios]
+    defaultOn: [play, apk, ios]
+
   - id: hagezi-nsfw
     category: adult
     kind: block

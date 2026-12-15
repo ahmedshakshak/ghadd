@@ -163,3 +163,38 @@ func TestBuildWritesObserveKind(t *testing.T) {
 		t.Fatal("hints.ghbl must not exist for apk")
 	}
 }
+
+// Every entry of the curated never-block list must survive normalization (decision 0032).
+func TestRepoNeverBlockListParsesCleanly(t *testing.T) {
+	l := config.List{ID: "never-block", Format: "domains", Sources: []string{"blocklists/curated/never-block.txt"}}
+	hashes, rejected, err := Hashes(context.Background(), fetchRepo{}, l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rejected != 0 {
+		t.Fatalf("%d entries rejected", rejected)
+	}
+	want := map[uint64]string{}
+	for _, d := range []string{"connectivitycheck.gstatic.com", "pub.3gppnetwork.org", "time.android.com", "play.googleapis.com", "github.com"} {
+		want[ghbl.Hash(d)] = d
+	}
+	for _, h := range hashes {
+		delete(want, h)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing entries: %v", want)
+	}
+	for _, d := range []string{"google.com", "googleapis.com", "gstatic.com", "googleusercontent.com", "githubusercontent.com"} {
+		for _, h := range hashes {
+			if h == ghbl.Hash(d) {
+				t.Errorf("%s is too broad for an allow list", d)
+			}
+		}
+	}
+}
+
+type fetchRepo struct{}
+
+func (fetchRepo) Fetch(_ context.Context, s string) ([]byte, error) {
+	return os.ReadFile(filepath.Join("..", "..", "..", "..", filepath.FromSlash(s)))
+}
