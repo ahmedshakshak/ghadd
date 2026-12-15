@@ -6,6 +6,7 @@ import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.policy.HideDecision
+import com.ghadd.core.policy.HidePolicy
 import com.ghadd.core.policy.Tracker
 import com.ghadd.core.policy.XShapeDetector
 
@@ -25,12 +26,16 @@ internal data class AnalysisRequest(
     val findCloseGlyph: Boolean = false,
 )
 
-/** One hidden person. [held] is true when the box came from [AnalysisRequest.held], not from the detector. */
+/**
+ * One hidden person. [held] is true when the box came from [AnalysisRequest.held], not from the
+ * detector. [settled] is true once the hide policy could have revealed them (seen in two frames).
+ */
 internal data class HiddenPerson(
     val trackId: Int,
     val box: BoundingBox,
     val held: Boolean,
     val blur: BlurPatch?,
+    val settled: Boolean,
 )
 
 internal data class FrameAnalysis(
@@ -80,7 +85,8 @@ internal class FrameAnalyzer(
             }
             if (track.decide(request.target, request.hideAllPeople) == HideDecision.HIDE) {
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null
-                hidden.add(HiddenPerson(track.id, track.box, held, blur))
+                val settled = track.framesSeen >= HidePolicy.MIN_FRAMES_TO_REVEAL
+                hidden.add(HiddenPerson(track.id, track.box, held, blur, settled))
             }
         }
         val glyph = if (request.findCloseGlyph) findCloseGlyph(frame) else null
