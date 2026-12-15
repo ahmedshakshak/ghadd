@@ -39,8 +39,8 @@
         <receiver
             android:name=".integration.ShieldActionReceiver"
             android:exported="false" />
-        <service android:name="com.google.android.play.core.assetpacks.AssetPackExtractionService" tools:node="remove" />
-        <service android:name="com.google.android.play.core.assetpacks.ExtractionForegroundService" tools:node="remove" />
-        <receiver android:name="com.google.android.play.core.assetpacks.SessionStateBroadcastReceiver" tools:node="remove" />
+        <service android:name="com.google.android.play.core.assetpacks.AssetPackExtractionService" tools:node="remove" tools:ignore="MissingClass" />
+        <service android:name="com.google.android.play.core.assetpacks.ExtractionForegroundService" tools:node="remove" tools:ignore="MissingClass" />
+        <receiver android:name="com.google.android.play.core.assetpacks.SessionStateBroadcastReceiver" tools:node="remove" tools:ignore="MissingClass" />
     </application>
 </manifest>
