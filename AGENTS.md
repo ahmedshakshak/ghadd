@@ -25,7 +25,7 @@ These files are contracts between components. Change them only with a decision r
 | `docs/architecture/blocklist-test-vectors.json` | spec | Go and Kotlin unit tests |
 | `blocklists/lists.yaml` | maintainers | compiler, app defaults |
 | `blocklists/safesearch.yaml` | maintainers | compiler, `android/core/dns` |
-| `android/feature/shield/src/main/assets/ad_rules.json` | maintainers | shield |
+| `android/feature/shield/src/main/assets/ad_rules.json` (format: `docs/architecture/ad-rules-format.md`) | maintainers | `core:policy` (`AdRules`), shield |
 
 ## 4. Testing and automation
 
