@@ -58,6 +58,9 @@ fun Context.openAccessibilitySettings() = startSafely(Intent(Settings.ACTION_ACC
 
 fun Context.openNetworkSettings() = startSafely(Intent(Settings.ACTION_WIRELESS_SETTINGS))
 
+/** Android's VPN list, where the user can make Ghadd the always-on VPN (decision 0038). */
+fun Context.openVpnSettings() = startSafely(Intent(Settings.ACTION_VPN_SETTINGS))
+
 fun Context.openUrl(url: String) = startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
 private fun Context.startSafely(intent: Intent) {

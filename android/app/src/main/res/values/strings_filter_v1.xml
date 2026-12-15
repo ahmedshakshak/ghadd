@@ -10,7 +10,6 @@
     <!-- Recent activity -->
     <string name="activity_title">Recent activity</string>
     <string name="activity_body">The filter\'s last 500 decisions. They stay in memory only. Ghadd never saves them, and they are gone when the app closes.</string>
-    <string name="activity_empty">Nothing yet. Start the filter and open a website.</string>
     <string name="activity_blocked_only">Blocked only</string>
     <string name="activity_clear">Clear</string>
     <string name="activity_blocked">Blocked</string>

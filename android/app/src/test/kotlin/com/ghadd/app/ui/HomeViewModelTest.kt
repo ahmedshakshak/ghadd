@@ -79,6 +79,42 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `opening home brings a stopped filter back`() {
+        val vm = vm()
+        assertEquals(1, protection.restoreRequests)
+        vm.refresh()
+        assertEquals(2, protection.restoreRequests)
+    }
+
+    @Test
+    fun `a filter that stopped without the user is shown as such`() {
+        val vm = vm()
+        protection.emit(VpnState.STOPPED, VpnDetails(interrupted = true))
+        assertTrue(HomeWarning.FILTER_STOPPED in vm.state.value.warnings)
+        protection.emit(VpnState.STOPPED)
+        assertFalse("the user's own stop", HomeWarning.FILTER_STOPPED in vm.state.value.warnings)
+    }
+
+    @Test
+    fun `another vpn explains the stop by itself`() {
+        env.vpnActive = true
+        val vm = vm()
+        protection.emit(VpnState.STOPPED, VpnDetails(interrupted = true))
+        assertEquals(setOf(HomeWarning.OTHER_VPN), vm.state.value.warnings)
+    }
+
+    @Test
+    fun `suggests always-on only while running without it`() {
+        val vm = vm()
+        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 3, alwaysOn = false))
+        assertTrue(vm.state.value.suggestAlwaysOn)
+        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 3, alwaysOn = true))
+        assertFalse(vm.state.value.suggestAlwaysOn)
+        protection.emit(VpnState.STOPPED)
+        assertFalse(vm.state.value.suggestAlwaysOn)
+    }
+
+    @Test
     fun `refresh rereads the environment`() {
         val vm = vm()
         env.privateDns = PrivateDnsMode.SPECIFIC_PROVIDER

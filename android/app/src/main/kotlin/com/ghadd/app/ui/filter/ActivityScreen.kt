@@ -1,5 +1,6 @@
 package com.ghadd.app.ui.filter
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -83,7 +84,8 @@ fun ActivityContent(
                     label = { Text(stringResource(R.string.activity_blocked_only)) },
                 )
             }
-            if (state.rows.isEmpty()) item { Hint(stringResource(R.string.activity_empty)) }
+            val empty = state.empty
+            if (state.rows.isEmpty() && empty != null) item { Hint(stringResource(empty.text())) }
             itemsIndexed(state.rows, key = { i, row -> "${row.timeMillis}/${row.name}/$i" }) { _, row ->
                 ActivityRowView(row, onAllow)
             }
@@ -140,6 +142,16 @@ private fun ActivityRowView(
         HorizontalDivider(Modifier.padding(top = 6.dp))
     }
 }
+
+@StringRes
+private fun ActivityEmpty.text(): Int =
+    when (this) {
+        ActivityEmpty.FILTER_OFF -> R.string.activity_empty_off
+        ActivityEmpty.FILTER_PAUSED -> R.string.activity_empty_paused
+        ActivityEmpty.NOTHING_YET -> R.string.activity_empty_running
+        ActivityEmpty.NOTHING_BLOCKED -> R.string.activity_empty_blocked
+        ActivityEmpty.CLEARED -> R.string.activity_empty_cleared
+    }
 
 /** Domain names read left to right, also in Arabic. */
 @Composable

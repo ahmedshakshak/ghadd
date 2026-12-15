@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.ghadd.app.ui.filter.ActivityContent
+import com.ghadd.app.ui.filter.ActivityEmpty
 import com.ghadd.app.ui.filter.ActivityRow
 import com.ghadd.app.ui.filter.ActivityStatus
 import com.ghadd.app.ui.filter.ActivityUiState
@@ -30,6 +31,23 @@ class ActivityScreenTest {
                 ),
             allowedDomains = listOf("mine.example"),
         )
+
+    @Test
+    fun `an empty list says the filter is off`() {
+        compose.setContent {
+            GhaddTheme(dynamicColor = false) {
+                ActivityContent(
+                    ActivityUiState(empty = ActivityEmpty.FILTER_OFF),
+                    onBack = {},
+                    onBlockedOnly = {},
+                    onClear = {},
+                    onAllow = {},
+                    onRemoveAllowed = {},
+                )
+            }
+        }
+        compose.onNodeWithText("The filter is off. Start it on Home to see its decisions here.").assertIsDisplayed()
+    }
 
     @Test
     fun `a blocked row names its list and source and can be allowed`() {

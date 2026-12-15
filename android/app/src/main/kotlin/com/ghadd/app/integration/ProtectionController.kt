@@ -26,6 +26,10 @@ data class VpnDetails(
     val privateDnsHostname: String? = null,
     /** Block and observe lists in use while running. 0 means none downloaded yet. */
     val listsLoaded: Int? = null,
+    /** While running: Ghadd is Android's always-on VPN. Null when unknown. */
+    val alwaysOn: Boolean? = null,
+    /** The user wants the filter on, but it is off: Android stopped it (decision 0038). */
+    val interrupted: Boolean = false,
 )
 
 /**
@@ -43,6 +47,9 @@ interface ProtectionController {
 
     /** Ends a pause at once. */
     fun resumeVpn() = Unit
+
+    /** Turns the filter back on if the user wants it on and Android stopped it (decision 0038). */
+    fun restoreIfWanted() = Unit
 }
 
 /**
@@ -57,6 +64,10 @@ class InMemoryProtectionController(
     override val vpnState: Flow<VpnState> = state.asStateFlow()
     override val vpnDetails: Flow<VpnDetails> = details.asStateFlow()
 
+    /** How often the UI asked to bring a stopped filter back. */
+    var restoreRequests = 0
+        private set
+
     override fun startVpn() {
         state.value = VpnState.RUNNING
     }
@@ -67,6 +78,10 @@ class InMemoryProtectionController(
 
     override fun resumeVpn() {
         if (state.value == VpnState.PAUSED) state.value = VpnState.RUNNING
+    }
+
+    override fun restoreIfWanted() {
+        restoreRequests++
     }
 
     /** Test hook: simulate a state change from the service. */

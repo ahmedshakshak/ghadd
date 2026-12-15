@@ -1,10 +1,13 @@
 package com.ghadd.app.integration
 
+import com.ghadd.feature.vpn.FilterIntent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,6 +29,43 @@ class VpnStateMappingTest {
         assertEquals(VpnState.RUNNING, snapshot.state)
         assertEquals(0, snapshot.details.listsLoaded)
         assertEquals("dns.example", snapshot.details.privateDnsHostname)
+    }
+
+    @Test
+    fun `stopped while the user wants it on is an interruption`() {
+        assertTrue(
+            FeatureVpnState.Stopped
+                .toSnapshot(FilterIntent(wanted = true))
+                .details.interrupted,
+        )
+        assertFalse(
+            FeatureVpnState.Stopped
+                .toSnapshot(FilterIntent())
+                .details.interrupted,
+        )
+        assertFalse(
+            FeatureVpnState.Starting
+                .toSnapshot(FilterIntent(wanted = true))
+                .details.interrupted,
+        )
+    }
+
+    @Test
+    fun `running says whether ghadd is the always-on vpn`() {
+        assertEquals(
+            true,
+            FeatureVpnState
+                .Running(listsLoaded = 3, alwaysOn = true)
+                .toSnapshot()
+                .details.alwaysOn,
+        )
+        assertEquals(
+            false,
+            FeatureVpnState
+                .Running(listsLoaded = 3)
+                .toSnapshot()
+                .details.alwaysOn,
+        )
     }
 
     @Test
@@ -56,14 +96,20 @@ class VpnStateMappingTest {
     fun `controller flows follow the feature state`() =
         runTest {
             val feature = MutableStateFlow<FeatureVpnState>(FeatureVpnState.Stopped)
+            val intent = MutableStateFlow(FilterIntent(wanted = true))
             val controller =
                 VpnProtectionController(
                     androidx.test.core.app.ApplicationProvider
                         .getApplicationContext(),
                     feature,
+                    intent,
                 )
             feature.value = FeatureVpnState.Paused(5)
             assertEquals(VpnState.PAUSED, controller.vpnState.first())
             assertEquals(5L, controller.vpnDetails.first().pausedUntilMillis)
+            feature.value = FeatureVpnState.Stopped
+            assertTrue(controller.vpnDetails.first().interrupted)
+            intent.value = FilterIntent()
+            assertFalse(controller.vpnDetails.first().interrupted)
         }
 }

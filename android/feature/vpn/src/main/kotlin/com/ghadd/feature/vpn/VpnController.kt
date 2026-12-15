@@ -194,6 +194,7 @@ object VpnController {
     private fun otherVpnActive(context: Context): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val me = Process.myUid()
+
         @Suppress("DEPRECATION") // No replacement lists every network at once.
         val networks = cm.allNetworks
         return networks.any { network ->

@@ -6,15 +6,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ghadd.app.R
 import com.ghadd.app.ui.common.Body
+import com.ghadd.app.ui.common.BulletList
 import com.ghadd.app.ui.common.HideChoice
 import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.RadioRow
@@ -23,6 +27,7 @@ import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.app.ui.common.description
 import com.ghadd.app.ui.common.label
+import com.ghadd.app.ui.common.openVpnSettings
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.YouTubeRestriction
@@ -39,6 +44,7 @@ fun SettingsScreen(
     onOpenKeepRunning: () -> Unit = {},
 ) {
     val settings by viewModel.state.collectAsState()
+    val context = LocalContext.current
     ScreenScaffold(stringResource(R.string.settings_title), stringResource(R.string.navigate_up), onBack) {
         val s = settings
         if (s == null) {
@@ -92,6 +98,7 @@ fun SettingsScreen(
                 description = stringResource(R.string.settings_youtube_strict_desc),
             )
         }
+        KeepFilterOn { context.openVpnSettings() }
         SectionTitle(stringResource(R.string.settings_section_more))
         NavRow(stringResource(R.string.settings_lists), stringResource(R.string.settings_lists_desc), onOpenLists)
         NavRow(stringResource(R.string.settings_allowlist), stringResource(R.string.settings_allowlist_desc), onOpenAllowlist)
@@ -100,6 +107,16 @@ fun SettingsScreen(
         NavRow(stringResource(R.string.settings_keep_running), stringResource(R.string.settings_keep_running_desc), onOpenKeepRunning)
         NavRow(stringResource(R.string.settings_about), null, onOpenAbout)
     }
+}
+
+/** Always-on VPN as the strongest guard against kills, and the lockdown trade-off (decision 0038). */
+@Composable
+private fun KeepFilterOn(onOpenVpnSettings: () -> Unit) {
+    SectionTitle(stringResource(R.string.settings_section_keep_filter))
+    Body(stringResource(R.string.settings_keep_filter_body))
+    BulletList(stringArrayResource(R.array.settings_keep_filter_steps).toList())
+    OutlinedButton(onClick = onOpenVpnSettings) { Text(stringResource(R.string.action_vpn_settings)) }
+    Hint(stringResource(R.string.settings_lockdown_body))
 }
 
 @Composable

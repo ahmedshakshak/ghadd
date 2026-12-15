@@ -40,7 +40,13 @@ class ViewModelFactory(
                 ListsViewModel(container.settingsStore, container.listCatalog, container.distribution, container.adListsAllowed)
             AllowlistViewModel::class.java -> AllowlistViewModel(container.settingsStore, container.installedApps)
             AboutViewModel::class.java -> AboutViewModel(container.listCatalog, container.distribution, container.adListsAllowed)
-            ActivityViewModel::class.java -> ActivityViewModel(container.settingsStore, VpnActivitySource(), container.listCatalog)
+            ActivityViewModel::class.java ->
+                ActivityViewModel(
+                    container.settingsStore,
+                    VpnActivitySource(),
+                    container.listCatalog,
+                    container.protectionController.vpnState,
+                )
             FilterBypassViewModel::class.java ->
                 FilterBypassViewModel(
                     container.settingsStore,

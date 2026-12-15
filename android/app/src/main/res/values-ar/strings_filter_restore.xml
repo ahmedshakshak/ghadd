@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- المرشّح بعد إغلاق التطبيق، وشبكة VPN الدائمة (القرار 0038). -->
+<resources>
+    <string name="action_vpn_settings">فتح إعدادات VPN</string>
+
+    <string name="warn_filter_stopped_title">توقف المرشّح</string>
+    <string name="warn_filter_stopped_body">المواقع غير مرشَّحة الآن. اضغط «تشغيل الحماية» لإعادة تشغيل المرشّح. ولكي لا يتوقف مجددًا، اجعل غضّ شبكة VPN التي تعمل دائمًا.</string>
+    <string name="home_always_on_hint">أقوى حماية: اجعل غضّ شبكة VPN التي تعمل دائمًا. عندها يُبقي أندرويد المرشّح يعمل.</string>
+
+    <string name="settings_section_keep_filter">إبقاء المرشّح يعمل</string>
+    <string name="settings_keep_filter_body">قد يغلق هاتفك تطبيق غضّ، مثلًا لتوفير البطارية. عندها يعيد غضّ تشغيل المرشّح متى استطاع، أو يخبرك بأنه توقف. وأقوى حماية هي ميزة «شبكة VPN التي تعمل دائمًا» في أندرويد. عندها يُبقي أندرويد نفسه المرشّح يعمل ويعيد تشغيله.</string>
+    <string-array name="settings_keep_filter_steps">
+        <item>اضغط «فتح إعدادات VPN».</item>
+        <item>اضغط رمز الترس بجوار غضّ.</item>
+        <item>فعّل «شبكة VPN التي تعمل دائمًا».</item>
+    </string-array>
+    <string name="settings_lockdown_body">في الشاشة نفسها خيار «حظر الاتصالات بدون VPN». عند تفعيله لا يتصل أي تطبيق بالإنترنت والمرشّح متوقف، فلا يمرّ شيء دون ترشيح. والثمن: ما دام المرشّح متوقفًا يبقى الهاتف بلا إنترنت. ويحدث هذا أيضًا حين تضغط «إيقاف الحماية»، أو حين يتوقف غضّ دون أن توقفه. وتفقد التطبيقات التي يتجاوزها المرشّح الإنترنت كذلك. أما الإيقاف المؤقت فيُبقي الإنترنت يعمل، لكن المواقع لا تُرشَّح خلاله. فعّله فقط إذا قبلت ذلك.</string>
+
+    <string name="activity_empty_off">المرشّح متوقف. شغّله من الشاشة الرئيسية لترى قراراته هنا.</string>
+    <string name="activity_empty_paused">المرشّح متوقف مؤقتًا، ولا يُسجَّل شيء خلال الإيقاف المؤقت.</string>
+    <string name="activity_empty_running">لا شيء بعد. افتح موقعًا لتظهر قرارات المرشّح هنا.</string>
+    <string name="activity_empty_blocked">لم يُحجب شيء بعد.</string>
+    <string name="activity_empty_cleared">مُسح السجل. ستظهر القرارات الجديدة هنا.</string>
+</resources>

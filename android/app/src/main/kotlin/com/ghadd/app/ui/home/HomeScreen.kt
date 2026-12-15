@@ -40,6 +40,7 @@ import com.ghadd.app.ui.common.formatListDate
 import com.ghadd.app.ui.common.label
 import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.openNetworkSettings
+import com.ghadd.app.ui.common.openVpnSettings
 import com.ghadd.app.ui.common.rememberVpnPermissionRequester
 import com.ghadd.feature.shield.ShieldState
 import kotlin.time.Duration
@@ -64,6 +65,7 @@ fun HomeScreen(
         onOpenSettings = onOpenSettings,
         onOpenAccessibility = { context.openAccessibilitySettings() },
         onOpenNetwork = { context.openNetworkSettings() },
+        onOpenVpnSettings = { context.openVpnSettings() },
         shieldActions =
             ShieldActions(
                 pause = viewModel::pauseShield,
@@ -95,6 +97,7 @@ fun HomeContent(
     onOpenAccessibility: () -> Unit,
     onOpenNetwork: () -> Unit,
     shieldActions: ShieldActions = ShieldActions(),
+    onOpenVpnSettings: () -> Unit = {},
 ) {
     ScreenScaffold(
         title = stringResource(R.string.home_title),
@@ -102,6 +105,13 @@ fun HomeContent(
         onBack = null,
         actions = { TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.home_open_settings)) } },
     ) {
+        if (HomeWarning.FILTER_STOPPED in state.warnings) {
+            InfoCard(
+                stringResource(R.string.warn_filter_stopped_title),
+                stringResource(R.string.warn_filter_stopped_body),
+                action = { TextButton(onClick = onOpenVpnSettings) { Text(stringResource(R.string.action_vpn_settings)) } },
+            )
+        }
         if (HomeWarning.OTHER_VPN in state.warnings) {
             InfoCard(stringResource(R.string.warn_other_vpn_title), stringResource(R.string.warn_other_vpn_body))
         }
@@ -132,6 +142,10 @@ fun HomeContent(
             Button(onClick = onStop, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_stop)) }
         } else {
             Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_start)) }
+        }
+        if (state.suggestAlwaysOn) {
+            Hint(stringResource(R.string.home_always_on_hint))
+            TextButton(onClick = onOpenVpnSettings) { Text(stringResource(R.string.action_vpn_settings)) }
         }
         SectionTitle(stringResource(R.string.home_shield))
         ShieldControls(state, shieldActions)

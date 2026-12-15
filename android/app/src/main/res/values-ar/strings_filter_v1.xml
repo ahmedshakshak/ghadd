@@ -8,7 +8,6 @@
 
     <string name="activity_title">النشاط الأخير</string>
     <string name="activity_body">آخر 500 قرار اتخذه المرشّح. تبقى في الذاكرة فقط، ولا يحفظها التطبيق أبدًا، وتُمحى عند إغلاقه.</string>
-    <string name="activity_empty">لا شيء بعد. شغّل المرشّح وافتح موقعًا.</string>
     <string name="activity_blocked_only">المحجوبة فقط</string>
     <string name="activity_clear">مسح</string>
     <string name="activity_blocked">محجوب</string>

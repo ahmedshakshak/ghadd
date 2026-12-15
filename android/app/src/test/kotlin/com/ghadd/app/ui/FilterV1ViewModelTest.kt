@@ -5,6 +5,8 @@ import com.ghadd.app.data.AppEntry
 import com.ghadd.app.fakes.FakeListCatalog
 import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.fakes.SampleData
+import com.ghadd.app.integration.VpnState
+import com.ghadd.app.ui.filter.ActivityEmpty
 import com.ghadd.app.ui.filter.ActivityStatus
 import com.ghadd.app.ui.filter.ActivityViewModel
 import com.ghadd.app.ui.filter.FilterBypassViewModel
@@ -12,6 +14,7 @@ import com.ghadd.core.dns.DecisionKind
 import com.ghadd.core.dns.DnsEvent
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,7 +28,9 @@ class FilterV1ViewModelTest {
     private val store = FakeSettingsStore(FilterSettings(GenderTarget.WOMEN, allowedDomains = setOf("mine.example")))
     private val source = FakeActivitySource(SampleActivity.all)
 
-    private fun activity() = ActivityViewModel(store, source, FakeListCatalog(SampleData.manifest()), throttleMillis = 0)
+    private val vpn = MutableStateFlow(VpnState.RUNNING)
+
+    private fun activity() = ActivityViewModel(store, source, FakeListCatalog(SampleData.manifest()), vpn, throttleMillis = 0)
 
     @Test
     fun `rows show status, list and attribution, newest first`() {
@@ -98,12 +103,41 @@ class FilterV1ViewModelTest {
     @Test
     fun `clear empties the log`() {
         val vm = activity()
+        assertNull(vm.state.value.empty)
         vm.clear()
         assertEquals(1, source.cleared)
         assertTrue(
             vm.state.value.rows
                 .isEmpty(),
         )
+        assertEquals(ActivityEmpty.CLEARED, vm.state.value.empty)
+    }
+
+    @Test
+    fun `an empty list says why`() {
+        val empty = FakeActivitySource()
+        val vm = ActivityViewModel(store, empty, FakeListCatalog(SampleData.manifest()), vpn, throttleMillis = 0)
+        assertEquals(ActivityEmpty.NOTHING_YET, vm.state.value.empty)
+        vm.setBlockedOnly(true)
+        assertEquals(ActivityEmpty.NOTHING_BLOCKED, vm.state.value.empty)
+        empty.record(SampleActivity.plain)
+        assertEquals("allowed rows are hidden, nothing was blocked", ActivityEmpty.NOTHING_BLOCKED, vm.state.value.empty)
+        vpn.value = VpnState.PAUSED
+        assertEquals(ActivityEmpty.FILTER_PAUSED, vm.state.value.empty)
+        vpn.value = VpnState.STOPPED
+        assertEquals(ActivityEmpty.FILTER_OFF, vm.state.value.empty)
+        vm.setBlockedOnly(false)
+        assertNull(vm.state.value.empty)
+    }
+
+    @Test
+    fun `a cleared log while blocked only waits for a block`() {
+        val vm = activity()
+        vm.setBlockedOnly(true)
+        vm.clear()
+        assertEquals(ActivityEmpty.CLEARED, vm.state.value.empty)
+        source.record(SampleActivity.plain)
+        assertEquals(ActivityEmpty.NOTHING_BLOCKED, vm.state.value.empty)
     }
 
     @Test

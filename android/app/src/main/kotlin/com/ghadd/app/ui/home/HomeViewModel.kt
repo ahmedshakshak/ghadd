@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 
-enum class HomeWarning { OTHER_VPN, PRIVATE_DNS, OLD_ANDROID, NO_LISTS }
+enum class HomeWarning { FILTER_STOPPED, OTHER_VPN, PRIVATE_DNS, OLD_ANDROID, NO_LISTS }
 
 data class HomeUiState(
     val vpnState: VpnState = VpnState.STOPPED,
@@ -50,6 +50,9 @@ data class HomeUiState(
 
     /** True when the shield already ignores [lastApp]. */
     val lastAppAllowed: Boolean get() = lastApp != null && settings?.shieldAllowlist.orEmpty().contains(lastApp.packageName)
+
+    /** The filter runs but Android could still kill it: suggest always-on VPN (decision 0038). */
+    val suggestAlwaysOn: Boolean get() = vpnState == VpnState.RUNNING && vpnDetails.alwaysOn == false
 }
 
 class HomeViewModel(
@@ -105,8 +108,12 @@ class HomeViewModel(
         refresh()
     }
 
-    /** Re-reads the phone's state. Call when the screen comes back to the foreground. */
+    /**
+     * Re-reads the phone's state. Call when the screen comes back to the foreground. Also brings
+     * the filter back if Android stopped it while the user wanted it on (decision 0038).
+     */
     fun refresh() {
+        protection.restoreIfWanted()
         env.value = readEnv()
         viewModelScope.launch {
             val manifest = catalog.manifest()
@@ -161,6 +168,7 @@ class HomeViewModel(
         buildSet {
             val active = vpn == VpnState.RUNNING || vpn == VpnState.STARTING || vpn == VpnState.PAUSED
             if (vpn == VpnState.REPLACED || (!active && e.otherVpn)) add(HomeWarning.OTHER_VPN)
+            if (vpn == VpnState.STOPPED && details.interrupted && HomeWarning.OTHER_VPN !in this) add(HomeWarning.FILTER_STOPPED)
             if (e.privateDns == PrivateDnsMode.SPECIFIC_PROVIDER || details.privateDnsHostname != null) add(HomeWarning.PRIVATE_DNS)
             if (vpn == VpnState.RUNNING && details.listsLoaded == 0) add(HomeWarning.NO_LISTS)
             if (settings != null && settings.shieldMode != ShieldMode.BLUR && environment.sdkInt < COVER_FIRST_MIN_SDK) {
