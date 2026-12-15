@@ -40,3 +40,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0035](0035-shield-performance-budgets.md) | Shield performance budgets | Technical | Accepted |
 | [0036](0036-shield-feedback-and-reliability.md) | Shield feedback and reliability | Technical | Accepted |
 | [0037](0037-release-channels-and-signing.md) | Release channels and signing | Policy | Accepted |
+| [0038](0038-filter-restore-after-kill.md) | Restore the filter after a process kill | Technical | Accepted |
