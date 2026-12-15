@@ -19,9 +19,14 @@ var zipTime = time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)
 // AssetName is the release asset name of file in build.
 func AssetName(build, file string) string { return build + "-" + file }
 
-// Package writes, for each build in builds, <dest>/<build>.zip and <dest>/<build>-<file> for
-// every file in <out>/<build>. It returns the asset names it wrote, in a stable order.
+// Package empties dest, then writes, for each build in builds, <dest>/<build>.zip and
+// <dest>/<build>-<file> for every file in <out>/<build>. It returns the asset names it wrote,
+// in a stable order. The workflow deletes release assets that are not in dest, so dest must
+// hold nothing else.
 func Package(out string, builds []string, dest string) ([]string, error) {
+	if err := os.RemoveAll(dest); err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(dest, 0o755); err != nil {
 		return nil, err
 	}

@@ -280,6 +280,8 @@ class GhaddVpnService : VpnService() {
      * Also fetches lists the user just turned on, which a refresh skips until then (decision 0034).
      */
     private fun fetchListsIfNeeded(snapshot: FilterSnapshot) {
+        // A running download reloads the lists when it ends; this check then runs again.
+        if (refreshJob?.isActive == true) return
         when (fetchPolicy.afterLoad(snapshot)) {
             ListFetch.IF_DUE -> refreshLists(force = false)
             ListFetch.NOW -> refreshLists(force = true)

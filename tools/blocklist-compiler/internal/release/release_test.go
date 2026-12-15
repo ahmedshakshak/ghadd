@@ -51,6 +51,19 @@ func TestPackageWritesZipAndPerFileAssets(t *testing.T) {
 	}
 }
 
+func TestPackageRemovesStaleAssets(t *testing.T) {
+	out, dest := t.TempDir(), t.TempDir()
+	build(t, out, "play", map[string]string{"manifest.json": "{}"})
+	stale := filepath.Join(dest, "play-removed-list.ghbl")
+	os.WriteFile(stale, []byte("old"), 0o644)
+	if _, err := Package(out, []string{"play"}, dest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Fatal("a stale asset would stay on the release")
+	}
+}
+
 func TestPackageIsReproducible(t *testing.T) {
 	out := t.TempDir()
 	build(t, out, "play", map[string]string{"manifest.json": "{}", "a.ghbl": "A"})
