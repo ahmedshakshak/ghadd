@@ -76,4 +76,27 @@ class ListResolverTest {
         assertEquals(false, "ad-hints" in ids(Distribution.PLAY, settings(mapOf("ad-hints" to false))))
         assertEquals(false, "ad-hints" in ids(Distribution.APK, settings(mapOf("ad-hints" to true))))
     }
+
+    @Test
+    fun neverBlockStyleAllowListCannotBeSwitchedOff() {
+        // Decision 0032: allow lists such as never-block load whatever the overrides say.
+        val s = settings(mapOf("marriage-allow" to false), apps = emptySet())
+        assertEquals(true, "marriage-allow" in ids(Distribution.APK, s))
+    }
+
+    @Test
+    fun neededAddsAllowAndObserveListsToEnabledBlockLists() {
+        fun needed(
+            distribution: Distribution,
+            settings: FilterSettings?,
+        ) = ListResolver.needed(manifest, distribution, settings).map { it.id }.toSet()
+
+        assertEquals(setOf("nsfw", "marriage-allow", "ad-hints"), needed(Distribution.PLAY, null))
+        // An observe list turned off is still downloaded: it is small and can be turned on offline.
+        assertEquals(
+            setOf("gambling-full", "marriage-allow", "ad-hints"),
+            needed(Distribution.PLAY, settings(mapOf("nsfw" to false, "gambling-full" to true, "ad-hints" to false))),
+        )
+        assertEquals(setOf("nsfw", "ads", "marriage-allow", "app-tiktok"), needed(Distribution.APK, settings(apps = setOf("app-tiktok"))))
+    }
 }

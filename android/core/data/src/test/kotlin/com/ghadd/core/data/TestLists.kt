@@ -21,11 +21,32 @@ class TestList(
 
 fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
+/** An extra file of the manifest (decision 0034). */
+class TestExtra(
+    val id: String,
+    val file: String,
+    val bytes: ByteArray,
+    val sha256: String = sha256(bytes),
+)
+
+val SAFE_SEARCH_BYTES = """{"version":1,"rules":[]}""".toByteArray()
+
+fun standardExtras(adRules: String = """{"version":7,"minAppVersion":1}""") =
+    listOf(
+        TestExtra("safesearch", "safesearch.json", SAFE_SEARCH_BYTES),
+        TestExtra("ad-rules", "ad_rules.json", adRules.toByteArray()),
+    )
+
 fun manifestJson(
     lists: List<TestList>,
     generatedAt: String = "2026-12-15T00:00:00Z",
     shaFor: (TestList) -> String = { sha256(it.bytes) },
+    extras: List<TestExtra>? = null,
 ): String {
+    val extrasJson =
+        extras?.let { e ->
+            ""","extras":[""" + e.joinToString(",") { """{"id":"${it.id}","file":"${it.file}","sha256":"${it.sha256}"}""" } + "]"
+        } ?: ""
     val items =
         lists.joinToString(",") { l ->
             val on = l.defaultOn.joinToString(",") { "\"$it\":true" }
@@ -34,7 +55,7 @@ fun manifestJson(
                 """"sha256":"${shaFor(l)}","license":"GPL-3.0","attribution":"x","kind":"${l.kind}",""" +
                 """"defaultOn":{$on},"allowedIn":[$allowed]}"""
         }
-    return """{"formatVersion":1,"generatedAt":"$generatedAt","lists":[$items]}"""
+    return """{"formatVersion":1,"generatedAt":"$generatedAt","lists":[$items]$extrasJson}"""
 }
 
 fun zipOf(entries: Map<String, ByteArray>): ByteArray {

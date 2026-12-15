@@ -25,4 +25,17 @@ internal object ListResolver {
                 else -> settings.listOverrides[list.id] ?: list.isDefaultOn(distribution)
             }
         }
+
+    /**
+     * Lists a refresh downloads (decision 0034): every allow and observe list, which are small and
+     * always or usually on, plus the block lists [enabled] picks. Others are fetched when turned on.
+     */
+    fun needed(
+        manifest: Manifest,
+        distribution: Distribution,
+        settings: FilterSettings?,
+    ): List<ManifestList> {
+        val enabled = enabled(manifest, distribution, settings).mapTo(HashSet()) { it.id }
+        return manifest.listsFor(distribution).filter { it.kind != ListKind.BLOCK || it.id in enabled }
+    }
 }

@@ -1,19 +1,14 @@
 package com.ghadd.core.data
 
 import com.ghadd.core.blocklist.GhblFormatException
-import com.ghadd.core.blocklist.HashedDomainSet
 import com.ghadd.core.blocklist.Manifest
 import com.ghadd.core.model.Distribution
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.nio.channels.FileChannel
-import java.security.DigestOutputStream
-import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /** Downloads a build zip and unpacks it into a staging directory, after checking every file. */
@@ -52,18 +47,7 @@ internal class ListInstaller(
                     throw GhblFormatException("Unsafe zip entry name: $name")
                 }
                 if (hashes.containsKey(name)) throw GhblFormatException("Duplicate zip entry: $name")
-                val digest = MessageDigest.getInstance("SHA-256")
-                DigestOutputStream(FileOutputStream(File(dir, name)), digest).use { out ->
-                    val buffer = ByteArray(BUFFER_SIZE)
-                    while (true) {
-                        val n = zip.read(buffer)
-                        if (n < 0) break
-                        total += n
-                        if (total > MAX_UNPACKED_BYTES) throw GhblFormatException("Zip is too large")
-                        out.write(buffer, 0, n)
-                    }
-                }
-                hashes[name] = digest.digest().toHex()
+                hashes[name] = FileChecks.copyHashed(zip, File(dir, name), MAX_UNPACKED_BYTES - total) { total += it }
             }
         }
         return hashes
@@ -83,9 +67,14 @@ internal class ListInstaller(
             if (!actual.equals(list.sha256, ignoreCase = true)) {
                 throw GhblFormatException("sha256 mismatch for ${list.id}")
             }
-            val set = FileChannel.open(File(dir, list.file).toPath()).use { HashedDomainSet.read(it.mapReadOnly()) }
-            if (set.size.toLong() != list.count) throw GhblFormatException("Count mismatch for ${list.id}")
+            FileChecks.requireGhbl(File(dir, list.file), list)
             expected += list.file
+        }
+        // Decision 0034: every extra the manifest names must be in the zip, unchanged.
+        for (extra in manifest.extras) {
+            val actual = hashes[extra.file] ?: throw GhblFormatException("Zip has no file ${extra.file} for ${extra.id}")
+            if (!actual.equals(extra.sha256, ignoreCase = true)) throw GhblFormatException("sha256 mismatch for ${extra.id}")
+            expected += extra.file
         }
         dir
             .listFiles()
@@ -96,11 +85,8 @@ internal class ListInstaller(
     }
 
     companion object {
-        const val MANIFEST = "manifest.json"
+        const val MANIFEST = Manifest.FILE_NAME
         const val SAFE_SEARCH = "safesearch.json"
-        private const val BUFFER_SIZE = 64 * 1024
-        private const val MAX_UNPACKED_BYTES = 256L * 1024 * 1024
+        const val MAX_UNPACKED_BYTES = 256L * 1024 * 1024
     }
 }
-
-private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }

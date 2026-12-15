@@ -51,16 +51,20 @@ class BlocklistStoreTest {
             clock = { now },
         )
 
+    /** A release with only `<build>.zip`, as before decision 0034: the manifest asset is missing. */
     private fun serve(
         zip: ByteArray,
         code: Int = 200,
-    ) = server.enqueue(
-        MockResponse
-            .Builder()
-            .code(code)
-            .body(Buffer().write(zip))
-            .build(),
-    )
+    ) {
+        server.enqueue(MockResponse.Builder().code(404).build())
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(code)
+                .body(Buffer().write(zip))
+                .build(),
+        )
+    }
 
     private fun settings() = FilterSettings(genderTarget = GenderTarget.BOTH)
 
@@ -80,6 +84,7 @@ class BlocklistStoreTest {
             val store = store()
             val outcome = store.refresh().getOrThrow()
             assertEquals(3, outcome.listCount)
+            assertEquals("/lists-latest/play-manifest.json", server.takeRequest().url.encodedPath)
             assertEquals("/lists-latest/play.zip", server.takeRequest().url.encodedPath)
 
             val loaded = store.load(settings())

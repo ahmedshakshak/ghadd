@@ -7,6 +7,7 @@ import com.ghadd.core.blocklist.GhblFormatException
 import com.ghadd.core.blocklist.HashedDomainSet
 import com.ghadd.core.blocklist.ListKind
 import com.ghadd.core.blocklist.Manifest
+import com.ghadd.core.blocklist.ManifestExtra
 import com.ghadd.core.blocklist.ObserveList
 import com.ghadd.core.model.Distribution
 import com.ghadd.core.model.FilterSettings
@@ -34,6 +35,11 @@ class LoadedLists(
     val enabledBlockLists: Set<String>,
     /** Ids of the observe lists in [matcher] (decision 0027). */
     val enabledObserveLists: Set<String> = emptySet(),
+    /**
+     * Ids of enabled lists whose file is not in the installed set yet, because a refresh downloads
+     * only the lists in use (decision 0034). A [BlocklistStore.refresh] fetches them.
+     */
+    val missingLists: Set<String> = emptySet(),
 ) {
     /** True before the first successful download. Safe search and an empty matcher still work. */
     val isFirstRun: Boolean get() = manifest == null
@@ -46,8 +52,12 @@ data class RefreshOutcome(
 )
 
 /**
- * Keeps the downloaded lists under [root] and builds the [DomainMatcher] (decisions 0010, 0023).
+ * Keeps the downloaded lists under [root] and builds the [DomainMatcher] (decisions 0010, 0023, 0034).
  * No list ships in the APK. A failed download keeps the previous set.
+ *
+ * A refresh downloads the manifest, then only the lists [settings] enable plus every allow and
+ * observe list. Files that did not change are copied from the active set. Releases without
+ * per-file assets fall back to the whole `<build>.zip`.
  */
 class BlocklistStore(
     root: File,
@@ -56,9 +66,12 @@ class BlocklistStore(
     private val baseUrl: HttpUrl = DEFAULT_BASE_URL.toHttpUrl(),
     private val clock: () -> Long = System::currentTimeMillis,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
-) {
+    /** The user's current settings, read at each refresh. Null means defaults (before onboarding). */
+    private val settings: suspend () -> FilterSettings? = { null },
+) : AdRulesSource {
     private val sets = ListSetDirectory(root)
     private val installer = ListInstaller(client, distribution)
+    private val selective = SelectiveInstaller(client, distribution)
     private val refreshLock = Mutex()
 
     /** Memory-maps the enabled lists of the installed set. An empty matcher on first run or if the set is unreadable. */
@@ -74,13 +87,24 @@ class BlocklistStore(
             }
         }
 
-    /** Downloads the newest set and activates it. On any failure the previous set stays active. */
+    /**
+     * Downloads the newest set and activates it. On any failure the previous set stays active.
+     * Also call it when [LoadedLists.missingLists] is not empty, to fetch newly enabled lists.
+     */
     suspend fun refresh(): Result<RefreshOutcome> =
         refreshLock.withLock {
+            val current =
+                try {
+                    settings()
+                } catch (_: IOException) {
+                    null
+                }
             withContext(dispatcher) {
                 val staging = sets.newStaging()
                 try {
-                    val manifest = installer.install(baseUrl.newBuilder().addPathSegment("${distribution.id}.zip").build(), staging)
+                    val manifest =
+                        selective.install(baseUrl, staging, sets.current(), current)
+                            ?: installer.install(baseUrl.newBuilder().addPathSegment("${distribution.id}.zip").build(), staging)
                     sets.activate(staging)
                     Result.success(RefreshOutcome(manifest.generatedAt, manifest.lists.size))
                 } catch (e: Exception) {
@@ -100,6 +124,26 @@ class BlocklistStore(
     suspend fun refreshIfDue(minInterval: Duration = DEFAULT_MIN_INTERVAL): Result<RefreshOutcome>? =
         if (isRefreshDue(minInterval)) refresh() else null
 
+    /** Path of the installed `ad_rules.json`, or null when the set has none (decision 0034). */
+    fun adRulesFile(): File? =
+        try {
+            val dir = sets.current() ?: return null
+            val extra = Manifest.parse(File(dir, ListInstaller.MANIFEST).readText()).extra(ManifestExtra.AD_RULES) ?: return null
+            File(dir, extra.file).takeIf { it.isFile }
+        } catch (_: GhblFormatException) {
+            null
+        } catch (_: IOException) {
+            null
+        }
+
+    override fun downloadedAdRules(): String? =
+        try {
+            adRulesFile()?.readText()
+        } catch (_: IOException) {
+            // A refresh pruned the set between the lookup and the read.
+            null
+        }
+
     private fun empty() = LoadedLists(DomainMatcher(emptyList()), null, null, emptySet())
 
     private fun loadFrom(
@@ -111,8 +155,14 @@ class BlocklistStore(
         val blocks = ArrayList<BlockList>()
         val allows = ArrayList<AllowList>()
         val observes = ArrayList<ObserveList>()
+        val missing = HashSet<String>()
         for (list in enabled) {
-            val set = FileChannel.open(File(dir, list.file).toPath()).use { HashedDomainSet.read(it.mapReadOnly()) }
+            val file = File(dir, list.file)
+            if (!file.isFile) {
+                missing += list.id
+                continue
+            }
+            val set = FileChannel.open(file.toPath()).use { HashedDomainSet.read(it.mapReadOnly()) }
             when (list.kind) {
                 ListKind.BLOCK -> blocks += BlockList(list.id, list.category, set)
                 ListKind.ALLOW -> allows += AllowList(list.id, set)
@@ -122,9 +172,10 @@ class BlocklistStore(
         return LoadedLists(
             matcher = DomainMatcher(blocks, allows, observes),
             manifest = manifest,
-            safeSearchFile = File(dir, ListInstaller.SAFE_SEARCH),
+            safeSearchFile = File(dir, manifest.extra(ManifestExtra.SAFE_SEARCH)?.file ?: ListInstaller.SAFE_SEARCH),
             enabledBlockLists = blocks.map { it.id }.toSet(),
             enabledObserveLists = observes.map { it.id }.toSet(),
+            missingLists = missing,
         )
     }
 
