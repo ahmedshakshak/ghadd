@@ -31,8 +31,13 @@ jobs:
         run: |
           TAG="lists-$(date -u +%Y%m%d)"
           NOTES="Compiled blocklists for the play, apk and ios builds. The lists are licensed GPL-3.0 or CC BY-SA 4.0. The app downloads them at runtime and does not bundle them (decision 0010)."
-          gh release create "$TAG" dist/release/play.zip dist/release/apk.zip dist/release/ios.zip \
-            --title "$TAG" --notes "$NOTES" --latest=false
+          # A second run on the same UTC day replaces that day's files.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/release/play.zip dist/release/apk.zip dist/release/ios.zip --clobber
+          else
+            gh release create "$TAG" dist/release/play.zip dist/release/apk.zip dist/release/ios.zip \
+              --title "$TAG" --notes "$NOTES" --latest=false
+          fi
       - name: Update rolling release
         if: steps.check.outputs.go == 'true'
         env:
