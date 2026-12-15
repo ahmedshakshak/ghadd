@@ -22,8 +22,12 @@ class DnsActivityLog(
     /** Changes on every [record] and [clear]. Read [snapshot] again when it does. */
     val version: StateFlow<Long> = mutableVersion.asStateFlow()
 
-    /** Adds [event]. The oldest one drops out once [capacity] is reached. Never blocks for long. */
+    /**
+     * Adds [event]. The oldest one drops out once [capacity] is reached. Never blocks for long.
+     * Reverse lookups are left out: they are filtered as usual, but they name addresses, not sites.
+     */
     fun record(event: DnsEvent) {
+        if (isReverseLookup(event.queryName)) return
         val tick =
             synchronized(this) {
                 ring[next] = event
@@ -54,5 +58,14 @@ class DnsActivityLog(
     companion object {
         /** Enough for a few minutes of browsing, small enough to stay a few tens of kilobytes. */
         const val CAPACITY = 500
+
+        /**
+         * PTR names such as `4.3.2.1.in-addr.arpa`. Tools like ping ask them for an IP address;
+         * in the log they were noise (emulator report 2026-12-16, finding C).
+         */
+        fun isReverseLookup(name: String): Boolean {
+            val n = name.trimEnd('.').lowercase()
+            return n == "in-addr.arpa" || n == "ip6.arpa" || n.endsWith(".in-addr.arpa") || n.endsWith(".ip6.arpa")
+        }
     }
 }

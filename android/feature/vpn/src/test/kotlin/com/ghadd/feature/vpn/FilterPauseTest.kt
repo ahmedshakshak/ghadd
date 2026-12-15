@@ -60,6 +60,18 @@ class FilterPauseTest {
         }
 
     @Test
+    fun `a pause that outlived the process ends at its old end time`() =
+        runTest {
+            val h = Harness(this, wallStart)
+            h.pause.pauseUntil(wallStart + 10.minutes.inWholeMilliseconds)
+            assertEquals(wallStart + 10.minutes.inWholeMilliseconds, h.pause.until)
+            advanceTimeBy(10.minutes.inWholeMilliseconds + 1)
+            runCurrent()
+            assertFalse(h.pause.paused)
+            assertEquals(listOf("close", "open"), h.tunnel.calls)
+        }
+
+    @Test
     fun `the pause ends by itself when the time is up`() =
         runTest {
             val h = Harness(this, wallStart)

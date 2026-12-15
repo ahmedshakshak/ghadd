@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <!-- The app asks for it at runtime on Android 13+, so the filter's notification shows. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Turns the filter back on after a reboot, when the user had it on (decision 0038). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application>
         <!--
@@ -29,5 +31,18 @@
                 android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
                 android:value="true" />
         </service>
+
+        <!--
+            Brings the filter back after a reboot or an app update (decision 0038). Only the system
+            sends these broadcasts, so the receiver need not be exported.
+        -->
+        <receiver
+            android:name=".FilterRestoreReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

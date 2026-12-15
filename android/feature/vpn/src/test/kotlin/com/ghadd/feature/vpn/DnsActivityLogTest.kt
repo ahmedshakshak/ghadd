@@ -32,6 +32,17 @@ class DnsActivityLogTest {
     }
 
     @Test
+    fun leavesOutReverseLookups() {
+        val log = DnsActivityLog(capacity = 10)
+        listOf("4.3.2.1.in-addr.arpa", "1.0.0.0.ip6.arpa.", "B.A.IP6.ARPA", "in-addr.arpa").forEach {
+            log.record(DnsEvent(1, it, 12, DecisionKind.FORWARD, null, null))
+        }
+        log.record(DnsEvent(2, "arpa.example", 1, DecisionKind.FORWARD, null, null))
+        log.record(DnsEvent(3, "in-addr.arpa.example", 1, DecisionKind.BLOCK, "list", "adult"))
+        assertEquals(listOf("in-addr.arpa.example", "arpa.example"), log.snapshot().map { it.queryName })
+    }
+
+    @Test
     fun defaultCapacityIs500() {
         val log = DnsActivityLog()
         (1..600).forEach { log.record(event(it)) }

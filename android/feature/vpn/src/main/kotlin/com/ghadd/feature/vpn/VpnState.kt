@@ -12,10 +12,13 @@ sealed interface VpnState {
      * download, when only safe search and the built-in protections apply (decision 0023).
      * [privateDnsHostname] is set when Android's Private DNS uses a fixed host: Android then sends
      * DNS there instead of to us, so the UI must ask the user to set Private DNS to Automatic or Off.
+     * [alwaysOn] is true when Ghadd is Android's always-on VPN, the strongest guard against kills
+     * (decision 0038).
      */
     data class Running(
         val listsLoaded: Int,
         val privateDnsHostname: String? = null,
+        val alwaysOn: Boolean = false,
     ) : VpnState
 
     /**

@@ -5,6 +5,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /** What [FilterPause] needs from the service's tunnel. Main thread only. */
 internal interface PausableTunnel {
@@ -72,6 +73,9 @@ internal class FilterPause(
             }
         onChange(true)
     }
+
+    /** Pauses until [untilMillis] (wall clock). For a pause that outlived the process (decision 0038). */
+    fun pauseUntil(untilMillis: Long) = pause((untilMillis - clock()).coerceAtLeast(0L).milliseconds)
 
     /** Ends the pause at once. Does nothing while filtering. */
     fun resume() {
