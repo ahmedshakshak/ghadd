@@ -39,4 +39,16 @@ jobs:
           TAG="lists-$(date -u +%Y%m%d)"
           NOTES="Compiled blocklists for the play, apk and ios builds. The lists are licensed GPL-3.0 or CC BY-SA 4.0. The app downloads them at runtime and does not bundle them (decision 0010)."
           gh release create "$TAG" dist/release/play.zip dist/release/apk.zip dist/release/ios.zip \
-            --title "$TAG" --notes "$NOTES"
+            --title "$TAG" --notes "$NOTES" --latest=false
+      - name: Update rolling release
+        if: steps.check.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The app downloads releases/download/lists-latest/<build>.zip (decision 0023).
+          NOTES="Newest compiled blocklists. The app downloads these files. Dated lists-YYYYMMDD releases keep the history. Licenses are in decision 0010."
+          if ! gh release view lists-latest > /dev/null 2>&1; then
+            gh release create lists-latest --title "lists-latest" --notes "$NOTES" --latest=false
+          fi
+          gh release upload lists-latest dist/release/play.zip dist/release/apk.zip dist/release/ios.zip --clobber
+          gh release edit lists-latest --notes "$NOTES" --latest=false
