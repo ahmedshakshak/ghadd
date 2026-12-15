@@ -2,6 +2,8 @@ package com.ghadd.core.blocklist
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 class DomainMatcherTest {
     private val matcher =
@@ -46,6 +48,37 @@ class DomainMatcherTest {
     @Test
     fun `ignores case and trailing dot`() {
         assertEquals(MatchResult.Blocked("ads", "ads"), matcher.match("DoubleClick.NET."))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["a b.bad.com", "café.bad.com", "x:y.bad.com", "a\\.b.bad.com", "a..bad.com", "\u00e9.bad.com."])
+    fun `a label the list format would reject does not hide a blocked parent`(name: String) {
+        assertEquals(MatchResult.Blocked("adult", "adult"), matcher.match(name))
+    }
+
+    @Test
+    fun `a bad label under an allowed name is still allowed`() {
+        assertEquals(MatchResult.Allowed("allow"), matcher.match("x y.ok.bad.com"))
+    }
+
+    @Test
+    fun `a bad label that only looks like a listed name does not match`() {
+        assertEquals(MatchResult.NotListed, matcher.match("bad.com x"))
+        assertEquals(MatchResult.NotListed, matcher.match("bad.com:443"))
+    }
+
+    @Test
+    fun `strips only one trailing dot`() {
+        assertEquals(MatchResult.NotListed, matcher.match("bad.com.."))
+        assertEquals(MatchResult.NotListed, matcher.match("."))
+    }
+
+    @Test
+    fun `query normalization lowercases ASCII only and never rejects`() {
+        assertEquals("a b.bad.com", DomainHash.normalizeQuery("A B.Bad.COM."))
+        assertEquals("École.fr", DomainHash.normalizeQuery("ÉCOLE.FR"))
+        assertEquals("1.2.3.4", DomainHash.normalizeQuery("1.2.3.4"))
+        assertEquals("", DomainHash.normalizeQuery("."))
     }
 
     @Test

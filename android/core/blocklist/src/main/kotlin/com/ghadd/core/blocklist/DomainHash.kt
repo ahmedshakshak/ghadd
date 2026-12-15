@@ -33,6 +33,15 @@ object DomainHash {
         return s
     }
 
+    /**
+     * Query-side form of a name: ASCII lowercase, one trailing dot removed, nothing rejected.
+     * Use [normalize] for list entries.
+     */
+    fun normalizeQuery(name: String): String {
+        val trimmed = if (name.endsWith('.')) name.substring(0, name.length - 1) else name
+        return asciiLowercase(trimmed)
+    }
+
     /** FNV-1a 64-bit over the UTF-8 bytes. The unsigned value is stored in a signed Long. */
     fun fnv1a64(name: String): Long {
         var hash = OFFSET_BASIS
@@ -42,7 +51,10 @@ object DomainHash {
         return hash
     }
 
-    /** Hash of `name` from index [from], without allocating. [name] must be ASCII. */
+    /**
+     * Hash of `name` from index [from], without allocating. Equals [fnv1a64] for ASCII.
+     * Other chars are hashed by their code. List entries are ASCII, so such a suffix never equals one.
+     */
     internal fun fnv1a64Ascii(
         name: String,
         from: Int,

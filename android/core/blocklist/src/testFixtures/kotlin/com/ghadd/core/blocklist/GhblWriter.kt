@@ -3,7 +3,10 @@ package com.ghadd.core.blocklist
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Test helper: builds `.ghbl` bytes. Hashes are written as given, so tests can make bad files. */
+/**
+ * Test helper: builds `.ghbl` bytes (`docs/architecture/blocklist-format.md`).
+ * [write] keeps hashes as given, so tests can make bad files. The other helpers make valid files.
+ */
 object GhblWriter {
     fun write(
         hashes: List<Long>,
@@ -24,5 +27,8 @@ object GhblWriter {
 
     fun sorted(vararg hashes: Long): ByteBuffer = write(hashes.toList().sortedWith { a, b -> java.lang.Long.compareUnsigned(a, b) })
 
-    fun setOf(vararg names: String): HashedDomainSet = HashedDomainSet.read(sorted(*names.map { DomainHash.fnv1a64(it) }.toLongArray()))
+    /** A valid file for [names]: hashed, deduplicated and sorted. */
+    fun bytesOf(names: Collection<String>): ByteArray = sorted(*names.map { DomainHash.fnv1a64(it) }.distinct().toLongArray()).array()
+
+    fun setOf(vararg names: String): HashedDomainSet = HashedDomainSet.read(ByteBuffer.wrap(bytesOf(names.toList())))
 }

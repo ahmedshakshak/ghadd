@@ -8,31 +8,37 @@ class DomainMatcher(
     private val blockLists: List<BlockList>,
     private val allowLists: List<AllowList> = emptyList(),
 ) {
-    /** Matches [queryName] (any case, optional trailing dot). Called once per DNS query. */
+    /**
+     * Matches [queryName] as it came in a DNS query. Called once per query.
+     *
+     * The name is only lowercased (ASCII) and loses one trailing dot. It is never rejected:
+     * a label with a space, a `:` or raw UTF-8 cannot equal a list entry, but its valid parent can.
+     */
     fun match(queryName: String): MatchResult {
-        val name = DomainHash.normalize(queryName) ?: return MatchResult.NotListed
-        var start = 0
-        while (start >= 0) {
-            val hash = DomainHash.fnv1a64Ascii(name, start)
+        val hashes = suffixHashes(queryName) ?: return MatchResult.NotListed
+        for (hash in hashes) {
             for (list in allowLists) if (list.set.contains(hash)) return MatchResult.Allowed(list.id)
-            start = nextSuffix(name, start)
         }
-        start = 0
-        while (start >= 0) {
-            val hash = DomainHash.fnv1a64Ascii(name, start)
+        for (hash in hashes) {
             for (list in blockLists) {
                 if (list.set.contains(hash)) return MatchResult.Blocked(list.id, list.category)
             }
-            start = nextSuffix(name, start)
         }
         return MatchResult.NotListed
     }
 
-    private fun nextSuffix(
-        name: String,
-        start: Int,
-    ): Int {
-        val dot = name.indexOf('.', start)
-        return if (dot < 0) -1 else dot + 1
+    /** Hashes of the name and each parent, most specific first. Null for an empty name. */
+    private fun suffixHashes(queryName: String): LongArray? {
+        val name = DomainHash.normalizeQuery(queryName)
+        if (name.isEmpty()) return null
+        var count = 1
+        for (c in name) if (c == '.') count++
+        val hashes = LongArray(count)
+        var start = 0
+        for (i in 0 until count) {
+            hashes[i] = DomainHash.fnv1a64Ascii(name, start)
+            start = name.indexOf('.', start) + 1
+        }
+        return hashes
     }
 }
