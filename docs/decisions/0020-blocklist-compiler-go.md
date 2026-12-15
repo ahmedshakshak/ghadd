@@ -20,6 +20,7 @@ The app needs `.ghbl` files and a manifest per build (decisions 0004, 0007, 0010
   - Compile: `go run ./cmd/ghbl -config ../../blocklists/lists.yaml -root ../.. -out ../../dist/blocklists`
   - Check sources only: add `-check-urls`. It prints a table and exits non-zero if any URL fails.
 - Output is `<out>/<build>/<id>.ghbl` and `manifest.json` for `play`, `apk` and `ios`. A list absent from `allowedIn` is never written for that build.
+- The compiler also expands `blocklists/safesearch.yaml` (`hosts_from: google-domains` becomes `www.<d>` and `<d>`; hosts lowercased, sorted, deduped) into `safesearch.json` next to each `manifest.json`. Content is the same in every build. `manifest.json` does not list it. The `-safesearch` flag overrides the path (default: next to `-config`).
 - `apps` entries compile as category `apps`, kind `block`, allowed in all builds, off by default, license `AGPL-3.0`.
 - Golden fixture: `docs/architecture/blocklist-golden.txt` and `blocklist-golden.ghbl`. A Go test rebuilds the `.ghbl` and compares bytes. Kotlin tests will read the same files.
 - `dist/` is not committed.

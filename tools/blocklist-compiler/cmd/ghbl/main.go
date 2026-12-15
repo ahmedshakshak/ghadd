@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"time"
 
 	"github.com/ahmedshakshak/ghadd/tools/blocklist-compiler/internal/checkurls"
 	"github.com/ahmedshakshak/ghadd/tools/blocklist-compiler/internal/compile"
 	"github.com/ahmedshakshak/ghadd/tools/blocklist-compiler/internal/config"
 	"github.com/ahmedshakshak/ghadd/tools/blocklist-compiler/internal/fetch"
+	"github.com/ahmedshakshak/ghadd/tools/blocklist-compiler/internal/safesearch"
 )
 
 func main() {
@@ -21,6 +23,7 @@ func main() {
 	out := flag.String("out", "dist/blocklists", "output directory")
 	check := flag.Bool("check-urls", false, "only check that every source URL works")
 	at := flag.String("generated-at", "", "RFC 3339 timestamp for the manifest (default: now)")
+	ss := flag.String("safesearch", "", "path to safesearch.yaml (default: next to -config)")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -53,6 +56,12 @@ func main() {
 	}
 	totals, err := compile.Build(ctx, fetch.New(*root), lists, opt)
 	if err != nil {
+		fatal(err)
+	}
+	if *ss == "" {
+		*ss = filepath.Join(filepath.Dir(*cfgPath), "safesearch.yaml")
+	}
+	if err := safesearch.WriteAll(*ss, *out, config.Builds); err != nil {
 		fatal(err)
 	}
 	for _, b := range config.Builds {
