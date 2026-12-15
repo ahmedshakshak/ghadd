@@ -1,0 +1,40 @@
+{
+  "algorithm": "FNV-1a 64-bit over UTF-8 bytes of the normalized domain",
+  "vectors": [
+    {
+      "domain": "example.com",
+      "fnv1a64": "6298361471204529350",
+      "hex": "576846634e2714c6"
+    },
+    {
+      "domain": "doubleclick.net",
+      "fnv1a64": "15892082463908263373",
+      "hex": "dc8c04cd127775cd"
+    },
+    {
+      "domain": "googleads.g.doubleclick.net",
+      "fnv1a64": "11311286495451397683",
+      "hex": "9cf9c3234a0dbe33"
+    },
+    {
+      "domain": "www.google.com",
+      "fnv1a64": "7299966772734287354",
+      "hex": "654eb11a58fb5dfa"
+    },
+    {
+      "domain": "xn--mgbh0fb.xn--kgbechtv",
+      "fnv1a64": "13365125824487627015",
+      "hex": "b97a77203afc1907"
+    },
+    {
+      "domain": "a",
+      "fnv1a64": "12638187200555641996",
+      "hex": "af63dc4c8601ec8c"
+    },
+    {
+      "domain": "tiktok.com",
+      "fnv1a64": "15246124149514413500",
+      "hex": "d3951d22f54fa5bc"
+    }
+  ]
+}

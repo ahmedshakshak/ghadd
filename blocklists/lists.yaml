@@ -1,0 +1,192 @@
+# Blocklist sources and per-build defaults (decision 0010).
+# The compiler (tools/blocklist-compiler) downloads every source, normalizes it, and writes
+# one .ghbl file per list plus manifest.json, following docs/architecture/blocklist-format.md.
+#
+# Fields:
+#   id         stable identifier, used as the file name and in user settings
+#   category   shown in the app; see `categories` below
+#   kind       block | allow
+#   format     domains (one per line) | hosts (0.0.0.0 domain) | adblock (||domain^)
+#   sources    URLs (merged) or repo-relative paths (curated lists)
+#   license    SPDX id; attribution is shown in the app
+#   allowedIn  builds that may ship or download this list. Never add "play" to an ads list.
+#   defaultOn  builds where the list is enabled on first launch
+
+categories:
+  adult: Adult content
+  immodest: Immodest imagery
+  gambling: Gambling
+  dating: Dating
+  malware: Malware and phishing
+  bypass: Filter bypass (encrypted DNS, VPN, proxy)
+  unsafe-search: Search engines without safe search
+  ads: Ads and trackers
+  piracy: Piracy
+  apps: Individual apps
+
+lists:
+  - id: hagezi-nsfw
+    category: adult
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/nsfw.txt]
+    license: GPL-3.0
+    attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
+    allowedIn: [play, apk, ios]
+    defaultOn: [play, apk, ios]
+
+  - id: ut1-immodest
+    category: immodest
+    kind: block
+    format: domains
+    sources:
+      - https://raw.githubusercontent.com/olbat/ut1-blacklists/master/blacklists/lingerie/domains
+      - https://raw.githubusercontent.com/olbat/ut1-blacklists/master/blacklists/mixed_adult/domains
+    license: CC-BY-SA-4.0
+    attribution: Université Toulouse Capitole blacklists (https://dsi.ut-capitole.fr/blacklists/)
+    allowedIn: [play, apk, ios]
+    defaultOn: [play, apk, ios]
+
+  - id: hagezi-gambling-mini
+    category: gambling
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/gambling.mini.txt]
+    license: GPL-3.0
+    attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
+    allowedIn: [play, apk, ios]
+    defaultOn: [play, apk, ios]
+
+  - id: ut1-dating
+    category: dating
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/olbat/ut1-blacklists/master/blacklists/dating/domains]
+    license: CC-BY-SA-4.0
+    attribution: Université Toulouse Capitole blacklists (https://dsi.ut-capitole.fr/blacklists/)
+    allowedIn: [play, apk, ios]
+    defaultOn: [play, apk, ios]
+
+  - id: marriage-apps-allow
+    category: dating
+    kind: allow
+    format: domains
+    sources: [blocklists/curated/marriage-apps-allow.txt]
+    license: AGPL-3.0
+    attribution: Ghadd curated list
+    allowedIn: [play, apk, ios]
+    defaultOn: [play, apk, ios]
+
+  - id: hagezi-tif-mini
+    category: malware
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/tif.mini.txt]
+    license: GPL-3.0
+    attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
+    allowedIn: [play, apk, ios]
+    defaultOn: [play, apk, ios]
+
+  - id: hagezi-doh
+    category: bypass
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/doh.txt]
+    license: GPL-3.0
+    attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
+    allowedIn: [play, apk, ios]
+    defaultOn: [play, apk, ios]
+
+  - id: hagezi-nosafesearch
+    category: unsafe-search
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/nosafesearch.txt]
+    license: GPL-3.0
+    attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
+    allowedIn: [play, apk, ios]
+    defaultOn: [play, apk, ios]
+
+  - id: hagezi-multi-normal
+    category: ads
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/multi.txt]
+    license: GPL-3.0
+    attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
+    allowedIn: [apk, ios]
+    defaultOn: [apk]
+
+  - id: hagezi-multi-light
+    category: ads
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/light.txt]
+    license: GPL-3.0
+    attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
+    allowedIn: [apk, ios]
+    defaultOn: [ios]
+
+  - id: hagezi-pro
+    category: ads
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/pro.txt]
+    license: GPL-3.0
+    attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
+    allowedIn: [apk, ios]
+    defaultOn: []
+
+  - id: hagezi-gambling-full
+    category: gambling
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/gambling.txt]
+    license: GPL-3.0
+    attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
+    allowedIn: [play, apk, ios]
+    defaultOn: []
+
+  - id: hagezi-anti-piracy
+    category: piracy
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/anti.piracy.txt]
+    license: GPL-3.0
+    attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
+    allowedIn: [play, apk, ios]
+    defaultOn: []
+
+  - id: hagezi-bypass-full
+    category: bypass
+    kind: block
+    format: domains
+    sources: [https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/doh-vpn-proxy-bypass.txt]
+    license: GPL-3.0
+    attribution: HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)
+    allowedIn: [play, apk, ios]
+    defaultOn: []
+
+# Per-app blocks: off by default; the user turns each one on. Curated in this repo.
+apps:
+  - id: app-tiktok
+    name: TikTok
+    sources: [blocklists/curated/apps/tiktok.txt]
+  - id: app-instagram
+    name: Instagram
+    sources: [blocklists/curated/apps/instagram.txt]
+  - id: app-snapchat
+    name: Snapchat
+    sources: [blocklists/curated/apps/snapchat.txt]
+  - id: app-facebook
+    name: Facebook
+    sources: [blocklists/curated/apps/facebook.txt]
+  - id: app-x
+    name: X (Twitter)
+    sources: [blocklists/curated/apps/x.txt]
+  - id: app-reddit
+    name: Reddit
+    sources: [blocklists/curated/apps/reddit.txt]
+  - id: app-music
+    name: Music apps (Spotify, Anghami, SoundCloud)
+    sources: [blocklists/curated/apps/music.txt]

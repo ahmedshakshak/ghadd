@@ -1,0 +1,70 @@
+# Blocklist binary format (v1)
+
+Contract between `tools/blocklist-compiler` (Go, writes) and `android/core/blocklist` (Kotlin, reads). See decision 0004.
+
+## Domain normalization
+
+Before hashing, every domain is normalized:
+
+1. Trim whitespace and a single trailing dot.
+2. Lowercase (ASCII only).
+3. Internationalized names are converted to punycode (`xn--…`) by the compiler. The app hashes the name exactly as it appears in the DNS query, which is already punycode.
+4. Reject entries that are empty, contain spaces, are IP addresses, or are `localhost`, `localhost.localdomain`, `local`, `broadcasthost`, `0.0.0.0`.
+5. A leading `*.` or `||` / `^` (adblock syntax) is stripped; the entry then blocks the domain and all subdomains (all entries do).
+
+## Hash
+
+FNV-1a 64-bit over the UTF-8 bytes of the normalized domain.
+
+- offset basis `0xcbf29ce484222325`, prime `0x100000001b3`.
+- Test vectors: `blocklist-test-vectors.json`. Both implementations must pass them.
+
+## File layout (`*.ghbl`)
+
+All integers little-endian.
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | magic `GHBL` (ASCII) |
+| 4 | 2 | version = 1 |
+| 6 | 2 | flags = 0 (reserved) |
+| 8 | 8 | count N |
+| 16 | 8 × N | hashes, sorted ascending, unique |
+
+About 8 MB per million domains. The app memory-maps the file and binary-searches it.
+
+## Matching
+
+A query name `a.b.example.com` is blocked by a list if the hash of any of these is in the list:
+`a.b.example.com`, `b.example.com`, `example.com`, `com`.
+
+Allowlists use the same format and are checked first: if any suffix is allowed, the name is not blocked.
+
+Hash collisions (false positives) are about 1 in 3×10^13 per lookup at 500k entries; accepted.
+
+## Manifest (`manifest.json`)
+
+The compiler writes one manifest per build next to the `.ghbl` files:
+
+```json
+{
+  "formatVersion": 1,
+  "generatedAt": "2026-12-15T00:00:00Z",
+  "lists": [
+    {
+      "id": "hagezi-nsfw",
+      "category": "adult",
+      "file": "hagezi-nsfw.ghbl",
+      "count": 102345,
+      "sha256": "…",
+      "license": "GPL-3.0",
+      "attribution": "HaGeZi DNS Blocklists, https://github.com/hagezi/dns-blocklists",
+      "kind": "block",
+      "defaultOn": { "play": true, "apk": true, "ios": true },
+      "allowedIn": ["play", "apk", "ios"]
+    }
+  ]
+}
+```
+
+`kind` is `block` or `allow`. A list not in `allowedIn` for a build must never be shipped or downloaded by that build.
