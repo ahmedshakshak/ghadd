@@ -15,4 +15,10 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    // The real over-the-air rules file; tests parse it so a bad edit fails the build.
+    val adRules = rootProject.file("feature/shield/src/main/assets/ad_rules.json")
+    inputs.file(adRules)
+    systemProperty("ghadd.adRulesPath", adRules.absolutePath)
+}

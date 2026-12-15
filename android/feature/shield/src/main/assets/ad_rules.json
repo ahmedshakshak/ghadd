@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "minAppVersion": 1,
+  "adScreens": [
+    {
+      "sdk": "Google AdMob",
+      "classNames": ["com.google.android.gms.ads.AdActivity"]
+    },
+    {
+      "sdk": "Unity Ads",
+      "classNames": [
+        "com.unity3d.services.ads.adunit.AdUnitActivity",
+        "com.unity3d.services.ads.adunit.AdUnitTransparentActivity",
+        "com.unity3d.services.ads.adunit.AdUnitSoftwareActivity",
+        "com.unity3d.services.ads.adunit.AdUnitTransparentSoftwareActivity",
+        "com.unity3d.ads.adplayer.FullScreenWebViewDisplay"
+      ]
+    },
+    {
+      "sdk": "Meta Audience Network",
+      "classNames": [
+        "com.facebook.ads.AudienceNetworkActivity",
+        "com.facebook.ads.internal.ipc.RemoteANActivity"
+      ]
+    },
+    {
+      "sdk": "AppLovin",
+      "classNames": [
+        "com.applovin.adview.AppLovinFullscreenActivity",
+        "com.applovin.adview.AppLovinFullscreenThemedActivity",
+        "com.applovin.adview.AppLovinInterstitialActivity"
+      ]
+    },
+    {
+      "sdk": "ironSource",
+      "classNames": [
+        "com.ironsource.sdk.controller.ControllerActivity",
+        "com.ironsource.sdk.controller.InterstitialActivity"
+      ]
+    },
+    {
+      "sdk": "Liftoff Vungle",
+      "classNames": [
+        "com.vungle.ads.internal.ui.VungleActivity",
+        "com.vungle.warren.ui.VungleActivity",
+        "com.vungle.warren.AdActivity"
+      ]
+    },
+    {
+      "sdk": "Mintegral",
+      "classNames": [
+        "com.mbridge.msdk.activity.MBCommonActivity",
+        "com.mbridge.msdk.reward.player.MBRewardVideoActivity"
+      ]
+    },
+    {
+      "sdk": "Pangle",
+      "classNames": [
+        "com.bytedance.sdk.openadsdk.activity.TTFullScreenVideoActivity",
+        "com.bytedance.sdk.openadsdk.activity.TTFullScreenExpressVideoActivity",
+        "com.bytedance.sdk.openadsdk.activity.TTAppOpenAdActivity"
+      ],
+      "rewardedClassNames": [
+        "com.bytedance.sdk.openadsdk.activity.TTRewardVideoActivity",
+        "com.bytedance.sdk.openadsdk.activity.TTRewardExpressVideoActivity"
+      ]
+    },
+    {
+      "sdk": "Chartboost",
+      "classNames": [
+        "com.chartboost.sdk.CBImpressionActivity",
+        "com.chartboost.sdk.view.CBImpressionActivity"
+      ]
+    },
+    {
+      "sdk": "InMobi",
+      "classNames": ["com.inmobi.ads.rendering.InMobiAdActivity"]
+    },
+    {
+      "sdk": "Digital Turbine Exchange",
+      "classNames": ["com.fyber.inneractive.sdk.activities.InneractiveFullscreenAdActivity"]
+    },
+    {
+      "sdk": "Yandex Mobile Ads",
+      "classNames": ["com.yandex.mobile.ads.common.AdActivity"]
+    },
+    {
+      "sdk": "AdColony",
+      "classNames": [
+        "com.adcolony.sdk.AdColonyInterstitialActivity",
+        "com.adcolony.sdk.AdColonyAdViewActivity"
+      ]
+    },
+    {
+      "sdk": "Tapjoy",
+      "classNames": ["com.tapjoy.TJAdUnitActivity"]
+    },
+    {
+      "sdk": "Amazon Publisher Services",
+      "classNames": ["com.amazon.device.ads.DTBInterstitialActivity"]
+    },
+    {
+      "sdk": "Start.io",
+      "classNames": [
+        "com.startapp.sdk.adsbase.activities.OverlayActivity",
+        "com.startapp.sdk.adsbase.activities.FullScreenActivity"
+      ]
+    }
+  ],
+  "sponsored": [
+    {
+      "app": "Instagram",
+      "packages": ["com.instagram.android"],
+      "labels": {
+        "en": ["Sponsored", "Ad"],
+        "ar": ["مُموَّل", "إعلان"],
+        "fr": ["Sponsorisé", "Publicité"],
+        "tr": ["Sponsorlu", "Reklam"],
+        "id": ["Bersponsor", "Iklan"],
+        "ms": ["Ditaja", "Iklan"],
+        "ur": ["سپانسر شدہ", "اشتہار"]
+      }
+    },
+    {
+      "app": "Facebook",
+      "packages": ["com.facebook.katana", "com.facebook.lite"],
+      "labels": {
+        "en": ["Sponsored"],
+        "ar": ["مُموَّل"],
+        "fr": ["Sponsorisé", "Commandité"],
+        "tr": ["Sponsorlu"],
+        "id": ["Bersponsor"],
+        "ms": ["Ditaja"],
+        "ur": ["سپانسر شدہ"]
+      }
+    },
+    {
+      "app": "YouTube",
+      "packages": ["com.google.android.youtube"],
+      "labels": {
+        "en": ["Sponsored", "Ad"]
+      }
+    },
+    {
+      "app": "X",
+      "packages": ["com.twitter.android"],
+      "labels": {
+        "en": ["Ad", "Promoted"]
+      }
+    }
+  ],
+  "shortVideo": [
+    {
+      "app": "YouTube Shorts",
+      "packages": ["com.google.android.youtube"],
+      "viewIds": [
+        "com.google.android.youtube:id/reel_recycler",
+        "com.google.android.youtube:id/reel_player_page_container",
+        "com.google.android.youtube:id/reel_watch_player"
+      ]
+    },
+    {
+      "app": "Instagram Reels",
+      "packages": ["com.instagram.android"],
+      "viewIds": [
+        "com.instagram.android:id/clips_viewer_view_pager",
+        "com.instagram.android:id/clips_video_container"
+      ]
+    },
+    {
+      "app": "Facebook Reels",
+      "packages": ["com.facebook.katana"],
+      "classNames": ["com.facebook.katana.activity.ImmersiveActivity"]
+    },
+    {
+      "app": "TikTok",
+      "packages": ["com.zhiliaoapp.musically", "com.ss.android.ugc.trill"],
+      "classNames": [
+        "com.ss.android.ugc.aweme.main.MainActivity",
+        "com.ss.android.ugc.aweme.detail.ui.DetailActivity"
+      ]
+    }
+  ],
+  "closeLabels": {
+    "en": [
+      "Close",
+      "Close ad",
+      "Skip",
+      "Skip ad",
+      "Skip ads",
+      "Skip video",
+      "Dismiss",
+      "Interstitial close button"
+    ],
+    "ar": ["إغلاق", "إغلاق الإعلان", "تخطي", "تخطي الإعلان", "تخطي الإعلانات"],
+    "fr": ["Fermer", "Fermer l'annonce", "Ignorer", "Ignorer l'annonce", "Passer", "Passer l'annonce"],
+    "tr": ["Kapat", "Reklamı kapat", "Atla", "Reklamı atla", "Reklamları atla", "Geç"],
+    "id": ["Tutup", "Tutup iklan", "Lewati", "Lewati iklan"],
+    "ms": ["Tutup", "Tutup iklan", "Langkau", "Langkau iklan"],
+    "ur": ["بند کریں", "اشتہار بند کریں", "چھوڑیں", "اشتہار چھوڑیں"]
+  },
+  "closeSymbols": ["×", "✕", "✖", "✗", "X"],
+  "closeViewIdWords": ["close", "skip", "dismiss"]
+}

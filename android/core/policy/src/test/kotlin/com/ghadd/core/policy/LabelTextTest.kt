@@ -31,18 +31,29 @@ class LabelTextTest {
     }
 
     @Test
+    fun `arabic alef variants fold to bare alef`() {
+        assertEquals(LabelText.normalize("تخطي الاعلان"), LabelText.normalize("تخطي الإعلان"))
+        assertEquals(LabelText.normalize("اغلاق"), LabelText.normalize("أغلاق"))
+    }
+
+    @Test
     fun `bidi and zero width marks are ignored`() {
-        assertEquals("sponsored", LabelText.normalize("‏Spon​sored‬"))
+        assertEquals("sponsored", LabelText.normalize("\u200FSpon\u200Bsored\u202C"))
+    }
+
+    @Test
+    fun `curly apostrophe is a straight one`() {
+        assertEquals("ignorer l'annonce", LabelText.normalize("Ignorer l’annonce"))
     }
 
     @Test
     fun `no-break space is a space`() {
-        assertEquals("skip ad", LabelText.normalize("Skip ad"))
+        assertEquals("skip ad", LabelText.normalize("Skip\u00A0ad"))
     }
 
     @Test
     fun `arabic presentation forms fold to base letters`() {
         // U+FEE3 U+FEE4: initial and medial forms of meem.
-        assertEquals(LabelText.normalize("مم"), LabelText.normalize("ﻣﻤ"))
+        assertEquals(LabelText.normalize("مم"), LabelText.normalize("\uFEE3\uFEE4"))
     }
 }
