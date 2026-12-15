@@ -1,0 +1,42 @@
+package com.ghadd.feature.shield
+
+import com.ghadd.core.data.SettingsRepository
+import com.ghadd.core.dns.DnsEvent
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+
+/**
+ * DNS filter decisions for Smart Strict (decision 0009). The app wires this to `feature:vpn`'s
+ * event bus; the shield never depends on `feature:vpn`. Only events with [DnsEvent.isAd] are used,
+ * and only as hints: cached lookups never arrive (decision 0004).
+ */
+interface AdHintSource {
+    val events: Flow<DnsEvent>
+
+    companion object {
+        /** No DNS filter running, or no hints wanted. */
+        val NONE: AdHintSource =
+            object : AdHintSource {
+                override val events: Flow<DnsEvent> = emptyFlow()
+            }
+    }
+}
+
+/**
+ * What the shield needs from the app. The app's `Application` class implements it; the system
+ * creates [GhaddAccessibilityService], which reads its dependencies from here.
+ */
+interface ShieldHost {
+    /** The app's single settings store. A second DataStore on the same file would fail. */
+    val settingsRepository: SettingsRepository
+
+    val adHintSource: AdHintSource get() = AdHintSource.NONE
+
+    /**
+     * Cover screens that block screenshots (`FLAG_SECURE`), such as banking apps and DRM video,
+     * instead of leaving them alone (decision 0005). Off by default. Should move into
+     * `FilterSettings` once that has a field for it.
+     */
+    val coverProtectedScreens: Flow<Boolean> get() = flowOf(false)
+}

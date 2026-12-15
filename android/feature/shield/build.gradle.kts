@@ -21,9 +21,11 @@ android {
 kotlin { jvmToolchain(17) }
 
 dependencies {
+    // Public API: ShieldHost exposes SettingsRepository; AdHintSource exposes DnsEvent.
+    api(project(":core:data"))
+    api(project(":core:dns"))
     implementation(project(":core:policy"))
     implementation(project(":core:detection"))
-    implementation(project(":core:data"))
     implementation(libs.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.serialization.json)
