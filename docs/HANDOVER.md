@@ -4,7 +4,7 @@ Read this first if you are picking up the project (human or AI agent). Then foll
 
 - **Repo:** https://github.com/ahmedshakshak/ghadd (empty until this scaffold is pushed)
 - **Full product spec (with research):** https://claude.ai/artifact/4REeNZKGN11RXMg8UVyBry
-- **Status (2026-12-15):** planning done, repo scaffold started, no app code yet. Nothing has been compiled.
+- **Status (2026-12-15):** decision records 0001–0019 written. Android build green with empty modules (both flavors, lint, ktlint). No app code yet. Not pushed yet.
 
 ## 1. What the app is
 
@@ -19,7 +19,7 @@ On iOS (later), image filtering happens only inside an in-app filtered browser, 
 
 ## 2. Decisions taken
 
-Each row must become a decision record in `docs/decisions/` (template: `0000-template.md`). Numbers below are reserved; code comments already refer to 0004, 0007, 0008 and 0010.
+Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/README.md`). 0019 records the toolchain baseline.
 
 | # | Decision | Type | Why |
 | --- | --- | --- | --- |
@@ -51,18 +51,19 @@ Each row must become a decision record in `docs/decisions/` (template: `0000-tem
 | `docs/architecture/overview.md` | Module map and data flows |
 | `docs/architecture/blocklist-format.md` | Binary `.ghbl` format + manifest contract |
 | `docs/architecture/blocklist-test-vectors.json` | FNV-1a test vectors for Go and Kotlin tests |
-| `docs/decisions/0000-template.md` | Decision record template (records 0001–0018 still to write, from section 2) |
+| `docs/README.md` | Index of all docs |
+| `docs/decisions/` | Template, records 0001–0019, index table in `README.md` |
 | `blocklists/lists.yaml` | List sources, licenses, per-build defaults (URLs not yet verified) |
 | `blocklists/safesearch.yaml` | Safe-search rewrite rules (Google, YouTube Moderate, Bing, DuckDuckGo) |
-| `android/` | Gradle skeleton: version catalog, settings, module build files, wrapper. **No Kotlin sources yet. Library versions are unverified** (AGP 8.10.1, Kotlin 2.1.21, Compose BOM 2025.05.01); bump to current and build |
+| `android/` | Gradle skeleton, builds green (decision 0019): Gradle 9.9.4, AGP 9.5.3 with built-in Kotlin, Kotlin 2.5.0, `compileSdk` 37.2, `targetSdk` 36. **No Kotlin sources yet** |
 
-Not created yet: `blocklists/curated/*` (marriage-apps allowlist, per-app lists), `tools/blocklist-compiler/`, `ml/`, `.github/workflows/`, `Makefile`, `docs/README.md`, `docs/decisions/README.md`.
+Not created yet: `blocklists/curated/*` (marriage-apps allowlist, per-app lists), `tools/blocklist-compiler/`, `ml/`, `.github/workflows/`, `Makefile`.
 
 ## 4. Next steps, in order
 
 1. **Push this scaffold** to `ahmedshakshak/ghadd`.
-2. **Write decision records 0001–0018** from section 2, and `docs/decisions/README.md` (index table) and `docs/README.md` (index of all docs).
-3. **Make the Android build green**: update versions in `android/gradle/libs.versions.toml`, run `./gradlew build` with empty modules, add ktlint.
+2. ~~Write decision records 0001–0018 and the doc indexes.~~ Done.
+3. ~~Make the Android build green.~~ Done. Open item: move `core:detection` from `tensorflow-lite` to LiteRT, with a decision record (see 0019).
 4. **Automation**: root `Makefile` (`make test`, `make lint`, `make build`, `make lists`) and GitHub Actions: Android (lint, unit tests, `assemblePlayDebug`, `assembleApkDebug`), Go (vet, test), Python (ruff, pytest), scheduled blocklist build publishing `.ghbl` files as a release.
 5. **Blocklist compiler (Go)** in `tools/blocklist-compiler`: read `lists.yaml`, download, parse `domains`/`hosts`/`adblock` formats, normalize, hash, write `.ghbl` + `manifest.json` per build. Tests against `blocklist-test-vectors.json` and fixture files. Verify every URL in `lists.yaml`.
 6. **`core:model`, `core:blocklist`, `core:dns`, `core:policy`** (pure Kotlin, JUnit 5): hash + matcher passing the same test vectors; DNS/IP/UDP codecs; `FilterEngine`; safe-search rules; `HidePolicy`, `RiskEvaluator`, `AdRules`, IoU `Tracker`.
@@ -85,5 +86,6 @@ Not created yet: `blocklists/curated/*` (marriage-apps allowlist, per-app lists)
 
 ## 6. Environment notes
 
-- The Claude cloud session that wrote this could not reach Google Maven or the Gradle plugin portal, so nothing was compiled. On a normal machine these are reachable.
-- The Claude GitHub App was not yet installed on the repo, so pushing from claude.ai failed.
+- Local setup (macOS, Homebrew): `brew install openjdk@17 ktlint` and `brew install --cask android-commandlinetools`. Then `sdkmanager "platform-tools" "platforms;android-37.2" "build-tools;37.0.0"`.
+- Build: `cd android && JAVA_HOME=$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home ./gradlew build`. `local.properties` (git-ignored) holds `sdk.dir`.
+- The first Claude cloud session could not reach Google Maven, so it compiled nothing. The Claude GitHub App was not installed, so its push failed.

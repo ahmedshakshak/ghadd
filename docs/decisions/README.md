@@ -1,0 +1,25 @@
+# Decision records
+
+Every business, technical or policy decision gets a record here. Rules are in `AGENTS.md` section 2. Copy `0000-template.md` and use the next free number.
+
+| # | Decision | Type | Status |
+| --- | --- | --- | --- |
+| [0001](0001-name-ghadd-gaze-guard.md) | Name: Ghadd: Gaze Guard | Business | Accepted |
+| [0002](0002-license-agpl.md) | License: AGPL-3.0, free, no paid tier | Business | Accepted |
+| [0003](0003-platforms-android-first.md) | Platforms: Android first, iOS later | Business | Accepted |
+| [0004](0004-dns-only-vpn.md) | Android domain filter: in-house DNS-only VPN | Technical | Accepted |
+| [0005](0005-shield-capture-accessibility.md) | Shield capture: Accessibility Service screenshots | Technical | Accepted |
+| [0006](0006-detection-whole-person.md) | Detection: whole-person detector with a gender label | Technical | Accepted |
+| [0007](0007-builds-play-and-apk.md) | Builds: `play` never ships ad-network lists | Policy | Accepted |
+| [0008](0008-youtube-restricted-moderate.md) | YouTube Restricted Mode default: Moderate | Business | Accepted |
+| [0009](0009-shield-modes.md) | Shield modes: Blur, Smart Strict (default), Strict everywhere (beta) | Business | Accepted |
+| [0010](0010-default-lists.md) | Default blocklists per build | Business | Accepted |
+| [0011](0011-cover-first-ads-on-play.md) | Cover-first for ads on Play too | Policy | Accepted |
+| [0012](0012-gender-setting.md) | Gender setting: women, men or both | Business | Accepted |
+| [0013](0013-no-pin-on-by-default.md) | No PIN or lock; on by default | Business | Accepted |
+| [0014](0014-close-button-reveal.md) | Close button on covered ads | Technical | Accepted |
+| [0015](0015-release-plan.md) | Release plan: Prototype, v1, v2 | Business | Accepted |
+| [0016](0016-ios-no-org-account.md) | iOS: no Apple organization account for now | Business | Accepted |
+| [0017](0017-min-sdk-30.md) | `minSdk = 30` (Android 11) | Technical | Accepted |
+| [0018](0018-filtered-browser.md) | Filtered browser (v2) | Technical | Accepted |
+| [0019](0019-android-toolchain-baseline.md) | Android toolchain baseline | Technical | Accepted |
