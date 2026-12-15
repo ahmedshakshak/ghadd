@@ -1,5 +1,6 @@
 package com.ghadd.app.ui
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -7,6 +8,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
 import com.ghadd.app.fakes.FakeAppPrefs
 import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.fakes.FakeShieldStatus
@@ -117,5 +120,25 @@ class OnboardingFlowTest {
         compose.onNodeWithText("Restricted setting", substring = true).assertIsDisplayed()
         click("Skip for now")
         assertStep(OnboardingStep.DONE)
+    }
+
+    private fun scrollOffset(step: OnboardingStep): Float =
+        compose
+            .onNodeWithTag(stepTag(step))
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+            .value()
+
+    @Test
+    @Config(qualifiers = "w320dp-h480dp")
+    fun `each step opens scrolled to the top`() {
+        start()
+        click("Continue")
+        compose.onNodeWithTag(stepTag(OnboardingStep.VPN_DISCLOSURE)).performScrollToNode(hasText("There is no PIN", substring = true))
+        assertTrue(scrollOffset(OnboardingStep.VPN_DISCLOSURE) > 0f)
+        click("Agree")
+        assertStep(OnboardingStep.SHIELD_DISCLOSURE)
+        assertEquals(0f, scrollOffset(OnboardingStep.SHIELD_DISCLOSURE))
+        compose.onNodeWithText("Screen shield: how Ghadd uses Accessibility").assertIsDisplayed()
     }
 }

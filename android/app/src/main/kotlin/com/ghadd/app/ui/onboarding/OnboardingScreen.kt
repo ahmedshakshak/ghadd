@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -59,10 +60,12 @@ fun OnboardingScreen(
                 progress = { (state.step.ordinal + 1f) / steps.size },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             )
+            // One scroll state per step: a new step opens at its top, not where the last one ended.
+            val scroll = key(state.step) { rememberScrollState() }
             Column(
                 Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .testTag(stepTag(state.step)),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
