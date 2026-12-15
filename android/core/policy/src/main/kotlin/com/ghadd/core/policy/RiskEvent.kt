@@ -1,0 +1,63 @@
+package com.ghadd.core.policy
+
+import com.ghadd.core.model.RiskLevel
+
+/**
+ * What the shield tells [RiskEvaluator]. [timeMillis] is a monotonic clock
+ * (for example `SystemClock.elapsedRealtime()`), the same for every event source.
+ */
+sealed interface RiskEvent {
+    val timeMillis: Long
+
+    /** A window came to the front. From `TYPE_WINDOW_STATE_CHANGED`. */
+    data class WindowChanged(
+        override val timeMillis: Long,
+        val packageName: String,
+        val className: String,
+    ) : RiskEvent
+
+    /** The element tree of the front window after a content change. */
+    data class TreeSnapshot(
+        override val timeMillis: Long,
+        val packageName: String,
+        val root: UiNode,
+    ) : RiskEvent
+
+    /** The user scrolled. From `TYPE_VIEW_SCROLLED`. On a Reels or Shorts player this starts the next video. */
+    data class Scrolled(
+        override val timeMillis: Long,
+        val packageName: String,
+    ) : RiskEvent
+
+    /** The DNS filter saw a lookup of an ad domain. A hint only: cached lookups never arrive (decision 0004). */
+    data class DnsAdDomain(
+        override val timeMillis: Long,
+        val domain: String,
+    ) : RiskEvent
+}
+
+enum class RiskReason {
+    /** Smart Strict with no trigger active. */
+    NONE,
+
+    /** The user picked Blur. Risk never changes behaviour. */
+    BLUR_MODE,
+
+    /** Android 11 to 13 cannot cover first (decisions 0005, 0009). Falls back to Blur. */
+    COVER_FIRST_UNSUPPORTED,
+    STRICT_EVERYWHERE,
+    AD_SCREEN,
+    SPONSORED_POST,
+    SHORT_VIDEO_START,
+    DNS_AD_HINT,
+}
+
+data class RiskAssessment(
+    val level: RiskLevel,
+    val reason: RiskReason,
+    /**
+     * When HIGH ends by itself, on the event clock. Null when NORMAL, or when HIGH lasts
+     * while its trigger stays on screen (ad window, Sponsored label, Strict everywhere).
+     */
+    val highUntilMillis: Long?,
+)

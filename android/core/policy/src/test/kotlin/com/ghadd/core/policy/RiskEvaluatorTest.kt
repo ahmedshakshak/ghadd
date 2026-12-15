@@ -1,0 +1,247 @@
+package com.ghadd.core.policy
+
+import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.RiskLevel.HIGH
+import com.ghadd.core.model.RiskLevel.NORMAL
+import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.policy.RiskEvaluator.Companion.DNS_HINT_MILLIS
+import com.ghadd.core.policy.RiskEvaluator.Companion.SHORT_VIDEO_HIGH_MILLIS
+import com.ghadd.core.policy.RiskEvent.DnsAdDomain
+import com.ghadd.core.policy.RiskEvent.Scrolled
+import com.ghadd.core.policy.RiskEvent.TreeSnapshot
+import com.ghadd.core.policy.RiskEvent.WindowChanged
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
+
+class RiskEvaluatorTest {
+    private val rules = AdRules.parse(AdRulesTest.BASE, appVersionCode = 2)
+
+    private fun evaluator(
+        mode: ShieldMode = ShieldMode.SMART_STRICT,
+        api: Int = 34,
+    ) = RiskEvaluator(rules, mode, api)
+
+    private fun assertRisk(
+        expected: RiskAssessment,
+        actual: RiskAssessment,
+    ) = assertEquals(expected, actual)
+
+    private fun high(
+        reason: RiskReason,
+        until: Long? = null,
+    ) = RiskAssessment(HIGH, reason, until)
+
+    private fun normal(reason: RiskReason = RiskReason.NONE) = RiskAssessment(NORMAL, reason, null)
+
+    private val adWindow = WindowChanged(0, GAME, "com.google.android.gms.ads.AdActivity")
+    private val sponsoredTree = node(node(node(text = "Sponsored")), id = "com.instagram.android:id/feed")
+    private val reelsTree = node(node(id = "com.instagram.android:id/clips_viewer_view_pager"))
+
+    @Test
+    fun `smart strict with no trigger is normal`() {
+        assertRisk(normal(), evaluator().assess(0))
+        assertRisk(normal(), evaluator().onEvent(WindowChanged(0, GAME, "com.game.MainActivity")))
+    }
+
+    @Test
+    fun `blur mode never raises risk but still tracks the ad window`() {
+        val risk = evaluator(ShieldMode.BLUR)
+        assertRisk(normal(RiskReason.BLUR_MODE), risk.onEvent(adWindow))
+        assertRisk(normal(RiskReason.BLUR_MODE), risk.onEvent(DnsAdDomain(1, "ads.example")))
+        assertEquals("AdMob", risk.currentAdScreen?.sdk)
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [30, 31, 32, 33])
+    fun `android 11 to 13 fall back to blur`(api: Int) {
+        assertRisk(normal(RiskReason.COVER_FIRST_UNSUPPORTED), evaluator(api = api).onEvent(adWindow))
+        val strict = evaluator(ShieldMode.STRICT_EVERYWHERE, api)
+        assertRisk(normal(RiskReason.COVER_FIRST_UNSUPPORTED), strict.assess(0))
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [34, 35, 36, 37])
+    fun `strict everywhere is always high on android 14 and up`(api: Int) {
+        val risk = evaluator(ShieldMode.STRICT_EVERYWHERE, api)
+        assertRisk(high(RiskReason.STRICT_EVERYWHERE), risk.assess(0))
+        assertRisk(high(RiskReason.STRICT_EVERYWHERE), risk.onEvent(WindowChanged(5, GAME, "com.game.Main")))
+    }
+
+    @Test
+    fun `ad window is high until another window comes to the front`() {
+        val risk = evaluator()
+        assertRisk(high(RiskReason.AD_SCREEN), risk.onEvent(adWindow))
+        assertRisk(high(RiskReason.AD_SCREEN), risk.assess(60_000))
+        assertRisk(normal(), risk.onEvent(WindowChanged(61_000, GAME, "com.game.MainActivity")))
+        assertEquals(null, risk.currentAdScreen)
+    }
+
+    @Test
+    fun `rewarded ad windows are reported`() {
+        val risk = evaluator()
+        risk.onEvent(WindowChanged(0, GAME, "a.b.Reward"))
+        assertEquals(AdScreenMatch("Pangle", rewarded = true), risk.currentAdScreen)
+    }
+
+    @Test
+    fun `sponsored label is high while it is on screen`() {
+        val risk = evaluator()
+        risk.onEvent(WindowChanged(0, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        assertRisk(high(RiskReason.SPONSORED_POST), risk.onEvent(TreeSnapshot(10, INSTAGRAM, sponsoredTree)))
+        assertRisk(normal(), risk.onEvent(TreeSnapshot(20, INSTAGRAM, node(node(text = "Hello")))))
+    }
+
+    @Test
+    fun `sponsored label in a content description counts`() {
+        val risk = evaluator()
+        val tree = node(node(desc = "مُموَّل"))
+        assertRisk(high(RiskReason.SPONSORED_POST), risk.onEvent(TreeSnapshot(0, INSTAGRAM, tree)))
+    }
+
+    @Test
+    fun `sponsored text in an app without rules is ignored`() {
+        val risk = evaluator()
+        assertRisk(normal(), risk.onEvent(TreeSnapshot(0, "com.example.news", sponsoredTree)))
+    }
+
+    @Test
+    fun `short video window starts a timed high`() {
+        val risk = evaluator()
+        val start = risk.onEvent(WindowChanged(1_000, TIKTOK, "com.ss.android.ugc.aweme.main.MainActivity"))
+        val until = 1_000 + SHORT_VIDEO_HIGH_MILLIS
+        assertRisk(high(RiskReason.SHORT_VIDEO_START, until), start)
+        assertRisk(high(RiskReason.SHORT_VIDEO_START, until), risk.assess(until - 1))
+        assertRisk(normal(), risk.assess(until))
+    }
+
+    @Test
+    fun `each scroll on a short video player starts the next video`() {
+        val risk = evaluator()
+        risk.onEvent(WindowChanged(0, TIKTOK, "com.ss.android.ugc.aweme.main.MainActivity"))
+        assertRisk(normal(), risk.assess(5_000))
+        val next = risk.onEvent(Scrolled(5_000, TIKTOK))
+        assertRisk(high(RiskReason.SHORT_VIDEO_START, 5_000 + SHORT_VIDEO_HIGH_MILLIS), next)
+    }
+
+    @Test
+    fun `reels found in the tree start a video once, then scrolls do`() {
+        val risk = evaluator()
+        risk.onEvent(WindowChanged(0, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        assertRisk(high(RiskReason.SHORT_VIDEO_START, SHORT_VIDEO_HIGH_MILLIS), risk.onEvent(TreeSnapshot(0, INSTAGRAM, reelsTree)))
+        assertRisk(normal(), risk.onEvent(TreeSnapshot(3_000, INSTAGRAM, reelsTree)))
+        assertRisk(high(RiskReason.SHORT_VIDEO_START, 4_000 + SHORT_VIDEO_HIGH_MILLIS), risk.onEvent(Scrolled(4_000, INSTAGRAM)))
+    }
+
+    @Test
+    fun `scrolling outside a short video player does nothing`() {
+        val risk = evaluator()
+        risk.onEvent(WindowChanged(0, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        assertRisk(normal(), risk.onEvent(Scrolled(100, INSTAGRAM)))
+        risk.onEvent(TreeSnapshot(200, INSTAGRAM, reelsTree))
+        risk.onEvent(TreeSnapshot(5_000, INSTAGRAM, node(node(text = "Home"))))
+        assertRisk(normal(), risk.onEvent(Scrolled(6_000, INSTAGRAM)))
+    }
+
+    @Test
+    fun `dns ad lookup is a short hint`() {
+        val risk = evaluator()
+        val until = 10_000 + DNS_HINT_MILLIS
+        assertRisk(high(RiskReason.DNS_AD_HINT, until), risk.onEvent(DnsAdDomain(10_000, "googleads.g.doubleclick.net")))
+        assertRisk(high(RiskReason.DNS_AD_HINT, until), risk.assess(until - 1))
+        assertRisk(normal(), risk.assess(until))
+    }
+
+    @Test
+    fun `a late dns event that already expired changes nothing`() {
+        val risk = evaluator()
+        risk.onEvent(DnsAdDomain(1_000, "ads.example"))
+        assertRisk(normal(), risk.assess(1_000 + DNS_HINT_MILLIS + 500))
+    }
+
+    @Test
+    fun `a later dns event extends the hint`() {
+        val risk = evaluator()
+        risk.onEvent(DnsAdDomain(1_000, "a.example"))
+        risk.onEvent(DnsAdDomain(2_000, "b.example"))
+        risk.onEvent(DnsAdDomain(1_500, "c.example"))
+        assertRisk(high(RiskReason.DNS_AD_HINT, 2_000 + DNS_HINT_MILLIS), risk.assess(4_500))
+    }
+
+    @Test
+    fun `stronger triggers win and timed ones fall through in order`() {
+        val risk = evaluator()
+        risk.onEvent(WindowChanged(0, TIKTOK, "com.ss.android.ugc.aweme.main.MainActivity"))
+        risk.onEvent(DnsAdDomain(1_000, "ads.example"))
+        assertEquals(RiskReason.SHORT_VIDEO_START, risk.assess(1_500).reason)
+        assertRisk(high(RiskReason.DNS_AD_HINT, 1_000 + DNS_HINT_MILLIS), risk.assess(2_500))
+        assertEquals(RiskReason.AD_SCREEN, risk.onEvent(WindowChanged(2_600, TIKTOK, "a.b.Full")).reason)
+    }
+
+    @Test
+    fun `switching apps clears screen triggers but keeps the dns hint`() {
+        val risk = evaluator()
+        risk.onEvent(TreeSnapshot(0, INSTAGRAM, sponsoredTree))
+        risk.onEvent(DnsAdDomain(0, "ads.example"))
+        risk.onEvent(WindowChanged(100, GAME, "com.game.MainActivity"))
+        assertRisk(high(RiskReason.DNS_AD_HINT, DNS_HINT_MILLIS), risk.assess(200))
+        assertRisk(normal(), risk.assess(DNS_HINT_MILLIS))
+    }
+
+    @Test
+    fun `a snapshot of an app that is not in front is ignored`() {
+        val risk = evaluator()
+        risk.onEvent(WindowChanged(0, GAME, "com.game.MainActivity"))
+        assertRisk(normal(), risk.onEvent(TreeSnapshot(10, INSTAGRAM, sponsoredTree)))
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ShieldMode::class, names = ["BLUR", "STRICT_EVERYWHERE"])
+    fun `only smart strict reads the tree`(mode: ShieldMode) {
+        val counting = CountingNode()
+        evaluator(mode).onEvent(TreeSnapshot(0, INSTAGRAM, counting))
+        assertEquals(0, counting.childReads)
+        evaluator().onEvent(TreeSnapshot(0, INSTAGRAM, counting))
+        assertTrue(counting.childReads > 0)
+    }
+
+    @Test
+    fun `mode can change at runtime`() {
+        val risk = evaluator()
+        risk.onEvent(adWindow)
+        risk.mode = ShieldMode.BLUR
+        assertRisk(normal(RiskReason.BLUR_MODE), risk.assess(1))
+        risk.mode = ShieldMode.SMART_STRICT
+        assertRisk(high(RiskReason.AD_SCREEN), risk.assess(2))
+    }
+
+    @Test
+    fun `shipped rules flag an admob interstitial`() {
+        val risk = RiskEvaluator(AdRulesFixture.shipped(), ShieldMode.SMART_STRICT, 34)
+        assertRisk(high(RiskReason.AD_SCREEN), risk.onEvent(adWindow))
+    }
+
+    private class CountingNode : UiNode {
+        var childReads = 0
+        override val text: String? = null
+        override val contentDescription: String? = null
+        override val viewIdResourceName: String? = null
+        override val className: String? = null
+        override val isClickable = false
+        override val boundsInScreen = BoundingBox(0f, 0f, 1f, 1f)
+        override val children: List<UiNode>
+            get() {
+                childReads++
+                return emptyList()
+            }
+    }
+
+    private companion object {
+        const val GAME = "com.game"
+        const val INSTAGRAM = "com.instagram.android"
+        const val TIKTOK = "com.zhiliaoapp.musically"
+    }
+}
