@@ -205,8 +205,9 @@ internal class ScrollPredictor {
      * Where a cover over [box] is drawn: moved by [offset], and stretched back toward where it came
      * from by the move since the last scroll event. A list that stopped sends no more events, so
      * the cover then reaches back to where the list may have stopped: a stop never uncovers the
-     * photo (lean toward hiding). Also [SLACK_SHARE] of the move on both sides, for a velocity a
-     * little off. The stretch is at most [MAX_STRETCH_SHARE] of the cover's size.
+     * photo (lean toward hiding). Ahead, it reaches [LEAD_MILLIS] of motion further: the overlay
+     * shows a frame or two after it is drawn. Also [SLACK_SHARE] of the move on both sides, for a
+     * velocity a little off. Stretch and lead are each at most [MAX_STRETCH_SHARE] of the cover's size.
      */
     fun cover(
         box: BoundingBox,
@@ -219,11 +220,13 @@ internal class ScrollPredictor {
         val backY = minOf(abs(vy) * since, abs(dy), box.height * MAX_STRETCH_SHARE)
         val sx = abs(dx) * SLACK_SHARE
         val sy = abs(dy) * SLACK_SHARE
+        val leadX = minOf(abs(vx) * LEAD_MILLIS, box.width * MAX_STRETCH_SHARE)
+        val leadY = minOf(abs(vy) * LEAD_MILLIS, box.height * MAX_STRETCH_SHARE)
         return BoundingBox(
-            box.left + dx - sx - (if (dx < 0f) 0f else backX),
-            box.top + dy - sy - (if (dy < 0f) 0f else backY),
-            box.right + dx + sx + (if (dx < 0f) backX else 0f),
-            box.bottom + dy + sy + (if (dy < 0f) backY else 0f),
+            box.left + dx - sx - (if (dx < 0f) leadX else backX),
+            box.top + dy - sy - (if (dy < 0f) leadY else backY),
+            box.right + dx + sx + (if (dx < 0f) backX else leadX),
+            box.bottom + dy + sy + (if (dy < 0f) backY else leadY),
         )
     }
 
@@ -354,5 +357,8 @@ internal class ScrollPredictor {
 
         /** A predicted cover stretches back by at most this share of its own size. */
         const val MAX_STRETCH_SHARE = 1f
+
+        /** A predicted cover reaches this much motion ahead: the overlay shows a frame or two after it is drawn. */
+        const val LEAD_MILLIS = 40f
     }
 }

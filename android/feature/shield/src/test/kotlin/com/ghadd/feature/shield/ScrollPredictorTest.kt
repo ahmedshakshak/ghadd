@@ -134,7 +134,7 @@ class ScrollPredictorTest {
         val offset = p.offset(now, list)
         assertEquals(-150f, offset.second, 0.01f)
         val cover = p.cover(box, offset, now)
-        assertEquals("leading edge moved, plus a little", 500f - 150f - 15f, cover.top, 0.01f)
+        assertEquals("leading edge moved, plus a little and 40 ms ahead", 500f - 150f - 15f - 1.5f * 40f, cover.top, 0.01f)
         assertEquals("trailing edge still where the last event put it", 1100f + 15f, cover.bottom, 0.01f)
         assertEquals(box.left, cover.left, 0.01f)
         // A list that stopped at its last event stays covered however far the prediction runs.
