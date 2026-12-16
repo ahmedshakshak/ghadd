@@ -11,6 +11,7 @@ import com.ghadd.core.policy.RiskEvent.Scrolled
 import com.ghadd.core.policy.RiskEvent.TreeSnapshot
 import com.ghadd.core.policy.RiskEvent.WindowChanged
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -36,6 +37,8 @@ class RiskEvaluatorTest {
     ) = RiskAssessment(HIGH, reason, until)
 
     private fun normal(reason: RiskReason = RiskReason.NONE) = RiskAssessment(NORMAL, reason, null)
+
+    private fun hint(until: Long) = RiskAssessment(NORMAL, RiskReason.DNS_AD_HINT, until)
 
     private val adWindow = WindowChanged(0, GAME, "com.google.android.gms.ads.AdActivity")
     private val sponsoredTree = node(node(node(text = "Sponsored")), id = "com.instagram.android:id/feed")
@@ -146,13 +149,16 @@ class RiskEvaluatorTest {
         assertRisk(normal(), risk.onEvent(Scrolled(6_000, INSTAGRAM)))
     }
 
+    /** Item 15c: a DNS hint alone raised a full cover and dropped it twice in 3 s (CapCut, 18:05:33). */
     @Test
-    fun `dns ad lookup is a short hint`() {
+    fun `dns ad lookup is a short hint that never makes the risk HIGH`() {
         val risk = evaluator()
         val until = 10_000 + DNS_HINT_MILLIS
-        assertRisk(high(RiskReason.DNS_AD_HINT, until), risk.onEvent(DnsAdDomain(10_000, "googleads.g.doubleclick.net")))
-        assertRisk(high(RiskReason.DNS_AD_HINT, until), risk.assess(until - 1))
+        assertRisk(hint(until), risk.onEvent(DnsAdDomain(10_000, "googleads.g.doubleclick.net")))
+        assertRisk(hint(until), risk.assess(until - 1))
+        assertTrue(risk.adHintActive(until - 1))
         assertRisk(normal(), risk.assess(until))
+        assertFalse(risk.adHintActive(until))
     }
 
     @Test
@@ -168,7 +174,7 @@ class RiskEvaluatorTest {
         risk.onEvent(DnsAdDomain(1_000, "a.example"))
         risk.onEvent(DnsAdDomain(2_000, "b.example"))
         risk.onEvent(DnsAdDomain(1_500, "c.example"))
-        assertRisk(high(RiskReason.DNS_AD_HINT, 2_000 + DNS_HINT_MILLIS), risk.assess(4_500))
+        assertRisk(hint(2_000 + DNS_HINT_MILLIS), risk.assess(4_500))
     }
 
     @Test
@@ -177,7 +183,7 @@ class RiskEvaluatorTest {
         risk.onEvent(WindowChanged(0, TIKTOK, "com.ss.android.ugc.aweme.main.MainActivity"))
         risk.onEvent(DnsAdDomain(1_000, "ads.example"))
         assertEquals(RiskReason.SHORT_VIDEO_START, risk.assess(1_500).reason)
-        assertRisk(high(RiskReason.DNS_AD_HINT, 1_000 + DNS_HINT_MILLIS), risk.assess(2_500))
+        assertRisk(hint(1_000 + DNS_HINT_MILLIS), risk.assess(2_500))
         assertEquals(RiskReason.AD_SCREEN, risk.onEvent(WindowChanged(2_600, TIKTOK, "a.b.Full")).reason)
     }
 
@@ -187,7 +193,7 @@ class RiskEvaluatorTest {
         risk.onEvent(TreeSnapshot(0, INSTAGRAM, sponsoredTree))
         risk.onEvent(DnsAdDomain(0, "ads.example"))
         risk.onEvent(WindowChanged(100, GAME, "com.game.MainActivity"))
-        assertRisk(high(RiskReason.DNS_AD_HINT, DNS_HINT_MILLIS), risk.assess(200))
+        assertRisk(hint(DNS_HINT_MILLIS), risk.assess(200))
         assertRisk(normal(), risk.assess(DNS_HINT_MILLIS))
     }
 

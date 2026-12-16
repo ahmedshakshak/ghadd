@@ -192,6 +192,7 @@ internal class ShieldRuntime(
             // The shade, quick settings or the lock screen came or went (bug A). Such events carry no package.
             cachedWindow = null
             updateSystemUiInFront()
+            endClosedAd()
             return
         }
         val pkg = event.packageName?.toString() ?: return
@@ -443,6 +444,18 @@ internal class ShieldRuntime(
         systemUiInFront = inFront
         windowsReadAt = SystemClock.uptimeMillis()
         controller.setSystemUiInFront(inFront)
+    }
+
+    /**
+     * Item 15b: an ad cover lasts until the ad screen closes. Closing it does not always send a window
+     * event for the screen below, so a covered ad whose window left the list ends here.
+     */
+    private fun endClosedAd() {
+        val ad = controller.coveredAdWindow ?: return
+        if (withWindows { windows -> windows.any { it.id == ad } }) return
+        if (debug) Log.d(TAG, "ad window $ad closed")
+        val (pkg, windowId) = activeAppWindow() ?: return
+        controller.onWindowChanged(pkg, "", windowId, isAppWindow = true)
     }
 
     private fun rootPackage(window: AccessibilityWindowInfo): String? {

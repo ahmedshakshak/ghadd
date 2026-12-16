@@ -48,6 +48,25 @@ class CaptureSchedulerTest {
             assertTrue(scheduler.isIdle)
         }
 
+    /** Item 15c: while a DNS ad hint is fresh, a change is captured at once, still within the rate limit. */
+    @Test
+    fun `an urgent change skips the debounce but not the rate limit`() =
+        runTest {
+            val recorder = Recorder(this)
+            val scheduler = scheduler(recorder)
+            scheduler.onScreenChanged(urgent = true)
+            advanceUntilIdle()
+            assertEquals(listOf(0L), recorder.times)
+            scheduler.onScreenChanged(urgent = true)
+            advanceUntilIdle()
+            assertEquals(listOf(0L, CaptureScheduler.MIN_INTERVAL_MILLIS), recorder.times)
+            advanceTimeBy(1_000)
+            val start = testScheduler.currentTime
+            scheduler.onScreenChanged()
+            advanceUntilIdle()
+            assertEquals("a plain change waits for the debounce again", start + CaptureScheduler.DEBOUNCE_MILLIS, recorder.times.last())
+        }
+
     @Test
     fun `motion owes one settle capture after the last scroll event`() =
         runTest {

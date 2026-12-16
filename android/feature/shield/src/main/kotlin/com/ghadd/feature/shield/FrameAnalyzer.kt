@@ -75,8 +75,7 @@ internal class AnswerLog(
 
 /**
  * One hidden person. [held] is true when the box came from [AnalysisRequest.held], not from the
- * detector. [settled] is true once the hide policy could have revealed them (seen in as many frames
- * as a reveal needs votes).
+ * detector.
  * [confirmed] is false for a person the detector missed in this frame on a still screen: their box
  * is where the last frame saw them. Kept for one frame, so a detector flicker shows nothing.
  */
@@ -85,7 +84,6 @@ internal data class HiddenPerson(
     val box: BoundingBox,
     val held: Boolean,
     val blur: BlurPatch?,
-    val settled: Boolean,
     val confirmed: Boolean = true,
 )
 
@@ -204,8 +202,7 @@ internal class FrameAnalyzer(
             val hide = track.decide(request.target, request.hideAllPeople, request.hideThreshold) == HideDecision.HIDE
             if (hide) {
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null
-                val settled = track.framesSeen >= HidePolicy.REVEAL_VOTES
-                hidden.add(HiddenPerson(track.id, track.box, held, blur, settled, confirmed))
+                hidden.add(HiddenPerson(track.id, track.box, held, blur, confirmed))
             } else {
                 shown.add("${track.id} ${track.votes}")
             }

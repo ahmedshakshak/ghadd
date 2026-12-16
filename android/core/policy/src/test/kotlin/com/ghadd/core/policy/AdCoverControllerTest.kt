@@ -7,12 +7,9 @@ import com.ghadd.core.policy.CoverState.CloseButtonCutout
 import com.ghadd.core.policy.CoverState.Covered
 import com.ghadd.core.policy.CoverState.EdgesUncovered
 import com.ghadd.core.policy.CoverState.Ended
-import com.ghadd.core.policy.CoverState.Revealed
 import com.ghadd.core.policy.CoverState.RewardedCountdown
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
@@ -41,7 +38,6 @@ class AdCoverControllerTest {
     fun `a new ad is covered`() {
         val ad = cover()
         assertEquals(Covered, ad.state)
-        assertFalse(ad.isFlagged)
     }
 
     @Test
@@ -72,45 +68,21 @@ class AdCoverControllerTest {
         assertEquals(CloseButtonCutout(button), ad.state)
     }
 
+    /** Phone review item 15b: a frame with nobody in it is no reason to lift the cover. */
     @Test
-    fun `a safe check reveals from every covered state`() {
-        val fromCovered = cover()
-        fromCovered.onChecked(CheckResult.SAFE)
-        assertEquals(Revealed, fromCovered.state)
-
-        val fromCutout = cover()
-        fromCutout.onCloseButton(button)
-        fromCutout.onChecked(CheckResult.SAFE)
-        assertEquals(Revealed, fromCutout.state)
-
-        val fromEdges = cover(CloseButtonDelay.TEN)
-        at(10_000)
-        fromEdges.onChecked(CheckResult.SAFE)
-        assertEquals(Revealed, fromEdges.state)
-    }
-
-    @Test
-    fun `a flagged ad stays covered and is never revealed`() {
+    fun `the cover stays until the ad ends, whatever the screen shows`() {
         val ad = cover(CloseButtonDelay.TEN)
-        ad.onChecked(CheckResult.FLAGGED)
-        assertEquals(Covered, ad.state)
-        assertTrue(ad.isFlagged)
-        ad.onChecked(CheckResult.SAFE)
+        at(9_999)
         assertEquals(Covered, ad.state)
         ad.onCloseButton(button)
         assertEquals(CloseButtonCutout(button), ad.state)
         ad.onCloseButton(null)
         at(10_000)
         assertEquals(EdgesUncovered, ad.state)
-    }
-
-    @Test
-    fun `a revealed ad is covered again when a later check flags it`() {
-        val ad = cover()
-        ad.onChecked(CheckResult.SAFE)
-        assertEquals(Revealed, ad.state)
-        ad.onChecked(CheckResult.FLAGGED)
-        assertEquals(Covered, ad.state)
+        at(10 * 60_000L)
+        assertEquals(EdgesUncovered, ad.state)
+        ad.onAdEnded()
+        assertEquals(Ended, ad.state)
     }
 
     @Test
@@ -154,25 +126,12 @@ class AdCoverControllerTest {
     }
 
     @Test
-    fun `safe and flagged checks apply to rewarded ads too`() {
-        val safe = cover(rewarded = true)
-        safe.onChecked(CheckResult.SAFE)
-        assertEquals(Revealed, safe.state)
-
-        val flagged = cover(rewarded = true)
-        flagged.onChecked(CheckResult.FLAGGED)
-        at(1_000)
-        assertEquals(RewardedCountdown(MAX_REWARDED_MILLIS - 1_000), flagged.state)
-    }
-
-    @Test
     fun `ad end is final`() {
         val ad = cover()
         ad.onCloseButton(button)
         ad.onAdEnded()
         assertEquals(Ended, ad.state)
         ad.onCloseButton(button)
-        ad.onChecked(CheckResult.SAFE)
         ad.onRewarded()
         at(60_000)
         assertEquals(Ended, ad.state)

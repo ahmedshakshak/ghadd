@@ -1,6 +1,6 @@
 # 0009. Shield modes: Blur, Smart Strict (default), Strict everywhere (beta)
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-16: DNS ad hints check sooner, no cover)
 - **Date:** 2026-12-15
 - **Type:** Business
 - **Affects:** `core:model` (`ShieldMode`), `core:policy` (`RiskEvaluator`), `feature:shield`, `app` settings
@@ -28,3 +28,11 @@ Cover-first needs Android 14+ (see 0005). On Android 11–13, Smart Strict falls
 
 - **Blur only:** same weakness as HaramBlur.
 - **Strict everywhere as default:** choppy scrolling, higher battery use.
+
+## Amended (2026-12-16, phone review item 15c)
+
+In CapCut a DNS ad lookup raised a full cover and dropped it twice within 3 s, with no ad on screen. A DNS lookup says an ad may load, not where or when.
+
+- A DNS ad-domain event no longer makes the risk HIGH. It never raises a shroud by itself.
+- For 3 s after it, the shield checks the screen at once and checks each change without the 80 ms wait. Android's limit of about 3 captures a second stays.
+- A known ad screen in front is still covered first (`AD_SCREEN`). People a check finds are covered as usual.

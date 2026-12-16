@@ -7,7 +7,8 @@ import com.ghadd.core.model.ShieldMode
  * Smart Strict triggers (decision 0009). HIGH makes the shield cover first, then check.
  *
  * Triggers, strongest first: a full-screen ad window, a Sponsored label on screen,
- * the start of a Reel or Short, a recent DNS ad lookup. Not thread-safe.
+ * the start of a Reel or Short. A recent DNS ad lookup is a hint only: it stays NORMAL and makes
+ * the shield check sooner, never cover the whole window (phone review item 15c). Not thread-safe.
  */
 class RiskEvaluator(
     private val rules: AdRules,
@@ -40,6 +41,9 @@ class RiskEvaluator(
         return assess(event.timeMillis)
     }
 
+    /** True while a DNS ad lookup is recent, in every mode: the shield then checks changes sooner. */
+    fun adHintActive(nowMillis: Long): Boolean = nowMillis < dnsHintUntil
+
     /** The risk at [nowMillis]. Call it again later: timed triggers end without new events. */
     fun assess(nowMillis: Long): RiskAssessment =
         when {
@@ -49,7 +53,7 @@ class RiskEvaluator(
             currentAdScreen != null -> high(RiskReason.AD_SCREEN, null)
             sponsoredOnScreen -> high(RiskReason.SPONSORED_POST, null)
             nowMillis < shortVideoUntil -> high(RiskReason.SHORT_VIDEO_START, shortVideoUntil)
-            nowMillis < dnsHintUntil -> high(RiskReason.DNS_AD_HINT, dnsHintUntil)
+            nowMillis < dnsHintUntil -> RiskAssessment(RiskLevel.NORMAL, RiskReason.DNS_AD_HINT, dnsHintUntil)
             else -> normal(RiskReason.NONE)
         }
 
@@ -120,7 +124,7 @@ class RiskEvaluator(
         /** HIGH after a Reel or Short starts: about 6 frames at 3 fps, so its opening seconds are checked first. */
         const val SHORT_VIDEO_HIGH_MILLIS = 2_000L
 
-        /** HIGH after a DNS ad lookup. Ads render within a few seconds of the lookup; longer makes scrolling choppy. */
+        /** How long a DNS ad lookup makes the shield check sooner. Ads render within a few seconds of the lookup. */
         const val DNS_HINT_MILLIS = 3_000L
 
         /** Upper bound on nodes read per snapshot, to cap the cost on huge trees. */

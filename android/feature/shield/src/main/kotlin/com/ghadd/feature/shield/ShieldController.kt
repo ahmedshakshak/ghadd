@@ -4,13 +4,11 @@ import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
-import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.RiskLevel
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.AdCoverController
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.AdScreenMatch
-import com.ghadd.core.policy.CheckResult
 import com.ghadd.core.policy.Clock
 import com.ghadd.core.policy.CloseButtonFinder
 import com.ghadd.core.policy.CoverState
@@ -139,6 +137,7 @@ internal class ShieldController(
     private var protectedScreen = false
     private var adCover: AdCoverController? = null
     private var adScreen: AdScreenMatch? = null
+    private var adWindow: Int? = null
     private var treeCloseButton: BoundingBox? = null
     private var glyphCloseButton: BoundingBox? = null
     private var generation = 0L
@@ -266,6 +265,12 @@ internal class ShieldController(
             render()
         }
     }
+
+    /**
+     * The window of the covered ad, or null. The ad cover lasts until this window leaves Android's
+     * window list or another window comes to the front (item 15b). [ShieldRuntime] checks the list.
+     */
+    val coveredAdWindow: Int? get() = if (adCover != null) adWindow else null
 
     /** `TYPE_WINDOW_STATE_CHANGED`. Windows that are not app windows (keyboard, system UI) are ignored. */
     fun onWindowChanged(
@@ -428,10 +433,18 @@ internal class ShieldController(
         patchesVersion++
     }
 
-    /** A DNS ad-domain lookup (decision 0009). A hint only. */
+    /**
+     * A DNS ad-domain lookup (decision 0009). A hint only (item 15c): no shroud. The shield checks
+     * the screen now, and changes during the hint skip the debounce. An ad screen it names, or a
+     * person a check finds, is covered as usual.
+     */
     fun onAdHint(domain: String) {
         if (!running) return
         risk?.onEvent(RiskEvent.DnsAdDomain(clock.nowMillis(), domain))
+        if (analyzer != null && !systemUiInFront) {
+            generation++
+            scheduler.onScreenChanged(urgent = true)
+        }
     }
 
     fun stop() {
@@ -478,7 +491,7 @@ internal class ShieldController(
             scheduleCoverDeadline()
         }
         if (shroudUp()) changesUnderShroud = true
-        if (analyzer != null) scheduler.onScreenChanged(settle = motion)
+        if (analyzer != null) scheduler.onScreenChanged(settle = motion, urgent = risk?.adHintActive(clock.nowMillis()) == true)
         return raised
     }
 
@@ -533,10 +546,10 @@ internal class ShieldController(
         staleJob?.cancel()
     }
 
-    /** True while an ad cover hides the window. A revealed ad gets cover-first like any HIGH screen. */
+    /** True while an ad cover hides the window. */
     private fun adCovering(): Boolean {
         val state = adCover?.state ?: return false
-        return state != CoverState.Revealed && state != CoverState.Ended
+        return state != CoverState.Ended
     }
 
     /** True while a shroud hides the window; computed without asking Android for bounds. */
@@ -572,6 +585,7 @@ internal class ShieldController(
             if (adCover == null || screen != adScreen) {
                 adCover = AdCoverController(clock, settings!!.closeButtonDelay, screen.rewarded)
                 adScreen = screen
+                adWindow = windowId
                 treeCloseButton = null
                 glyphCloseButton = null
                 coverFirst = false
@@ -580,6 +594,7 @@ internal class ShieldController(
             adCover?.onAdEnded()
             adCover = null
             adScreen = null
+            adWindow = null
         }
     }
 
@@ -598,7 +613,8 @@ internal class ShieldController(
         changesUnderShroud = false
         val captureStart = uptime()
         val window = if (apiLevel >= MIN_WINDOW_CAPTURE_API) windowId else null
-        val result = platform.capture(window, allowFullScreen = currentShroud() == null, frame)
+        val shroudAtCapture = shroudReason()
+        val result = platform.capture(window, allowFullScreen = shroudAtCapture == null, frame)
         if (!running || epoch != startEpoch) return CaptureOutcome.DONE
         if (result != CaptureResult.CAPTURED) {
             // No frame: the next one is compared with the last analyzed frame.
@@ -669,7 +685,10 @@ internal class ShieldController(
         if (analysis.times.finishedAtNanos > 0L) {
             metrics.record(ShieldMetric.STAGE_OVERLAY, nanosToMillis(System.nanoTime() - analysis.times.finishedAtNanos))
         }
-        recorder?.record(captureEntry(settings, request, analysis, window != null, frameMotion, uptime() - captureStart), thumbnail)
+        if (recorder != null) {
+            val millis = uptime() - captureStart
+            recorder.record(captureEntry(settings, request, analysis, window != null, frameMotion, shroudAtCapture, millis), thumbnail)
+        }
         return CaptureOutcome.DONE
     }
 
@@ -680,6 +699,7 @@ internal class ShieldController(
         analysis: FrameAnalysis,
         windowCapture: Boolean,
         frameMotion: FrameMotion,
+        shroudAtCapture: ShroudReason?,
         millis: Long,
     ): CaptureEntry =
         CaptureEntry(
@@ -696,7 +716,8 @@ internal class ShieldController(
             mode = settings.shieldMode,
             analysis = analysis,
             risk = risk?.assess(clock.nowMillis()),
-            shroud = currentShroud()?.reason,
+            shroudAtCapture = shroudAtCapture,
+            shroud = shroudReason(),
             heldBoxes = request.held.size,
             motion = frameMotion.toString(),
             captureToResultMillis = millis,
@@ -755,7 +776,7 @@ internal class ShieldController(
                         else -> 0
                     }
             }
-        adCover?.let { checkAd(it, analysis, settings) }
+        adCover?.let { checkAd(it, analysis) }
         coverLapsed = false
         if (coverFirst && startGeneration == generation) coverFirst = false
         // Checks work. If newer changes still wait under the shroud, restart its unchecked timer.
@@ -769,25 +790,17 @@ internal class ShieldController(
     }
 
     /**
-     * An ad is flagged when someone stays hidden after the policy had its chance: seen in two
-     * frames, or hidden regardless of gender. A person seen once asks for one more frame.
+     * A covered ad stays covered until its screen closes, whatever a capture shows (item 15b): its
+     * first frames are often blank. A check only looks for an unlabeled close button (decision 0014).
      */
     private fun checkAd(
         ad: AdCoverController,
         analysis: FrameAnalysis,
-        settings: FilterSettings,
     ) {
-        val hideAll = settings.hideAllPeople || settings.genderTarget == GenderTarget.BOTH
-        when {
-            analysis.hidden.isEmpty() -> ad.onChecked(CheckResult.SAFE)
-            hideAll || analysis.hidden.any { it.settled } -> ad.onChecked(CheckResult.FLAGGED)
-            else -> requestCapture()
-        }
-        if (treeCloseButton == null) {
-            analysis.closeGlyph?.let {
-                glyphCloseButton = it
-                ad.onCloseButton(it)
-            }
+        if (treeCloseButton != null) return
+        analysis.closeGlyph?.let {
+            glyphCloseButton = it
+            ad.onCloseButton(it)
         }
     }
 
@@ -851,6 +864,15 @@ internal class ShieldController(
         return OverlayLayout.intersect(window, screen) ?: screen
     }
 
+    /** Why a shroud covers the window now, without asking Android for bounds. */
+    private fun shroudReason(): ShroudReason? =
+        when {
+            protectedScreen -> ShroudReason.PROTECTED_SCREEN
+            adCovering() -> ShroudReason.AD
+            coverFirst -> ShroudReason.COVER_FIRST
+            else -> null
+        }
+
     private fun currentShroud(): Shroud? {
         val bounds = windowId?.let(platform::windowBounds) ?: platform.screenBounds
         if (protectedScreen) return Shroud(bounds, ShroudReason.PROTECTED_SCREEN)
@@ -863,7 +885,7 @@ internal class ShieldController(
                 CoverState.EdgesUncovered -> return Shroud(OverlayLayout.edgesUncovered(bounds), ShroudReason.AD)
                 is CoverState.RewardedCountdown ->
                     return Shroud(bounds, ShroudReason.AD, countdownSeconds = OverlayLayout.countdownSeconds(state.remainingMillis))
-                CoverState.Revealed, CoverState.Ended -> Unit
+                CoverState.Ended -> Unit
             }
         }
         return if (coverFirst) Shroud(bounds, ShroudReason.COVER_FIRST) else null

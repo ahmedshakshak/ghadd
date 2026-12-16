@@ -29,7 +29,10 @@ sealed interface RiskEvent {
         val packageName: String,
     ) : RiskEvent
 
-    /** The DNS filter saw a lookup of an ad domain. A hint only: cached lookups never arrive (decision 0004). */
+    /**
+     * The DNS filter saw a lookup of an ad domain. A hint only: cached lookups never arrive
+     * (decision 0004). It makes the shield check sooner; it never raises a shroud (item 15c).
+     */
     data class DnsAdDomain(
         override val timeMillis: Long,
         val domain: String,
@@ -56,8 +59,9 @@ data class RiskAssessment(
     val level: RiskLevel,
     val reason: RiskReason,
     /**
-     * When HIGH ends by itself, on the event clock. Null when NORMAL, or when HIGH lasts
-     * while its trigger stays on screen (ad window, Sponsored label, Strict everywhere).
+     * When a timed [reason] ends by itself, on the event clock: a Reel start, or a DNS ad hint
+     * (NORMAL). Null when nothing is timed, or when HIGH lasts while its trigger stays on screen
+     * (ad window, Sponsored label, Strict everywhere).
      */
-    val highUntilMillis: Long?,
+    val untilMillis: Long?,
 )

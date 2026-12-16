@@ -1,6 +1,6 @@
 # 0036. Shield feedback and reliability: fail closed, wrong covers, staying alive
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-16 by phone review item 15: no revealed ads, no DNS-hint covers)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:shield` (`ShieldController`, `ShieldHost`, `AdRulesProvider`), `app` (Home, Settings, About, Diagnostics, "Keep the shield running", the stop notice). Amends 0029: the "3 failed captures" rule and "no models: hide nothing".
@@ -73,3 +73,8 @@ The competitor research (`docs/research/competitors.md`) ranks four problems for
 - **Direct `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` prompt:** Play policy risk; a screen filter is not a listed use case.
 - **Store a screenshot with each wrong-cover report:** breaks 0006.
 - **A "This was wrong" button on the filter notification:** needs a second app-supplied action in `feature:vpn`. Left for later.
+
+## Amended (2026-12-16, phone review item 15)
+
+- An ad cover is never revealed by a check any more (decision 0014, amended). So "a revealed ad's next structural change" no longer happens.
+- A DNS ad hint no longer raises a cover-first shroud (decision 0009, amended). Without models, Smart Strict covers ads, Sponsored posts and Reel starts; DNS-hinted changes are not covered.

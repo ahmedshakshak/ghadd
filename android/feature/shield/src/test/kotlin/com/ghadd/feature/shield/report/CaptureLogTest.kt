@@ -16,6 +16,7 @@ import com.ghadd.core.policy.RiskReason
 import com.ghadd.feature.shield.AnalysisTimes
 import com.ghadd.feature.shield.AnswerLog
 import com.ghadd.feature.shield.FrameAnalysis
+import com.ghadd.feature.shield.ShroudReason
 import com.ghadd.feature.shield.TrackLog
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -33,7 +34,11 @@ class CaptureLogTest {
     private val person = BoundingBox(100f, 200f, 400f, 900f)
     private val face = FaceDetection(BoundingBox(200f, 220f, 300f, 320f), 0.97f)
 
-    private fun entry(answer: AnswerLog?): CaptureEntry {
+    private fun entry(
+        answer: AnswerLog?,
+        shroudAtCapture: ShroudReason? = null,
+        shroud: ShroudReason? = null,
+    ): CaptureEntry {
         val track =
             TrackLog(
                 id = 3,
@@ -72,7 +77,8 @@ class CaptureLogTest {
             mode = ShieldMode.SMART_STRICT,
             analysis = analysis,
             risk = RiskAssessment(RiskLevel.NORMAL, RiskReason.NONE, null),
-            shroud = null,
+            shroudAtCapture = shroudAtCapture,
+            shroud = shroud,
             heldBoxes = 0,
             motion = "none",
             captureToResultMillis = 120,
@@ -162,6 +168,17 @@ class CaptureLogTest {
                 "votes F1@93 M0 | risk NORMAL NONE shroud none | 120 ms",
             line,
         )
+    }
+
+    /** Item 15a: the line showed only the shroud after the check, which hid that the ad was revealed by it. */
+    @Test
+    fun `the logcat line shows the shroud before and after the check when it changed`() {
+        val revealed = CaptureLog.summary(entry(null, shroudAtCapture = ShroudReason.AD, shroud = null))
+        assertTrue(revealed, revealed.contains("shroud AD -> none |"))
+        val kept = CaptureLog.summary(entry(null, shroudAtCapture = ShroudReason.AD, shroud = ShroudReason.AD))
+        assertTrue(kept, kept.contains("shroud AD |"))
+        val json = CaptureLog.json(entry(null, shroudAtCapture = ShroudReason.COVER_FIRST, shroud = null), 0L, "x")
+        assertEquals("COVER_FIRST", json.text("shroudAtCapture"))
     }
 
     @Test

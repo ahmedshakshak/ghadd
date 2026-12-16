@@ -24,6 +24,8 @@ enum class CaptureOutcome {
  * - Settle: after motion (a scroll), one capture starts at least [settleMillis] after the last
  *   motion event. Content can keep moving without events (a fling), so the scene is checked once
  *   it has stopped (decision 0039).
+ * - Urgent: a change marked urgent skips the debounce; only the rate limit applies. Used while a
+ *   DNS ad hint is fresh (phone review item 15c).
  *
  * Runs on [scope], normally the main thread. [now] must use the same clock as [delay]
  * (`SystemClock.uptimeMillis()` on Android, virtual time in tests).
@@ -42,6 +44,7 @@ class CaptureScheduler(
     }
 
     private var pending = false
+    private var urgent = false
     private var firstChangeAt = 0L
     private var lastChangeAt = 0L
     private var lastCaptureAt = Long.MIN_VALUE / 2
@@ -56,11 +59,18 @@ class CaptureScheduler(
 
     val isIdle: Boolean get() = job?.isActive != true
 
-    /** The screen changed. A capture follows. [settle] marks motion: a settle capture is owed too. */
-    fun onScreenChanged(settle: Boolean = false) {
+    /**
+     * The screen changed. A capture follows. [settle] marks motion: a settle capture is owed too.
+     * [urgent] skips the debounce.
+     */
+    fun onScreenChanged(
+        settle: Boolean = false,
+        urgent: Boolean = false,
+    ) {
         val t = now()
         if (!pending) firstChangeAt = t
         pending = true
+        if (urgent) this.urgent = true
         lastChangeAt = t
         if (settle) settleAt = t + settleMillis
         if (job?.isActive != true) job = scope.launch { loop() }
@@ -69,6 +79,7 @@ class CaptureScheduler(
     /** Drops pending work and cancels a running capture. */
     fun stop() {
         pending = false
+        urgent = false
         settleAt = null
         job?.cancel()
         job = null
@@ -80,6 +91,7 @@ class CaptureScheduler(
             if (settle != null && lastCaptureAt >= settle) settleAt = null
             val due =
                 when {
+                    pending && urgent -> maxOf(firstChangeAt, lastCaptureAt + minIntervalMillis)
                     pending -> maxOf(minOf(lastChangeAt + debounceMillis, firstChangeAt + maxWaitMillis), lastCaptureAt + minIntervalMillis)
                     settleAt != null -> maxOf(settleAt!!, lastCaptureAt + minIntervalMillis)
                     else -> return
@@ -90,6 +102,7 @@ class CaptureScheduler(
                 continue
             }
             pending = false
+            urgent = false
             lastCaptureAt = now()
             captures++
             if (capture() == CaptureOutcome.RETRY && !pending) {

@@ -40,6 +40,8 @@ internal class CaptureEntry(
     val analysis: FrameAnalysis,
     /** Smart Strict risk, or null without ad rules. */
     val risk: RiskAssessment?,
+    /** The shroud over the window when the capture started, if any. */
+    val shroudAtCapture: ShroudReason?,
     /** The shroud over the window after this check, if any. */
     val shroud: ShroudReason?,
     val heldBoxes: Int,
@@ -76,6 +78,7 @@ internal object CaptureLog {
                 put("level", entry.risk?.level?.name)
                 put("reason", entry.risk?.reason?.name)
             }
+            put("shroudAtCapture", entry.shroudAtCapture?.name)
             put("shroud", entry.shroud?.name)
             put("heldBoxes", entry.heldBoxes)
             put("motion", entry.motion)
@@ -110,7 +113,14 @@ internal object CaptureLog {
         val risk = entry.risk?.let { "${it.level} ${it.reason}" } ?: "none"
         return "capture ${entry.packageName} detected ${entry.analysis.detections.size} people ${entry.analysis.tracks.size}" +
             (if (people.isEmpty()) "" else ": $people") +
-            " | risk $risk shroud ${entry.shroud ?: "none"} | ${entry.captureToResultMillis} ms"
+            " | risk $risk shroud ${shroudText(entry)} | ${entry.captureToResultMillis} ms"
+    }
+
+    /** "AD", or "none -> COVER_FIRST" when this check changed it (item 15a: the line showed only the after). */
+    private fun shroudText(entry: CaptureEntry): String {
+        val after = entry.shroud?.name ?: "none"
+        if (entry.shroudAtCapture == entry.shroud) return after
+        return "${entry.shroudAtCapture?.name ?: "none"} -> $after"
     }
 
     private fun answerText(a: AnswerLog): String {

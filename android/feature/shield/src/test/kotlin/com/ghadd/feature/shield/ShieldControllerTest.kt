@@ -587,7 +587,7 @@ class ShieldControllerTest {
             h.platform.gate!!.complete(Unit)
             h.platform.gate = null
             advanceTimeBy(5_000)
-            assertTrue("two frames settle the person", h.platform.captures.size >= 2)
+            assertTrue(h.platform.captures.isNotEmpty())
             assertEquals(
                 ShroudReason.AD,
                 h.platform.scene.shroud
@@ -595,15 +595,30 @@ class ShieldControllerTest {
             )
         }
 
+    /** Item 15b: a frame with nobody in it never lifts an ad cover; the ad screen closing does. */
     @Test
-    fun `an ad with nobody in it is revealed`() =
+    fun `an ad stays covered until its screen closes, even with nobody in it`() =
         runTest {
             val h = harness()
             h.detector.detections = emptyList()
             h.start(settings(mode = ShieldMode.SMART_STRICT))
             h.controller.onWindowChanged(app, adActivity, 7, true)
-            advanceTimeBy(2_000)
+            repeat(5) {
+                h.controller.onContentChanged(app, 7, structural = true) { true }
+                advanceTimeBy(1_000)
+            }
+            assertTrue(h.platform.captures.size >= 5)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            // The runtime ends the cover when this window leaves Android's list.
+            assertEquals(7, h.controller.coveredAdWindow)
+            h.controller.onWindowChanged(app, "", 8, true)
             assertNull(h.platform.scene.shroud)
+            assertNull(h.controller.coveredAdWindow)
+            advanceUntilIdle()
         }
 
     @Test
@@ -677,23 +692,29 @@ class ShieldControllerTest {
             advanceUntilIdle()
         }
 
+    /**
+     * Item 15c (CapCut, 18:05:33-36): a DNS hint alone raised a full cover and dropped it twice in
+     * 3 s, with no ad on screen. Now it only checks sooner: no shroud, no debounce; people found are
+     * covered as usual.
+     */
     @Test
-    fun `a DNS ad hint makes the next change cover first`() =
+    fun `a DNS ad hint alone raises no shroud, it checks the screen at once`() =
         runTest {
             val h = harness()
             h.start(settings(mode = ShieldMode.SMART_STRICT))
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
-            advanceUntilIdle()
+            advanceTimeBy(1_000)
+            val before = h.platform.captures.size
             h.controller.onAdHint("ads.example")
-            h.platform.gate = CompletableDeferred()
+            runCurrent()
+            assertEquals("checked at once", before + 1, h.platform.captures.size)
+            advanceTimeBy(1_000)
+            h.platform.log.clear()
             h.controller.onContentChanged(app, 7, structural = true) { true }
             runCurrent()
-            assertEquals(
-                ShroudReason.COVER_FIRST,
-                h.platform.scene.shroud
-                    ?.reason,
-            )
-            h.platform.gate!!.complete(Unit)
+            assertEquals("no debounce while the hint is fresh", listOf("capture"), h.platform.log)
+            assertTrue(h.platform.scenes.none { it.shroud != null })
+            assertEquals(1, h.platform.scene.patches.size)
             advanceUntilIdle()
         }
 
@@ -761,10 +782,9 @@ class ShieldControllerTest {
     fun `on Android 14+ a HIGH-risk change is covered by the event call, before any capture`() =
         runTest {
             val h = harness()
-            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.start(settings(mode = ShieldMode.STRICT_EVERYWHERE))
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
-            h.controller.onAdHint("ads.example")
             h.platform.log.clear()
             h.controller.onContentChanged(app, 7, structural = true) { true }
             // No coroutine has run yet: the event call itself drew the shroud.
@@ -785,6 +805,32 @@ class ShieldControllerTest {
             assertEquals("capture", h.platform.log[1])
         }
 
+    /**
+     * Item 15a (CapCut, 18:08:31): the shroud went up on the window event, but the ad's first frame
+     * showed nobody yet. That safe check revealed the ad, so the log line after it said "shroud none".
+     */
+    @Test
+    fun `an ad screen stays covered when its first capture finds nobody`() =
+        runTest {
+            val h = harness()
+            h.sink.recording = true
+            h.detector.detections = emptyList()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.platform.log.clear()
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            assertEquals(listOf("render AD"), h.platform.log)
+            advanceTimeBy(1_000)
+            assertEquals("capture", h.platform.log[1])
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            val entry = h.sink.entries.first()
+            assertEquals(ShroudReason.AD, entry.shroudAtCapture)
+            assertEquals(ShroudReason.AD, entry.shroud)
+        }
+
     @Test
     fun `a scroll to the next Short is covered before its capture`() =
         runTest {
@@ -801,28 +847,6 @@ class ShieldControllerTest {
             assertEquals(listOf("render COVER_FIRST"), h.platform.log)
             advanceTimeBy(1_000)
             assertEquals("capture", h.platform.log[1])
-        }
-
-    @Test
-    fun `a revealed ad covers its next structural change first`() =
-        runTest {
-            val h = harness()
-            h.detector.detections = emptyList()
-            h.start(settings(mode = ShieldMode.SMART_STRICT))
-            h.controller.onWindowChanged(app, adActivity, 7, true)
-            advanceTimeBy(2_000)
-            assertNull("nobody in the ad: revealed", h.platform.scene.shroud)
-            h.platform.log.clear()
-            h.detector.detections = listOf(Detection(person, 0.9f))
-            h.controller.onContentChanged(app, 7, structural = true) { true }
-            assertEquals(listOf("render COVER_FIRST"), h.platform.log)
-            advanceTimeBy(2_000)
-            // The end card shows a person: the ad is flagged and stays covered.
-            assertEquals(
-                ShroudReason.AD,
-                h.platform.scene.shroud
-                    ?.reason,
-            )
         }
 
     @Test
@@ -877,12 +901,9 @@ class ShieldControllerTest {
     fun `with models missing, a HIGH-risk change stays covered for the user's delay, then the window is left alone`() =
         runTest {
             val h = harness()
-            h.controller.updateSettings(settings(mode = ShieldMode.SMART_STRICT).copy(closeButtonDelay = CloseButtonDelay.TEN))
+            h.controller.updateSettings(settings(mode = ShieldMode.STRICT_EVERYWHERE).copy(closeButtonDelay = CloseButtonDelay.TEN))
             h.controller.onModelsMissing()
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
-            assertNull(h.platform.scene.shroud)
-            h.controller.onAdHint("ads.example")
-            h.controller.onContentChanged(app, 7, structural = true) { true }
             assertEquals(
                 ShroudReason.COVER_FIRST,
                 h.platform.scene.shroud
@@ -893,7 +914,6 @@ class ShieldControllerTest {
             advanceTimeBy(2_000)
             assertNull(h.platform.scene.shroud)
             // No new trap in the same window.
-            h.controller.onAdHint("ads.example")
             h.controller.onContentChanged(app, 7, structural = true) { true }
             assertNull(h.platform.scene.shroud)
             // A new window at a HIGH-risk moment is covered again.
