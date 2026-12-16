@@ -44,3 +44,12 @@ In CapCut the cover lifted before the ad ended. The ad's first frame showed nobo
 - Steps 1 to 3 of this record stay whenever the ad is covered: the cut-out over the close button, the X-shape check, and the edges uncover after the user's delay. Rewarded ads keep the countdown, at most 60 s.
 - The back gesture keeps working. Never auto-tap.
 - Consequence: between two checks of a shown ad, a person can show for up to about half a second before the cover comes back.
+
+## Amended (2026-12-16, phone review item 18): the cover says why
+
+A full-screen cover with no word looks like a broken phone. Every ad cover now shows a small, calm label in its middle: the shield icon and one short line, from fixed app strings (English and Arabic).
+
+- While the first check runs: "Checking this ad…". Once a person in the ad needs hiding: "An ad is playing. It stays covered until it ends."
+- A second, smaller line says how to get out: "Close button below" while the cut-out is open, "Edges open in 24 s" while the user's delay runs (it counts each second), or a rewarded ad's "Ad ends in 24 s".
+- The label never sits on the cut-out: it moves just below or above it. It stays inside the cover, so never on the system bars. A cover too small for it shows the icon only.
+- TalkBack reads a new label once (a polite live region). The ticking seconds are not read.

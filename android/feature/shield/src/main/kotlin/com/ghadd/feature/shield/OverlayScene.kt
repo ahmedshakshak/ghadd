@@ -5,6 +5,7 @@ import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.AnswerSource
+import com.ghadd.core.policy.CoverState
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -51,8 +52,45 @@ data class Shroud(
     val bounds: BoundingBox,
     val reason: ShroudReason,
     val cutouts: List<BoundingBox> = emptyList(),
-    /** Shown on rewarded ads: whole seconds left. */
-    val countdownSeconds: Int? = null,
+    /** Why the screen is covered (item 18). Null: no text. */
+    val label: ShroudLabel? = null,
+)
+
+/** Item 18: the main line on a large cover. Fixed texts: a label never names what is under the cover. */
+enum class LabelText {
+    /** A full-screen ad, covered while its first check runs: "Checking this ad…". */
+    AD_CHECKING,
+
+    /** A full-screen ad with a person to hide: "An ad is playing. It stays covered until it ends." */
+    AD_STAYS_COVERED,
+
+    /** Cover-first at a risky moment (a Reel or Short starts, a Sponsored post): "Checking this for you…". */
+    CHECKING_FOR_YOU,
+
+    /** Strict everywhere: "Checking…". */
+    CHECKING,
+
+    /** A protected screen the user asked to cover: "This screen can't be checked. It stays covered." */
+    PROTECTED,
+}
+
+/** Item 18: a second, smaller line on an ad cover. */
+enum class LabelNote {
+    /** The cut-out over the close button is open: "Close button below". */
+    CLOSE_BUTTON,
+
+    /** No close button yet; the edges open after the user's delay: "Edges open in 24 s". */
+    EDGES_OPEN_IN,
+
+    /** A rewarded ad's countdown: "Ad ends in 24 s". */
+    AD_ENDS_IN,
+}
+
+/** Item 18: what a large cover says. [seconds] fills the notes that count down. */
+data class ShroudLabel(
+    val text: LabelText,
+    val note: LabelNote? = null,
+    val seconds: Int? = null,
 )
 
 /**
@@ -103,6 +141,41 @@ data class OverlayScene(
     companion object {
         val EMPTY = OverlayScene(HideStyle.BLUR, emptyList(), null)
     }
+}
+
+/** Item 18: the label of each kind of large cover. Small person covers get none. Pure. */
+object ShroudLabels {
+    /** A full-screen ad: checking, or kept covered once flagged; the note says how to get out. */
+    fun ad(
+        state: CoverState,
+        flagged: Boolean,
+        nextChangeAtMillis: Long?,
+        nowMillis: Long,
+    ): ShroudLabel? {
+        val text = if (flagged) LabelText.AD_STAYS_COVERED else LabelText.AD_CHECKING
+        return when (state) {
+            CoverState.Covered ->
+                if (nextChangeAtMillis == null) {
+                    ShroudLabel(text)
+                } else {
+                    ShroudLabel(text, LabelNote.EDGES_OPEN_IN, OverlayLayout.countdownSeconds(nextChangeAtMillis - nowMillis))
+                }
+            is CoverState.CloseButtonCutout -> ShroudLabel(text, LabelNote.CLOSE_BUTTON)
+            CoverState.EdgesUncovered -> ShroudLabel(text)
+            is CoverState.RewardedCountdown ->
+                ShroudLabel(
+                    text,
+                    LabelNote.AD_ENDS_IN,
+                    OverlayLayout.countdownSeconds(state.remainingMillis),
+                )
+            CoverState.Revealed, CoverState.Ended -> null
+        }
+    }
+
+    fun coverFirst(mode: ShieldMode): ShroudLabel =
+        ShroudLabel(if (mode == ShieldMode.STRICT_EVERYWHERE) LabelText.CHECKING else LabelText.CHECKING_FOR_YOU)
+
+    val protectedScreen: ShroudLabel = ShroudLabel(LabelText.PROTECTED)
 }
 
 /** Geometry for the overlay. Pure functions, screen pixels. */
@@ -164,6 +237,35 @@ object OverlayLayout {
     ): BoundingBox = BoundingBox(box.left + dx, box.top + dy, box.right + dx, box.bottom + dy)
 
     fun countdownSeconds(remainingMillis: Long): Int = ceil(remainingMillis / 1000.0).toInt().coerceAtLeast(0)
+
+    /**
+     * Item 18: where a label block of [width] x [height] goes on a [shroud]. Centred when it fits
+     * there; else just below or above a cut-out it would hide, so a close button stays clear. Always
+     * [margin] inside the shroud. Null when no place fits: then the cover has no text.
+     */
+    fun labelRect(
+        shroud: BoundingBox,
+        cutouts: List<BoundingBox>,
+        width: Float,
+        height: Float,
+        margin: Float,
+    ): BoundingBox? {
+        if (width + 2 * margin > shroud.width || height + 2 * margin > shroud.height) return null
+        val left = shroud.left + (shroud.width - width) / 2
+        val centre = shroud.top + (shroud.height - height) / 2
+        val tops = ArrayList<Float>(1 + 2 * cutouts.size)
+        tops.add(centre)
+        for (c in cutouts.sortedBy { kotlin.math.abs((it.top + it.bottom) / 2 - (shroud.top + shroud.bottom) / 2) }) {
+            tops.add(c.bottom + margin)
+            tops.add(c.top - margin - height)
+        }
+        for (top in tops) {
+            if (top < shroud.top + margin || top + height > shroud.bottom - margin) continue
+            val rect = BoundingBox(left, top, left + width, top + height)
+            if (cutouts.none { it.intersection(rect) > 0f }) return rect
+        }
+        return null
+    }
 
     /** The overlap of [a] and [b], or null when they do not overlap. */
     fun intersect(

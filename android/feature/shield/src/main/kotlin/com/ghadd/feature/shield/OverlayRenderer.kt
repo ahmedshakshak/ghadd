@@ -8,7 +8,12 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
 import android.util.Log
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -86,20 +91,36 @@ internal class OverlayRenderer(
             set(value) {
                 if (field == value) return
                 field = value
+                announce(value.shroud?.label)
                 invalidate()
             }
+
+        init {
+            // Item 18: TalkBack reads a new label once. Countdowns tick without a new announcement.
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        }
 
         private val density = resources.displayMetrics.density
         private val coverPaint = Paint().apply { color = COVER_COLOR }
         private val tintPaint = Paint().apply { color = BLUR_TINT }
         private val veilPaint = Paint().apply { color = VEIL_COLOR }
         private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
-        private val textPaint =
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+
+        // Item 18: label text in sp, so it follows the user's font size (tested at 2.0).
+        private val labelTextPaint =
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = ICON_COLOR
-                textAlign = Paint.Align.CENTER
-                textSize = 20 * density
+                textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, LABEL_SP, resources.displayMetrics)
             }
+        private val notePaint =
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = NOTE_COLOR
+                textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, NOTE_SP, resources.displayMetrics)
+            }
+        private var labelLayout: StaticLayout? = null
+        private var noteLayout: StaticLayout? = null
+        private var laidOut: Pair<ShroudLabel, Int>? = null
+        private var announced: String? = null
         private val markPaint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
@@ -137,7 +158,7 @@ internal class OverlayRenderer(
                 } else {
                     val radius = 8 * density
                     canvas.drawRoundRect(rect, radius, radius, coverPaint)
-                    drawIcon(canvas, rect, null)
+                    drawIcon(canvas, rect)
                 }
             }
             blurBitmaps.keys.retainAll(used)
@@ -177,14 +198,108 @@ internal class OverlayRenderer(
                 rect.set(shroud.bounds)
                 drawRect(rect, coverPaint)
             }
-            rect.set(shroud.bounds)
-            drawIcon(canvas, rect, shroud.countdownSeconds?.toString())
+            val label = shroud.label
+            if (label == null || !drawLabel(canvas, shroud, label)) {
+                rect.set(shroud.bounds)
+                drawIcon(canvas, rect)
+            }
+        }
+
+        /**
+         * Item 18: the icon and one or two short lines, centred on the cover and off its cut-outs.
+         * False when they do not fit; the cover then shows the icon only.
+         */
+        private fun drawLabel(
+            canvas: Canvas,
+            shroud: Shroud,
+            label: ShroudLabel,
+        ): Boolean {
+            val margin = LABEL_MARGIN_DP * density
+            val width = minOf(shroud.bounds.width - 2 * margin, LABEL_MAX_WIDTH_DP * density).toInt()
+            if (width <= 0) return false
+            layout(label, width)
+            val main = labelLayout ?: return false
+            val note = noteLayout
+            val iconSide = ICON_DP * density
+            val gap = LABEL_GAP_DP * density
+            val textHeight = main.height + (note?.let { gap / 2 + it.height } ?: 0f)
+            val withIcon = iconSide + gap + textHeight
+            val box =
+                OverlayLayout
+                    .labelRect(
+                        shroud.bounds,
+                        shroud.cutouts,
+                        width.toFloat(),
+                        withIcon,
+                        margin,
+                    )?.also { drawIcon(canvas, it, iconSide) }
+                    ?: OverlayLayout.labelRect(shroud.bounds, shroud.cutouts, width.toFloat(), textHeight.toFloat(), margin)
+                    ?: return false
+            var y = if (box.height >= withIcon) box.top + iconSide + gap else box.top
+            canvas.withTranslation(box.left, y) { main.draw(this) }
+            y += main.height + gap / 2
+            if (note != null) canvas.withTranslation(box.left, y) { note.draw(this) }
+            return true
+        }
+
+        private fun layout(
+            label: ShroudLabel,
+            width: Int,
+        ) {
+            if (laidOut == label to width) return
+            laidOut = label to width
+            labelLayout = staticLayout(mainText(label), labelTextPaint, width)
+            noteLayout = noteText(label)?.let { staticLayout(it, notePaint, width) }
+        }
+
+        private fun staticLayout(
+            text: String,
+            paint: TextPaint,
+            width: Int,
+        ): StaticLayout =
+            StaticLayout.Builder
+                .obtain(text, 0, text.length, paint, width)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                // Arabic lines run right to left; the centred block looks the same either way.
+                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+                .build()
+
+        private fun mainText(label: ShroudLabel): String =
+            context.getString(
+                when (label.text) {
+                    LabelText.AD_CHECKING -> R.string.shield_label_ad_checking
+                    LabelText.AD_STAYS_COVERED -> R.string.shield_label_ad_stays_covered
+                    LabelText.CHECKING_FOR_YOU -> R.string.shield_label_checking_for_you
+                    LabelText.CHECKING -> R.string.shield_label_checking
+                    LabelText.PROTECTED -> R.string.shield_label_protected
+                },
+            )
+
+        private fun noteText(label: ShroudLabel): String? {
+            val seconds = label.seconds ?: 0
+            return when (label.note) {
+                LabelNote.CLOSE_BUTTON -> context.getString(R.string.shield_label_close_button)
+                LabelNote.EDGES_OPEN_IN -> context.getString(R.string.shield_label_edges_open_in, seconds)
+                LabelNote.AD_ENDS_IN -> context.getString(R.string.shield_label_ad_ends_in, seconds)
+                null -> null
+            }
+        }
+
+        /** The words TalkBack reads: the main line, and the close-button note. Never the ticking seconds. */
+        private fun announce(label: ShroudLabel?) {
+            val words =
+                label?.let {
+                    val note = if (it.note == LabelNote.CLOSE_BUTTON) " " + context.getString(R.string.shield_label_close_button) else ""
+                    mainText(it) + note
+                }
+            if (words == announced) return
+            announced = words
+            contentDescription = words
         }
 
         private fun drawIcon(
             canvas: Canvas,
             area: RectF,
-            label: String?,
         ) {
             val drawable = icon ?: return
             val side = min(ICON_DP * density, min(area.width(), area.height()) / 3).roundToInt()
@@ -194,7 +309,20 @@ internal class OverlayRenderer(
             iconBounds.set(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2)
             drawable.bounds = iconBounds
             drawable.draw(canvas)
-            if (label != null) canvas.drawText(label, area.centerX(), iconBounds.bottom + textPaint.textSize * 1.4f, textPaint)
+        }
+
+        /** The icon at the top centre of a label block. */
+        private fun drawIcon(
+            canvas: Canvas,
+            block: BoundingBox,
+            side: Float,
+        ) {
+            val drawable = icon ?: return
+            val cx = ((block.left + block.right) / 2).roundToInt()
+            val half = (side / 2).roundToInt()
+            iconBounds.set(cx - half, block.top.roundToInt(), cx + half, block.top.roundToInt() + 2 * half)
+            drawable.bounds = iconBounds
+            drawable.draw(canvas)
         }
 
         private fun blurBitmap(
@@ -238,5 +366,13 @@ internal class OverlayRenderer(
         const val MARK_TEXT = 0xFF000000.toInt()
         const val ICON_DP = 40f
         const val MIN_ICON_PX = 16
+
+        /** Item 18: label sizes. A quiet line, a smaller note, both scale with the font size. */
+        const val LABEL_SP = 16f
+        const val NOTE_SP = 14f
+        const val NOTE_COLOR = 0xFFB4C2BC.toInt()
+        const val LABEL_MARGIN_DP = 24f
+        const val LABEL_GAP_DP = 12f
+        const val LABEL_MAX_WIDTH_DP = 320f
     }
 }

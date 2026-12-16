@@ -699,6 +699,64 @@ class ShieldControllerTest {
             advanceUntilIdle()
         }
 
+    /** Item 18: the ad cover says why, counts down to the open edges, and says when it stays. */
+    @Test
+    fun `an ad cover is labelled, counts down, and says when it stays covered`() =
+        runTest {
+            val h = harness()
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT).copy(closeButtonDelay = CloseButtonDelay.TEN))
+            h.platform.gate = CompletableDeferred()
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            runCurrent()
+            assertEquals(
+                ShroudLabel(LabelText.AD_CHECKING, LabelNote.EDGES_OPEN_IN, 10),
+                h.platform.scene.shroud!!
+                    .label,
+            )
+            advanceTimeBy(1_001)
+            assertEquals(
+                9,
+                h.platform.scene.shroud!!
+                    .label!!
+                    .seconds,
+            )
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceTimeBy(1_000)
+            assertEquals(
+                ShroudLabel(LabelText.AD_STAYS_COVERED, LabelNote.EDGES_OPEN_IN, 8),
+                h.platform.scene.shroud!!
+                    .label,
+            )
+            advanceTimeBy(9_000)
+            assertEquals(
+                ShroudLabel(LabelText.AD_STAYS_COVERED),
+                h.platform.scene.shroud!!
+                    .label,
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    /** Item 18: cover-first explains itself; Strict everywhere says less. */
+    @Test
+    fun `cover-first shrouds say they are checking`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.STRICT_EVERYWHERE))
+            h.platform.gate = CompletableDeferred()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            runCurrent()
+            assertEquals(
+                ShroudLabel(LabelText.CHECKING),
+                h.platform.scene.shroud!!
+                    .label,
+            )
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+        }
+
     /** Item 15, option B: a man shown after two sure answers does not flag the ad. */
     @Test
     fun `a confidently revealed man does not flag the ad`() =
@@ -949,6 +1007,12 @@ class ShieldControllerTest {
             h.platform.log.clear()
             h.controller.onScrolled(youTube, dx = null, dy = null, container = null)
             assertEquals(listOf("render COVER_FIRST"), h.platform.log)
+            // Item 18: a Short starting says the shield is checking it.
+            assertEquals(
+                ShroudLabel(LabelText.CHECKING_FOR_YOU),
+                h.platform.scene.shroud!!
+                    .label,
+            )
             advanceTimeBy(1_000)
             // Under the shroud a veil may come and go; the capture still follows the cover.
             val beforeCapture = h.platform.log.takeWhile { it != "capture" }

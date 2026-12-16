@@ -1192,20 +1192,21 @@ internal class ShieldController(
      * on the window event, in that animation (item 14).
      */
     private fun currentShroud(bounds: BoundingBox): Shroud? {
-        if (protectedScreen) return Shroud(bounds, ShroudReason.PROTECTED_SCREEN)
+        if (protectedScreen) return Shroud(bounds, ShroudReason.PROTECTED_SCREEN, label = ShroudLabels.protectedScreen)
         val ad = adCover
         if (ad != null) {
-            when (val state = ad.state) {
-                CoverState.Covered -> return Shroud(bounds, ShroudReason.AD)
+            // Item 18: say why, and how to get out.
+            val state = ad.state
+            val label = ShroudLabels.ad(state, ad.isFlagged, ad.nextChangeAtMillis, clock.nowMillis())
+            when (state) {
+                CoverState.Covered, is CoverState.RewardedCountdown -> return Shroud(bounds, ShroudReason.AD, label = label)
                 is CoverState.CloseButtonCutout ->
-                    return Shroud(bounds, ShroudReason.AD, listOfNotNull(OverlayLayout.cutoutRect(state.bounds, bounds)))
-                CoverState.EdgesUncovered -> return Shroud(OverlayLayout.edgesUncovered(bounds), ShroudReason.AD)
-                is CoverState.RewardedCountdown ->
-                    return Shroud(bounds, ShroudReason.AD, countdownSeconds = OverlayLayout.countdownSeconds(state.remainingMillis))
+                    return Shroud(bounds, ShroudReason.AD, listOfNotNull(OverlayLayout.cutoutRect(state.bounds, bounds)), label)
+                CoverState.EdgesUncovered -> return Shroud(OverlayLayout.edgesUncovered(bounds), ShroudReason.AD, label = label)
                 CoverState.Revealed, CoverState.Ended -> Unit
             }
         }
-        return if (coverFirst) Shroud(bounds, ShroudReason.COVER_FIRST) else null
+        return if (coverFirst) Shroud(bounds, ShroudReason.COVER_FIRST, label = ShroudLabels.coverFirst(mode)) else null
     }
 
     private fun refresh() {
@@ -1296,11 +1297,13 @@ internal class ShieldController(
         redrawJob?.cancel()
         val ad = adCover ?: return
         val state = ad.state
+        val next = ad.nextChangeAtMillis
         val wait =
-            if (state is CoverState.RewardedCountdown) {
-                (state.remainingMillis - 1) % 1_000 + 1
-            } else {
-                ad.nextChangeAtMillis?.let { it - clock.nowMillis() } ?: return
+            when {
+                state is CoverState.RewardedCountdown -> (state.remainingMillis - 1) % 1_000 + 1
+                // Item 18: the label counts the seconds until the edges open.
+                state == CoverState.Covered && next != null -> (next - clock.nowMillis() - 1) % 1_000 + 1
+                else -> next?.let { it - clock.nowMillis() } ?: return
             }
         redrawJob =
             scope.launch {

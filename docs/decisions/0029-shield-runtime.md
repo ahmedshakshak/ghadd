@@ -1,6 +1,6 @@
 # 0029. Shield runtime: capture, rendering, models and battery
 
-- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046)
+- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046; shroud labels added 2026-12-16, phone review item 18)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `core:detection` (`ModelSpec`, `ModelStore`, LiteRT runners, `fetchModels` task), `feature:shield` (`CaptureScheduler`, `ShieldController`, `FrameAnalyzer`, `OverlayRenderer`, `GhaddAccessibilityService`)
@@ -99,3 +99,11 @@ Decisions 0005, 0006, 0009, 0011, 0014, 0021 and 0024 say what the shield does. 
 - **`RenderEffect` blur:** needs Android 12. Block averaging works on Android 11 and costs less.
 - **Interpreter with the GPU delegate:** LiteRT 2.x dropped delegates from the interpreter.
 - **Fail the build without models:** blocks contributors and CI until `ml/` publishes a release.
+
+## Amended (2026-12-16, phone review item 18): labels on large covers
+
+- A shroud carries a label that says why the screen is covered. The overlay draws it in the middle of the shroud: the icon, one line in 16 sp and an optional note in 14 sp, centred, at most 320 dp wide. Sizes in sp follow the user's font size; at 2.0 the label wraps and still fits a full-screen cover.
+- Texts: an ad (decision 0014, amended), cover-first at a risky moment "Checking this for you…", Strict everywhere "Checking…", a protected screen the user asked to cover "This screen can't be checked. It stays covered."
+- Covers over one person and the scroll veils (decision 0039, amended) have no text.
+- Texts are fixed strings in `feature:shield` (`values`, `values-ar`). They never name or describe what is under the cover.
+- The overlay view is a polite live region; its content description is the label without seconds, so TalkBack reads each new label once.

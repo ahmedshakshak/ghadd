@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Item 18: why the screen is covered. -->
+    <string name="shield_label_ad_checking">نتحقق من هذا الإعلان…</string>
+    <string name="shield_label_ad_stays_covered">يُعرض إعلان. يبقى مغطًّى حتى ينتهي.</string>
+    <string name="shield_label_checking_for_you">نتحقق من هذا لأجلك…</string>
+    <string name="shield_label_checking">جارٍ التحقق…</string>
+    <string name="shield_label_protected">لا يمكن فحص هذه الشاشة. تبقى مغطّاة.</string>
+    <string name="shield_label_close_button">زر الإغلاق في الأسفل</string>
+    <string name="shield_label_edges_open_in">تنفتح الحواف بعد %1$d ث</string>
+    <string name="shield_label_ad_ends_in">ينتهي الإعلان بعد %1$d ث</string>
+</resources>
