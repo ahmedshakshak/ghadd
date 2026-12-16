@@ -59,7 +59,13 @@ class ViewModelFactory(
             ListsViewModel::class.java ->
                 ListsViewModel(container.settingsStore, container.listCatalog, container.distribution, container.adListsAllowed)
             AllowlistViewModel::class.java -> AllowlistViewModel(container.settingsStore, container.installedApps)
-            AboutViewModel::class.java -> AboutViewModel(container.listCatalog, container.distribution, container.adListsAllowed)
+            AboutViewModel::class.java ->
+                AboutViewModel(
+                    container.listCatalog,
+                    container.distribution,
+                    container.adListsAllowed,
+                    container.licenseTexts,
+                )
             LicensesViewModel::class.java -> LicensesViewModel(container.licenseTexts)
             ActivityViewModel::class.java ->
                 ActivityViewModel(

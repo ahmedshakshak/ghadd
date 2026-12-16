@@ -101,8 +101,8 @@ class AccessibilityTest {
         compose.onNodeWithContentDescription("Back").assertHasClickAction()
         compose.onNodeWithText("Women").assertHeightIsAtLeast(48.dp)
         val slider = compose.onNodeWithTag(SENSITIVITY_TAG).fetchSemanticsNode().config
-        assertEquals("Balanced", slider[SemanticsProperties.StateDescription])
-        assertEquals(listOf("Sensitivity"), slider[SemanticsProperties.ContentDescription])
+        assertEquals("Hides more", slider[SemanticsProperties.StateDescription])
+        assertEquals(listOf("Sensitivity. Slide toward the end to hide more."), slider[SemanticsProperties.ContentDescription])
         val listsRow = compose.onNodeWithText("Block lists and apps").performScrollTo()
         listsRow.assertHasClickAction().assertHeightIsAtLeast(48.dp)
         val role = listsRow.fetchSemanticsNode().config[SemanticsProperties.Role]

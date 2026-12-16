@@ -43,6 +43,29 @@ class SettingsRepositoryTest {
         }
 
     @Test
+    fun oldStoredSensitivityThatWasNeverChosenLoadsAsTheNewDefault() =
+        runTest(UnconfinedTestDispatcher()) {
+            tmp.root.resolve("old.json").writeText("""{"settings":{"genderTarget":"WOMEN","hideSensitivity":0.7}}""")
+            assertEquals(0.60f, repo("old.json").settings.first()!!.hideSensitivity)
+        }
+
+    @Test
+    fun aChosenSensitivityStays() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = repo()
+            repo.set(FilterSettings(GenderTarget.WOMEN, hideSensitivity = 0.80f, hideSensitivityChosen = true))
+            assertEquals(0.80f, repo.settings.first()!!.hideSensitivity)
+        }
+
+    @Test
+    fun aNewInstallGetsTheDefault() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = repo()
+            repo.set(FilterSettings(GenderTarget.WOMEN))
+            assertEquals(0.60f, repo.settings.first()!!.hideSensitivity)
+        }
+
+    @Test
     fun updateChangesStoredValue() =
         runTest(UnconfinedTestDispatcher()) {
             val repo = repo()

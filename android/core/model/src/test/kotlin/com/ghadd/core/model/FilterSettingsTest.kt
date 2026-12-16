@@ -16,7 +16,8 @@ class FilterSettingsTest {
         assertEquals(false, settings.coverProtectedScreens)
         assertEquals(emptySet<String>(), settings.filterBypassApps)
         assertEquals(emptySet<String>(), settings.allowedDomains)
-        assertEquals(0.70f, settings.hideSensitivity)
+        assertEquals(0.60f, settings.hideSensitivity)
+        assertEquals(false, settings.hideSensitivityChosen)
         assertEquals(false, settings.showDetections)
     }
 
@@ -26,8 +27,24 @@ class FilterSettingsTest {
         val old = """{"genderTarget":"WOMEN","shieldMode":"BLUR","blockedApps":["app-x"],"allowedDomains":["ok.example"]}"""
         val settings = Json.decodeFromString(FilterSettings.serializer(), old)
         assertEquals(FilterSettings.DEFAULT_HIDE_SENSITIVITY, settings.hideSensitivity)
-        assertEquals(0.70f, settings.hideThreshold)
+        assertEquals(0.60f, settings.hideThreshold)
         assertEquals(false, settings.showDetections)
+    }
+
+    @Test
+    fun `an old stored 0_70 that was never chosen loads as the new default`() {
+        val old = """{"genderTarget":"WOMEN","hideSensitivity":0.7}"""
+        val settings = Json.decodeFromString(FilterSettings.serializer(), old)
+        assertEquals(false, settings.hideSensitivityChosen)
+        assertEquals(0.60f, settings.withEffectiveSensitivity().hideSensitivity)
+    }
+
+    @Test
+    fun `a value the user chose stays, including 0_70`() {
+        val chosen80 = FilterSettings(GenderTarget.WOMEN, hideSensitivity = 0.80f, hideSensitivityChosen = true)
+        assertEquals(0.80f, chosen80.withEffectiveSensitivity().hideSensitivity)
+        val chosen70 = chosen80.copy(hideSensitivity = 0.70f)
+        assertEquals(0.70f, chosen70.withEffectiveSensitivity().hideSensitivity)
     }
 
     @Test

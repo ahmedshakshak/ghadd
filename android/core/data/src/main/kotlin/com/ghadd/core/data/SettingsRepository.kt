@@ -59,7 +59,7 @@ class SettingsRepository internal constructor(
     private val store: DataStore<StoredSettings>,
 ) {
     /** Current settings, or null before onboarding. */
-    val settings: Flow<FilterSettings?> = store.data.map { it.settings }
+    val settings: Flow<FilterSettings?> = store.data.map { it.settings?.withEffectiveSensitivity() }
 
     /** Stores [settings], replacing any earlier value. */
     suspend fun set(settings: FilterSettings) {

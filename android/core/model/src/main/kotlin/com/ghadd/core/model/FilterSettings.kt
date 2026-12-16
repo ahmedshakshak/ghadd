@@ -54,6 +54,12 @@ data class FilterSettings(
      */
     val hideSensitivity: Float = DEFAULT_HIDE_SENSITIVITY,
     /**
+     * True once the user moved the Sensitivity slider (decision 0044, amended). A stored value with
+     * this false was never a choice, so loading replaces it with [DEFAULT_HIDE_SENSITIVITY]
+     * ([withEffectiveSensitivity]). Settings saved before this field existed load as false.
+     */
+    val hideSensitivityChosen: Boolean = false,
+    /**
      * Developer view (decision 0044): the shield outlines every person it finds and labels the
      * classifier's answer, on top of its covers. Off by default; switched on the hidden Diagnostics screen.
      */
@@ -81,9 +87,13 @@ data class FilterSettings(
                 )
             }
 
+    /** These settings with the current default in place of a [hideSensitivity] the user never chose. */
+    fun withEffectiveSensitivity(): FilterSettings =
+        if (hideSensitivityChosen || hideSensitivity == DEFAULT_HIDE_SENSITIVITY) this else copy(hideSensitivity = DEFAULT_HIDE_SENSITIVITY)
+
     companion object {
         const val MIN_HIDE_SENSITIVITY = 0.50f
         const val MAX_HIDE_SENSITIVITY = 0.90f
-        const val DEFAULT_HIDE_SENSITIVITY = 0.70f
+        const val DEFAULT_HIDE_SENSITIVITY = 0.60f
     }
 }
