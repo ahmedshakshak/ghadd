@@ -171,7 +171,7 @@ enum class MoveSource {
 /** Item 24: [MotionStats] for the Diagnostics screen. Pixels and microseconds; null before any sample. */
 data class MotionSummary(
     val coversBy: Map<MoveSource, Long>,
-    /** How far covers were from their photos when a screenshot was taken while the list scrolled. */
+    /** How far photos stuck out of their covers when a screenshot was taken while the list scrolled. */
     val lagSamples: Long,
     val lagMeanPx: Long?,
     val lagP50Px: Long?,
@@ -192,8 +192,8 @@ data class MotionSummary(
 /**
  * How covers followed scrolling (phone review items 16, 24): covers moved by the view they follow,
  * covers dropped because their view was gone or scrolled off, how long veils showed, and per check
- * what had moved each cover and how far it was from its photo. Also the frame updates' cost and
- * the frame shifts. Totals since the shield started. In memory only: never stored, never sent.
+ * what had moved each cover and how far its photo stuck out of it. Also the frame updates' cost
+ * and the frame shifts. Totals since the shield started. In memory only: never stored, never sent.
  */
 class MotionStats {
     var coversMoved: Long = 0
@@ -234,7 +234,7 @@ class MotionStats {
         veilMillis += millis.coerceAtLeast(0)
     }
 
-    /** A check found a photo [lagPx] away from its cover as the screenshot was taken; [source] had moved the cover. */
+    /** A check found a photo sticking [lagPx] out of its cover as the screenshot was taken; [source] had moved the cover. */
     @Synchronized
     fun onChecked(
         source: MoveSource,

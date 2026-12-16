@@ -124,12 +124,22 @@ class ScrollPredictorTest {
         assertFalse(p.usable(1_250))
     }
 
+    /** Lean toward hiding: a moved cover reaches back to where the list may have stopped. */
     @Test
-    fun `a predicted cover grows by a share of its move, at most half its size`() {
+    fun `a predicted cover stretches back by the move since the last event`() {
         val p = ScrollPredictor()
+        val last = p.events(0, 3)
         val box = BoundingBox(100f, 500f, 500f, 1100f)
-        assertEquals(0.3f * 200f, p.slack(0f to -200f, box).second, 0.01f)
-        assertEquals("capped at half the height", 300f, p.slack(0f to -2_000f, box).second, 0.01f)
-        assertEquals(0f, p.slack(0f to -200f, box).first)
+        val now = last + 100
+        val offset = p.offset(now, list)
+        assertEquals(-150f, offset.second, 0.01f)
+        val cover = p.cover(box, offset, now)
+        assertEquals("leading edge moved, plus a little", 500f - 150f - 15f, cover.top, 0.01f)
+        assertEquals("trailing edge still where the last event put it", 1100f + 15f, cover.bottom, 0.01f)
+        assertEquals(box.left, cover.left, 0.01f)
+        // A list that stopped at its last event stays covered however far the prediction runs.
+        val later = last + 400
+        val stopped = p.cover(box, p.offset(later, list), later)
+        assertTrue(stopped.bottom >= box.bottom && stopped.top <= box.top)
     }
 }

@@ -21,7 +21,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -95,15 +94,13 @@ class ScrollFollowTest {
             controller.onModelsReady(FrameAnalyzer(detector, FakeGenderClassifier()))
         }
 
-        /** The middle of the one cover drawn now, on the scroll axis. */
-        fun coverCenterY(): Float? =
+        /** How far [photo] sticks out of the one cover drawn now; null without a cover. */
+        fun exposed(photo: BoundingBox): Float? =
             platform.scene.patches
                 .singleOrNull()
                 ?.box
-                ?.let { (it.top + it.bottom) / 2 }
+                ?.let { c -> maxOf(0f, c.top - photo.top, photo.bottom - c.bottom, c.left - photo.left, photo.right - c.right) }
     }
-
-    private fun center(box: BoundingBox): Float = (box.top + box.bottom) / 2
 
     /**
      * Layer 3: a Facebook-like list sends scroll events with no distance and has no views to follow.
@@ -135,8 +132,8 @@ class ScrollFollowTest {
                     repeat(10) {
                         advanceTimeBy(10)
                         // After the first capture of the scroll (about 330 ms in), cover and photo are compared.
-                        val cover = h.coverCenterY()
-                        if (step >= 5 && cover != null) error = max(error, abs(cover - center(atRest) + offset()))
+                        val out = h.exposed(OverlayLayout.shifted(atRest, 0f, -offset()))
+                        if (step >= 5 && out != null) error = max(error, out)
                     }
                     // Android sends the list's scroll events every 100 ms, here with no distance.
                     h.controller.onScrolled(app, dx = 0, dy = 0, container = feed)
@@ -146,8 +143,8 @@ class ScrollFollowTest {
                 if (predicting) assertTrue("the frames measured the scroll", h.stats.snapshot().confidentShifts > 0)
                 advanceUntilIdle()
             }
-            assertTrue("predicted: worst ${worst[true]} px", worst[true]!! < 40f)
-            assertTrue("unmoved: worst ${worst[false]} px", worst[false]!! > 200f)
+            assertTrue("predicted: the photo stuck out ${worst[true]} px", worst[true]!! < 10f)
+            assertTrue("unmoved: the photo stuck out ${worst[false]} px", worst[false]!! > 80f)
             assertTrue("lag at screenshots: $lags", lags[true]!! < lags[false]!!)
         }
 
@@ -172,19 +169,24 @@ class ScrollFollowTest {
                 for (step in 1..6) {
                     repeat(10) {
                         advanceTimeBy(10)
-                        val truth = center(atRest) - 1.5f * (currentTime - startAt)
-                        val cover = h.coverCenterY()
-                        if (step >= 3 && cover != null) error = max(error, abs(cover - truth))
+                        val out = h.exposed(OverlayLayout.shifted(atRest, 0f, -1.5f * (currentTime - startAt)))
+                        if (step >= 3 && out != null) error = max(error, out)
                     }
                     // 1.5 px per ms: 150 px each 100 ms.
                     h.controller.onScrolled(app, dx = 0, dy = 150, container = feed)
+                }
+                // The list stops with its last event: the cover must not run off the photo.
+                val stopped = OverlayLayout.shifted(atRest, 0f, -900f)
+                repeat(30) {
+                    advanceTimeBy(10)
+                    h.exposed(stopped)?.let { error = max(error, it) }
                 }
                 worst[predicting] = error
                 h.platform.gate!!.complete(Unit)
                 advanceUntilIdle()
             }
-            assertTrue("predicted: worst ${worst[true]} px", worst[true]!! < 25f)
-            assertTrue("events only: worst ${worst[false]} px", worst[false]!! > 120f)
+            assertTrue("predicted: the photo stuck out ${worst[true]} px", worst[true]!! < 10f)
+            assertTrue("events only: the photo stuck out ${worst[false]} px", worst[false]!! > 60f)
         }
 
     /** A predicted cover stays inside its list and grows a little along the scroll; it never covers the top bar. */
@@ -210,7 +212,7 @@ class ScrollFollowTest {
             // Moved 450 px by the distances and about 60 px by the prediction: its top is under the bar.
             assertEquals("cut at the list's top, not over the bar", feed.top, box.top)
             val plain = OverlayLayout.patchRect(OverlayLayout.shifted(near, 0f, -510f), screen)!!
-            assertTrue("grown past the plain cover: $box vs $plain", box.bottom > plain.bottom + 10f)
+            assertTrue("stretched back past the plain cover: $box vs $plain", box.bottom > plain.bottom + 40f)
             h.platform.gate!!.complete(Unit)
             advanceUntilIdle()
         }

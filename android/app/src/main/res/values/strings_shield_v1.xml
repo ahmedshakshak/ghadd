@@ -30,7 +30,7 @@
     <string name="diag_refresh">Refresh</string>
     <string name="diag_clear_wrong">Clear the counts</string>
     <string name="diag_section_scroll">Covers while scrolling</string>
-    <string name="diag_scroll_intro">How covers moved with their photos between checks. The lag is how far a cover was from its photo when a screenshot was taken during a scroll. Small is good.</string>
+    <string name="diag_scroll_intro">How covers moved with their photos between checks. The lag is how far a photo stuck out of its cover when a screenshot was taken during a scroll. 0 is best.</string>
     <string name="diag_scroll_moved">Covers at checks: %1$d moved with their view, %2$d by the scroll distance, %3$d by the measured speed, %4$d did not move.</string>
     <string name="diag_scroll_lag">Lag: average %1$s, p50 %2$s, p95 %3$s. Samples: %4$d.</string>
     <string name="diag_scroll_frames">Frame updates: %1$s a second. Cost: p50 %2$s, p95 %3$s.</string>

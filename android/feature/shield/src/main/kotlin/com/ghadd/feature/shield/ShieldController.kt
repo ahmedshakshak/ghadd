@@ -28,7 +28,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -1465,8 +1464,8 @@ internal class ShieldController(
 
     /**
      * Item 24, as the screenshot is taken: where each cover is drawn, and what moved it since the
-     * last check. Its check then says where the photo was at that moment: the lag. Only while the
-     * list scrolled since the last check.
+     * last check. Its check then says where the photo was at that moment. The lag is how far the
+     * photo stuck out of its cover then. Only while the list scrolled since the last check.
      */
     private fun noteCapture() {
         drawnAtCapture.clear()
@@ -1501,11 +1500,13 @@ internal class ShieldController(
         scrollsAtAnalysis = scrollsAtCapture
         shiftBroken = false
         lagNotes.clear()
+        val clip = contentBounds()
         for (person in analysis.hidden) {
             if (!person.confirmed || person.held) continue
-            val drawn = drawnAtCapture[person.trackId] ?: continue
-            val b = person.box
-            val lag = hypot((drawn.left + drawn.right - b.left - b.right) / 2, (drawn.top + drawn.bottom - b.top - b.bottom) / 2)
+            val drawn = drawnAtCapture[person.trackId]?.let { OverlayLayout.patchRect(it, clip) } ?: continue
+            // How far the photo stuck out of its cover: 0 when the cover held all of it.
+            val b = OverlayLayout.intersect(person.box, clip) ?: continue
+            val lag = maxOf(0f, drawn.top - b.top, b.bottom - drawn.bottom, drawn.left - b.left, b.right - drawn.right)
             val source = sourceOf(movedAtCapture[person.trackId] ?: 0)
             motionStats.onChecked(source, lag.roundToLong())
             if (lagNotes.size < MAX_MISS_NOTES) lagNotes.add("#${person.trackId} ${lag.roundToInt()} px ${source.name.lowercase()}")
@@ -1550,18 +1551,14 @@ internal class ShieldController(
 
     /**
      * Item 24: where a cover over [box] is drawn. In the scrolled view it moves by the prediction
-     * [ahead] and grows by its slack. After a scroll nothing measured it grows along the list's long
-     * side instead (lean toward hiding).
+     * [ahead] and stretches back toward where it came from ([ScrollPredictor.cover]). After a scroll
+     * nothing measured it grows along the list's long side instead (lean toward hiding).
      */
     private fun followed(
         box: BoundingBox,
         ahead: Pair<Float, Float>?,
     ): BoundingBox {
-        if (ahead != null && inside(box, predictor.region)) {
-            val (sx, sy) = predictor.slack(ahead, box)
-            val moved = OverlayLayout.shifted(box, ahead.first, ahead.second)
-            return BoundingBox(moved.left - sx, moved.top - sy, moved.right + sx, moved.bottom + sy)
-        }
+        if (ahead != null && inside(box, predictor.region)) return predictor.cover(box, ahead, uptime())
         val unsure = uncertainRegion
         if (unsure != null && inside(box, unsure)) {
             val vertical = unsure.height >= unsure.width

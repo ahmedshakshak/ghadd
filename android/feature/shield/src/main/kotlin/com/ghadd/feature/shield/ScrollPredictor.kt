@@ -28,7 +28,7 @@ internal fun interface FramePacer {
  * velocity: two scroll distances the app reported, or the shift between two captures. The move is
  * held while scroll events keep coming, then fades out: a list that stops sends no more events.
  * It never exceeds [MAX_SHARE] of the scrolled view. A cover moved this way is less sure, so it
- * grows by [SLACK_SHARE] of the move on both sides along the scroll (lean toward hiding).
+ * stretches back toward where it came from ([cover]): lean toward hiding.
  */
 internal class ScrollPredictor {
     /** The scrolled view; null for the whole window. */
@@ -202,15 +202,30 @@ internal class ScrollPredictor {
     }
 
     /**
-     * How much a cover moved by [offset] grows on each side, along each axis: a share of the move,
-     * at most [MAX_SLACK_SHARE] of the cover's size there.
+     * Where a cover over [box] is drawn: moved by [offset], and stretched back toward where it came
+     * from by the move since the last scroll event. A list that stopped sends no more events, so
+     * the cover then reaches back to where the list may have stopped: a stop never uncovers the
+     * photo (lean toward hiding). Also [SLACK_SHARE] of the move on both sides, for a velocity a
+     * little off. The stretch is at most [MAX_STRETCH_SHARE] of the cover's size.
      */
-    fun slack(
-        offset: Pair<Float, Float>,
+    fun cover(
         box: BoundingBox,
-    ): Pair<Float, Float> =
-        minOf(abs(offset.first) * SLACK_SHARE, box.width * MAX_SLACK_SHARE) to
-            minOf(abs(offset.second) * SLACK_SHARE, box.height * MAX_SLACK_SHARE)
+        offset: Pair<Float, Float>,
+        now: Long,
+    ): BoundingBox {
+        val (dx, dy) = offset
+        val since = (now - maxOf(lastEventAt, baseAt)).coerceIn(0L, HOLD_MILLIS + FADE_MILLIS.toLong())
+        val backX = minOf(abs(vx) * since, abs(dx), box.width * MAX_STRETCH_SHARE)
+        val backY = minOf(abs(vy) * since, abs(dy), box.height * MAX_STRETCH_SHARE)
+        val sx = abs(dx) * SLACK_SHARE
+        val sy = abs(dy) * SLACK_SHARE
+        return BoundingBox(
+            box.left + dx - sx - (if (dx < 0f) 0f else backX),
+            box.top + dy - sy - (if (dy < 0f) 0f else backY),
+            box.right + dx + sx + (if (dx < 0f) backX else 0f),
+            box.bottom + dy + sy + (if (dy < 0f) backY else 0f),
+        )
+    }
 
     /** Forgets everything: another screen, or the shield stopped. */
     fun reset() {
@@ -335,9 +350,9 @@ internal class ScrollPredictor {
         const val MAX_SHARE = 0.75f
 
         /** A predicted cover grows by this share of its move on each side. */
-        const val SLACK_SHARE = 0.3f
+        const val SLACK_SHARE = 0.1f
 
-        /** ... and by at most this share of its own size. */
-        const val MAX_SLACK_SHARE = 0.5f
+        /** A predicted cover stretches back by at most this share of its own size. */
+        const val MAX_STRETCH_SHARE = 1f
     }
 }
