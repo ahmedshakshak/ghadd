@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug report zips for the share sheet (decision 0046). Only this cache folder is served. -->
+<paths>
+    <cache-path name="reports" path="reports/" />
+</paths>

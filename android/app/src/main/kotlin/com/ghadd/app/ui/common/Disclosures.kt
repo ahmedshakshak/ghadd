@@ -93,6 +93,8 @@ private fun Disclosure.text(): DisclosureText =
                     R.string.disc_shield_does_3,
                     R.string.disc_shield_does_4,
                     R.string.disc_shield_does_5,
+                    R.string.disc_shield_does_6,
+                    R.string.disc_shield_does_7,
                 ),
                 listOf(R.string.disc_shield_never_1, R.string.disc_shield_never_2, R.string.disc_shield_never_3),
                 listOf(R.string.disc_shield_off_1),

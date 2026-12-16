@@ -37,6 +37,17 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `help improve detection is off by default in store builds and stored when switched`() {
+        assertFalse(vm.state.value.keepReports)
+        vm.setKeepReports(true)
+        assertEquals(true, store.state.value!!.keepReports)
+        assertTrue(vm.state.value.keepReports)
+        vm.setKeepReports(false)
+        assertEquals(false, store.state.value!!.keepReports)
+        assertFalse(vm.state.value.keepReports)
+    }
+
+    @Test
     fun `no state before onboarding and updates do nothing`() {
         val empty = FakeSettingsStore(null)
         val vm = SettingsViewModel(empty)

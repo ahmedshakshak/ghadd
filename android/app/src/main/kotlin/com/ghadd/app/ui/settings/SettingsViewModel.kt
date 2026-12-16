@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghadd.app.data.ListCatalog
 import com.ghadd.app.data.SettingsStore
+import com.ghadd.app.shield.DebugReports
 import com.ghadd.app.ui.common.HideChoice
 import com.ghadd.app.ui.common.withChoice
 import com.ghadd.app.ui.language.AppLanguage
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -30,6 +32,9 @@ data class SettingsUiState(
     val language: AppLanguage = AppLanguage.SYSTEM,
     /** Categories with a block list on, in list order. Null before the first download. */
     val enabledCategories: List<String>? = null,
+    /** "Help improve detection" (decision 0046): the user's choice, else the build's default. */
+    val keepReports: Boolean = false,
+    val reportCount: Int = 0,
 )
 
 /** The five stops of the Sensitivity slider, "Hide more" to "Hide less" (decisions 0044, 0045). */
@@ -47,12 +52,20 @@ class SettingsViewModel(
     private val languages: LanguageSetting = InMemoryLanguageSetting(),
     /** Android's version, for the note on cover-first (decision 0009). */
     val sdkInt: Int = 34,
+    private val reports: DebugReports? = null,
 ) : ViewModel() {
     private val manifest = MutableStateFlow<Manifest?>(null)
+    private val testBuild = reports?.testBuild ?: false
 
     val state: StateFlow<SettingsUiState> =
-        combine(store.settings, languages.current, manifest) { s, lang, m ->
-            SettingsUiState(s, lang, m?.let { enabledCategories(it, s) })
+        combine(store.settings, languages.current, manifest, reports?.reports ?: flowOf(emptyList())) { s, lang, m, saved ->
+            SettingsUiState(
+                s,
+                lang,
+                m?.let { enabledCategories(it, s) },
+                keepReports = s?.keepsReports(testBuild) ?: testBuild,
+                reportCount = saved.size,
+            )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
     init {
@@ -73,6 +86,9 @@ class SettingsViewModel(
     fun setCoverProtectedScreens(cover: Boolean) = change { it.copy(coverProtectedScreens = cover) }
 
     fun setLanguage(language: AppLanguage) = languages.set(language)
+
+    /** "Help improve detection" (decision 0046). Off wipes the buffer and every report. */
+    fun setKeepReports(on: Boolean) = change { it.copy(keepReports = on) }
 
     private fun change(transform: (FilterSettings) -> FilterSettings) {
         viewModelScope.launch { store.update(transform) }

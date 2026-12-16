@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Help improve detection" and debug reports (decision 0046). English and Arabic change together. -->
+<resources>
+    <string name="settings_reports_switch">Help improve detection: keep the last minute for reports</string>
+    <string name="settings_reports_switch_desc">Keeps the last minute of screenshots, screen text and detection notes on this phone. Passwords are left out. Nothing leaves your phone unless you share a report. Switching it off deletes everything.</string>
+    <plurals name="settings_reports_count">
+        <item quantity="one">%d saved report</item>
+        <item quantity="other">%d saved reports</item>
+    </plurals>
+
+    <string name="reports_title">Reports</string>
+    <string name="reports_intro">Right after the shield gets it wrong, tap Report a miss. Ghadd saves the last minute as a report. Reports stay on this phone and are deleted after 24 hours. Share sends one as a zip file to the app you choose.</string>
+    <string name="reports_off">Switch on \"Help improve detection\" in Settings first. Then Ghadd keeps the last minute for a report.</string>
+    <string name="reports_report_miss">Report a miss</string>
+    <string name="reports_note_label">What went wrong? (optional)</string>
+    <string name="reports_saved">Saved reports</string>
+    <string name="reports_none">No reports yet</string>
+    <string name="reports_item_title">%1$s · %2$s</string>
+    <plurals name="reports_item_captures">
+        <item quantity="one">%d screen check</item>
+        <item quantity="other">%d screen checks</item>
+    </plurals>
+    <string name="reports_save_note">Save note</string>
+    <string name="reports_share">Share</string>
+    <string name="reports_share_title">Send the report with</string>
+    <string name="reports_delete">Delete</string>
+
+    <string name="diag_report_hint">Saves the last minute as a report. Add a note and share it from Reports.</string>
+
+    <string name="notif_reports_channel">Detection reports</string>
+    <string name="notif_reports_title">Keeping the last minute for reports</string>
+    <string name="notif_reports_text">Tap Report a miss right after the shield gets it wrong.</string>
+    <string name="notif_report_saved_title">Report saved</string>
+    <string name="notif_report_saved_text">Tap to add a note or share it. It is deleted after 24 hours.</string>
+</resources>

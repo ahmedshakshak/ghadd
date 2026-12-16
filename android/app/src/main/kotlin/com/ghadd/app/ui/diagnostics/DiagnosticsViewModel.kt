@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghadd.app.data.InstalledApps
 import com.ghadd.app.data.SettingsStore
+import com.ghadd.app.shield.DebugReports
 import com.ghadd.app.shield.DiagnosticsSource
 import com.ghadd.app.shield.WrongCoverLog
 import com.ghadd.feature.shield.MetricSummary
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,6 +28,9 @@ data class DiagnosticsUiState(
     val wrongCovers: List<WrongCoverCount> = emptyList(),
     /** The shield's developer view ([com.ghadd.core.model.FilterSettings.showDetections]). */
     val showDetections: Boolean = false,
+    /** "Help improve detection" is on, so "Report a miss" has a minute to save (decision 0046). */
+    val keepReports: Boolean = false,
+    val reportCount: Int = 0,
 )
 
 /** The hidden Diagnostics screen (decisions 0035, 0036, 0044). Reads local numbers only. */
@@ -34,12 +39,19 @@ class DiagnosticsViewModel(
     private val wrongCovers: WrongCoverLog,
     private val apps: InstalledApps,
     private val settings: SettingsStore,
+    private val reports: DebugReports? = null,
 ) : ViewModel() {
     private val metrics = MutableStateFlow(source.metrics())
     private val labels = MutableStateFlow<Map<String, String>>(emptyMap())
 
     val state: StateFlow<DiagnosticsUiState> =
-        combine(metrics, wrongCovers.counts, labels, settings.settings) { m, counts, names, current ->
+        combine(
+            metrics,
+            wrongCovers.counts,
+            labels,
+            settings.settings,
+            combine(reports?.enabled ?: flowOf(false), reports?.reports ?: flowOf(emptyList())) { on, saved -> on to saved.size },
+        ) { m, counts, names, current, (keep, saved) ->
             DiagnosticsUiState(
                 metrics = m,
                 wrongCovers =
@@ -47,6 +59,8 @@ class DiagnosticsViewModel(
                         .map { (pkg, count) -> WrongCoverCount(pkg, names[pkg] ?: pkg, count) }
                         .sortedWith(compareByDescending<WrongCoverCount> { it.count }.thenBy { it.label.lowercase() }),
                 showDetections = current?.showDetections == true,
+                keepReports = keep,
+                reportCount = saved,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, DiagnosticsUiState(metrics = metrics.value))
 
@@ -60,6 +74,14 @@ class DiagnosticsViewModel(
     }
 
     fun clearWrongCovers() = wrongCovers.clear()
+
+    /** Freezes the last minute into a report, then [then] runs, for example to open the reports (decision 0046). */
+    fun reportMiss(then: () -> Unit) {
+        viewModelScope.launch {
+            reports?.reportMiss()
+            then()
+        }
+    }
 
     /** Turns the shield's developer view on or off (decision 0044). */
     fun setShowDetections(on: Boolean) {

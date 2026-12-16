@@ -14,6 +14,7 @@ import com.ghadd.app.ui.filter.FilterBypassViewModel
 import com.ghadd.app.ui.home.HomeViewModel
 import com.ghadd.app.ui.keeprunning.KeepRunningViewModel
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
+import com.ghadd.app.ui.reports.ReportsViewModel
 import com.ghadd.app.ui.settings.AllowlistViewModel
 import com.ghadd.app.ui.settings.ListsViewModel
 import com.ghadd.app.ui.settings.SettingsViewModel
@@ -53,6 +54,7 @@ class ViewModelFactory(
                     container.adListsAllowed,
                     container.languageSetting,
                     container.systemEnvironment.sdkInt,
+                    container.debugReports,
                 )
             ListsViewModel::class.java ->
                 ListsViewModel(container.settingsStore, container.listCatalog, container.distribution, container.adListsAllowed)
@@ -77,7 +79,9 @@ class ViewModelFactory(
                     container.shieldV1.wrongCoverLog,
                     container.installedApps,
                     container.settingsStore,
+                    container.debugReports,
                 )
+            ReportsViewModel::class.java -> ReportsViewModel(container.debugReports, container.installedApps)
             KeepRunningViewModel::class.java ->
                 KeepRunningViewModel(
                     container.shieldV1.batteryStatus,

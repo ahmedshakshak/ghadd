@@ -53,5 +53,22 @@
         <receiver
             android:name=".integration.ShieldActionReceiver"
             android:exported="false" />
+
+        <!-- "Report a miss" on the reports notification (decision 0046). Our PendingIntent only. -->
+        <receiver
+            android:name=".shield.DebugReportReceiver"
+            android:exported="false" />
+
+        <!-- Shares a debug report zip from the cache folder through the share sheet (decision 0046).
+             Not exported: only URIs we grant reach the app the user picks. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.reports"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/report_paths" />
+        </provider>
     </application>
 </manifest>

@@ -35,6 +35,7 @@ import com.ghadd.app.ui.common.RadioRow
 import com.ghadd.app.ui.common.RowDivider
 import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.Segmented
+import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.app.ui.common.categoryShortNameRes
 import com.ghadd.app.ui.common.description
 import com.ghadd.app.ui.common.label
@@ -44,6 +45,7 @@ import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.YouTubeRestriction
 
 const val SENSITIVITY_TAG = "settings_sensitivity"
+const val KEEP_REPORTS_TAG = "settings_keep_reports"
 
 /** Where the Settings rows lead. */
 class SettingsNavigation(
@@ -57,6 +59,7 @@ class SettingsNavigation(
     val keepRunning: () -> Unit = {},
     val about: () -> Unit = {},
     val activity: () -> Unit = {},
+    val reports: () -> Unit = {},
 )
 
 @Composable
@@ -105,6 +108,27 @@ fun SettingsContent(
             )
             RowDivider()
             NavRow(stringResource(R.string.settings_about), stringResource(R.string.settings_about_desc), navigation.about)
+            // Advanced, next to About (decision 0046). Only the user's own Share sends a report.
+            RowDivider()
+            SwitchRow(
+                checked = state.keepReports,
+                onChange = viewModel::setKeepReports,
+                title = stringResource(R.string.settings_reports_switch),
+                details = listOf(stringResource(R.string.settings_reports_switch_desc)),
+                modifier = Modifier.testTag(KEEP_REPORTS_TAG),
+            )
+            if (state.keepReports || state.reportCount > 0) {
+                RowDivider()
+                NavRow(
+                    stringResource(R.string.reports_title),
+                    if (state.reportCount == 0) {
+                        stringResource(R.string.reports_none)
+                    } else {
+                        pluralStringResource(R.plurals.settings_reports_count, state.reportCount, state.reportCount)
+                    },
+                    navigation.reports,
+                )
+            }
         }
         GroupCard(Modifier.padding(top = 8.dp)) {
             NavRow(

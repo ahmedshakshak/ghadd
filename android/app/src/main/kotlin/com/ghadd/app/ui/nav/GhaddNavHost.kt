@@ -28,6 +28,8 @@ import com.ghadd.app.ui.keeprunning.KeepRunningScreen
 import com.ghadd.app.ui.keeprunning.KeepRunningViewModel
 import com.ghadd.app.ui.onboarding.OnboardingScreen
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
+import com.ghadd.app.ui.reports.ReportsScreen
+import com.ghadd.app.ui.reports.ReportsViewModel
 import com.ghadd.app.ui.settings.AllowlistScreen
 import com.ghadd.app.ui.settings.AllowlistViewModel
 import com.ghadd.app.ui.settings.ListSourcesScreen
@@ -56,6 +58,7 @@ object Routes {
     const val PROTECTED_SCREENS = "settings/protected-screens"
     const val YOUTUBE = "settings/youtube"
     const val LIST_SOURCES = "settings/lists/sources"
+    const val REPORTS = "settings/reports"
 }
 
 @Composable
@@ -108,6 +111,7 @@ fun GhaddNavHost(
                     keepRunning = { nav.navigate(Routes.KEEP_RUNNING) },
                     about = { nav.navigate(Routes.ABOUT) },
                     activity = { nav.navigate(Routes.ACTIVITY) },
+                    reports = { nav.navigate(Routes.REPORTS) },
                 ),
             )
         }
@@ -134,7 +138,14 @@ fun GhaddNavHost(
             )
         }
         composable(Routes.LICENSES) { LicensesScreen(viewModel<LicensesViewModel>(factory = factory)) { nav.popBackStack() } }
-        composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(viewModel<DiagnosticsViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.DIAGNOSTICS) {
+            DiagnosticsScreen(
+                viewModel<DiagnosticsViewModel>(factory = factory),
+                onBack = { nav.popBackStack() },
+                onOpenReports = { nav.navigate(Routes.REPORTS) },
+            )
+        }
+        composable(Routes.REPORTS) { ReportsScreen(viewModel<ReportsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.KEEP_RUNNING) {
             KeepRunningScreen(viewModel<KeepRunningViewModel>(factory = factory), onBack = { nav.popBackStack() })
         }

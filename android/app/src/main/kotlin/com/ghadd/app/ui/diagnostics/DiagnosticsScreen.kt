@@ -2,6 +2,7 @@ package com.ghadd.app.ui.diagnostics
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -9,6 +10,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -26,6 +28,7 @@ import com.ghadd.feature.shield.ShieldMetric
 fun DiagnosticsScreen(
     viewModel: DiagnosticsViewModel,
     onBack: () -> Unit,
+    onOpenReports: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
@@ -43,6 +46,16 @@ fun DiagnosticsScreen(
         } else {
             state.wrongCovers.forEach { Body(stringResource(R.string.diag_wrong_count, it.label, it.count)) }
             TextButton(onClick = viewModel::clearWrongCovers) { Text(stringResource(R.string.diag_clear_wrong)) }
+        }
+        SectionTitle(stringResource(R.string.reports_title))
+        if (state.keepReports) {
+            Hint(stringResource(R.string.diag_report_hint))
+            Button(onClick = { viewModel.reportMiss(onOpenReports) }) { Text(stringResource(R.string.reports_report_miss)) }
+        } else {
+            Hint(stringResource(R.string.reports_off))
+        }
+        OutlinedButton(onClick = onOpenReports) {
+            Text(pluralStringResource(R.plurals.settings_reports_count, state.reportCount, state.reportCount))
         }
         SectionTitle(stringResource(R.string.diag_section_developer))
         SwitchRow(

@@ -1,0 +1,57 @@
+# 0046. Debug reports: keep the last minute, report a miss, share
+
+- **Status:** Accepted
+- **Date:** 2026-12-16
+- **Type:** Policy
+- **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
+
+## Context
+
+Ahmed wants to report a missed or wrong cover with enough detail to fix it (phone review notes, item 11). A log without the picture cannot tell a detector miss from a classifier error, or a face answer from a body answer (0043). Decision 0006 said no image leaves the phone, and the disclosures promised that nothing is saved. Ahmed decided on 2026-12-16: screenshots and screen text are allowed in reports the user sends, in every build, as an opt-in.
+
+## Decision
+
+**The switch.**
+
+- Settings, App group, after About: "Help improve detection: keep the last minute for reports" (Arabic: «ساعد في تحسين الكشف: احتفظ بآخر دقيقة للتقارير»).
+- `FilterSettings.keepReports` is null until the user chooses. Then the build decides: off in store builds, on in test builds.
+- A test build is the debug build type, or a release build made with `-Pghadd.testBuild=true`. Both set `BuildConfig.TEST_BUILD`.
+
+**While it is on**, each checked capture adds one folder to `filesDir/debug/buffer/`:
+
+- `frame.jpg`: the frame as the model saw it, at most 512 px on the long side, JPEG quality 70.
+- `boxes.jpg`: the same frame with the detector boxes, the tracked people (amber hidden, cyan shown, grey held), the face box (magenta), and a label per person, such as "#3 F 0.93 face TARGET_VOTE".
+- `screen.txt`: the text of the window in front, at most once a second. Password fields are never read; they show as `[password]`. Elements the user cannot see are skipped. At most 4,000 characters and 1,500 elements.
+- `log.json`: one JSON line. The time, the app package, the screen and frame size, the capture kind, the settings (target, sensitivity, mode). The detector boxes and scores. Per person: the track id, the box, held or confirmed, the last answer with its source (face or body), this capture's answer (body answer, face found, face usable, face box and score, face answer, time), the votes, the hide decision and its rule (`HideRule`: all people, target vote at the sensitivity, two sure votes, not sure yet). Smart Strict risk and reason, the shroud, the stage timings and the model backend.
+- Folders older than 60 s go. The oldest also go while the buffer is over 16 MB.
+- One "ghadd-debug" thread encodes and writes. At most three frames wait; later ones keep their log line only. The shield's own work does not wait for it.
+- Each capture also logs one summary line with tag `GhaddDebug` (logcat).
+
+**Reports.**
+
+- "Report a miss" freezes the buffer into `filesDir/debug/reports/<id>/`: the capture folders, `log.jsonl`, `report.json` (time, app, app version, build, phone model, Android version) and `note.txt`.
+- It is on a quiet notification ("Detection reports" channel, low importance) while the switch is on, and on Diagnostics. The notification freezes at once, then a second notification opens the Reports screen to add a note and share.
+- Reports screen: Report a miss with an optional note, then per report: the note, Share, Delete. Reached from Settings, Diagnostics and the notifications.
+- Share zips the report into `cacheDir/reports/` and opens Android's share sheet with a `FileProvider` URI (`<applicationId>.reports`, read permission for that one file).
+- At most 20 reports. Each is deleted 24 h after it was made.
+- Switching off deletes the buffer, every report and every shared zip at once. A store build that starts with the switch off deletes leftovers.
+- Nothing is sent automatically. Ahmed can also pull reports with `adb shell run-as com.ghadd.app` on a debug build.
+
+**Words.** The same change updates, word for word: the accessibility disclosure (two new points, a new "never" point, en and ar), `docs/store/play-disclosures.md` (sections 1 to 3 generated from the strings; sections 4 and 6), the Data safety answers in `docs/store/play-console.md` (screenshots, screen text and diagnostics: collected, optional, user-initiated, not shared), the Accessibility declaration and the store listing, `fastlane/metadata`, the service description, and `docs/store/privacy-policy.md` (en and ar).
+
+## Consequences
+
+- A report shows what the model saw, what it answered, from face or body, and why the shield hid or showed each person. Misses can now be sorted into detector, classifier and policy errors.
+- Reports can hold private content: messages, names and faces on screen. Only the user's own Share sends one. Password fields are left out, but other secrets on screen are not.
+- Play: the Data safety form declares three optional rows. Users can ask by email to delete a report they sent. The Play demo video must show the new disclosure points and end card (`docs/store/play-console.md`, section 3).
+- Test builds write about 50 KB per capture to private storage while the shield runs. That is up to 16 MB, plus reports.
+- Battery: one JPEG pair per capture on a background thread, and a tree read once a second. Not measured on a phone.
+- The notification needs the notification permission. Without it, Diagnostics and the Reports screen still work.
+
+## Alternatives considered
+
+- **Logs only, no images or text (the first plan in item 11):** cannot tell a detector miss from a classifier error, or show what the user saw.
+- **Debug builds only:** Play testers and real users could not send the cases that matter.
+- **Upload to a server:** Ghadd has no server (0006), and an automatic upload breaks the disclosure.
+- **Freeze from a notification with an inline note (RemoteInput):** the note box can wait, the minute cannot. The notification freezes first; the note comes after.
+- **Keep the whole frame:** 1,024 px frames cost about four times the storage and add nothing a reviewer needs.

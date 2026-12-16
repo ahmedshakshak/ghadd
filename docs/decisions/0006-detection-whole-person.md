@@ -1,6 +1,6 @@
 # 0006. Detection: whole-person detector with a gender label
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 0046: images and screen text leave the phone only in a report the user shares)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:detection`, `core:policy` (`HidePolicy`, `Tracker`), `ml/`

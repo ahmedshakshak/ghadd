@@ -55,10 +55,12 @@ Android warns that Ghadd can see your screen. That is normal for this kind of ap
 - Reads screen labels and class names, such as Close, Skip and Sponsored.
 - Finds people on your phone only, then blurs or covers them. Your taps pass through to the app below.
 - It is not perfect. It can hide too much or miss someone.
+- One exception: if "Help improve detection" is on in Settings, it keeps the last minute of screenshots, screen text and detection notes on your phone. Passwords are left out.
+- "Report a miss" saves that minute as a report. A report leaves your phone only if you share it. Reports are deleted after 24 hours.
 
 **What it never does**
 
-- Save or send screenshots, screen text or app use.
+- Send screenshots, screen text or app use by itself. Without "Help improve detection", it saves none of them.
 - Record what you type, or collect passwords or messages.
 - Tap, type or act for you.
 
@@ -114,10 +116,12 @@ Buttons: "Agree and open settings" and "Not now".
 - يقرأ تسميات عناصر الشاشة وأسماءها، مثل «إغلاق» و«تخطّي» و«ممول».
 - يجد الأشخاص على هاتفك فقط، ثم يموّههم أو يغطّيهم. وتمرّ لمساتك إلى التطبيق الذي تحته.
 - ليس كاملًا. قد يخفي أكثر من اللازم، وقد يفوّت شخصًا.
+- استثناء واحد: إذا كان «ساعد في تحسين الكشف» مفعّلًا في الإعدادات، يحتفظ بآخر دقيقة من صور الشاشة ونصوصها وملاحظات الكشف على هاتفك. لا تُحفظ كلمات المرور.
+- زر «أبلغ عن خطأ» يحفظ تلك الدقيقة في تقرير. لا يغادر التقرير هاتفك إلا إذا شاركته. وتُحذف التقارير بعد 24 ساعة.
 
 **ما الذي لا يفعله أبدًا**
 
-- حفظ صور الشاشة أو نصوصها أو بيانات استخدام التطبيقات، أو إرسالها.
+- إرسال صور الشاشة أو نصوصها أو بيانات استخدام التطبيقات من تلقاء نفسه. ومن دون «ساعد في تحسين الكشف» لا يحفظ شيئًا منها.
 - تسجيل ما تكتبه، أو جمع كلمات المرور أو الرسائل.
 - النقر أو الكتابة أو التصرّف نيابةً عنك.
 
@@ -139,11 +143,11 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 **What the service does not do:**
 
 - It never taps, scrolls, types or performs any action for the user. Touches pass through the overlay to the app below.
-- It does not record or store what the user types, and does not collect passwords or messages.
-- Screenshots are processed in memory on the device and discarded. Nothing is saved or sent.
+- It does not record or store what the user types, and never reads password fields.
+- Screenshots are processed in memory on the device and discarded. The only exception is the optional "Help improve detection" switch (decision 0046): while it is on, the last minute of scaled-down screenshots, screen text and detection notes stays in private storage for a report. Nothing is sent by the app.
 - It does not change settings, install apps or grant permissions.
 
-**Data handling:** No data leaves the device through this service. The app has no account and no analytics.
+**Data handling:** No data leaves the device through this service by itself. A debug report leaves it only when the user shares it through Android's share sheet. The app has no account and no analytics.
 
 **User control:** The user turns the service on in Android settings and off there. Home has a Pause button for the screen shield (15 minutes, 1 hour, a custom time, or until the user turns it back on). Its pause sheet links to Android's accessibility settings.
 
@@ -173,7 +177,7 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 
 ## 6. Data safety form
 
-Superseded for submission by `docs/store/play-console.md`, section 5 (decision 0037). That file recommends declaring the DNS lookups as web browsing history. The table below is the earlier short answer.
+Superseded for submission by `docs/store/play-console.md`, section 5 (decision 0037). That file recommends declaring the DNS lookups as web browsing history, and the optional debug reports of decision 0046. The table below is the earlier short answer.
 
 | Question | Answer |
 | --- | --- |

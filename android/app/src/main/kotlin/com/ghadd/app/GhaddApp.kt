@@ -8,6 +8,7 @@ import com.ghadd.core.dns.DnsEvent
 import com.ghadd.feature.shield.AdHintSource
 import com.ghadd.feature.shield.AdRulesProvider
 import com.ghadd.feature.shield.ShieldHost
+import com.ghadd.feature.shield.report.DebugReportStore
 import com.ghadd.feature.vpn.RestoreTrigger
 import com.ghadd.feature.vpn.VpnController
 import kotlinx.coroutines.MainScope
@@ -36,6 +37,9 @@ class GhaddApp :
     override val adRulesProviders: List<AdRulesProvider> =
         listOf(AdRulesProvider { container.blocklistStore.downloadedAdRules() })
 
+    /** "Help improve detection" (decision 0046): the shield writes its rolling minute here while it is on. */
+    override val debugReports: DebugReportStore get() = container.debugReports.store
+
     override fun onCreate() {
         super.onCreate()
         // Before anything else: Android can start the always-on VPN service right after boot.
@@ -50,5 +54,8 @@ class GhaddApp :
             .start(scope)
         // Tells the user when the shield stopped without them (decision 0036).
         container.shieldV1.watchdog.start(scope)
+        // Follows "Help improve detection"; off wipes the buffer and the reports (decision 0046).
+        container.debugReports.start(scope)
+        container.debugReportNotifier.start(container.debugReports.enabled, scope)
     }
 }

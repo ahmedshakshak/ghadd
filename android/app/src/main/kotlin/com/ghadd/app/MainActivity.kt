@@ -16,7 +16,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as GhaddApp).container
-        val openRoute = Routes.KEEP_RUNNING.takeIf { savedInstanceState == null && intent.getBooleanExtra(EXTRA_KEEP_RUNNING, false) }
+        val openRoute =
+            when {
+                savedInstanceState != null -> null
+                intent.getBooleanExtra(EXTRA_KEEP_RUNNING, false) -> Routes.KEEP_RUNNING
+                intent.getBooleanExtra(EXTRA_REPORTS, false) -> Routes.REPORTS
+                else -> null
+            }
         setContent {
             GhaddTheme {
                 GhaddNavHost(container, openRoute)
@@ -26,6 +32,13 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_KEEP_RUNNING = "com.ghadd.app.KEEP_RUNNING"
+        private const val EXTRA_REPORTS = "com.ghadd.app.REPORTS"
+
+        /** Opens the saved reports over Home. From the "Report a miss" notifications (decision 0046). */
+        fun reportsIntent(context: Context): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_REPORTS, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
         /** Opens "Keep Ghadd running" over Home. From the "shield stopped" notification. */
         fun keepRunningIntent(context: Context): Intent =

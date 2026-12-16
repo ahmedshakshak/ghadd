@@ -94,7 +94,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 **Core functionality that needs the API (paste):**
 
-> Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot` and `takeScreenshotOfWindow`), find people in them with a model that runs on the device, and draw an overlay (`TYPE_ACCESSIBILITY_OVERLAY`) that blurs or covers those people. It reads the class names and labels of on-screen elements (for example Close, Skip, Sponsored) only to decide when to check sooner, and to leave a gap over a Close button so the user can close an ad.
+> Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot` and `takeScreenshotOfWindow`), find people in them with a model that runs on the device, and draw an overlay (`TYPE_ACCESSIBILITY_OVERLAY`) that blurs or covers those people. It reads the class names and labels of on-screen elements (for example Close, Skip, Sponsored) only to decide when to check sooner, and to leave a gap over a Close button so the user can close an ad. Only if the user switches on "Help improve detection" in Settings, the app keeps the last minute of scaled-down screenshots, the screen text (password fields left out) and detection notes in its private storage, so the user can report a detection mistake. A report leaves the device only when the user shares it through Android's share sheet.
 
 **Why the API is needed:** no other Android API shows the content of other apps' screens without asking for screen-recording consent in every session. The overlay must sit above other apps.
 
@@ -110,15 +110,16 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 **Data the service reads:**
 
-- Screenshots, up to three per second and only after the screen changes. Each is checked in memory and discarded.
+- Screenshots, up to three per second and only after the screen changes. Each is checked in memory and discarded. While "Help improve detection" is on, a scaled-down copy is kept for about a minute (decision 0046).
 - Class names, view ids and short labels of on-screen elements, to find Close, Skip and Sponsored.
+- While "Help improve detection" is on only: the text of the window in front, at most once a second, for the same rolling minute. Password fields are never read.
 - The foreground app's package name, to apply the user's list of apps the shield ignores.
 
 **What the service does not do:**
 
 - It never taps, scrolls, types or performs any action for the user. Touches pass through the overlay to the app below.
-- It does not record or store what the user types. It does not collect passwords, messages or text content.
-- It does not save or send screenshots or screen text. Nothing leaves the device through this service.
+- It does not record or store what the user types. It never reads password fields.
+- It never sends screenshots or screen text by itself. It keeps them only while the user has "Help improve detection" on: the last minute, and the reports the user saves (at most 20, each deleted after 24 hours). Switching it off deletes them. A report leaves the device only when the user shares it.
 - It does not change settings, install apps or grant permissions.
 
 **User control:** the user turns the service on in Android settings and off there. Home has a Pause button next to "Screen shield" (15 minutes, 1 hour, a custom time, or until turned back on); its pause sheet links to the accessibility settings (decisions 0031, 0045).
@@ -140,7 +141,7 @@ Record on a phone with Android 14 or later. Use screen recording with no voice. 
 | 0:55 to 1:05 | Scroll the page. Tap a link under the overlay: the tap reaches the page. | "Touches pass through. The shield never taps for the user." |
 | 1:05 to 1:15 | "Cover risky moments first" (Smart Strict): show a full-screen test ad (use a test ad page). It is covered, then checked, then revealed because it has no person. Show the Close button gap. | "Cover, check, reveal if safe. The user closes ads themselves." |
 | 1:15 to 1:25 | Back in Ghadd: tap **Pause** next to "Screen shield", then "For 15 minutes". The overlay disappears. Open Settings, Accessibility, Ghadd, switch it off. | "The user can pause or switch it off at any time." |
-| 1:25 to 1:30 | End card: "No screenshot or screen text leaves the phone." | |
+| 1:25 to 1:30 | End card: "No screenshot or screen text leaves the phone, unless the user shares a report." | |
 
 If the video must be shorter, drop the pause shot and keep the shots from 0:05 to 1:15.
 
@@ -177,15 +178,17 @@ If you prefer the shorter answer ("No data collected or shared"), the text in `d
 
 | Question | Answer | Reason |
 | --- | --- | --- |
-| Does your app collect or share any of the required user data types? | Yes | DNS lookups carry web browsing history to a public resolver |
-| Is all of the user data collected by your app encrypted in transit? | Yes | DNS over HTTPS and HTTPS for downloads |
-| Do you provide a way for users to request that their data is deleted? | No. Say in the policy that the developer holds no data. | The developer receives nothing. The resolver keeps data under its own policy. |
+| Does your app collect or share any of the required user data types? | Yes | DNS lookups carry web browsing history to a public resolver. Debug reports the user chooses to share (decision 0046). |
+| Is all of the user data collected by your app encrypted in transit? | Yes | DNS over HTTPS and HTTPS for downloads. A report goes through the app the user picks in the share sheet, such as email. |
+| Do you provide a way for users to request that their data is deleted? | Yes: by email (the privacy policy contact) | The developer holds only reports that users sent. The resolver keeps data under its own policy. |
 | Independent security review | No | |
 | Committed to the Play Families Policy | No | Not designed for children |
 
 ### Data types
 
 For every type not listed here, answer "not collected". Do not tick a type for data that stays on the device.
+
+Debug reports (decision 0046) add three optional, user-initiated rows: screenshots, screen text and diagnostics. The "Help improve detection" switch is off by default in store builds. A report leaves the device only when the user taps Share and picks an app or person in Android's share sheet. Nothing is sent automatically. For each of these rows answer: Collected: Yes. Shared: No. Processed ephemerally: No. Required or optional: Optional (the user can choose). Purpose: App functionality (finding and fixing detection mistakes).
 
 | Data type | Collected? | Shared? | Notes |
 | --- | --- | --- | --- |
@@ -194,15 +197,17 @@ For every type not listed here, answer "not collected". Do not tick a type for d
 | Personal info (name, email, address, ids) | No | | No account |
 | Financial info | No | | |
 | Health and fitness | No | | |
-| Messages | No | | The app does not read them |
-| Photos and videos | No | | Screenshots are checked in memory on the device and discarded. On-device processing is not collection. |
+| Messages | No | | The app does not read them. Text that happens to be on screen goes under "Other user-generated content" in a shared report. If review asks, also tick "Other in-app messages" as optional. |
+| Photos and videos: Photos | Yes, optional | No | Debug reports only: scaled-down screenshots of the last minute, plain and with detection boxes. Sent only when the user shares a report. Without "Help improve detection", screenshots are checked in memory and discarded; on-device processing is not collection. |
 | Audio | No | | |
 | Files and docs | No | | |
 | Calendar, contacts | No | | |
-| App activity (in-app actions, installed apps, other actions) | No | | The lists of apps each part ignores live on the device. No data is sent. |
+| App activity: Other user-generated content | Yes, optional | No | Debug reports only: the text on the screen of the app in front, password fields left out. It can include messages or posts visible on screen. |
+| App activity: App interactions | Yes, optional | No | Debug reports only: which app was in front at each check, and when. The lists of apps each part ignores stay on the device. |
 | Web browsing history, other than the above | No | | |
 | Device or other IDs | No | | The app sends no advertising id or device id. |
-| App info and performance (crash logs, diagnostics) | No | | There is no crash reporter. Play collects its own vitals. |
+| App info and performance: Diagnostics | Yes, optional | No | Debug reports only: detection logs (boxes, scores, answers, hide decisions, stage timings, model backend), app version, phone model and Android version. There is no crash reporter. Play collects its own vitals. |
+| App info and performance: Crash logs | No | | |
 
 Notes for the "Browsing history" row:
 
@@ -215,7 +220,7 @@ Notes for the "Browsing history" row:
 | Question | Answer |
 | --- | --- |
 | Data encrypted in transit | Yes |
-| Users can request deletion | No: the developer holds no data |
+| Users can request deletion | Yes: by email. The developer holds only reports that users sent. |
 
 ## 6. Content rating, target audience, ads
 
@@ -273,7 +278,7 @@ Rules:
 - Works on your phone only: no account, no ads, no tracking
 - Free and open source (AGPL-3.0), in English and Arabic
 
-**Full description (2658 characters):**
+**Full description (2776 characters):**
 
 ```text
 Ghadd comes from "ghadd al-basar", lowering the gaze (Quran 24:30). It is a free, open-source tool that helps you guard your gaze on your phone. No account. No tracking. No payment.
@@ -294,7 +299,7 @@ It has two layers. Use either one or both.
 • "Cover risky moments first" (default) covers first at risky moments, such as full-screen ads and the start of short videos. It checks, then uncovers if it is safe. Cover-first needs Android 14 or later. Older phones use Blur.
 • "Cover every change first" (beta) covers more of the screen.
 • Apps the shield ignores, and a pause from Home: 15 minutes, 1 hour, a custom time, or until you turn it back on.
-• Screenshots are checked in memory and thrown away. They are never saved or sent. The shield never taps, types or acts in other apps.
+• Screenshots are checked in memory and thrown away. Ghadd never sends them. Only if you switch on "Help improve detection" does it keep the last minute on your phone, for a report you share yourself. The shield never taps, types or acts in other apps.
 
 <b>Honest limits</b>
 • It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain, so Ghadd leans toward hiding.
@@ -324,7 +329,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 - يعمل على هاتفك فقط: بلا حساب ولا إعلانات ولا تتبّع
 - مجاني ومفتوح المصدر (AGPL-3.0)، بالعربية والإنجليزية
 
-**Full description (2419 characters):**
+**Full description (2500 characters):**
 
 ```text
 اسم «غضّ» مأخوذ من «غضّ البصر» (سورة النور، الآية 30). تطبيق مجاني ومفتوح المصدر يعينك على غضّ بصرك على هاتفك. بلا حساب، وبلا تتبّع، وبلا دفع.
@@ -345,7 +350,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 • «تغطية اللحظات الخطرة أولًا» (الافتراضي) يغطّي أولًا في اللحظات الخطرة، مثل الإعلانات بملء الشاشة وبداية المقاطع القصيرة. ثم يفحص، ويكشف إن كان آمنًا. التغطية الأولى تحتاج أندرويد 14 أو أحدث، وتستخدم الهواتف الأقدم التمويه.
 • «تغطية كل تغيّر أولًا» (تجريبي) يغطّي مساحة أكبر من الشاشة.
 • تطبيقات يتجاهلها الدرع، وإيقاف مؤقت من الشاشة الرئيسية: 15 دقيقة أو ساعة أو مدة أخرى أو حتى تعيد تشغيله.
-• تُفحص لقطات الشاشة في الذاكرة ثم تُتلف. لا تُحفظ ولا تُرسَل أبدًا. ولا ينقر الدرع ولا يكتب ولا يتصرف في التطبيقات الأخرى.
+• تُفحص لقطات الشاشة في الذاكرة ثم تُتلف. ولا يرسلها غضّ أبدًا. وإذا فعّلت «ساعد في تحسين الكشف» فقط، يحتفظ بآخر دقيقة على هاتفك لتقرير تشاركه بنفسك. ولا ينقر الدرع ولا يكتب ولا يتصرف في التطبيقات الأخرى.
 
 <b>حدود نذكرها بصراحة</b>
 • التطبيق ليس كاملًا. قد يخفي أكثر من اللازم، وقد يفوّت شخصًا. وتمييز الجنس من الجسم كله غير مؤكد، لذلك يميل التطبيق إلى الإخفاء.

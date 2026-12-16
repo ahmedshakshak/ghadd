@@ -31,7 +31,7 @@
     <string name="diag_clear_wrong">Clear the counts</string>
     <string name="diag_section_developer">Developer view</string>
     <string name="diag_show_detections">Show detections</string>
-    <string name="diag_show_detections_hint">Outlines each person the shield finds, with the model\'s answer: F or M and its confidence, or ? before an answer. Amber: hidden. Blue: shown. For testing only.</string>
+    <string name="diag_show_detections_hint">Outlines each person the shield finds, with the model\'s answer: F or M, its confidence, and face or body for where it came from, or ? before an answer. Amber: hidden. Blue: shown. For testing only.</string>
 
     <!-- Keep Ghadd running (one page for both parts) -->
     <string name="settings_keep_running">Keep Ghadd running</string>

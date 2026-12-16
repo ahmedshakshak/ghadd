@@ -1,6 +1,7 @@
 package com.ghadd.app
 
 import android.content.Context
+import android.os.Build
 import com.ghadd.app.data.AppPrefs
 import com.ghadd.app.data.AssetLicenseTexts
 import com.ghadd.app.data.BuiltInListAssets
@@ -19,6 +20,8 @@ import com.ghadd.app.integration.ShieldStatus
 import com.ghadd.app.integration.SystemEnvironment
 import com.ghadd.app.integration.VpnProtectionController
 import com.ghadd.app.integration.shieldNotificationAction
+import com.ghadd.app.shield.DebugReportNotifier
+import com.ghadd.app.shield.DebugReports
 import com.ghadd.app.shield.ShieldV1Container
 import com.ghadd.app.ui.ViewModelFactory
 import com.ghadd.app.ui.language.AppCompatLanguageSetting
@@ -29,6 +32,7 @@ import com.ghadd.app.work.WorkManagerListRefreshScheduler
 import com.ghadd.core.data.BlocklistStore
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.model.Distribution
+import com.ghadd.feature.shield.report.DebugReportStore
 import com.ghadd.feature.vpn.VpnController
 import com.ghadd.feature.vpn.VpnDependencies
 import kotlinx.coroutines.flow.first
@@ -96,5 +100,27 @@ class AppContainer(
     /** Shield v1: wrong-cover counts, diagnostics, battery help, the stop watchdog (decisions 0035, 0036). */
     val shieldV1 = ShieldV1Container(appContext, shieldStatus, appPrefs)
 
+    /**
+     * "Help improve detection" (decision 0046): the shield's rolling minute and the saved reports, in
+     * private storage. Zips for the share sheet go to the cache folder the FileProvider serves.
+     */
+    val debugReports =
+        DebugReports(
+            DebugReportStore(File(appContext.filesDir, "debug"), File(appContext.cacheDir, REPORTS_SHARE_DIR)),
+            settingsRepository.settings,
+            testBuild = BuildConfig.TEST_BUILD,
+            meta =
+                mapOf(
+                    "appVersion" to BuildConfig.VERSION_NAME,
+                    "build" to "${BuildConfig.DISTRIBUTION} ${BuildConfig.BUILD_TYPE}${if (BuildConfig.TEST_BUILD) " test" else ""}",
+                    "phone" to "${Build.MANUFACTURER} ${Build.MODEL}",
+                    "android" to "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
+                ),
+        )
+    val debugReportNotifier = DebugReportNotifier(appContext)
+
     val viewModelFactory = ViewModelFactory(this)
 }
+
+/** The cache folder for shared report zips; `res/xml/report_paths.xml` names the same folder. */
+const val REPORTS_SHARE_DIR = "reports"
