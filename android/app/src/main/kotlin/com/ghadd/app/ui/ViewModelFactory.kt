@@ -6,6 +6,7 @@ import com.ghadd.app.AppContainer
 import com.ghadd.app.data.PackageManagerBypassCandidates
 import com.ghadd.app.data.VpnActivitySource
 import com.ghadd.app.ui.about.AboutViewModel
+import com.ghadd.app.ui.about.LicensesViewModel
 import com.ghadd.app.ui.diagnostics.DiagnosticsViewModel
 import com.ghadd.app.ui.filter.ActivityViewModel
 import com.ghadd.app.ui.filter.FilterBypassViewModel
@@ -41,6 +42,7 @@ class ViewModelFactory(
                 ListsViewModel(container.settingsStore, container.listCatalog, container.distribution, container.adListsAllowed)
             AllowlistViewModel::class.java -> AllowlistViewModel(container.settingsStore, container.installedApps)
             AboutViewModel::class.java -> AboutViewModel(container.listCatalog, container.distribution, container.adListsAllowed)
+            LicensesViewModel::class.java -> LicensesViewModel(container.licenseTexts)
             ActivityViewModel::class.java ->
                 ActivityViewModel(
                     container.settingsStore,

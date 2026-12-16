@@ -23,6 +23,7 @@ fun AboutScreen(
     viewModel: AboutViewModel,
     onBack: () -> Unit,
     onOpenDiagnostics: () -> Unit = {},
+    onOpenLicenses: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -35,6 +36,11 @@ fun AboutScreen(
         )
         SectionTitle(stringResource(R.string.about_license_title))
         Body(stringResource(R.string.about_license_body))
+        SectionTitle(stringResource(R.string.about_models_title))
+        Body(stringResource(R.string.about_models_detector))
+        Body(stringResource(R.string.about_models_classifier))
+        Hint(stringResource(R.string.about_models_data))
+        OutlinedButton(onClick = onOpenLicenses) { Text(stringResource(R.string.about_open_licenses)) }
         SectionTitle(stringResource(R.string.about_source_title))
         Body(sourceUrl)
         OutlinedButton(onClick = { context.openUrl(sourceUrl) }) { Text(stringResource(R.string.action_open_source)) }

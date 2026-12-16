@@ -1,3 +1,7 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -118,4 +122,87 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
+}
+
+/**
+ * License of each dependency group in the app. A new group fails the build until its license is
+ * checked for AGPL compatibility and added here (AGENTS.md, section 7; decision 0040).
+ */
+val licenseByGroup =
+    mapOf(
+        "androidx" to "Apache-2.0",
+        "com.google.ai.edge.litert" to "Apache-2.0",
+        "com.google.errorprone" to "Apache-2.0",
+        "com.google.guava" to "Apache-2.0",
+        "com.google.j2objc" to "Apache-2.0",
+        "com.squareup.okhttp3" to "Apache-2.0",
+        "com.squareup.okio" to "Apache-2.0",
+        "org.jetbrains" to "Apache-2.0",
+        "org.jspecify" to "Apache-2.0",
+    )
+
+/** Every external module in the resolved graph, as `group:name:version`. */
+fun externalModules(root: ResolvedComponentResult): List<String> {
+    val seen = LinkedHashSet<ResolvedComponentResult>()
+    val queue = ArrayDeque(listOf(root))
+    while (queue.isNotEmpty()) {
+        val next = queue.removeFirst()
+        if (seen.add(next)) next.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { queue.add(it.selected) }
+    }
+    return seen
+        .mapNotNull { (it.id as? ModuleComponentIdentifier)?.let { id -> "${id.group}:${id.module}:${id.version}" } }
+        .distinct()
+        .sorted()
+}
+
+/** Writes `licenses/libraries.tsv` (module, tab, license) for the licenses screen (decision 0040). */
+abstract class LibraryLicensesTask : DefaultTask() {
+    @get:Input
+    abstract val modules: ListProperty<String>
+
+    @get:Input
+    abstract val licenses: MapProperty<String, String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun run() {
+        val table = licenses.get()
+        val unknown = mutableListOf<String>()
+        val lines =
+            modules.get().map { module ->
+                val group = module.substringBefore(':')
+                val license =
+                    table.entries
+                        .filter { (prefix, _) -> group == prefix || group.startsWith("$prefix.") }
+                        .maxByOrNull { it.key.length }
+                        ?.value
+                if (license == null) unknown += module
+                "$module\t$license"
+            }
+        if (unknown.isNotEmpty()) {
+            throw GradleException(
+                "No license known for ${unknown.joinToString()}. Check it is AGPL-compatible, then add its group to licenseByGroup in app/build.gradle.kts.",
+            )
+        }
+        val dir = outputDir.get().asFile.resolve("licenses")
+        dir.mkdirs()
+        dir.resolve("libraries.tsv").writeText(lines.joinToString("\n", postfix = "\n"))
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val task =
+            tasks.register<LibraryLicensesTask>("${variant.name}LibraryLicenses") {
+                modules.set(
+                    variant.runtimeConfiguration.incoming.resolutionResult.rootComponent
+                        .map(::externalModules),
+                )
+                licenses.set(licenseByGroup)
+                outputDir.set(layout.buildDirectory.dir("generated/ghadd/licenses/${variant.name}"))
+            }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, LibraryLicensesTask::outputDir)
+    }
 }

@@ -5,6 +5,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.MessageDigest
 import java.time.Duration
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.library)
@@ -49,10 +50,14 @@ fun ModuleDependency.excludeGooglePlay() {
 }
 
 /**
- * Downloads `models.json` and the model files from the rolling `models-latest` release into
- * generated assets (`models/`), when they are absent. Never fails the build: offline, or with no
- * release yet, it logs a warning and the app reports "models missing" (decision 0029).
- * Skip it with `-Pghadd.fetchModels=false`.
+ * Downloads `models.json`, the model files it names and `NOTICE.txt` into generated assets
+ * (`models/`), when they are absent (decision 0029).
+ *
+ * Debug builds use the rolling `models-latest` release and check each model file against
+ * `models.json`. Offline, or with no release yet, they log a warning and the app reports "models
+ * missing". Release builds use the dated tag in `models.lock.json` and check every file, including
+ * `models.json` and `NOTICE.txt`, against the lock. There a failed download or a wrong hash fails
+ * the build (decision 0040). Skip the fetch with `-Pghadd.fetchModels=false`.
  */
 abstract class FetchModelsTask : DefaultTask() {
     @get:Input
@@ -60,6 +65,10 @@ abstract class FetchModelsTask : DefaultTask() {
 
     @get:Input
     abstract val fetch: Property<Boolean>
+
+    /** File name to sha256 from `models.lock.json`. Empty for debug builds. */
+    @get:Input
+    abstract val pinned: MapProperty<String, String>
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
@@ -69,7 +78,8 @@ abstract class FetchModelsTask : DefaultTask() {
         val dir = outputDir.get().asFile.resolve("models")
         dir.mkdirs()
         if (!fetch.get()) {
-            logger.info("ghadd: model fetch disabled")
+            val message = "ghadd: model fetch disabled; the build bundles only the files already in $dir"
+            if (pinned.get().isEmpty()) logger.info(message) else logger.warn(message)
             return
         }
         if (complete(dir)) {
@@ -80,13 +90,20 @@ abstract class FetchModelsTask : DefaultTask() {
             download(dir)
         } catch (e: Exception) {
             dir.listFiles()?.forEach { it.delete() }
+            if (pinned.get().isNotEmpty()) {
+                throw GradleException("ghadd: pinned models not downloaded from ${baseUrl.get()}: ${e.message}", e)
+            }
             logger.warn("ghadd: models not downloaded (${e.javaClass.simpleName}: ${e.message}). The app will report models missing.")
         }
     }
 
     private fun complete(dir: File): Boolean {
+        val lock = pinned.get()
+        if (lock.isNotEmpty()) {
+            return lock.all { (name, sha) -> dir.resolve(name).let { it.isFile && sha256(it.readBytes()).equals(sha, ignoreCase = true) } }
+        }
         val manifest = dir.resolve("models.json")
-        if (!manifest.isFile) return false
+        if (!manifest.isFile || !dir.resolve(NOTICE).isFile) return false
         return try {
             modelFiles(manifest.readText()).all { (name, _) -> dir.resolve(name).let { it.isFile && it.length() > 0 } }
         } catch (e: Exception) {
@@ -102,18 +119,36 @@ abstract class FetchModelsTask : DefaultTask() {
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build()
         val base = baseUrl.get().trimEnd('/')
+        val lock = pinned.get()
         val manifestBytes = get(client, "$base/models.json")
+        checkPinned("models.json", manifestBytes)
         val files = modelFiles(manifestBytes.decodeToString())
         for ((name, sha256) in files) {
+            check(lock.isEmpty() || lock[name].equals(sha256, ignoreCase = true)) { "$name: models.json and models.lock.json disagree" }
             val bytes = get(client, "$base/$name")
-            val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            val actual = sha256(bytes)
             check(actual.equals(sha256, ignoreCase = true)) { "$name: sha256 $actual does not match models.json" }
             writeAtomically(dir.resolve(name), bytes)
         }
+        val notice = get(client, "$base/$NOTICE")
+        checkPinned(NOTICE, notice)
+        writeAtomically(dir.resolve(NOTICE), notice)
         // models.json last: its presence marks a complete download.
         writeAtomically(dir.resolve("models.json"), manifestBytes)
-        logger.lifecycle("ghadd: downloaded ${files.size} model files into $dir")
+        logger.lifecycle("ghadd: downloaded ${files.size} model files and $NOTICE from $base into $dir")
     }
+
+    /** In release builds, every file must match `models.lock.json`. */
+    private fun checkPinned(
+        name: String,
+        bytes: ByteArray,
+    ) {
+        val expected = pinned.get()[name] ?: return
+        val actual = sha256(bytes)
+        check(actual.equals(expected, ignoreCase = true)) { "$name: sha256 $actual does not match models.lock.json" }
+    }
+
+    private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private fun get(
         client: HttpClient,
@@ -137,7 +172,7 @@ abstract class FetchModelsTask : DefaultTask() {
             val entry = root[key] as? Map<*, *> ?: error("models.json has no $key")
             val name = entry["file"] as? String ?: error("$key.file missing")
             val sha = entry["sha256"] as? String ?: error("$key.sha256 missing")
-            check(Regex("[A-Za-z0-9._-]+").matches(name) && name != "models.json") { "bad file name: $name" }
+            check(Regex("[A-Za-z0-9._-]+").matches(name) && name != "models.json" && name != NOTICE) { "bad file name: $name" }
             name to sha
         }
     }
@@ -150,28 +185,98 @@ abstract class FetchModelsTask : DefaultTask() {
         tmp.writeBytes(bytes)
         check(tmp.renameTo(target) || (target.delete() && tmp.renameTo(target))) { "cannot write $target" }
     }
+
+    private companion object {
+        const val NOTICE = "NOTICE.txt"
+    }
 }
+
+/** Release builds bundle exactly this models release (decision 0040). */
+val modelsLock: Pair<String, Map<String, String>> =
+    run {
+        val root = JsonSlurper().parse(file("models.lock.json")) as Map<*, *>
+        val tag = root["tag"] as? String ?: error("models.lock.json: tag missing")
+        check(Regex("models-[0-9]{8}").matches(tag)) { "models.lock.json: tag must be models-YYYYMMDD, got $tag" }
+        val entries = (root["files"] as? Map<*, *> ?: error("models.lock.json: files missing")).entries
+        val files = entries.associate { (name, sha) -> name.toString() to sha.toString() }
+        val required = setOf("models.json", "detector.tflite", "gender.tflite", "NOTICE.txt")
+        check(files.keys == required) { "models.lock.json: files must be $required" }
+        check(files.values.all { Regex("[0-9a-f]{64}").matches(it) }) { "models.lock.json: every sha256 must be 64 lowercase hex digits" }
+        tag to files
+    }
+
+val fetchModelsEnabled =
+    providers
+        .gradleProperty("ghadd.fetchModels")
+        .map { it.toBoolean() }
+        .orElse(!gradle.startParameter.isOffline)
 
 val fetchModels =
     tasks.register<FetchModelsTask>("fetchModels") {
+        description = "Debug builds: models from the rolling models-latest release."
         baseUrl.set(
             providers
                 .gradleProperty("ghadd.modelsUrl")
                 .orElse("https://github.com/ahmedshakshak/ghadd/releases/download/models-latest"),
         )
-        fetch.set(
-            providers
-                .gradleProperty("ghadd.fetchModels")
-                .map { it.toBoolean() }
-                .orElse(!gradle.startParameter.isOffline),
-        )
+        fetch.set(fetchModelsEnabled)
+        pinned.set(emptyMap())
         outputDir.set(layout.buildDirectory.dir("generated/ghadd/modelAssets"))
         // Runs every build, but only downloads when files are absent.
         outputs.upToDateWhen { false }
     }
 
+val fetchPinnedModels =
+    tasks.register<FetchModelsTask>("fetchPinnedModels") {
+        description = "Release builds: models from the tag in models.lock.json, checked against its sha256 values."
+        baseUrl.set("https://github.com/ahmedshakshak/ghadd/releases/download/${modelsLock.first}")
+        fetch.set(fetchModelsEnabled)
+        pinned.set(modelsLock.second)
+        outputDir.set(layout.buildDirectory.dir("generated/ghadd/modelAssetsPinned"))
+        outputs.upToDateWhen { false }
+    }
+
+/**
+ * Copies LiteRT's `LICENSE` and `THIRD_PARTY_NOTICE.txt` out of its AAR into generated assets
+ * (`licenses/`). The APK carries LiteRT's native code, so it carries these notices too; the
+ * app's licenses screen shows them (decision 0040).
+ */
+abstract class LiteRtNoticesTask : DefaultTask() {
+    @get:InputFiles
+    abstract val aar: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun run() {
+        val dir = outputDir.get().asFile.resolve("licenses")
+        dir.mkdirs()
+        val copies = mapOf("LICENSE" to "litert-license.txt", "THIRD_PARTY_NOTICE.txt" to "litert-third-party-notices.txt")
+        ZipFile(aar.singleFile).use { zip ->
+            for ((entry, name) in copies) {
+                val found = zip.getEntry(entry) ?: throw GradleException("LiteRT AAR has no $entry")
+                dir.resolve(name).writeBytes(zip.getInputStream(found).use { it.readBytes() })
+            }
+        }
+    }
+}
+
+val liteRtAar =
+    configurations
+        .detachedConfiguration(dependencies.create("com.google.ai.edge.litert:litert:${libs.versions.litert.get()}@aar"))
+        .apply { isTransitive = false }
+
+val liteRtNotices =
+    tasks.register<LiteRtNoticesTask>("liteRtNotices") {
+        aar.from(liteRtAar)
+        outputDir.set(layout.buildDirectory.dir("generated/ghadd/liteRtNotices"))
+    }
+
 androidComponents {
     onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(fetchModels, FetchModelsTask::outputDir)
+        val task = if (variant.buildType == "release") fetchPinnedModels else fetchModels
+        variant.sources.assets?.addGeneratedSourceDirectory(task, FetchModelsTask::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(liteRtNotices, LiteRtNoticesTask::outputDir)
     }
 }

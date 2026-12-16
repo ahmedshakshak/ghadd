@@ -2,7 +2,9 @@ package com.ghadd.app
 
 import android.content.Context
 import com.ghadd.app.data.AppPrefs
+import com.ghadd.app.data.AssetLicenseTexts
 import com.ghadd.app.data.InstalledApps
+import com.ghadd.app.data.LicenseTexts
 import com.ghadd.app.data.ListCatalog
 import com.ghadd.app.data.PackageManagerInstalledApps
 import com.ghadd.app.data.RepositorySettingsStore
@@ -71,6 +73,7 @@ class AppContainer(
     val listRefreshRunner = ListRefreshRunner(blocklistStore::refreshIfDue, VpnController::reloadLists)
     val listRefreshScheduler: ListRefreshScheduler = WorkManagerListRefreshScheduler(appContext)
     val appPrefs: AppPrefs = SharedPreferencesAppPrefs(appContext)
+    val licenseTexts: LicenseTexts = AssetLicenseTexts(appContext.assets)
     val installedApps: InstalledApps = PackageManagerInstalledApps(appContext)
     val systemEnvironment: SystemEnvironment = AndroidSystemEnvironment(appContext)
 

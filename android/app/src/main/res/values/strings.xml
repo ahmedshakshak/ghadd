@@ -215,6 +215,21 @@
     <string name="about_lists_title">Block list sources</string>
     <string name="about_lists_body">The lists are not part of the app. They download at run time under their own licenses.</string>
     <string name="about_lists_none">No lists downloaded yet.</string>
+    <string name="about_models_title">Detection models</string>
+    <string name="about_models_detector">Person detector: YOLO11n by Ultralytics. License: AGPL-3.0.</string>
+    <string name="about_models_classifier">Gender classifier: the TinyCLIP ViT-8M/16 image encoder by Microsoft. License: MIT.</string>
+    <string name="about_models_data">The classifier\'s last layer was trained on photos from Open Images V7 by Google LLC (labels CC BY 4.0, images CC BY 2.0 by their Flickr authors). The detector was tuned and tested on COCO 2017 (labels CC BY 4.0).</string>
+    <string name="about_open_licenses">Open-source licenses</string>
+    <string name="licenses_title">Open-source licenses</string>
+    <string name="licenses_texts_title">Full texts</string>
+    <string name="licenses_doc_model_notice">Detection models notice</string>
+    <string name="licenses_doc_apache">Apache License 2.0</string>
+    <string name="licenses_doc_litert_license">LiteRT license</string>
+    <string name="licenses_doc_litert_notices">LiteRT third-party notices</string>
+    <string name="licenses_no_model_notice">This build has no detection models, so it has no model notice.</string>
+    <string name="licenses_libraries_title">Libraries</string>
+    <string name="licenses_libraries_body">Ghadd\'s code uses these libraries. Each line names its license.</string>
+    <string name="licenses_library_modules">%1$s. License: %2$s</string>
 
     <!-- Accessibility service label shown in system settings is defined by feature:shield. -->
     <string name="vpn_permission_failed">VPN permission was not granted.</string>

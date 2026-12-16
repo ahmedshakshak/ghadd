@@ -11,6 +11,8 @@ import androidx.navigation.compose.rememberNavController
 import com.ghadd.app.AppContainer
 import com.ghadd.app.ui.about.AboutScreen
 import com.ghadd.app.ui.about.AboutViewModel
+import com.ghadd.app.ui.about.LicensesScreen
+import com.ghadd.app.ui.about.LicensesViewModel
 import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.rememberVpnPermissionRequester
 import com.ghadd.app.ui.diagnostics.DiagnosticsScreen
@@ -42,6 +44,7 @@ object Routes {
     const val ACTIVITY = "settings/activity"
     const val FILTER_BYPASS = "settings/filter-bypass"
     const val DIAGNOSTICS = "about/diagnostics"
+    const val LICENSES = "about/licenses"
     const val KEEP_RUNNING = "settings/keep-running"
 }
 
@@ -89,8 +92,14 @@ fun GhaddNavHost(
         composable(Routes.ACTIVITY) { ActivityScreen(viewModel<ActivityViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.FILTER_BYPASS) { FilterBypassScreen(viewModel<FilterBypassViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.ABOUT) {
-            AboutScreen(viewModel<AboutViewModel>(factory = factory), { nav.popBackStack() }, { nav.navigate(Routes.DIAGNOSTICS) })
+            AboutScreen(
+                viewModel<AboutViewModel>(factory = factory),
+                onBack = { nav.popBackStack() },
+                onOpenDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
+                onOpenLicenses = { nav.navigate(Routes.LICENSES) },
+            )
         }
+        composable(Routes.LICENSES) { LicensesScreen(viewModel<LicensesViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(viewModel<DiagnosticsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.KEEP_RUNNING) {
             KeepRunningScreen(viewModel<KeepRunningViewModel>(factory = factory), onBack = { nav.popBackStack() })

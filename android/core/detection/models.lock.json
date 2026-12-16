@@ -1,0 +1,9 @@
+{
+  "tag": "models-20261216",
+  "files": {
+    "models.json": "4ff5fca93e5809e3e9c8371219e4eb4c896979b552a1e81393b9b6b5880e14d7",
+    "detector.tflite": "f248863ed7e104a04d881db82a0859a31ad5a6bda3c087b6bcac0420c204b016",
+    "gender.tflite": "19827bbb7404a692dae1d4a1b7335a7a154ee2c367c7530eab7683326bb13d8b",
+    "NOTICE.txt": "a7ec38c4ded8cb0243588b1dc463be16c58e80a06d87e8554e2fab7fac634467"
+  }
+}
