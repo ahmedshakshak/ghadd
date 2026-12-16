@@ -26,7 +26,16 @@ internal class FilterSnapshot(
     val isFirstRun: Boolean,
     /** Enabled lists not downloaded yet (decision 0034). A refresh fetches them. */
     val missingLists: Set<String> = emptySet(),
+    /** Ids of the block lists in [engine]. */
+    val blockLists: Set<String> = emptySet(),
 ) {
+    /**
+     * True when the block lists differ from [previous], for example an app block turned on. Android
+     * caches answers per network, so the service then sets up a new tunnel (decision 0044). False
+     * for the first load after a start: that tunnel is new.
+     */
+    fun blocksChangedFrom(previous: FilterSnapshot?): Boolean = previous != null && previous.blockLists != blockLists
+
     companion object {
         /** Settings before onboarding. Only the YouTube level matters here, and it keeps its default. */
         val DEFAULT_SETTINGS = FilterSettings(genderTarget = GenderTarget.BOTH)
@@ -73,6 +82,7 @@ internal class FilterLoader(
             listsLoaded = lists.enabledBlockLists.size + lists.enabledObserveLists.size,
             isFirstRun = lists.isFirstRun,
             missingLists = lists.missingLists,
+            blockLists = lists.enabledBlockLists,
         )
     }
 

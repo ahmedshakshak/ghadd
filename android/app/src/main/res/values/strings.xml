@@ -160,6 +160,8 @@
     <string name="lists_license">License: %1$s</string>
     <string name="lists_apps_title">Block single apps</string>
     <string name="lists_apps_body">Each switch blocks the app\'s own domains. All are off by default.</string>
+    <!-- Decision 0044: a DNS filter cannot cut connections an app already has open. The UI batch places this under "Block single apps". -->
+    <string name="app_block_reopen_hint">Close the app and open it again. It can take up to a minute.</string>
     <string name="lists_observe_title">Ad warnings for the shield</string>
     <string name="lists_observe_body">This list blocks nothing. It only tells the shield that an ad is loading, so it can cover it sooner. Ghadd sends the lookup on as usual.</string>
 

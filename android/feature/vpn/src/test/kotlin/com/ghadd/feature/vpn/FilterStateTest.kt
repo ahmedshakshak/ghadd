@@ -130,4 +130,26 @@ class FilterStateTest {
             assertEquals(setOf("hagezi-pro"), snapshot.missingLists)
             assertEquals(setOf("com.example.bank"), snapshot.settings.filterBypassApps)
         }
+
+    private fun snapshot(vararg blockLists: String) =
+        FilterSnapshot.empty(SafeSearchRules.EMPTY).let {
+            FilterSnapshot(it.engine, it.safeSearch, it.settings, blockLists.size, isFirstRun = false, blockLists = blockLists.toSet())
+        }
+
+    /** Decision 0044: a new network, so Android forgets answers it cached before the change. */
+    @Test
+    fun aChangedSetOfBlockListsAsksForAFreshDnsCache() {
+        assertTrue(snapshot("nsfw", "app-facebook").blocksChangedFrom(snapshot("nsfw")))
+        assertTrue(snapshot("nsfw").blocksChangedFrom(snapshot("nsfw", "app-facebook")))
+        assertFalse(snapshot("nsfw").blocksChangedFrom(snapshot("nsfw")))
+        // The first load after a start: the tunnel is new already.
+        assertFalse(snapshot("nsfw").blocksChangedFrom(null))
+    }
+
+    @Test
+    fun theLoaderKeepsTheBlockListIds() =
+        runBlocking {
+            val loader = FilterLoader({ lists("bad.example") }, bundled)
+            assertEquals(setOf("list"), loader.load(null, null).blockLists)
+        }
 }

@@ -109,6 +109,20 @@ class GhaddVpnService : VpnService() {
             old.wake()
         }
 
+        /**
+         * Sets up a new tunnel after the block lists changed, so Android starts a new DNS cache and
+         * a just-blocked app cannot use answers it cached before (decision 0044). As in a resume
+         * (decision 0031) the old tunnel closes first: a new one built beside it with the same
+         * settings keeps the old network and its cache. Skipped under always-on lockdown, where
+         * closing cuts the network, and while paused: the resume builds a new tunnel anyway.
+         * False when Android refuses the new tunnel.
+         */
+        fun renewNetwork(): Boolean {
+            if (lockdown || tunnel == null) return true
+            close()
+            return open()
+        }
+
         private fun start(device: TunDevice) {
             val loop = TunnelLoop(device, handler, io)
             tunnel = device
@@ -233,8 +247,13 @@ class GhaddVpnService : VpnService() {
             current?.holder?.pausedUntil = current?.pause?.until ?: Long.MAX_VALUE
             return publish()
         }
-        // The tunnel did not come back. Never ask prepare why: for a Ghadd the user once consented
-        // to, it takes the VPN from the app that has it now (decision 0041).
+        tunnelLost()
+    }
+
+    /** A new tunnel was refused, after a resume or a list change. */
+    private fun tunnelLost() {
+        // Never ask prepare why: for a Ghadd the user once consented to, it takes the VPN from the
+        // app that has it now (decision 0041).
         teardown()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         if (VpnEnvironment.otherVpnActive(this)) {
@@ -307,8 +326,10 @@ class GhaddVpnService : VpnService() {
                 FilterLoader(dependencies.blocklistStore::load, bundled),
                 holder,
             ) {
+                val previous = latest
                 latest = it
                 started.setBypassApps(it.settings.filterBypassApps)
+                if (it.blocksChangedFrom(previous) && !started.renewNetwork()) return@FilterReloader tunnelLost()
                 publish()
                 fetchListsIfNeeded(it)
             }

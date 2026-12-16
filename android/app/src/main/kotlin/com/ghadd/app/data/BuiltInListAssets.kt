@@ -30,7 +30,13 @@ object BuiltInListAssets {
     /** Without a readable date, any download wins. */
     private fun generatedAt(assets: AssetManager): Instant =
         try {
-            Instant.parse(assets.open("$DIR/generated-at.txt").bufferedReader().use { it.readText() }.trim())
+            Instant.parse(
+                assets
+                    .open("$DIR/generated-at.txt")
+                    .bufferedReader()
+                    .use { it.readText() }
+                    .trim(),
+            )
         } catch (_: IOException) {
             Instant.EPOCH
         } catch (_: DateTimeParseException) {

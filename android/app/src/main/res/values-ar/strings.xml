@@ -160,6 +160,7 @@
     <string name="lists_license">الترخيص: %1$s</string>
     <string name="lists_apps_title">حجب تطبيقات بعينها</string>
     <string name="lists_apps_body">كل مفتاح يحجب نطاقات التطبيق نفسه. وكلها متوقفة افتراضيًا.</string>
+    <string name="app_block_reopen_hint">أغلق التطبيق وافتحه من جديد. قد يستغرق ذلك دقيقة.</string>
     <string name="lists_observe_title">تنبيهات الإعلانات للدرع</string>
     <string name="lists_observe_body">هذه القائمة لا تحجب شيئًا. هي تخبر الدرع فقط بأن إعلانًا يُحمَّل ليغطّيه أبكر. ويمرّر التطبيق الاستعلام كالمعتاد.</string>
 

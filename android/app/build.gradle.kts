@@ -221,7 +221,12 @@ abstract class BuiltInListsTask : DefaultTask() {
         val dir = outputDir.get().asFile.resolve("builtin-lists")
         dir.deleteRecursively()
         dir.mkdirs()
-        val lists = sourceDir.get().asFile.listFiles { f -> f.name.endsWith(".txt") }.orEmpty()
+        val lists =
+            sourceDir
+                .get()
+                .asFile
+                .listFiles { f -> f.name.endsWith(".txt") }
+                .orEmpty()
         if (lists.isEmpty()) throw GradleException("No curated app lists in ${sourceDir.get().asFile}")
         lists.sortedBy { it.name }.forEach { it.copyTo(dir.resolve("app-${it.name}")) }
         dir.resolve("generated-at.txt").writeText(lastChange() + "\n")
