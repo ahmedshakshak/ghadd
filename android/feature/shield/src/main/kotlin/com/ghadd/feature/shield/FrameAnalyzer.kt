@@ -75,7 +75,8 @@ internal class AnswerLog(
 
 /**
  * One hidden person. [held] is true when the box came from [AnalysisRequest.held], not from the
- * detector.
+ * detector. [rule] says why they are hidden. [settled] is true once the hide policy could have
+ * revealed them (seen in as many frames as a reveal needs votes).
  * [confirmed] is false for a person the detector missed in this frame on a still screen: their box
  * is where the last frame saw them. Kept for one frame, so a detector flicker shows nothing.
  */
@@ -84,6 +85,8 @@ internal data class HiddenPerson(
     val box: BoundingBox,
     val held: Boolean,
     val blur: BlurPatch?,
+    val rule: HideRule,
+    val settled: Boolean,
     val confirmed: Boolean = true,
 )
 
@@ -199,10 +202,12 @@ internal class FrameAnalyzer(
             // pixels), so it would cover the wrong place.
             val confirmed = track.isVisible
             if (!confirmed && !(motion.isNone && track.missedFrames == 1 && sameFrames.regionStill(track.box))) continue
-            val hide = track.decide(request.target, request.hideAllPeople, request.hideThreshold) == HideDecision.HIDE
+            val rule = track.rule(request.target, request.hideAllPeople, request.hideThreshold)
+            val hide = rule.decision == HideDecision.HIDE
             if (hide) {
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null
-                hidden.add(HiddenPerson(track.id, track.box, held, blur, confirmed))
+                val settled = track.framesSeen >= HidePolicy.REVEAL_VOTES
+                hidden.add(HiddenPerson(track.id, track.box, held, blur, rule, settled, confirmed))
             } else {
                 shown.add("${track.id} ${track.votes}")
             }
@@ -221,7 +226,7 @@ internal class FrameAnalyzer(
                         track.confidence,
                         track.source,
                         track.votes.toString(),
-                        track.rule(request.target, request.hideAllPeople, request.hideThreshold),
+                        rule,
                         answer,
                     ),
                 )

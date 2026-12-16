@@ -1,6 +1,6 @@
 # 0036. Shield feedback and reliability: fail closed, wrong covers, staying alive
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 15: no revealed ads, no DNS-hint covers)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 15: shown ads, DNS hints)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:shield` (`ShieldController`, `ShieldHost`, `AdRulesProvider`), `app` (Home, Settings, About, Diagnostics, "Keep the shield running", the stop notice). Amends 0029: the "3 failed captures" rule and "no models: hide nothing".
@@ -76,5 +76,5 @@ The competitor research (`docs/research/competitors.md`) ranks four problems for
 
 ## Amended (2026-12-16, phone review item 15)
 
-- An ad cover is never revealed by a check any more (decision 0014, amended). So "a revealed ad's next structural change" no longer happens.
+- A revealed ad no longer gets a cover-first shroud on its next structural change. The shield checks a shown ad about 3 times a second instead, and a person who needs hiding covers it until it closes (decision 0014, amended).
 - A DNS ad hint no longer raises a cover-first shroud (decision 0009, amended). Without models, Smart Strict covers ads, Sponsored posts and Reel starts; DNS-hinted changes are not covered.

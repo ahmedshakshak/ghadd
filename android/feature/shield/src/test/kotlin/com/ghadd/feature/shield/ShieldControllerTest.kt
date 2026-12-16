@@ -640,20 +640,53 @@ class ShieldControllerTest {
             )
         }
 
-    /** Item 15b: a frame with nobody in it never lifts an ad cover; the ad screen closing does. */
+    /** Item 15, option B: an ad with nobody to hide is shown, and checked as often as Android allows. */
     @Test
-    fun `an ad stays covered until its screen closes, even with nobody in it`() =
+    fun `an ad with nobody in it is revealed and checked at the fastest rate`() =
         runTest {
             val h = harness()
             h.detector.detections = emptyList()
             h.start(settings(mode = ShieldMode.SMART_STRICT))
             h.controller.onWindowChanged(app, adActivity, 7, true)
-            repeat(5) {
-                h.controller.onContentChanged(app, 7, structural = true) { true }
-                advanceTimeBy(1_000)
-            }
-            assertTrue(h.platform.captures.size >= 5)
+            advanceTimeBy(1_000)
+            assertNull(h.platform.scene.shroud)
+            // No screen events, yet checks go on about three times a second.
+            val before = h.platform.captures.size
+            advanceTimeBy(1_020)
+            assertEquals(before + 3, h.platform.captures.size)
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    /**
+     * Item 15, option B (CapCut, 18:08:31): the ad's first frame showed nobody, so it was shown.
+     * A woman appears: the ad is covered again and stays covered, whatever later frames show,
+     * until its screen closes. A shown ad gets no cover-first on its changes: the fast checks do it.
+     */
+    @Test
+    fun `a woman appearing mid-ad covers it again until its screen closes`() =
+        runTest {
+            val h = harness()
+            h.detector.detections = emptyList()
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(1_000)
+            assertNull(h.platform.scene.shroud)
+            h.platform.log.clear()
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            assertTrue(h.platform.log.none { it == "render COVER_FIRST" })
+            h.detector.detections = listOf(Detection(person, 0.9f))
+            advanceTimeBy(400)
             assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            h.detector.detections = emptyList()
+            advanceTimeBy(5_000)
+            assertEquals(
+                "a later safe frame never lifts it",
                 ShroudReason.AD,
                 h.platform.scene.shroud
                     ?.reason,
@@ -663,6 +696,34 @@ class ShieldControllerTest {
             h.controller.onWindowChanged(app, "", 8, true)
             assertNull(h.platform.scene.shroud)
             assertNull(h.controller.coveredAdWindow)
+            advanceUntilIdle()
+        }
+
+    /** Item 15, option B: a man shown after two sure answers does not flag the ad. */
+    @Test
+    fun `a confidently revealed man does not flag the ad`() =
+        runTest {
+            val h = harness()
+            h.classifier.answer = { GenderResult(Gender.MALE, 0.97f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            runCurrent()
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            // First frame: one sure answer, not shown yet. Second frame: shown, and the ad with him.
+            advanceTimeBy(1_000)
+            assertTrue(h.platform.captures.size >= 2)
+            assertNull(h.platform.scene.shroud)
+            assertTrue(
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
+            advanceTimeBy(3_000)
+            assertNull(h.platform.scene.shroud)
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
             advanceUntilIdle()
         }
 
@@ -851,11 +912,12 @@ class ShieldControllerTest {
         }
 
     /**
-     * Item 15a (CapCut, 18:08:31): the shroud went up on the window event, but the ad's first frame
-     * showed nobody yet. That safe check revealed the ad, so the log line after it said "shroud none".
+     * Item 15a (CapCut, 18:08:31): the log said "shroud none" for the ad's first capture. The shroud
+     * was up from the window event; the line showed only the state after the check, which revealed
+     * the empty first frame. The line now shows both.
      */
     @Test
-    fun `an ad screen stays covered when its first capture finds nobody`() =
+    fun `an ad screen is covered before its first capture, and the log shows the shroud before and after`() =
         runTest {
             val h = harness()
             h.sink.recording = true
@@ -864,16 +926,13 @@ class ShieldControllerTest {
             h.platform.log.clear()
             h.controller.onWindowChanged(app, adActivity, 7, true)
             assertEquals(listOf("render AD"), h.platform.log)
-            advanceTimeBy(1_000)
+            advanceTimeBy(300)
             assertEquals("capture", h.platform.log[1])
-            assertEquals(
-                ShroudReason.AD,
-                h.platform.scene.shroud
-                    ?.reason,
-            )
             val entry = h.sink.entries.first()
             assertEquals(ShroudReason.AD, entry.shroudAtCapture)
-            assertEquals(ShroudReason.AD, entry.shroud)
+            assertNull("nobody in it: shown (option B)", entry.shroud)
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
         }
 
     @Test

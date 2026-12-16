@@ -1,6 +1,6 @@
 # 0014. Close button on covered ads
 
-- **Status:** Accepted (amended 2026-12-16: the cover lasts until the ad closes)
+- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:policy` (`CloseButtonFinder`), `feature:shield` (`OverlayRenderer`), `app` settings
@@ -29,13 +29,18 @@ Rewarded ads stay covered, with a countdown, until they end. The back gesture ke
 - **Auto-tap Close:** banned by Play.
 - **No reveal:** users get stuck in ads and turn the shield off.
 
-## Amended (2026-12-16, phone review item 15b)
+## Amended (2026-12-16, phone review item 15b: option B)
 
-In CapCut the cover lifted before the ad ended. The first capture of the ad showed nobody yet, and a safe check revealed the ad (decision 0011's "reveal if safe"). Ahmed decided: keep a full-screen ad covered until the ad screen closes.
+In CapCut the cover lifted before the ad ended. The ad's first frame showed nobody, so the check revealed it. Then two women appeared and a cover-first shroud and the ad cover came and went. Ahmed chose option B:
 
-- A capture that looks safe never lifts an ad cover. The ad's first frames are often blank, and a person can come later.
-- The cover ends when the ad screen closes: another window comes to the front, or the ad's window leaves Android's window list.
-- Steps 1 to 3 above stay: the cut-out over the close button, the X-shape check, and the edges uncover after the user's delay.
-- Rewarded ads keep the countdown, at most 60 s, then their edges uncover.
+1. Cover the ad the moment its screen opens (unchanged).
+2. Check it. With nobody to hide (no people, or only people shown after two sure answers under the current target and sensitivity), lift the cover and show the ad.
+3. As soon as any person in the ad gets a hide decision, cover the whole ad again and keep it covered until the ad screen closes. A later frame that looks safe never lifts it.
+
+- Before the first reveal, a target answer, a person still unsure after two frames, or anyone under All people flags the ad. A person seen once (for example a man with one sure answer) asks for one more frame first.
+- After a reveal, any hidden person flags the ad at once, also one seen for the first time.
+- While the ad shows, the shield checks it as often as Android allows (about 3 times a second), even without screen events. A shown ad gets no cover-first shroud on its changes; the fast checks cover it.
+- The ad screen closes when another window comes to the front, or when the ad's window leaves Android's window list.
+- Steps 1 to 3 of this record stay whenever the ad is covered: the cut-out over the close button, the X-shape check, and the edges uncover after the user's delay. Rewarded ads keep the countdown, at most 60 s.
 - The back gesture keeps working. Never auto-tap.
-- Consequence: an ad with nobody in it stays covered too. The user closes it through the cut-out or the uncovered edges.
+- Consequence: between two checks of a shown ad, a person can show for up to about half a second before the cover comes back.

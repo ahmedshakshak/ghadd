@@ -4,14 +4,17 @@ import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.RiskLevel
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.AdCoverController
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.AdScreenMatch
+import com.ghadd.core.policy.CheckResult
 import com.ghadd.core.policy.Clock
 import com.ghadd.core.policy.CloseButtonFinder
 import com.ghadd.core.policy.CoverState
+import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.RiskEvaluator
 import com.ghadd.core.policy.RiskEvent
 import com.ghadd.core.policy.UiNode
@@ -719,10 +722,10 @@ internal class ShieldController(
     private fun isAllowlisted(packageName: String?): Boolean =
         packageName != null && (packageName == ownPackage || packageName in settings?.shieldAllowlist.orEmpty())
 
-    private fun requestCapture() {
+    private fun requestCapture(urgent: Boolean = false) {
         if (running && analyzer != null) {
             generation++
-            scheduler.onScreenChanged()
+            scheduler.onScreenChanged(urgent = urgent)
         }
     }
 
@@ -736,7 +739,8 @@ internal class ShieldController(
         if (uncheckedSince == null) uncheckedSince = atMillis
         scheduleStaleCheck()
         var raised = false
-        if (structural && !adCovering() && !coverFirst && !coverLapsed && riskIsHigh()) {
+        // A shown ad is not covered first on each change: fast checks cover it again (item 15, option B).
+        if (structural && adCover == null && !coverFirst && !coverLapsed && riskIsHigh()) {
             // Cover first, then check (decision 0009): the shroud goes up on the event, before any
             // capture. Also while models load or are missing: fail closed (decision 0036).
             coverFirst = true
@@ -805,7 +809,7 @@ internal class ShieldController(
     /** True while an ad cover hides the window. */
     private fun adCovering(): Boolean {
         val state = adCover?.state ?: return false
-        return state != CoverState.Ended
+        return state != CoverState.Revealed && state != CoverState.Ended
     }
 
     /** True while a shroud hides the window; computed without asking Android for bounds. */
@@ -1038,7 +1042,7 @@ internal class ShieldController(
                         else -> 0
                     }
             }
-        adCover?.let { checkAd(it, analysis) }
+        adCover?.let { checkAd(it, analysis, settings) }
         coverLapsed = false
         if (coverFirst && startGeneration == generation) coverFirst = false
         // Checks work. If newer changes still wait under the shroud, restart its unchecked timer.
@@ -1074,13 +1078,29 @@ internal class ShieldController(
     }
 
     /**
-     * A covered ad stays covered until its screen closes, whatever a capture shows (item 15b): its
-     * first frames are often blank. A check only looks for an unlabeled close button (decision 0014).
+     * Item 15, option B (decisions 0011, 0014): a full-screen ad is covered when its screen opens,
+     * then checked. With nobody to hide (no one, or only people shown after two sure answers) it is
+     * revealed. A person who needs hiding (a target answer, or still unsure after two frames, or
+     * anyone under All people) flags it: covered until the ad screen closes, also after a reveal,
+     * where any hidden person flags it at once. A check also looks for an unlabeled close button.
      */
     private fun checkAd(
         ad: AdCoverController,
         analysis: FrameAnalysis,
+        settings: FilterSettings,
     ) {
+        val revealed = ad.state == CoverState.Revealed
+        val hideAll = settings.hideAllPeople || settings.genderTarget == GenderTarget.BOTH
+        when {
+            analysis.hidden.isEmpty() -> ad.onChecked(CheckResult.SAFE)
+            // Once shown, anyone who needs hiding covers the ad again, for good (item 15, option B).
+            revealed || hideAll -> ad.onChecked(CheckResult.FLAGGED)
+            analysis.hidden.any { it.rule == HideRule.TARGET_VOTE || it.settled } -> ad.onChecked(CheckResult.FLAGGED)
+            // A person seen once may still be revealed: one more frame decides.
+            else -> requestCapture()
+        }
+        // While the ad shows, check it as often as Android allows, so a cover comes back fast.
+        if (ad.state == CoverState.Revealed) requestCapture(urgent = true)
         if (treeCloseButton != null) return
         analysis.closeGlyph?.let {
             glyphCloseButton = it
@@ -1182,7 +1202,7 @@ internal class ShieldController(
                 CoverState.EdgesUncovered -> return Shroud(OverlayLayout.edgesUncovered(bounds), ShroudReason.AD)
                 is CoverState.RewardedCountdown ->
                     return Shroud(bounds, ShroudReason.AD, countdownSeconds = OverlayLayout.countdownSeconds(state.remainingMillis))
-                CoverState.Ended -> Unit
+                CoverState.Revealed, CoverState.Ended -> Unit
             }
         }
         return if (coverFirst) Shroud(bounds, ShroudReason.COVER_FIRST) else null
