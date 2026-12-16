@@ -384,13 +384,13 @@ Play shows only `<b>`, `<i>` and `<br>`. If the console shows the tags as text, 
 
 - The shield never taps, closes, skips or mutes an ad. Only the user does.
 - The cover is an overlay for a short check. The app does not block, remove or change the ad. It only draws over it.
-- The reveal step is real: an ad with nobody to hide is uncovered at once. The cover stays only on a flagged ad, until it ends, with the Close button reachable.
+- The reveal step is real: an ad with nobody to hide is uncovered after a short check of about 2 seconds (decision 0014, item 23). The cover stays only on a flagged ad, until it ends, with the Close button reachable.
 - The `play` build ships no ad-network block lists. The one "observe" list never blocks (decision 0027).
 - The purpose is to protect the user's own gaze, not to remove ads. The listing says so, and does not say "ad blocker".
 
 **What to show a reviewer:** the video clip at 1:05 to 1:15: cover, check, reveal if safe, and the Close button gap. Put this sentence in the notes to the reviewer:
 
-> The shield covers a full-screen ad for a short time so the person-detector can check it before the user sees it. The ad is not blocked, skipped, closed or changed. The ad is revealed as soon as the check finds nobody the user chose to hide. If such a person appears, the ad stays covered until it ends, and its Close button stays reachable. The user always closes ads by hand.
+> The shield covers a full-screen ad for a short time so the person-detector can check it before the user sees it. The ad is not blocked, skipped, closed or changed. The ad is revealed after a short check of about 2 seconds that finds nobody the user chose to hide. If such a person appears, the ad stays covered until it ends, and its Close button stays reachable. The user always closes ads by hand.
 
 **Signs of a problem:** a policy email naming "Device and Network Abuse" or "Accessibility API", an update rejected after the first release, or a request to remove the declaration.
 

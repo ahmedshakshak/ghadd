@@ -8,7 +8,16 @@ fun interface Clock {
     fun nowMillis(): Long
 }
 
-enum class CheckResult { SAFE, FLAGGED }
+enum class CheckResult {
+    /** Nobody to hide, on a frame with content. */
+    SAFE,
+
+    /** Someone needs hiding. Final: the ad stays covered until it ends. */
+    FLAGGED,
+
+    /** Not sure yet: a person seen once, or a blank or black frame while the ad loads. Not safe. */
+    UNSURE,
+}
 
 /** What the overlay draws over one ad. */
 sealed interface CoverState {
@@ -36,11 +45,13 @@ sealed interface CoverState {
 }
 
 /**
- * State machine for one covered ad (decisions 0011, 0014; phone review item 15, option B). Covered
+ * State machine for one covered ad (decisions 0011, 0014; phone review items 15 and 23). Covered
  * first; a found close button gets a cut-out; with no button, the edges uncover after
- * [closeButtonDelay]. A safe check reveals the ad. A flagged check covers it again, also after a
- * reveal, and keeps it covered until the ad ends: a later safe check never lifts it. Rewarded ads
- * show a countdown instead of uncovering edges. Never taps anything. Not thread-safe.
+ * [closeButtonDelay]. The ad settles before it shows (item 23): it is revealed only after
+ * [SETTLE_CHECKS] safe checks in a row, the last [SETTLE_MILLIS] or more after it opened. A flagged
+ * check covers it again, also after a reveal, and keeps it covered until the ad ends: a later safe
+ * check never lifts it. Rewarded ads show a countdown instead of uncovering edges. Never taps
+ * anything. Not thread-safe.
  */
 class AdCoverController(
     private val clock: Clock,
@@ -49,12 +60,16 @@ class AdCoverController(
 ) {
     private val startedAt = clock.nowMillis()
     private var closeButton: BoundingBox? = null
-    private var checkedSafe = false
+    private var safeInARow = 0
+    private var revealed = false
     private var flagged = false
     private var ended = false
     private var rewardedEndsAt: Long? = if (rewarded) startedAt + MAX_REWARDED_MILLIS else null
 
     val isFlagged: Boolean get() = flagged
+
+    /** True until the ad is revealed, flagged or ended: its first checks are still running (item 23). */
+    val isSettling: Boolean get() = !revealed && !flagged && !ended
 
     val state: CoverState get() = stateAt(clock.nowMillis())
 
@@ -74,12 +89,19 @@ class AdCoverController(
         if (!ended) closeButton = bounds
     }
 
-    /** The shield checked the ad's pixels. Flagged is final: a later safe check does not reveal. */
+    /**
+     * The shield checked the ad's pixels. Flagged is final: a later safe check does not reveal. An
+     * unsure check starts the safe checks again (item 23).
+     */
     fun onChecked(result: CheckResult) {
         if (ended) return
         when (result) {
-            CheckResult.SAFE -> checkedSafe = true
+            CheckResult.SAFE -> {
+                safeInARow++
+                if (safeInARow >= SETTLE_CHECKS && clock.nowMillis() - startedAt >= SETTLE_MILLIS) revealed = true
+            }
             CheckResult.FLAGGED -> flagged = true
+            CheckResult.UNSURE -> safeInARow = 0
         }
     }
 
@@ -99,7 +121,7 @@ class AdCoverController(
         val rewardEnd = rewardedEndsAt
         return when {
             ended -> CoverState.Ended
-            checkedSafe && !flagged -> CoverState.Revealed
+            revealed && !flagged -> CoverState.Revealed
             button != null -> CoverState.CloseButtonCutout(button)
             rewardEnd != null && now < rewardEnd -> CoverState.RewardedCountdown(rewardEnd - now)
             now - startedAt >= delayMillis -> CoverState.EdgesUncovered
@@ -110,5 +132,14 @@ class AdCoverController(
     companion object {
         /** Longest a rewarded ad stays fully covered, so a missed end event never traps the user. */
         const val MAX_REWARDED_MILLIS = 60_000L
+
+        /**
+         * Item 23: an ad stays covered for at least this long after it opens. Its first frames are
+         * often a loading screen with nobody in it; the people come a moment later.
+         */
+        const val SETTLE_MILLIS = 2_000L
+
+        /** Item 23: safe checks in a row an ad needs before it shows. */
+        const val SETTLE_CHECKS = 3
     }
 }

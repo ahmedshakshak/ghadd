@@ -1,9 +1,9 @@
 # 0036. Shield feedback and reliability: fail closed, wrong covers, staying alive
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 15: shown ads, DNS hints)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 15: shown ads, DNS hints; by item 25: the shield never stops without a word)
 - **Date:** 2026-12-16
 - **Type:** Technical
-- **Affects:** `feature:shield` (`ShieldController`, `ShieldHost`, `AdRulesProvider`), `app` (Home, Settings, About, Diagnostics, "Keep the shield running", the stop notice). Amends 0029: the "3 failed captures" rule and "no models: hide nothing".
+- **Affects:** `feature:shield` (`ShieldController`, `ShieldHost`, `AdRulesProvider`; item 25: `ShieldRuntime`, `ShieldWindows`, `CaptureScheduler`, `FrontAppWatch`, `report/SkipLog`), `app` (Home, Settings, About, Diagnostics, "Keep the shield running", the stop notice). Amends 0029: the "3 failed captures" rule and "no models: hide nothing".
 
 ## Context
 
@@ -78,3 +78,35 @@ The competitor research (`docs/research/competitors.md`) ranks four problems for
 
 - A revealed ad no longer gets a cover-first shroud on its next structural change. The shield checks a shown ad about 3 times a second instead, and a person who needs hiding covers it until it closes (decision 0014, amended).
 - A DNS ad hint no longer raises a cover-first shroud (decision 0009, amended). Without models, Smart Strict covers ads, Sponsored posts and Reel starts; DNS-hinted changes are not covered.
+
+## Amended (2026-12-16, phone review item 25): the shield never stops without a word
+
+At 20:19 Facebook was in front, the shield was on and not paused, yet nothing in Facebook was checked since 20:17. The service had reconnected at 20:16:52, after a failed `uiautomator dump`. Facebook sent no new window event, and the front app was never named. Switching to Ghadd and back fixed it.
+
+**The front app is always known.**
+
+- On every connect, the controller reads the front app from Android's window list. The active app window wins; else the top one.
+- A share sheet or picker is passed over: the app below it is the one the user is in (item 21). Our own app counts as a front app; the shield then rests.
+- A failed read is tried again after 0.2 s, doubling to 5 s, until it works. An app window event that names the front app ends the tries.
+- While the screen is off there are no tries. The screen coming on starts them again.
+
+**Self-heal.**
+
+- The shield watches events that should lead to a capture: events of the front app while it runs, and events of other apps. System UI and our own app do not count.
+- When such events keep coming and no capture starts for **3 s**, the front app is read again.
+- Another app in front: it becomes the front app and is checked at once.
+- The same app: the running capture is dropped, as a screenshot that never returned would be, and a new one starts. Covers stay.
+- A pause, the screen, settings or a window change start the 3 s again. A paused shield and an app the shield ignores never heal.
+- Each heal logs a warning (tag `GhaddShield`).
+
+**Skip reasons (debug mode).**
+
+- While "keep the last minute for reports" is on (decision 0046), each event that starts no capture logs one line: `GhaddDebug skip <reason> <package>`.
+- Reasons: `paused`, `screen_off`, `no_settings`, `front_app_unknown`, `not_app_window`, `system_ui`, `keyboard`, `chooser`, `not_front_app` (with the app the shield thinks is in front), `home_screen`, `app_ignored`, `models_loading`, `models_missing`, `capture_in_flight`, `rate_limit`.
+- Each reason and app is logged at most every 2 s. A heal logs `heal front <app> was <app>` or `heal capture <app>`.
+- Logcat only. Nothing goes into the report buffer, and no screen content is logged.
+
+**Testing rule:** never run `uiautomator dump` on a phone while testing the shield. It takes over accessibility and made the service reconnect.
+
+- Consequence: one read of the window list every 3 s at most, only while events start no capture. On a still screen nothing runs.
+- Consequence: with a static app in front and another window sending events (for example a floating video), the shield checks the front app every 3 s.

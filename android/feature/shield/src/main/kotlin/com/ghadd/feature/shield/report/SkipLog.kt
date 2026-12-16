@@ -1,0 +1,80 @@
+package com.ghadd.feature.shield.report
+
+/** Item 25: why a screen event started no capture. [label] is the word in the debug log. */
+internal enum class SkipReason(
+    val label: String,
+) {
+    /** The user paused the shield. */
+    PAUSED("paused"),
+    SCREEN_OFF("screen_off"),
+
+    /** The app has not loaded its settings yet. */
+    NO_SETTINGS("no_settings"),
+
+    /** No app window has named the app in front since the shield connected. */
+    FRONT_APP_UNKNOWN("front_app_unknown"),
+
+    /** The keyboard, a window of system UI or our own window, not an app the user is in. */
+    NOT_APP_WINDOW("not_app_window"),
+
+    /** System UI (shade, quick settings, lock screen) covers the app. */
+    SYSTEM_UI("system_ui"),
+
+    /** A keyboard covers most of the screen. */
+    KEYBOARD("keyboard"),
+
+    /** A share sheet or "Open with" picker covers the app (item 21). */
+    CHOOSER("chooser"),
+
+    /** The event came from another app than the one in front. */
+    NOT_FRONT_APP("not_front_app"),
+
+    /** The launcher or recents is in front (decision 0044). */
+    HOME_SCREEN("home_screen"),
+
+    /** The user lets the shield ignore this app, or it is Ghadd itself. */
+    APP_IGNORED("app_ignored"),
+    MODELS_LOADING("models_loading"),
+    MODELS_MISSING("models_missing"),
+
+    /** A capture is running; one more follows it. */
+    CAPTURE_IN_FLIGHT("capture_in_flight"),
+
+    /** Android allows about 3 captures a second; the next one waits. */
+    RATE_LIMIT("rate_limit"),
+}
+
+/**
+ * Item 25 (debug mode): one line per reason and app, `skip <reason> <package>`, at most once per
+ * [everyMillis]. For [SkipReason.NOT_FRONT_APP] it also names the app the shield thinks is in front.
+ * Main thread only.
+ */
+internal class SkipLog(
+    private val everyMillis: Long = EVERY_MILLIS,
+) {
+    private val next = HashMap<String, Long>()
+
+    /** The line to log now, or null when the same reason and app were logged too recently. */
+    fun line(
+        reason: SkipReason,
+        packageName: String?,
+        frontPackage: String?,
+        nowMillis: Long,
+    ): String? {
+        val key = "${reason.label} $packageName"
+        val due = next[key]
+        if (due != null && nowMillis < due) return null
+        if (next.size >= MAX_KEYS) next.clear()
+        next[key] = nowMillis + everyMillis
+        val line = "skip ${reason.label} ${packageName ?: "-"}"
+        return if (reason == SkipReason.NOT_FRONT_APP) "$line front ${frontPackage ?: "-"}" else line
+    }
+
+    companion object {
+        /** The same reason for the same app is logged at most this often. */
+        const val EVERY_MILLIS = 2_000L
+
+        /** Reason and app pairs remembered, at most. */
+        const val MAX_KEYS = 64
+    }
+}

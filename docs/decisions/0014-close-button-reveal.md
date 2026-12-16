@@ -1,6 +1,6 @@
 # 0014. Close button on covered ads
 
-- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes)
+- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s before it shows, item 23)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:policy` (`CloseButtonFinder`), `feature:shield` (`OverlayRenderer`), `app` settings
@@ -53,3 +53,18 @@ A full-screen cover with no word looks like a broken phone. Every ad cover now s
 - A second, smaller line says how to get out: "Close button below" while the cut-out is open, "Edges open in 24 s" while the user's delay runs (it counts each second), or a rewarded ad's "Ad ends in 24 s".
 - The label never sits on the cut-out: it moves just below or above it. It stays inside the cover, so never on the system bars. A cover too small for it shows the icon only.
 - TalkBack reads a new label once (a polite live region). The ticking seconds are not read.
+
+## Amended (2026-12-16, phone review item 23): an ad settles before it shows
+
+A Vungle ad in CapCut showed for about half a second (log `phone-debug/item23-vungle-ad.txt`). It opened at 20:12:46.37 with the cover up. The check at 46.61 found nobody: it was the ad's loading frame. Option B revealed the ad. The check at 47.18 found two women (F 0.96 and 0.97) and covered it again.
+
+- An ad stays covered for its first **2 s** and at least **3 checks**.
+- It is revealed only after 3 checks in a row found nobody to hide. The last of them comes 2 s or more after the ad opened.
+- A check of a blank frame is not safe. Blank means 95% of the frame sits in one band of 24 gray levels: black, white, one colour, or a small spinner on a plain background.
+- A person seen once is not safe either. A blank frame or such a person starts the 3 safe checks again.
+- While the ad settles, and after the reveal, the shield checks it as often as Android allows, about 3 times a second.
+- The sticky rule above is unchanged: a person who needs hiding covers the ad until its screen closes.
+- The label says "Checking this ad…" while the ad settles (item 18).
+- Consequence: an ad with nobody in it shows about 2 s later than before.
+- Consequence: an ad that stays blank stays covered. The cut-out over the close button and the open edges after the user's delay still let the user out.
+- Tests replay the logged sequence in `AdCoverControllerTest` and `ShieldControllerTest`. The controller test fails on the old code.

@@ -33,6 +33,38 @@ class ShieldWindowsTest {
         assertFalse(isApp("com.android.systemui", null))
     }
 
+    /** Item 21: the share sheet and the "Open with" picker are system UI, not the app in front. */
+    @Test
+    fun `the share sheet and the open-with picker are system pickers, never app windows`() {
+        assertTrue(ShieldWindows.isSystemPicker("com.android.intentresolver", "com.android.intentresolver.ChooserActivity"))
+        assertTrue(ShieldWindows.isSystemPicker("com.android.intentresolver"))
+        // A maker's copy of IntentResolver, and the framework's pickers before Android 13.
+        assertTrue(ShieldWindows.isSystemPicker("com.samsung.android.intentresolver"))
+        assertTrue(ShieldWindows.isSystemPicker("android", "com.android.internal.app.ChooserActivity"))
+        assertTrue(ShieldWindows.isSystemPicker("android", "com.android.internal.app.ResolverActivity"))
+        assertTrue(ShieldWindows.isSystemPicker("com.oem.share", "com.android.internal.app.ChooserActivity"))
+        // An app's own share screen can show people: it is checked as usual.
+        assertFalse(ShieldWindows.isSystemPicker("com.whatsapp", "com.whatsapp.contact.picker.ContactPicker"))
+        assertFalse(ShieldWindows.isSystemPicker("com.example.feed", "com.example.feed.ShareChooserActivity"))
+        assertFalse(ShieldWindows.isSystemPicker(null))
+
+        val chooser = "com.android.intentresolver"
+        assertFalse(isApp(chooser, AccessibilityWindowInfo.TYPE_APPLICATION))
+        assertFalse(isApp(chooser, null))
+        assertFalse(
+            ShieldWindows.isAppWindow(
+                "android",
+                AccessibilityWindowInfo.TYPE_APPLICATION,
+                own,
+                ime,
+                "com.android.internal.app.ResolverActivity",
+            ),
+        )
+        // A picker seen once by its window event is known by its window id afterwards.
+        assertFalse(ShieldWindows.isAppWindow("com.oem.share", AccessibilityWindowInfo.TYPE_APPLICATION, own, ime, knownPicker = true))
+        assertTrue(ShieldWindows.isAppWindow("com.oem.share", AccessibilityWindowInfo.TYPE_APPLICATION, own, ime))
+    }
+
     @Test
     fun `the home screen is the default launcher, or every home app when none is chosen`() {
         val handlers = listOf("com.sec.android.app.launcher", "com.android.settings", "android")
@@ -99,6 +131,54 @@ class ShieldWindowsTest {
         assertFalse(systemUiInFront(overlay, chrome))
         assertTrue(systemUiInFront(overlay, window(AccessibilityWindowInfo.TYPE_SYSTEM, 0)))
         assertFalse(systemUiInFront())
+    }
+
+    /** Item 21 (release smoke 4, shot 35): two stray covers sat over the share sheet until it closed. */
+    @Test
+    fun `a share sheet over the app counts as a system window over it`() {
+        val sheet = WindowLayer(AccessibilityWindowInfo.TYPE_APPLICATION, 1, screen, { true }) { "com.android.intentresolver" }
+        val app = window(AccessibilityWindowInfo.TYPE_APPLICATION, 0, pkg = "com.example.gallery")
+        assertEquals(OverApp.CHOOSER, ShieldWindows.overApp(listOf(statusBar, sheet, app), screen))
+        assertEquals(null, ShieldWindows.overApp(listOf(statusBar, app), screen))
+        assertEquals(OverApp.SYSTEM_UI, ShieldWindows.overApp(listOf(window(AccessibilityWindowInfo.TYPE_SYSTEM, 3), sheet), screen))
+        val fullKeyboard = window(AccessibilityWindowInfo.TYPE_INPUT_METHOD, 2, BoundingBox(0f, 600f, 1080f, 2400f), "ime")
+        assertEquals(OverApp.KEYBOARD, ShieldWindows.overApp(listOf(fullKeyboard, app), screen))
+    }
+
+    /** Item 25: the app the user is in, read from Android's window list when the shield connects. */
+    @Test
+    fun `the front app is the active app window, else the top one, never a picker`() {
+        fun app(
+            id: Int,
+            pkg: String?,
+            active: Boolean = false,
+            known: Boolean = false,
+        ) = AppWindow(id, active, known) { pkg }
+        assertEquals(
+            FrontApp("com.facebook.katana", 7),
+            ShieldWindows.frontApp(listOf(app(9, "com.whatsapp"), app(7, "com.facebook.katana", active = true))),
+        )
+        assertEquals(FrontApp("com.whatsapp", 9), ShieldWindows.frontApp(listOf(app(9, "com.whatsapp"), app(7, "com.facebook.katana"))))
+        // The share sheet is active: the app below it is the one the user is in.
+        val pickers = ArrayList<Int>()
+        assertEquals(
+            FrontApp("com.example.gallery", 4),
+            ShieldWindows.frontApp(
+                listOf(app(8, "com.android.intentresolver", active = true), app(4, "com.example.gallery")),
+                pickers::add,
+            ),
+        )
+        assertEquals(listOf(8), pickers)
+        assertEquals(
+            FrontApp("com.example.gallery", 4),
+            ShieldWindows.frontApp(listOf(app(8, "com.oem.share", active = true, known = true), app(4, "com.example.gallery"))),
+        )
+        // Our own app is a front app like any other: the shield then rests.
+        assertEquals(FrontApp(own, 3), ShieldWindows.frontApp(listOf(app(3, own, active = true))))
+        // Not readable yet, or system UI in front, or no window: try again later.
+        assertNull(ShieldWindows.frontApp(listOf(app(7, null, active = true), app(9, "com.whatsapp"))))
+        assertNull(ShieldWindows.frontApp(listOf(app(2, ShieldWindows.SYSTEM_UI, active = true))))
+        assertNull(ShieldWindows.frontApp(emptyList()))
     }
 
     @Test

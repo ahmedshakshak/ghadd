@@ -1,6 +1,6 @@
 # 0044. Phone review logic fixes: app blocks at once, home screen, sensitivity, developer view
 
-- **Status:** Accepted. Amended 2026-12-16 for the default: 0.60 (was 0.70), item 17.
+- **Status:** Accepted. Amended 2026-12-16 for the default: 0.60 (was 0.70), item 17. Amended 2026-12-16 by item 21: share sheets and pickers count as system UI.
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:vpn` (`ListFetchPolicy`, `GhaddVpnService`, `FilterSnapshot`), `core:data` (`BlocklistStore`, `BuiltInLists`), `core:blocklist` (`HashedDomainSet.fromDomainsText`), `app` (`BuiltInListsTask` in `build.gradle.kts`, `BuiltInListAssets`, Diagnostics, strings), `feature:shield` (`ShieldController`, `ShieldWindows`, `ShieldRuntime`, `FrameAnalyzer`, `OverlayScene`, `OverlayRenderer`), `core:policy` (`HidePolicy`, `Votes`, `Track`), `core:model` (`FilterSettings`). Amends 0031, 0034 and 0042.
@@ -69,3 +69,13 @@ Ahmed tested v1.0.0 on a Galaxy with Android 17 (`docs/testing/2026-12-16-phone-
 - **Treat every HOME app as the launcher (the old "last app" rule):** many phones list Settings as a HOME app (`FallbackHome`), so Settings would never be checked.
 - **Store a sticky flag at the threshold when the answer comes:** a slider change would apply only to people seen after it.
 - **Show the crop under the label:** it would reveal what the cover hides.
+
+## Amended (2026-12-16, phone review item 21): the share sheet is system UI
+
+With the share sheet open, two stray covers sat over it until it closed (release smoke 4, shot 35). The sheet had become the front app, and the shield checked it.
+
+- Android's share sheet and "Open with" picker are never the front app. They follow the 0039 rule for System UI over an app: while one is the top app window, nothing is captured or drawn. The app below stays the front app; its covers come back at once when the picker closes, and a capture confirms them.
+- A picker is: package `com.android.intentresolver` (Android 13+), any package ending in `.intentresolver` (a maker's copy), any window of the `android` package (older Android; the framework shows pickers and dialogs only), or a class in `com.android.internal.app` (the framework's `ChooserActivity` and `ResolverActivity`).
+- The runtime knows a picker by its window event, or by the window's package. Each window's package is read once and kept by window id.
+- An app's own share screen is not a picker. It can show people, so it is checked as usual.
+- Not checked on a device: Samsung's share panel. If it runs in another package, add that package to `ShieldWindows.isSystemPicker`.
