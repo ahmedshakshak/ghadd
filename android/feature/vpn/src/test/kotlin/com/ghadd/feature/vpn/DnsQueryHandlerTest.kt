@@ -306,4 +306,90 @@ class DnsQueryHandlerTest {
         assertEquals(DnsRcode.SERVFAIL, TestDns.reply(handler.overloaded(pending)).rcode)
         assertEquals(0, DnsFlags.TC and TestDns.reply(handler.overloaded(pending)).flags)
     }
+
+    /** www.cloaked.example CNAME tracker.bad.com, A 203.0.113.7, as a resolver would send it. */
+    private fun cloaked(query: DnsMessage): ByteArray =
+        CompressedAnswer(query).run {
+            val target = cname(CompressedAnswer.QUESTION, 300, "tracker.bad.com")
+            a(target, 60, "203.0.113.7")
+            bytes()
+        }
+
+    @Test
+    fun cnameToABlockedNameBlocksTheQueriedName() {
+        // CNAME cloaking (review 2026-12-16): the queried name is on no list, its target is.
+        upstream.respondRaw = ::cloaked
+        val reply = ask(TestDns.query("www.cloaked.example"))
+        assertEquals(DnsRcode.NOERROR, reply.rcode)
+        assertEquals(RecordData.A(TestDns.ipv4("0.0.0.0")), reply.answers.single().data)
+        assertEquals(DnsEvent(now, "www.cloaked.example", DnsType.A, DecisionKind.BLOCK, "hagezi-nsfw", "adult"), events.single())
+
+        val cached = TestDns.reply((step(TestDns.query("www.cloaked.example", id = 2)) as Step.Reply).packet)
+        assertEquals(RecordData.A(TestDns.ipv4("0.0.0.0")), cached.answers.single().data)
+        assertEquals(1, upstream.queries.size)
+        assertEquals(DecisionKind.BLOCK, events.last().kind)
+        assertEquals("hagezi-nsfw", events.last().listId)
+    }
+
+    @Test
+    fun anAllowedNameAllowsItsCnameChain() {
+        upstream.respondRaw = ::cloaked
+        val listed = ask(TestDns.query("ok.bad.com"))
+        assertEquals(RecordData.Cname("tracker.bad.com"), listed.answers[0].data)
+        assertEquals("allow", events.single().allowedBy)
+
+        holder.snapshot = TestDns.snapshot(settings = FilterSnapshot.DEFAULT_SETTINGS.copy(allowedDomains = setOf("cloaked.example")))
+        val byUser = ask(TestDns.query("www.cloaked.example"))
+        assertEquals(RecordData.A(TestDns.ipv4("203.0.113.7")), byUser.answers[1].data)
+        assertEquals(DecisionKind.FORWARD, events.last().kind)
+    }
+
+    @Test
+    fun anUnlistedChainIsForwardedWithOneEvent() {
+        upstream.respondRaw = { q ->
+            CompressedAnswer(q).run {
+                val target = cname(CompressedAnswer.QUESTION, 300, "edge.example.net")
+                a(target, 60, "203.0.113.8")
+                bytes()
+            }
+        }
+        val reply = ask(TestDns.query("www.example.org"))
+        assertEquals(RecordData.A(TestDns.ipv4("203.0.113.8")), reply.answers[1].data)
+        assertEquals(DnsEvent(now, "www.example.org", DnsType.A, DecisionKind.FORWARD, null, null), events.single())
+    }
+
+    @Test
+    fun aFailedForwardStillLogsItsDecision() {
+        upstream.failing = true
+        ask(TestDns.query("example.org"))
+        assertEquals(DecisionKind.FORWARD, events.single().kind)
+    }
+
+    @Test
+    fun aCachedAnswerTooBigToReencodeStillHasAgedTtls() {
+        // 30 A records: about 500 bytes compressed, about 800 as our encoder writes them, so the
+        // 512-byte client gets upstream's own bytes. Review 2026-12-16: those kept the original TTLs.
+        upstream.respondRaw = { q -> CompressedAnswer(q).run { repeat(30) { a(CompressedAnswer.QUESTION, 300, "10.0.0.$it") }; bytes() } }
+        assertEquals(30, ask(TestDns.query("big.example")).answers.size)
+        now += 100_000
+        val cached = TestDns.reply((step(TestDns.query("big.example", id = 2)) as Step.Reply).packet)
+        assertEquals(30, cached.answers.size)
+        assertEquals(setOf(200L), cached.answers.map { it.ttl }.toSet())
+        assertEquals(2, cached.id)
+    }
+
+    @Test
+    fun cachedTtlsAreCappedLikeTheCache() {
+        upstream.respondRaw = { q -> CompressedAnswer(q).run { repeat(30) { a(CompressedAnswer.QUESTION, 86_400, "10.0.0.$it") }; bytes() } }
+        ask(TestDns.query("big.example"))
+        now += 100_000
+        val cached = TestDns.reply((step(TestDns.query("big.example")) as Step.Reply).packet)
+        assertEquals(setOf(AnswerCache.MAX_TTL_SECONDS - 100), cached.answers.map { it.ttl }.toSet())
+        upstream.respondRaw = null
+        upstream.respond = { TestDns.answer(it, 86_400) }
+        ask(TestDns.query("small.example"))
+        now += 100_000
+        val small = TestDns.reply((step(TestDns.query("small.example")) as Step.Reply).packet)
+        assertEquals(AnswerCache.MAX_TTL_SECONDS - 100, small.answers.single().ttl)
+    }
 }
