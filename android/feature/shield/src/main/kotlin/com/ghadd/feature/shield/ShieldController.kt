@@ -630,7 +630,7 @@ internal class ShieldController(
         trace {
             "analysis: detected ${analysis.detected}, tracks ${analysis.people}, " +
                 "hidden ${analysis.hidden.map { "${it.trackId}${if (it.confirmed) "" else "?"}" }}, shown ${analysis.shown}, " +
-                "classified ${analysis.times.classifierNanos.size}, motion $frameMotion, " +
+                "answers ${analysis.answers}, motion $frameMotion, " +
                 "oldest change ${since?.let { captureStart - it }} ms before the capture, result after ${uptime() - captureStart} ms"
         }
         if (!running || epoch != startEpoch) return CaptureOutcome.DONE

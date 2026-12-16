@@ -1,51 +1,52 @@
 package com.ghadd.core.policy
 
 import com.ghadd.core.model.FilterSettings
-import com.ghadd.core.model.Gender
 import com.ghadd.core.model.GenderTarget
 
 enum class HideDecision { HIDE, SHOW }
 
 /**
- * Decides whether one tracked person is hidden (decisions 0006, 0012).
- * Leans toward hiding: a person is shown only when the classifier is confident
- * they are not in the user's target, and the track is not new.
+ * Decides whether one tracked person is hidden (decisions 0006, 0012, 0042).
+ * Leans toward hiding. One confident wrong answer must never reveal a person:
+ *
+ * - A person is shown only when [REVEAL_VOTES] answers from different captures give the
+ *   non-target label at least [REVEAL_VOTE_CONFIDENCE] each.
+ * - One answer for the target label at [TARGET_VOTE] or more hides the person for good.
  */
 object HidePolicy {
-    /** Lowest classifier confidence that may reveal a person outside the target. */
-    const val REVEAL_CONFIDENCE = 0.85f
+    /** An answer that gives the target label at least this probability hides the person for good. */
+    const val TARGET_VOTE = 0.5f
 
-    /** Frames a track must be seen before it may be revealed. One frame can be a partial view mid-scroll. */
-    const val MIN_FRAMES_TO_REVEAL = 2
+    /** Lowest probability of the non-target label that counts as a vote to reveal. */
+    const val REVEAL_VOTE_CONFIDENCE = 0.92f
 
-    /**
-     * [gender] and [confidence] come from the classifier; use [Gender.UNKNOWN] and 0 before the
-     * first classification. [framesSeen] counts the frames the track was matched in, including the first.
-     */
+    /** Reveal votes from different captures needed to show a person. So a track seen in fewer frames is hidden. */
+    const val REVEAL_VOTES = 2
+
+    /** True when some answer voted for [target]: the person stays hidden for the track's whole life. */
+    fun targetVoted(
+        votes: Votes,
+        target: GenderTarget,
+    ): Boolean =
+        when (target) {
+            GenderTarget.WOMEN -> votes.female
+            GenderTarget.MEN -> votes.male
+            GenderTarget.BOTH -> true
+        }
+
     fun decide(
-        gender: Gender,
-        confidence: Float,
-        framesSeen: Int,
+        votes: Votes,
         target: GenderTarget,
         hideAllPeople: Boolean,
     ): HideDecision {
-        require(confidence in 0f..1f) { "confidence out of range: $confidence" }
-        require(framesSeen >= 0) { "framesSeen must not be negative: $framesSeen" }
         if (hideAllPeople || target == GenderTarget.BOTH) return HideDecision.HIDE
-        if (framesSeen < MIN_FRAMES_TO_REVEAL || confidence < REVEAL_CONFIDENCE) return HideDecision.HIDE
-        val outsideTarget =
-            when (gender) {
-                Gender.FEMALE -> target == GenderTarget.MEN
-                Gender.MALE -> target == GenderTarget.WOMEN
-                Gender.UNKNOWN -> false
-            }
-        return if (outsideTarget) HideDecision.SHOW else HideDecision.HIDE
+        if (targetVoted(votes, target)) return HideDecision.HIDE
+        val reveal = if (target == GenderTarget.WOMEN) votes.sureMale else votes.sureFemale
+        return if (reveal >= REVEAL_VOTES) HideDecision.SHOW else HideDecision.HIDE
     }
 
     fun decide(
-        gender: Gender,
-        confidence: Float,
-        framesSeen: Int,
+        votes: Votes,
         settings: FilterSettings,
-    ): HideDecision = decide(gender, confidence, framesSeen, settings.genderTarget, settings.hideAllPeople)
+    ): HideDecision = decide(votes, settings.genderTarget, settings.hideAllPeople)
 }

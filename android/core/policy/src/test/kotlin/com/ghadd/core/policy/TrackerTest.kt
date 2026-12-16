@@ -83,12 +83,15 @@ class TrackerTest {
     fun `a person seen again before expiry keeps id and classification`() {
         val tracker = Tracker()
         tracker.update(listOf(box(0f, 0f)))
-        tracker.classify(1, Gender.MALE, 0.95f)
+        tracker.classify(1, Gender.MALE, 0.96f)
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.96f)
         tracker.update(emptyList())
         val track = tracker.update(listOf(box(5f, 5f))).single()
         assertEquals(1, track.id)
         assertEquals(0, track.missedFrames)
         assertEquals(Gender.MALE, track.gender)
+        assertEquals(Votes(male = true, sureMale = 2), track.votes)
         assertFalse(track.needsClassification)
     }
 
@@ -107,10 +110,14 @@ class TrackerTest {
     fun `classification clears the flag until it is stale`() {
         val tracker = Tracker(reclassifyAfterFrames = 3)
         tracker.update(listOf(box(0f, 0f)))
-        assertTrue(tracker.classify(1, Gender.FEMALE, 0.9f))
+        assertTrue(tracker.classify(1, Gender.FEMALE, 0.93f))
         val track = tracker.tracks.single()
         assertFalse(track.needsClassification)
         assertEquals(0L, track.classifiedAtFrame)
+        tracker.update(listOf(box(0f, 0f)))
+        // One sure answer is not settled: the next capture is asked for a second vote.
+        assertTrue(track.needsClassification)
+        tracker.classify(1, Gender.FEMALE, 0.93f)
         tracker.update(listOf(box(0f, 0f)))
         tracker.update(listOf(box(0f, 0f)))
         assertFalse(track.needsClassification)
@@ -121,6 +128,8 @@ class TrackerTest {
     @Test
     fun `a high-confidence answer is kept until the box changes a lot`() {
         val tracker = Tracker(reclassifyAfterFrames = 2)
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.FEMALE, 0.97f)
         tracker.update(listOf(box(0f, 0f)))
         tracker.classify(1, Gender.FEMALE, 0.97f)
         val track = tracker.tracks.single()
@@ -138,12 +147,14 @@ class TrackerTest {
         val tracker = Tracker()
         tracker.update(listOf(box(0f, 1000f), box(600f, 100f)))
         tracker.classify(1, Gender.FEMALE, 0.97f)
+        tracker.update(listOf(box(0f, 1000f), box(600f, 100f)))
+        tracker.classify(1, Gender.FEMALE, 0.97f)
         // The page scrolled 400 px up between frames; IoU without the shift would be 0.
         tracker.shift(0f, -400f, region = BoundingBox(0f, 136f, 500f, 2400f), visible = null)
         val tracks = tracker.update(listOf(box(0f, 600f)))
         val moved = tracks.single { it.isVisible }
         assertEquals(1, moved.id)
-        assertEquals(2, moved.framesSeen)
+        assertEquals(3, moved.framesSeen)
         assertFalse(moved.needsClassification)
         // The track outside the scrolled region did not move.
         assertEquals(box(600f, 100f), tracks.single { it.id == 2 }.box)
@@ -199,8 +210,198 @@ class TrackerTest {
         val track = tracker.tracks.single()
         assertEquals(HideDecision.HIDE, track.decide(GenderTarget.WOMEN, hideAllPeople = false))
         tracker.update(listOf(box(0f, 0f)))
+        assertEquals(HideDecision.HIDE, track.decide(GenderTarget.WOMEN, hideAllPeople = false))
+        tracker.classify(1, Gender.MALE, 0.95f)
         assertEquals(HideDecision.SHOW, track.decide(GenderTarget.WOMEN, hideAllPeople = false))
         assertEquals(HideDecision.HIDE, track.decide(GenderTarget.MEN, hideAllPeople = false))
+    }
+
+    @Test
+    fun `two answers for the same capture are one vote`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.99f)
+        tracker.classify(1, Gender.MALE, 0.99f)
+        val track = tracker.tracks.single()
+        assertEquals(1, track.votes.sureMale)
+        tracker.update(listOf(box(0f, 0f)))
+        assertEquals(HideDecision.HIDE, track.decide(GenderTarget.WOMEN, hideAllPeople = false))
+        // A second answer for that same capture still sets the sticky flag.
+        tracker.classify(1, Gender.FEMALE, 0.99f)
+        tracker.classify(1, Gender.MALE, 0.99f)
+        assertEquals(Votes(female = true, male = true, sureFemale = 1, sureMale = 1), track.votes)
+        assertEquals(HideDecision.HIDE, track.decide(GenderTarget.WOMEN, hideAllPeople = false))
+    }
+
+    @Test
+    fun `a revealed person is hidden for good after one target answer`() {
+        val tracker = Tracker(reclassifyAfterFrames = 1)
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.93f)
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.93f)
+        val track = tracker.tracks.single()
+        assertEquals(HideDecision.SHOW, track.decide(GenderTarget.WOMEN, hideAllPeople = false))
+        tracker.update(listOf(box(0f, 0f)))
+        assertTrue(track.needsClassification)
+        tracker.classify(1, Gender.FEMALE, 0.55f)
+        repeat(5) {
+            tracker.update(listOf(box(0f, 0f)))
+            tracker.classify(1, Gender.MALE, 0.99f)
+            assertEquals(HideDecision.HIDE, track.decide(GenderTarget.WOMEN, hideAllPeople = false))
+        }
+    }
+
+    @Test
+    fun `an unsettled person is asked again on every frame, a settled one is not`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.99f)
+        val track = tracker.tracks.single()
+        tracker.update(listOf(box(0f, 0f)))
+        assertTrue(track.needsClassification, "one sure vote is not enough")
+        tracker.classify(1, Gender.MALE, 0.9f)
+        tracker.update(listOf(box(0f, 0f)))
+        assertTrue(track.needsClassification, "a weaker answer is no vote")
+        tracker.classify(1, Gender.MALE, 0.99f)
+        tracker.update(listOf(box(0f, 0f)))
+        assertFalse(track.needsClassification)
+    }
+
+    @Test
+    fun `Marie Curie - hidden, expired, found again, one MALE 0,88 answer - stays hidden`() {
+        val tracker = Tracker()
+        val portrait = BoundingBox(213f, 620f, 869f, 1512f)
+        tracker.update(listOf(portrait))
+        tracker.classify(1, Gender.FEMALE, 0.8f)
+        val first = tracker.tracks.single()
+        assertEquals(HideDecision.HIDE, first.decide(GenderTarget.WOMEN, hideAllPeople = false))
+        // Behind the address-bar keyboard: missed until the track expires.
+        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES) { tracker.update(emptyList()) }
+        assertTrue(tracker.tracks.isEmpty())
+        // Found again as a new track, a little off, and the classifier now says MALE 0.88.
+        val again = tracker.update(listOf(BoundingBox(220f, 640f, 860f, 1500f))).single()
+        assertEquals(2, again.id)
+        tracker.classify(2, Gender.MALE, 0.88f)
+        assertEquals(HideDecision.HIDE, again.decide(GenderTarget.WOMEN, hideAllPeople = false))
+        // Even two sure MALE answers do not reveal her: the old track voted FEMALE.
+        repeat(3) {
+            tracker.update(listOf(BoundingBox(220f, 640f, 860f, 1500f)))
+            tracker.classify(2, Gender.MALE, 0.99f)
+        }
+        assertTrue(again.votes.female)
+        assertEquals(HideDecision.HIDE, again.decide(GenderTarget.WOMEN, hideAllPeople = false))
+    }
+
+    @Test
+    fun `Marie Curie with no earlier answer - a new track with one MALE 0,88 answer stays hidden`() {
+        val tracker = Tracker()
+        val track = tracker.update(listOf(box(0f, 0f))).single()
+        tracker.classify(1, Gender.MALE, 0.88f)
+        repeat(3) {
+            tracker.update(listOf(box(0f, 0f)))
+            assertEquals(HideDecision.HIDE, track.decide(GenderTarget.WOMEN, hideAllPeople = false))
+        }
+    }
+
+    @Test
+    fun `a new track never starts revealable, even where a revealed person left`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.99f)
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.99f)
+        assertEquals(HideDecision.SHOW, tracker.tracks.single().decide(GenderTarget.WOMEN, hideAllPeople = false))
+        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES) { tracker.update(emptyList()) }
+        val again = tracker.update(listOf(box(0f, 0f))).single()
+        assertEquals(Votes(male = true), again.votes)
+        assertEquals(HideDecision.HIDE, again.decide(GenderTarget.WOMEN, hideAllPeople = false))
+        tracker.classify(again.id, Gender.MALE, 0.99f)
+        assertEquals(HideDecision.HIDE, again.decide(GenderTarget.WOMEN, hideAllPeople = false))
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(again.id, Gender.MALE, 0.99f)
+        assertEquals(HideDecision.SHOW, again.decide(GenderTarget.WOMEN, hideAllPeople = false))
+    }
+
+    @Test
+    fun `a person scrolled off and back takes over the sticky votes`() {
+        val tracker = Tracker()
+        val screen = BoundingBox(0f, 136f, 1080f, 2400f)
+        tracker.update(listOf(box(100f, 600f, 500f)))
+        tracker.classify(1, Gender.FEMALE, 0.7f)
+        // Scrolled 1500 px down: the track leaves the screen and is remembered where the content went.
+        tracker.shift(0f, -1500f, region = null, visible = screen)
+        assertTrue(tracker.tracks.isEmpty())
+        tracker.update(emptyList())
+        // Scrolled back: the remembered box moves back too.
+        tracker.shift(0f, 1500f, region = null, visible = screen)
+        val again = tracker.update(listOf(box(110f, 610f, 500f))).single()
+        assertTrue(again.votes.female)
+        assertEquals(HideDecision.HIDE, again.decide(GenderTarget.WOMEN, hideAllPeople = false))
+    }
+
+    @Test
+    fun `a partial box takes over the votes once it overlaps enough`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 1000f, 400f)))
+        tracker.classify(1, Gender.FEMALE, 0.9f)
+        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES) { tracker.update(emptyList()) }
+        // Coming in from the bottom edge: a quarter first (IoU 0.25), then most of the person (IoU 0.55).
+        val partial = tracker.update(listOf(BoundingBox(0f, 1300f, 400f, 1400f))).single()
+        assertFalse(partial.votes.female)
+        tracker.update(listOf(BoundingBox(0f, 1180f, 400f, 1400f)))
+        assertEquals(partial, tracker.tracks.single())
+        assertTrue(partial.votes.female)
+    }
+
+    @Test
+    fun `a person on screen with the one who left does not take over their votes`() {
+        val tracker = Tracker()
+        // Two people side by side, overlapping (IoU about 0.33).
+        tracker.update(listOf(box(0f, 0f), box(50f, 0f)))
+        tracker.classify(1, Gender.FEMALE, 0.99f)
+        tracker.classify(2, Gender.MALE, 0.99f)
+        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES) { tracker.update(listOf(box(50f, 0f))) }
+        val man = tracker.tracks.single()
+        assertEquals(2, man.id)
+        assertFalse(man.votes.female)
+    }
+
+    @Test
+    fun `the memory of a track that left fades`() {
+        val tracker = Tracker(rememberLeftFrames = 4)
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.FEMALE, 0.99f)
+        // Expires on the third update; remembered for the 4 updates after it.
+        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES + 3) { tracker.update(emptyList()) }
+        assertTrue(
+            tracker
+                .update(listOf(box(0f, 0f)))
+                .single()
+                .votes.female,
+        )
+        val later = Tracker(rememberLeftFrames = 4)
+        later.update(listOf(box(0f, 0f)))
+        later.classify(1, Gender.FEMALE, 0.99f)
+        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES + 4) { later.update(emptyList()) }
+        assertFalse(
+            later
+                .update(listOf(box(0f, 0f)))
+                .single()
+                .votes.female,
+        )
+    }
+
+    @Test
+    fun `reset forgets tracks that left`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.FEMALE, 0.99f)
+        tracker.dropMissed()
+        tracker.update(emptyList())
+        tracker.dropMissed()
+        tracker.reset()
+        assertEquals(Votes.NONE, tracker.update(listOf(box(0f, 0f))).single().votes)
     }
 
     @Test
@@ -242,6 +443,8 @@ class TrackerTest {
         assertThrows<IllegalArgumentException> { Tracker(iouThreshold = 0f) }
         assertThrows<IllegalArgumentException> { Tracker(expireAfterMissedFrames = 0) }
         assertThrows<IllegalArgumentException> { Tracker(reclassifyAfterFrames = 0) }
+        assertThrows<IllegalArgumentException> { Tracker(rememberLeftFrames = -1) }
+        assertThrows<IllegalArgumentException> { Tracker(inheritIou = 0f) }
         assertThrows<IllegalArgumentException> { Tracker().classify(1, Gender.MALE, 2f) }
     }
 }

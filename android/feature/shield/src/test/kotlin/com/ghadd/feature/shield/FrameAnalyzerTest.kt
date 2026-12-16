@@ -37,27 +37,92 @@ class FrameAnalyzerTest {
     private fun changed(): PixelFrame = frame.also { it.pixels[0] = it.pixels[0] + 1 }
 
     @Test
-    fun `a confident non-target person is hidden on the first frame and shown on the second`() {
+    fun `a sure non-target person is hidden on the first frame and shown after a second sure answer`() {
         classifier.answer = { GenderResult(Gender.MALE, 0.95f) }
         val first = analyzer.analyze(frame, request())
         assertEquals(listOf(person), first.hidden.map { it.box })
         assertEquals(1, first.people)
-        val second = analyzer.analyze(frame, request())
+        assertEquals(listOf("1 MALE 95% F0 M!1"), first.answers)
+        val second = analyzer.analyze(changed(), request())
         assertTrue(second.hidden.isEmpty())
+        assertEquals(listOf("1 F0 M!2"), second.shown)
+        assertEquals(2, classifier.classified.size)
+    }
+
+    @Test
+    fun `an unchanged frame gives no second vote`() {
+        classifier.answer = { GenderResult(Gender.MALE, 0.99f) }
+        repeat(3) { assertEquals(1, analyzer.analyze(frame, request()).hidden.size) }
         assertEquals(1, classifier.classified.size)
     }
 
     @Test
-    fun `a target person stays hidden`() {
-        classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
-        repeat(3) { assertEquals(1, analyzer.analyze(frame, request()).hidden.size) }
+    fun `answers below the reveal threshold never reveal`() {
+        classifier.answer = { GenderResult(Gender.MALE, 0.91f) }
+        repeat(5) { assertEquals(1, analyzer.analyze(changed(), request()).hidden.size) }
+        assertEquals(5, classifier.classified.size)
     }
 
     @Test
-    fun `an uncertain person stays hidden and is classified again every frame`() {
-        classifier.answer = { GenderResult(Gender.MALE, 0.6f) }
+    fun `a target person stays hidden and is classified once`() {
+        classifier.answer = { GenderResult(Gender.FEMALE, 0.7f) }
         repeat(3) { assertEquals(1, analyzer.analyze(changed(), request()).hidden.size) }
-        assertEquals(3, classifier.classified.size)
+        assertEquals(1, classifier.classified.size)
+    }
+
+    @Test
+    fun `one target answer hides for good, whatever comes after`() {
+        val answers = ArrayDeque(listOf(GenderResult(Gender.FEMALE, 0.6f), GenderResult(Gender.MALE, 0.99f)))
+        classifier.answer = { answers.removeFirstOrNull() ?: GenderResult(Gender.MALE, 0.99f) }
+        repeat(4) { assertEquals(1, analyzer.analyze(changed(), request()).hidden.size) }
+        assertEquals(1, classifier.classified.size)
+    }
+
+    /** The portrait is hidden, missed until its track expires, then found again a little off as a new track. */
+    private fun hideLoseAndFindAgain(firstAnswer: GenderResult): Pair<Int, Int> {
+        classifier.answer = { firstAnswer }
+        val first = analyzer.analyze(frame, request()).hidden.single()
+        detector.detections = emptyList()
+        repeat(3) { analyzer.analyze(changed(), request()) }
+        detector.detections = listOf(Detection(BoundingBox(110f, 220f, 395f, 890f), 0.9f))
+        classifier.answer = { GenderResult(Gender.MALE, 0.88f) }
+        val again = analyzer.analyze(changed(), request()).hidden.single()
+        assertNotEquals(first.trackId, again.trackId)
+        return first.trackId to again.trackId
+    }
+
+    @Test
+    fun `Marie Curie - found again as a new track with one MALE 0,88 answer - stays covered`() {
+        val (_, again) = hideLoseAndFindAgain(GenderResult(Gender.MALE, 0.88f))
+        assertEquals(2, classifier.classified.size)
+        repeat(5) {
+            assertEquals(
+                again,
+                analyzer
+                    .analyze(changed(), request())
+                    .hidden
+                    .single()
+                    .trackId,
+            )
+        }
+    }
+
+    @Test
+    fun `Marie Curie - found again after a FEMALE answer - stays covered and is not asked again`() {
+        val (_, again) = hideLoseAndFindAgain(GenderResult(Gender.FEMALE, 0.8f))
+        classifier.answer = { GenderResult(Gender.MALE, 0.99f) }
+        repeat(5) {
+            assertEquals(
+                again,
+                analyzer
+                    .analyze(changed(), request())
+                    .hidden
+                    .single()
+                    .trackId,
+            )
+        }
+        // The new track took over her FEMALE vote, so it is hidden for good.
+        assertEquals(1, classifier.classified.size)
     }
 
     @Test
@@ -140,8 +205,9 @@ class FrameAnalyzerTest {
         // The page moved 500 px: without the shift the boxes would not overlap at all.
         detector.detections = listOf(Detection(BoundingBox(100f, 700f, 400f, 1400f), 0.9f))
         val result = analyzer.analyze(changed(), request(motion = FrameMotion(0f, 500f)))
-        assertTrue("seen twice, confidently not a woman: shown", result.hidden.isEmpty())
-        assertEquals(1, classifier.classified.size)
+        assertTrue("the same track, two sure answers: shown", result.hidden.isEmpty())
+        assertEquals(listOf("1 F0 M!2"), result.shown)
+        assertEquals(2, classifier.classified.size)
     }
 
     @Test

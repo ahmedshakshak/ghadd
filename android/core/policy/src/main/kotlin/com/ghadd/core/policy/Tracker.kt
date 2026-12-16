@@ -7,6 +7,10 @@ import com.ghadd.core.model.Gender
  * Greedy IoU tracker (decision 0006). Each person keeps one id across frames,
  * so the classifier runs once per person, not once per frame.
  *
+ * A track that leaves is remembered for [rememberLeftFrames] frames with its sticky votes. A new
+ * track that overlaps it takes those votes over, so a person hidden for good stays hidden when the
+ * detector finds them again as a new track (decision 0042).
+ *
  * Deterministic: ties go to the older track, then to the earlier detection.
  * Allocation-light: tracks and match buffers are reused; only new tracks allocate.
  * Not thread-safe; call it from one thread.
@@ -15,8 +19,10 @@ class Tracker(
     private val iouThreshold: Float = IOU_THRESHOLD,
     private val expireAfterMissedFrames: Int = EXPIRE_AFTER_MISSED_FRAMES,
     private val reclassifyAfterFrames: Int = RECLASSIFY_AFTER_FRAMES,
-    private val lowConfidence: Float = HidePolicy.REVEAL_CONFIDENCE,
+    private val lowConfidence: Float = HidePolicy.REVEAL_VOTE_CONFIDENCE,
     private val highConfidence: Float = HIGH_CONFIDENCE,
+    private val rememberLeftFrames: Int = REMEMBER_LEFT_FRAMES,
+    private val inheritIou: Float = INHERIT_IOU,
 ) {
     init {
         require(iouThreshold > 0f && iouThreshold <= 1f) { "iouThreshold must be in (0, 1]" }
@@ -24,9 +30,20 @@ class Tracker(
         require(reclassifyAfterFrames >= 1) { "reclassifyAfterFrames must be at least 1" }
         require(lowConfidence in 0f..1f) { "lowConfidence must be in [0, 1]" }
         require(highConfidence in lowConfidence..1f) { "highConfidence must be in [lowConfidence, 1]" }
+        require(rememberLeftFrames >= 0) { "rememberLeftFrames must not be negative" }
+        require(inheritIou > 0f && inheritIou <= 1f) { "inheritIou must be in (0, 1]" }
     }
 
+    /** A track that left. Tracks with an id of [firstNewId] or more may take over its sticky [votes]. */
+    private class Gone(
+        var box: BoundingBox,
+        val votes: Votes,
+        val firstNewId: Int,
+        val untilFrame: Long,
+    )
+
     private val live = ArrayList<Track>()
+    private val gone = ArrayList<Gone>()
     private var trackMatched = BooleanArray(INITIAL_CAPACITY)
     private var detectionMatched = BooleanArray(INITIAL_CAPACITY)
     private var nextId = 1
@@ -41,19 +58,24 @@ class Tracker(
     /** Feeds one frame of person boxes. Returns [tracks]. */
     fun update(detections: List<BoundingBox>): List<Track> {
         frame++
+        if (gone.isNotEmpty()) gone.removeAll { frame > it.untilFrame }
         prepareBuffers(live.size, detections.size)
         matchGreedy(detections)
         var kept = 0
         for (t in live.indices) {
             val track = live[t]
             if (!trackMatched[t]) track.missedFrames++
-            if (track.missedFrames < expireAfterMissedFrames) live[kept++] = track
+            if (track.missedFrames < expireAfterMissedFrames) live[kept++] = track else remember(track)
         }
         while (live.size > kept) live.removeAt(live.lastIndex)
         for (d in detections.indices) {
             if (!detectionMatched[d]) live.add(Track(nextId++, detections[d]))
         }
-        for (track in live) track.needsClassification = needsClassification(track)
+        for (track in live) {
+            if (track.isVisible) track.nextIdWhenSeen = nextId
+            if (gone.isNotEmpty()) inherit(track)
+            track.needsClassification = needsClassification(track)
+        }
         return live
     }
 
@@ -65,6 +87,8 @@ class Tracker(
     ): Boolean {
         require(confidence in 0f..1f) { "confidence out of range: $confidence" }
         val track = live.firstOrNull { it.id == trackId } ?: return false
+        // A second answer for the same capture is not a second vote (decision 0042).
+        track.votes = track.votes.add(gender, confidence, newCapture = track.classifiedAtFrame != frame)
         track.gender = gender
         track.confidence = confidence
         track.classifiedAtFrame = frame
@@ -73,16 +97,18 @@ class Tracker(
         return true
     }
 
-    /** Drops every track, for example when the foreground app changes. Ids are never reused. */
+    /** Drops every track and the memory of tracks that left, for example when the foreground app changes. Ids are never reused. */
     fun reset() {
         live.clear()
+        gone.clear()
     }
 
     /**
      * The content moved by ([dx], [dy]) screen pixels since the last frame, for example a scroll
      * of known distance (decision 0039). Moves every track whose box center lies in [region]
-     * (null: every track). Then drops tracks that are now mostly outside [visible] (null: none):
-     * a person scrolled off the screen is not kept as if still there.
+     * (null: every track), and the remembered tracks that left (decision 0042). Then drops tracks
+     * that are now mostly outside [visible] (null: none): a person scrolled off the screen is not
+     * kept as if still there. A scroll back can bring them in again as a new track.
      */
     fun shift(
         dx: Float,
@@ -92,15 +118,15 @@ class Tracker(
     ) {
         if (dx != 0f || dy != 0f) {
             for (track in live) {
-                val b = track.box
-                if (region == null ||
-                    region.containsCenterOf(b)
-                ) {
-                    track.box = BoundingBox(b.left + dx, b.top + dy, b.right + dx, b.bottom + dy)
-                }
+                if (region == null || region.containsCenterOf(track.box)) track.box = track.box.moved(dx, dy)
+            }
+            for (g in gone) {
+                if (region == null || region.containsCenterOf(g.box)) g.box = g.box.moved(dx, dy)
             }
         }
-        if (visible != null) live.removeAll { it.box.area <= 0f || it.box.intersection(visible) / it.box.area < MIN_VISIBLE_SHARE }
+        if (visible != null) {
+            removeTracks { it.box.area <= 0f || it.box.intersection(visible) / it.box.area < MIN_VISIBLE_SHARE }
+        }
     }
 
     /**
@@ -108,7 +134,31 @@ class Tracker(
      * distance: their boxes no longer show where the person is (decision 0039).
      */
     fun dropMissed() {
-        live.removeAll { it.missedFrames > 0 }
+        removeTracks { it.missedFrames > 0 }
+    }
+
+    private inline fun removeTracks(drop: (Track) -> Boolean) {
+        var kept = 0
+        for (t in live.indices) {
+            val track = live[t]
+            if (drop(track)) remember(track) else live[kept++] = track
+        }
+        while (live.size > kept) live.removeAt(live.lastIndex)
+    }
+
+    /** Remembers a track that left, if any answer voted for a label (decision 0042). */
+    private fun remember(track: Track) {
+        val votes = track.votes
+        if (rememberLeftFrames == 0 || !(votes.female || votes.male)) return
+        if (gone.size == MAX_GONE) gone.removeAt(0)
+        gone.add(Gone(track.box, votes, track.nextIdWhenSeen, frame + rememberLeftFrames))
+    }
+
+    /** A track born after a person left, where they were, takes over their sticky votes. */
+    private fun inherit(track: Track) {
+        for (g in gone) {
+            if (track.id >= g.firstNewId && track.box.iou(g.box) >= inheritIou) track.votes = track.votes.inherit(g.votes)
+        }
     }
 
     private fun matchGreedy(detections: List<BoundingBox>) {
@@ -142,6 +192,9 @@ class Tracker(
     private fun needsClassification(track: Track): Boolean {
         if (!track.isVisible) return false
         if (track.classifiedAtFrame < 0) return true
+        // Until two sure answers agree, each new capture is asked for a vote (decision 0042).
+        val votes = track.votes
+        if (votes.sureFemale < HidePolicy.REVEAL_VOTES && votes.sureMale < HidePolicy.REVEAL_VOTES) return true
         if (track.confidence < lowConfidence) return true
         // A very different box (a much closer view, or another person) earns a new look.
         val ratio = track.box.area / track.classifiedArea.coerceAtLeast(1f)
@@ -150,6 +203,11 @@ class Tracker(
         if (track.confidence >= highConfidence) return false
         return frame - track.classifiedAtFrame >= reclassifyAfterFrames
     }
+
+    private fun BoundingBox.moved(
+        dx: Float,
+        dy: Float,
+    ) = BoundingBox(left + dx, top + dy, right + dx, bottom + dy)
 
     private fun BoundingBox.containsCenterOf(box: BoundingBox): Boolean {
         val cx = (box.left + box.right) / 2
@@ -185,6 +243,18 @@ class Tracker(
 
         /** After a shift, a track with less than this share of its box on screen is dropped. */
         const val MIN_VISIBLE_SHARE = 0.25f
+
+        /**
+         * A track that left is remembered for this many frames: about 5 s of captures at 3 fps. A still
+         * screen takes no captures, so the memory also lasts through a pause (decision 0042).
+         */
+        const val REMEMBER_LEFT_FRAMES = 15
+
+        /** Lowest IoU that lets a new track take over the votes of a track that left. The same as [IOU_THRESHOLD]. */
+        const val INHERIT_IOU = IOU_THRESHOLD
+
+        /** Most tracks remembered after they left. The oldest goes first. */
+        private const val MAX_GONE = 16
 
         private const val INITIAL_CAPACITY = 16
     }

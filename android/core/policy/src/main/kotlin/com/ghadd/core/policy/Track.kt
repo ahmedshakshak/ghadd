@@ -20,10 +20,16 @@ class Track internal constructor(
     var missedFrames: Int = 0
         internal set
 
+    /** The last answer, or [Gender.UNKNOWN] before the first one. */
     var gender: Gender = Gender.UNKNOWN
         internal set
 
+    /** Probability of [gender] in the last answer. */
     var confidence: Float = 0f
+        internal set
+
+    /** Every answer so far, one per capture, plus sticky votes of a person who left here (decision 0042). */
+    var votes: Votes = Votes.NONE
         internal set
 
     /** Frame of the last classification, or -1 before the first one. */
@@ -38,12 +44,15 @@ class Track internal constructor(
     var needsClassification: Boolean = true
         internal set
 
+    /** The tracker's next id when this track was last seen. Tracks with this id or higher never saw it on screen. */
+    internal var nextIdWhenSeen: Int = id + 1
+
     val isVisible: Boolean get() = missedFrames == 0
 
     fun decide(
         target: GenderTarget,
         hideAllPeople: Boolean,
-    ): HideDecision = HidePolicy.decide(gender, confidence, framesSeen, target, hideAllPeople)
+    ): HideDecision = HidePolicy.decide(votes, target, hideAllPeople)
 
-    override fun toString(): String = "Track(id=$id, box=$box, seen=$framesSeen, missed=$missedFrames, $gender@$confidence)"
+    override fun toString(): String = "Track(id=$id, box=$box, seen=$framesSeen, missed=$missedFrames, $gender@$confidence, votes $votes)"
 }
