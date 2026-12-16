@@ -24,7 +24,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.ghadd.app.R
 import com.ghadd.app.data.LicenseDoc
-import com.ghadd.app.ui.common.Body
 import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.LtrText
 import com.ghadd.app.ui.common.ScreenScaffold

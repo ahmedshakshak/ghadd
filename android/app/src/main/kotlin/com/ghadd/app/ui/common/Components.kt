@@ -32,9 +32,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 
 /** Scrolling screen with a top bar. [onBack] null hides the back button. */
@@ -94,7 +94,10 @@ val MinTouchTarget = 48.dp
  * Wraps text that may run the other way (a domain, an app name, a version) so it keeps its own
  * direction inside a sentence in the other direction.
  */
-fun isolate(text: String): String = android.text.BidiFormatter.getInstance().unicodeWrap(text)
+fun isolate(text: String): String =
+    android.text.BidiFormatter
+        .getInstance()
+        .unicodeWrap(text)
 
 /** Text that always reads left to right, such as a web address. */
 @Composable

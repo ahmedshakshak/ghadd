@@ -85,9 +85,8 @@ class AccessibilityTest {
 
     @Test
     fun `settings headings, switch state and row sizes`() {
-        compose.setContent {
-            GhaddTheme(dynamicColor = false) { SettingsScreen(SettingsViewModel(settings), {}, {}, {}, {}) }
-        }
+        val vm = SettingsViewModel(settings)
+        compose.setContent { GhaddTheme(dynamicColor = false) { SettingsScreen(vm, {}, {}, {}, {}) } }
         assertTrue(heading("Settings"))
         assertTrue(heading("Whom to hide"))
         assertTrue(heading("Shield mode"))
@@ -160,14 +159,23 @@ class AccessibilityTest {
 class BidiIsolationTest {
     @Test
     fun `a domain inside Arabic text is wrapped in a left-to-right embedding`() {
-        val wrapped = com.ghadd.app.ui.common.isolate("www.example.com")
+        val wrapped =
+            com.ghadd.app.ui.common
+                .isolate("www.example.com")
         assertTrue(wrapped.contains("\u202Awww.example.com\u202C"))
     }
 
     @Test
     fun `the sentence keeps the domain apart from the Arabic words`() {
-        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        val text = context.getString(com.ghadd.app.R.string.activity_always_allow_for, com.ghadd.app.ui.common.isolate("a-b.example"))
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+        val text =
+            context.getString(
+                com.ghadd.app.R.string.activity_always_allow_for,
+                com.ghadd.app.ui.common
+                    .isolate("a-b.example"),
+            )
         assertTrue(text.contains("\u202Aa-b.example\u202C"))
     }
 }
