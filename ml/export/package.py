@@ -1,0 +1,153 @@
+"""Assembles models.json, the chosen .tflite files, a NOTICE and a report.
+
+python -m export.package --detector build/detector --classifiers build/classifier --out dist/models
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import shutil
+from pathlib import Path
+
+from export import config, datasets
+from ghadd_ml import contract
+
+NOTICE = """Ghadd detection models
+
+detector.tflite: Ultralytics YOLO11n, exported to LiteRT.
+  License: AGPL-3.0. Source: {detector_source}
+  Copyright Ultralytics. https://github.com/ultralytics/ultralytics
+
+gender.tflite: {classifier_name} image encoder, exported to LiteRT.
+  License: {classifier_license}. Source: {classifier_source}
+{classifier_notice}
+Evaluation and head-training data:
+  Open Images V7 by Google LLC. Annotations CC BY 4.0. Images listed as CC BY 2.0 by their Flickr authors.
+  https://storage.googleapis.com/openimages/web/index.html
+  COCO 2017 by the COCO Consortium. Annotations CC BY 4.0. Used for detector calibration and evaluation only.
+"""
+
+
+def entry(fragment: dict, path: Path) -> dict:
+    return {**fragment, "file": path.name, "sha256": contract.sha256_file(path), "size": path.stat().st_size}
+
+
+def pct(value: float) -> str:
+    return "-" if value != value else f"{value:.1%}"
+
+
+def detector_table(report: dict) -> list[str]:
+    thresholds = config.REPORT_SCORE_THRESHOLDS
+    lines = [
+        "| Size | Precision | MB | AP50 | AP50-95 | "
+        + " | ".join(f"P/R @{t}" for t in thresholds)
+        + " | Recall S/M/L @"
+        + f"{config.SCORE_THRESHOLD} | CPU ms |",
+        "|" + " --- |" * (7 + len(thresholds)),
+    ]
+    for v in report["variants"]:
+        pr = " | ".join(
+            f"{pct(v['atThreshold'][str(t)]['precision'])} / {pct(v['atThreshold'][str(t)]['recall'])}"
+            for t in thresholds
+        )
+        sizes = " / ".join(pct(v["recallBySize"][k]) for k in ("small", "medium", "large"))
+        lines.append(
+            f"| {v['size']} | {v['precision']} | {v['bytes'] / 1e6:.1f} | {pct(v['ap50'])} | {pct(v['ap50_95'])} | "
+            f"{pr} | {sizes} | {v['latencyMs']:.1f} |"
+        )
+    return lines
+
+
+def classifier_table(reports: list[dict]) -> list[str]:
+    lines = [
+        "| Candidate | License | Params (M) | Input | Zero-shot acc | Linear acc | Shipped file acc | "
+        "Linear small / partial | MB | CPU ms |",
+        "|" + " --- |" * 10,
+    ]
+    for r in sorted(reports, key=lambda r: r["imageParameters"]):
+        torch_metrics = r["metrics"]["torch"]
+        linear = torch_metrics["linear"]
+        lines.append(
+            f"| {r['candidate']} | {r['license']} | {r['imageParameters'] / 1e6:.1f} | {r['inputSize']} | "
+            f"{pct(torch_metrics['zeroShot']['accuracy'])} | {pct(linear['accuracy'])} | "
+            f"{pct(r['metrics']['ship']['accuracy'])} | {pct(linear['small'])} / {pct(linear['partial'])} | "
+            f"{r['sizes']['gender'] / 1e6:.1f} | {r['latencyMs']['gender']:.1f} |"
+        )
+    return lines
+
+
+def retime(detector_dir: Path, detector_report: dict, classifiers: dict[Path, dict]) -> None:
+    """Times every model again on this one machine, so rows compare fairly. Jobs on other runners vary a lot."""
+    from export.litert import latency_ms
+
+    for variant in detector_report["variants"]:
+        variant["latencyMs"] = latency_ms(detector_dir / "variants" / variant["file"], runs=50)
+    for folder, report in classifiers.items():
+        report["latencyMs"]["gender"] = latency_ms(folder / "gender.tflite", runs=50)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--detector", type=Path, default=Path("build/detector"))
+    parser.add_argument("--classifiers", type=Path, default=Path("build/classifier"))
+    parser.add_argument("--out", type=Path, default=Path("dist/models"))
+    parser.add_argument("--report", type=Path, default=Path("dist/models/report.md"))
+    parser.add_argument("--time", action="store_true", help="time all models here (needs ai-edge-litert)")
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    detector_report = json.loads((args.detector / "detector.json").read_text())
+    detector = shutil.copyfile(args.detector / "detector.tflite", args.out / "detector.tflite")
+    found = {path.parent: json.loads(path.read_text()) for path in sorted(args.classifiers.glob("*/classifier.json"))}
+    reports = list(found.values())
+    if args.time:
+        retime(args.detector, detector_report, found)
+    folder, chosen = next((d, r) for d, r in found.items() if r["candidate"] == config.SHIP_CLASSIFIER)
+    gender = shutil.copyfile(folder / "gender.tflite", args.out / "gender.tflite")
+
+    document = {
+        "version": 1,
+        "created": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "detector": entry(detector_report["contract"], Path(detector)),
+        "genderClassifier": entry(chosen["contract"], Path(gender)),
+    }
+    if os.environ.get("GITHUB_SHA"):
+        document["commit"] = os.environ["GITHUB_SHA"]
+    contract.write(args.out, document)
+
+    candidate = config.CANDIDATES[config.SHIP_CLASSIFIER]
+    (args.out / "NOTICE.txt").write_text(
+        NOTICE.format(
+            detector_source=config.DETECTOR_WEIGHTS,
+            classifier_name=config.SHIP_CLASSIFIER,
+            classifier_license=candidate.license,
+            classifier_source=candidate.source,
+            classifier_notice="\n".join("  " + line for line in candidate.notice.splitlines()) + "\n",
+        )
+    )
+
+    lines = ["# Ghadd models", ""]
+    lines += [
+        f"Shipped: detector `{detector_report['ship']}`, classifier `{config.SHIP_CLASSIFIER}` "
+        f"({config.SHIP_CLASSIFIER_HEAD}, {config.CLASSIFIER_PRECISION}).",
+        "",
+        f"## Detector: persons in {datasets.COCO_EVAL_PERSON_IMAGES} COCO val2017 images, "
+        f"plus {datasets.COCO_EVAL_EMPTY_IMAGES} without people",
+        "",
+        "CPU ms: LiteRT XNNPACK, 4 threads, median of 50 runs, all on one CI runner. "
+        "Compare rows; do not quote as phone latency.",
+        "",
+    ]
+    lines += detector_table(detector_report)
+    lines += ["", "## Gender classifier: Open Images V7 test crops (Man / Woman)", ""]
+    lines += classifier_table(reports)
+    lines += ["", f"Train crops: {chosen['trainCrops']}. Test crops: {chosen['testCrops']}.", ""]
+    args.report.write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()

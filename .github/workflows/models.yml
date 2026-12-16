@@ -1,0 +1,214 @@
+name: Models
+
+# Exports the detection models to LiteRT, measures them, smoke-tests them and, on main, publishes them
+# as release assets (decision 0025, contract docs/architecture/model-format.md).
+# All heavy tools (PyTorch, Ultralytics, LiteRT) and all downloads run here, never on a developer machine.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ml/**"
+      - ".github/workflows/models.yml"
+
+concurrency:
+  group: models-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  # CPU-only PyTorch wheels. Their +cpu versions sort above PyPI's CUDA builds.
+  TORCH_INDEX: https://download.pytorch.org/whl/cpu
+  HF_HUB_DISABLE_TELEMETRY: "1"
+  YOLO_OFFLINE: "true"
+
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ml
+    outputs:
+      candidates: ${{ steps.plan.outputs.candidates }}
+      ship: ${{ steps.plan.outputs.ship }}
+      key: ${{ steps.plan.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - id: plan
+        name: Plan
+        run: |
+          echo "candidates=$(python -m export.config --candidates)" >> "$GITHUB_OUTPUT"
+          echo "ship=$(python -m export.config --ship-classifier)" >> "$GITHUB_OUTPUT"
+          echo "key=ml-data-$(sha256sum export/datasets.py | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: ml/data
+          key: ${{ steps.plan.outputs.key }}
+      - name: Download evaluation data
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pip install .
+          python -m export.datasets --out data
+          du -sh data/*
+
+  detector:
+    needs: data
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: ml/pyproject.toml
+      - name: Install export tools
+        run: |
+          pip install --extra-index-url "$TORCH_INDEX" ".[export]" pytest
+          python -c "import torch, torchvision; print(torch.__version__, torchvision.__version__, torch.version.cuda)"
+      - name: Heavy tests
+        run: pytest
+      - uses: actions/cache/restore@v6
+        with:
+          path: ml/data
+          key: ${{ needs.data.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Export and measure YOLO11n
+        run: python -m export.detector --data data --out build/detector
+      - uses: actions/upload-artifact@v7
+        with:
+          name: detector
+          path: |
+            ml/build/detector/detector.tflite
+            ml/build/detector/detector.json
+            ml/build/detector/variants/
+          if-no-files-found: error
+
+  classifier:
+    needs: data
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # Only the shipped candidate may fail the run; the others are for comparison.
+    continue-on-error: ${{ matrix.candidate != needs.data.outputs.ship }}
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: ${{ fromJSON(needs.data.outputs.candidates) }}
+    defaults:
+      run:
+        working-directory: ml
+    env:
+      CANDIDATE: ${{ matrix.candidate }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: ml/pyproject.toml
+      - name: Install export tools
+        run: |
+          pip install --extra-index-url "$TORCH_INDEX" ".[export]"
+          python -c "import torch, torchvision; print(torch.__version__, torchvision.__version__, torch.version.cuda)"
+      - uses: actions/cache/restore@v6
+        with:
+          path: ml/data
+          key: ${{ needs.data.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Measure and export
+        run: python -m export.classifier --candidate "$CANDIDATE" --data data --out build/classifier
+      - uses: actions/upload-artifact@v7
+        with:
+          name: classifier-${{ matrix.candidate }}
+          path: ml/build/classifier/${{ matrix.candidate }}/
+          if-no-files-found: error
+
+  package:
+    needs: [data, detector, classifier]
+    if: ${{ !cancelled() && needs.detector.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install LiteRT runtime
+        run: pip install . jsonschema "ai-edge-litert>=2.4.1"
+      - uses: actions/download-artifact@v8
+        with:
+          name: detector
+          path: ml/build/detector
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: classifier-*
+          path: ml/build/classifier
+      - name: Write models.json
+        run: |
+          python -m export.package --detector build/detector --classifiers build/classifier --out dist/models --time
+          cat dist/models/report.md >> "$GITHUB_STEP_SUMMARY"
+          cat dist/models/models.json dist/models/NOTICE.txt
+      - uses: actions/cache/restore@v6
+        with:
+          path: ml/data
+          key: ${{ needs.data.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Smoke test with the LiteRT interpreter
+        run: python -m export.smoke --models dist/models --images data/smoke
+      - name: Run the eval harness on the smoke images
+        run: |
+          printf '## Eval harness on the smoke images\n\nOnly one person is labeled per image.\n\n' >> "$GITHUB_STEP_SUMMARY"
+          python -m eval --images data/smoke --labels data/smoke/labels.json --models dist/models \
+            --json dist/eval-smoke.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: models
+          path: ml/dist/models/
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: models
+          path: models
+      - name: Publish dated release
+        run: |
+          TAG="models-$(date -u +%Y%m%d)"
+          NOTES="Detection models for the screen shield: models.json, detector.tflite (YOLO11n, AGPL-3.0) and gender.tflite. Licenses and attribution are in NOTICE.txt. Measurements are in report.md (decision 0025)."
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" models/* --clobber
+          else
+            gh release create "$TAG" models/* --target "$GITHUB_SHA" --title "$TAG" --notes "$NOTES" --latest=false
+          fi
+      - name: Update rolling release
+        run: |
+          # The app downloads releases/download/models-latest/models.json and the files it lists.
+          NOTES="Newest detection models. The app downloads these files. Dated models-YYYYMMDD releases keep the history. Licenses are in NOTICE.txt."
+          if ! gh release view models-latest > /dev/null 2>&1; then
+            gh release create models-latest --target "$GITHUB_SHA" --title "models-latest" --notes "$NOTES" --latest=false
+          fi
+          gh release upload models-latest models/* --clobber
+          gh release edit models-latest --notes "$NOTES" --latest=false

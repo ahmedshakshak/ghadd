@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ahmedshakshak/ghadd/ml/ghadd_ml/models.schema.json",
+  "title": "Ghadd models.json",
+  "description": "Describes the on-device detection models. Contract: docs/architecture/model-format.md.",
+  "type": "object",
+  "required": ["version", "detector", "genderClassifier"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {"const": 1},
+    "created": {"type": "string", "format": "date-time"},
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"},
+    "detector": {
+      "allOf": [{"$ref": "#/$defs/model"}],
+      "unevaluatedProperties": false,
+      "required": ["output", "scoreThreshold", "iouThreshold"],
+      "properties": {
+        "output": {
+          "type": "object",
+          "required": ["format", "shape", "personClass", "boxFormat", "coordinates"],
+          "additionalProperties": false,
+          "properties": {
+            "format": {"const": "yolo"},
+            "shape": {
+              "type": "array",
+              "prefixItems": [{"const": 1}, {"type": "integer", "minimum": 5}, {"type": "integer", "minimum": 1}],
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "personClass": {"type": "integer", "minimum": 0},
+            "boxFormat": {"const": "cxcywh"},
+            "coordinates": {"enum": ["normalized", "pixels"]}
+          }
+        },
+        "scoreThreshold": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "iouThreshold": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+      }
+    },
+    "genderClassifier": {
+      "allOf": [{"$ref": "#/$defs/model"}],
+      "unevaluatedProperties": false,
+      "required": ["output", "crop"],
+      "properties": {
+        "crop": {
+          "type": "object",
+          "required": ["expand"],
+          "additionalProperties": false,
+          "properties": {"expand": {"type": "number", "minimum": 0, "maximum": 1}}
+        },
+        "output": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["format", "dim"],
+              "additionalProperties": false,
+              "properties": {"format": {"const": "embedding"}, "dim": {"type": "integer", "minimum": 1}}
+            },
+            {
+              "type": "object",
+              "required": ["format", "labels"],
+              "additionalProperties": false,
+              "properties": {
+                "format": {"const": "logits"},
+                "labels": {
+                  "type": "array",
+                  "items": {"enum": ["female", "male"]},
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "uniqueItems": true
+                }
+              }
+            }
+          ]
+        },
+        "prompts": {
+          "type": "object",
+          "required": ["female", "male"],
+          "additionalProperties": false,
+          "properties": {
+            "female": {"$ref": "#/$defs/vectors"},
+            "male": {"$ref": "#/$defs/vectors"}
+          }
+        },
+        "promptTexts": {
+          "type": "object",
+          "additionalProperties": {"type": "array", "items": {"type": "string"}}
+        },
+        "logitScale": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "if": {"properties": {"output": {"properties": {"format": {"const": "embedding"}}}}},
+      "then": {"required": ["prompts", "logitScale"]}
+    }
+  },
+  "$defs": {
+    "vectors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "array", "minItems": 1, "items": {"type": "number"}}
+    },
+    "model": {
+      "type": "object",
+      "required": ["name", "file", "sha256", "size", "license", "source", "inputSize", "inputType", "layout", "resize", "normalize"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "file": {"type": "string", "pattern": "^[A-Za-z0-9._-]+\\.tflite$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size": {"type": "integer", "minimum": 1},
+        "license": {"type": "string", "minLength": 1},
+        "source": {"type": "string", "pattern": "^https://"},
+        "weights": {"type": "string"},
+        "precision": {"enum": ["fp32", "fp16", "w8a32", "int8", "w8a16"]},
+        "inputSize": {"type": "integer", "minimum": 1},
+        "inputType": {"enum": ["float32", "uint8", "int8"]},
+        "layout": {"enum": ["NHWC", "NCHW"]},
+        "resize": {
+          "type": "object",
+          "required": ["mode", "padColor"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {"const": "letterbox"},
+            "padColor": {
+              "type": "array",
+              "items": {"type": "integer", "minimum": 0, "maximum": 255},
+              "minItems": 3,
+              "maxItems": 3
+            }
+          }
+        },
+        "normalize": {
+          "type": "object",
+          "required": ["mean", "std"],
+          "additionalProperties": false,
+          "properties": {
+            "mean": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "std": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "minItems": 3, "maxItems": 3}
+          }
+        },
+        "quantization": {
+          "type": "object",
+          "required": ["scale", "zeroPoint"],
+          "additionalProperties": false,
+          "properties": {
+            "scale": {"type": "number", "exclusiveMinimum": 0},
+            "zeroPoint": {"type": "integer"}
+          }
+        }
+      },
+      "if": {"properties": {"inputType": {"enum": ["uint8", "int8"]}}},
+      "then": {"required": ["quantization"]}
+    }
+  }
+}
