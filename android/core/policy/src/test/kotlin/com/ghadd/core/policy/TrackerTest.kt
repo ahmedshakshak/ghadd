@@ -107,7 +107,7 @@ class TrackerTest {
     fun `classification clears the flag until it is stale`() {
         val tracker = Tracker(reclassifyAfterFrames = 3)
         tracker.update(listOf(box(0f, 0f)))
-        assertTrue(tracker.classify(1, Gender.FEMALE, 0.97f))
+        assertTrue(tracker.classify(1, Gender.FEMALE, 0.9f))
         val track = tracker.tracks.single()
         assertFalse(track.needsClassification)
         assertEquals(0L, track.classifiedAtFrame)
@@ -116,6 +116,55 @@ class TrackerTest {
         assertFalse(track.needsClassification)
         tracker.update(listOf(box(0f, 0f)))
         assertTrue(track.needsClassification)
+    }
+
+    @Test
+    fun `a high-confidence answer is kept until the box changes a lot`() {
+        val tracker = Tracker(reclassifyAfterFrames = 2)
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.FEMALE, 0.97f)
+        val track = tracker.tracks.single()
+        repeat(5) {
+            tracker.update(listOf(box(0f, 0f, 110f)))
+            assertFalse(track.needsClassification)
+        }
+        // Scrolled into full view: 1.6 times the area it was classified at.
+        tracker.update(listOf(box(0f, 0f, 127f)))
+        assertTrue(track.needsClassification)
+    }
+
+    @Test
+    fun `a known scroll moves tracks with the content and keeps their ids`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 1000f), box(600f, 100f)))
+        tracker.classify(1, Gender.FEMALE, 0.97f)
+        // The page scrolled 400 px up between frames; IoU without the shift would be 0.
+        tracker.shift(0f, -400f, region = BoundingBox(0f, 136f, 500f, 2400f), visible = null)
+        val tracks = tracker.update(listOf(box(0f, 600f)))
+        val moved = tracks.single { it.isVisible }
+        assertEquals(1, moved.id)
+        assertEquals(2, moved.framesSeen)
+        assertFalse(moved.needsClassification)
+        // The track outside the scrolled region did not move.
+        assertEquals(box(600f, 100f), tracks.single { it.id == 2 }.box)
+    }
+
+    @Test
+    fun `tracks shifted off the screen are dropped`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 200f), box(0f, 1500f)))
+        tracker.shift(0f, -1000f, region = null, visible = BoundingBox(0f, 136f, 1080f, 2400f))
+        assertEquals(listOf(2), tracker.tracks.map { it.id })
+        assertEquals(box(0f, 500f), tracker.tracks.single().box)
+    }
+
+    @Test
+    fun `after an unknown move only tracks seen in the last frame are kept`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 0f), box(500f, 0f)))
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.dropMissed()
+        assertEquals(listOf(1), tracker.tracks.map { it.id })
     }
 
     @Test

@@ -30,6 +30,10 @@ class Track internal constructor(
     var classifiedAtFrame: Long = -1
         internal set
 
+    /** Box area at the last classification. */
+    var classifiedArea: Float = 0f
+        internal set
+
     /** True when the shield should run the gender classifier on this track's crop now. */
     var needsClassification: Boolean = true
         internal set

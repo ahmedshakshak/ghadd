@@ -341,6 +341,7 @@ internal class ShieldRuntime(
     }
 
     override fun render(scene: OverlayScene) {
+        if (debug) Log.d(TAG, "render ${scene.style} patches ${scene.patches.map { it.box }} shroud ${scene.shroud?.reason}")
         renderer.render(scene)
     }
 
