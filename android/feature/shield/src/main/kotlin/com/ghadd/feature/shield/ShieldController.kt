@@ -21,6 +21,8 @@ import com.ghadd.core.policy.UiNode
 import com.ghadd.feature.shield.report.CaptureEntry
 import com.ghadd.feature.shield.report.DebugSink
 import com.ghadd.feature.shield.report.DebugThumbnail
+import com.ghadd.feature.shield.report.SkipLog
+import com.ghadd.feature.shield.report.SkipReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -91,6 +93,9 @@ internal interface ShieldPlatform {
 
     /** Item 16: [anchor]'s visible bounds now; null when it is gone or off screen. Off the main thread. */
     fun anchorBounds(anchor: ViewAnchor): BoundingBox? = null
+
+    /** Item 25: the app the user is in, from Android's window list ([ShieldWindows.frontApp]); null when unknown. */
+    fun frontApp(): FrontApp? = null
 }
 
 /**
@@ -150,6 +155,14 @@ internal class ShieldController(
 
     /** Which system window covers the front app while [systemUiInFront]. */
     private var overApp: OverApp? = null
+
+    /** Item 25: why events start no capture, for debug logs. */
+    private val skips = SkipLog()
+
+    /** Item 25: events that start no capture for 3 s heal the front-window state. */
+    private val stall = StallWatch()
+    private var seedJob: Job? = null
+    private var seedTries = 0
 
     private var foregroundPackage: String? = null
 
@@ -284,9 +297,11 @@ internal class ShieldController(
     }
 
     fun onScreenOn(on: Boolean) {
+        val wasOn = screenOn
         screenOn = on
         refresh()
         requestCapture()
+        if (on && !wasOn && foregroundPackage == null) seedFrontApp()
     }
 
     /** The user's pause (null: none). While paused nothing is captured and nothing is drawn. */
@@ -348,7 +363,11 @@ internal class ShieldController(
         isAppWindow: Boolean,
         atMillis: Long = uptime(),
     ) {
-        if (stopped || !isAppWindow) return
+        if (stopped) return
+        if (!isAppWindow) {
+            logSkip(packageName, if (foregroundPackage == null) SkipReason.FRONT_APP_UNKNOWN else SkipReason.NOT_APP_WINDOW)
+            return
+        }
         if (packageName != foregroundPackage) {
             foregroundPackage = packageName
             onHomeScreen = homeScreen(packageName)
@@ -377,7 +396,10 @@ internal class ShieldController(
         val adBefore = adCover
         updateAdCover()
         refresh()
-        if (!running) return
+        if (!running) {
+            logSkip(packageName)
+            return
+        }
         val raised = onScreenChange(structural = true, atMillis)
         if (raised || (adCover != null && adCover !== adBefore)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
         requestTree(atMillis)
@@ -402,7 +424,7 @@ internal class ShieldController(
             return
         }
         // Under system UI the app cannot be checked; it is checked when it is back.
-        if (packageName != foregroundPackage || !running || systemUiInFront) return
+        if (dropped(packageName)) return
         this.windowId = windowId
         if (onScreenChange(structural, atMillis)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
         requestTree(atMillis)
@@ -423,7 +445,7 @@ internal class ShieldController(
         container: BoundingBox?,
         atMillis: Long = uptime(),
     ) {
-        if (packageName != foregroundPackage || !running || systemUiInFront) return
+        if (dropped(packageName)) return
         risk?.onEvent(RiskEvent.Scrolled(clock.nowMillis(), packageName))
         scrolls++
         if (dx != null && dy != null && (dx != 0 || dy != 0)) onKnownScroll(dx, dy, container) else onUnknownScroll(container)
@@ -711,6 +733,7 @@ internal class ShieldController(
 
     fun stop() {
         stopped = true
+        seedJob?.cancel()
         scheduler.stop()
         treeScheduler.stop()
         redrawJob?.cancel()
@@ -867,6 +890,7 @@ internal class ShieldController(
         val analyzer = analyzer ?: return CaptureOutcome.DONE
         // Android 11 to 13 would capture system UI itself. The app is checked when it is back.
         if (!running || systemUiInFront) return CaptureOutcome.DONE
+        stall.onCaptureStarted()
         val startGeneration = generation
         val startEpoch = epoch
         resolveUnknownScroll()
@@ -1219,6 +1243,7 @@ internal class ShieldController(
     }
 
     private fun refresh() {
+        stall.reset()
         publishState()
         if (running) {
             render()
@@ -1334,6 +1359,118 @@ internal class ShieldController(
             lastState = state
             publish(state)
         }
+    }
+
+    /**
+     * Item 25: names the front app from Android's window list when the service connects and when
+     * the screen comes on. A failed read is tried again after 0.2 s, doubling to 5 s, until it works
+     * or an app window's event names the front app. An unknown front app would ignore every event.
+     */
+    fun seedFrontApp() {
+        seedTries = 0
+        trySeed()
+    }
+
+    private fun trySeed() {
+        seedJob?.cancel()
+        seedJob = null
+        if (stopped || foregroundPackage != null || !screenOn) return
+        val front = platform.frontApp()
+        if (front != null) {
+            onWindowChanged(front.packageName, "", front.windowId, isAppWindow = true)
+            return
+        }
+        logSkip(null, SkipReason.FRONT_APP_UNKNOWN)
+        val wait = SeedBackoff.delayMillis(seedTries++)
+        seedJob =
+            scope.launch {
+                delay(wait)
+                trySeed()
+            }
+    }
+
+    /**
+     * Item 25: true when an event of [packageName] is not checked: it is another app's, or the
+     * shield rests. Debug logs say why. Events that start no capture for 3 s heal the front-window state.
+     */
+    private fun dropped(packageName: String): Boolean {
+        if (expectsCapture(packageName) && stall.onEvent(uptime())) heal()
+        logSkip(packageName)
+        return packageName != foregroundPackage || !running || systemUiInFront
+    }
+
+    /** Item 25: an event of [packageName] should lead to a capture, or shows that the front app is wrong. */
+    private fun expectsCapture(packageName: String): Boolean =
+        userPause == null &&
+            screenOn &&
+            settings != null &&
+            analyzer != null &&
+            !systemUiInFront &&
+            packageName != ShieldWindows.SYSTEM_UI &&
+            packageName != ownPackage &&
+            (packageName != foregroundPackage || running)
+
+    /**
+     * Item 25: events kept coming and no capture started for [StallWatch.HEAL_AFTER_MILLIS]. Reads
+     * the front app from Android again. Another app: it becomes the front app and is checked. The
+     * same app: a capture that never returned is dropped and a new one starts; covers stay.
+     */
+    private fun heal() {
+        val front = platform.frontApp()
+        val known = foregroundPackage
+        val quiet = StallWatch.HEAL_AFTER_MILLIS
+        when {
+            front == null -> if (known == null) seedFrontApp()
+            front.packageName != known -> {
+                warn("self-heal: no capture for $quiet ms; the front app is ${front.packageName}, not $known", null)
+                note("heal front ${front.packageName} was ${known ?: "-"}")
+                onWindowChanged(front.packageName, "", front.windowId, isAppWindow = true)
+            }
+            running && !systemUiInFront && analyzer != null -> {
+                warn("self-heal: no capture for $quiet ms in $known; checking again", null)
+                note("heal capture $known")
+                windowId = front.windowId
+                scheduler.stop()
+                requestCapture()
+            }
+        }
+    }
+
+    /** Item 25: why an event of [packageName] starts no capture now, or null when one follows. */
+    private fun skipReason(packageName: String?): SkipReason? =
+        when {
+            stopped -> null
+            userPause != null -> SkipReason.PAUSED
+            !screenOn -> SkipReason.SCREEN_OFF
+            settings == null -> SkipReason.NO_SETTINGS
+            foregroundPackage == null -> SkipReason.FRONT_APP_UNKNOWN
+            systemUiInFront ->
+                when (overApp) {
+                    OverApp.KEYBOARD -> SkipReason.KEYBOARD
+                    OverApp.CHOOSER -> SkipReason.CHOOSER
+                    else -> SkipReason.SYSTEM_UI
+                }
+            packageName != foregroundPackage -> SkipReason.NOT_FRONT_APP
+            onHomeScreen -> SkipReason.HOME_SCREEN
+            isAllowlisted(foregroundPackage) -> SkipReason.APP_IGNORED
+            analyzer == null -> if (modelsMissing) SkipReason.MODELS_MISSING else SkipReason.MODELS_LOADING
+            scheduler.capturing -> SkipReason.CAPTURE_IN_FLIGHT
+            scheduler.rateLimited -> SkipReason.RATE_LIMIT
+            else -> null
+        }
+
+    /** Item 25 (debug mode): `skip <reason> <package>`, rate-limited ([SkipLog]). */
+    private fun logSkip(
+        packageName: String?,
+        reason: SkipReason? = null,
+    ) {
+        val sink = debug?.takeIf { it.recording } ?: return
+        val why = reason ?: skipReason(packageName) ?: return
+        skips.line(why, packageName, foregroundPackage, uptime())?.let(sink::note)
+    }
+
+    private fun note(line: String) {
+        debug?.takeIf { it.recording }?.note(line)
     }
 
     private fun inside(

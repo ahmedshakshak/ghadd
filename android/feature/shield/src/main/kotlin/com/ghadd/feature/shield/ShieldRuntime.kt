@@ -158,7 +158,8 @@ internal class ShieldRuntime(
     fun start() {
         controller.onScreenOn(service.getSystemService(PowerManager::class.java).isInteractive)
         // After a rebind the user is already in some app; no window change will name it (review 2026-12-16).
-        frontApp()?.let { controller.onWindowChanged(it.packageName, "", it.windowId, isAppWindow = true) }
+        // Item 25: until the window list can name it, the controller tries again.
+        controller.seedFrontApp()
         updateSystemUiInFront()
         val filter =
             IntentFilter().apply {
@@ -535,7 +536,7 @@ internal class ShieldRuntime(
     }
 
     /** The app window the user is in ([ShieldWindows.frontApp]); null when none can be read yet. */
-    private fun frontApp(): FrontApp? =
+    override fun frontApp(): FrontApp? =
         withWindows { windows ->
             val apps =
                 windows

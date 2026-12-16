@@ -122,6 +122,15 @@ class ShieldControllerTest {
             return views[anchor as FakeView]
         }
 
+        /** Item 25: what Android's window list names as the front app; null while it cannot be read. */
+        var front: FrontApp? = null
+        var frontReads = 0
+
+        override fun frontApp(): FrontApp? {
+            frontReads++
+            return front
+        }
+
         /** Moves every view by [dy], as a list scrolling by -[dy] does. */
         fun scrollViews(dy: Float) {
             for (entry in views.entries) entry.setValue(entry.value?.let { OverlayLayout.shifted(it, 0f, dy) })
@@ -148,6 +157,11 @@ class ShieldControllerTest {
         override var recording = false
         val entries = ArrayList<CaptureEntry>()
         val thumbnails = ArrayList<DebugThumbnail?>()
+        val notes = ArrayList<String>()
+
+        override fun note(line: String) {
+            notes.add(line)
+        }
 
         override fun thumbnail(frame: PixelFrame): DebugThumbnail = DebugThumbnail.of(frame, IntArray(0), maxSide = 8)
 
@@ -1620,6 +1634,201 @@ class ShieldControllerTest {
             assertEquals(listOf(app), h.appsInFront)
             assertTrue(h.platform.captures.isNotEmpty())
             assertEquals(1, h.platform.scene.patches.size)
+        }
+
+    /**
+     * Item 25 (20:16:52): the service reconnected while Facebook was in front. The window list could
+     * not name it yet, and Facebook sent no window event, so the shield ignored it for minutes.
+     * Now the front app is read again after 0.2 s, doubling to 5 s, until it is known.
+     */
+    @Test
+    fun `after a reconnect the front app is read from the window list until it is known`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.seedFrontApp()
+            assertEquals(1, h.platform.frontReads)
+            advanceTimeBy(199)
+            assertEquals(1, h.platform.frontReads)
+            advanceTimeBy(2)
+            assertEquals("again after 0.2 s", 2, h.platform.frontReads)
+            advanceTimeBy(400)
+            assertEquals("then after 0.4 s", 3, h.platform.frontReads)
+            val captures = h.platform.captures.size
+            h.platform.front = FrontApp(app, 7)
+            advanceTimeBy(800)
+            assertEquals(4, h.platform.frontReads)
+            assertEquals(listOf(app), h.appsInFront)
+            advanceUntilIdle()
+            assertEquals(captures + 1, h.platform.captures.size)
+            assertEquals(1, h.platform.scene.patches.size)
+            advanceTimeBy(60_000)
+            assertEquals("known: no more reads", 4, h.platform.frontReads)
+        }
+
+    @Test
+    fun `an app window event ends the reads, and the screen coming on starts them`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.seedFrontApp()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(1, h.platform.frontReads)
+
+            val off = harness()
+            off.start()
+            off.controller.onScreenOn(false)
+            off.controller.seedFrontApp()
+            advanceTimeBy(10_000)
+            assertEquals("no reads while the screen is off", 0, off.platform.frontReads)
+            off.platform.front = FrontApp(app, 7)
+            off.controller.onScreenOn(true)
+            assertEquals(1, off.platform.frontReads)
+            assertEquals(listOf(app), off.appsInFront)
+            advanceUntilIdle()
+        }
+
+    /**
+     * Item 25: the shield thought WhatsApp was in front while the user was in Facebook. Facebook's
+     * events were ignored for good. Now 3 s of events with no capture read the front app again.
+     */
+    @Test
+    fun `events with no capture for 3 s heal a wrong front app`() =
+        runTest {
+            val h = harness()
+            h.sink.recording = true
+            h.start()
+            h.controller.onWindowChanged("com.whatsapp", "HomeActivity", 5, true)
+            advanceUntilIdle()
+            val captures = h.platform.captures.size
+            h.platform.front = FrontApp(app, 7)
+            repeat(30) {
+                h.controller.onContentChanged(app, 7, structural = true) { true }
+                advanceTimeBy(100)
+            }
+            assertEquals("2.9 s: not yet", captures, h.platform.captures.size)
+            assertEquals(listOf("com.whatsapp"), h.appsInFront)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            assertEquals(listOf("com.whatsapp", app), h.appsInFront)
+            advanceUntilIdle()
+            assertEquals(captures + 1, h.platform.captures.size)
+            assertEquals(1, h.platform.scene.patches.size)
+            assertTrue(h.sink.notes.contains("skip not_front_app $app front com.whatsapp"))
+            assertTrue(h.sink.notes.contains("heal front $app was com.whatsapp"))
+        }
+
+    /** Item 25: a screenshot that never returns would stop every later capture. */
+    @Test
+    fun `events with no capture for 3 s heal a capture that never returned`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            advanceTimeBy(1_000)
+            val captures = h.platform.captures.size
+            h.platform.front = FrontApp(app, 7)
+            h.platform.gate = CompletableDeferred()
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceTimeBy(100)
+            assertEquals("this screenshot never returns", captures + 1, h.platform.captures.size)
+            h.platform.gate = null
+            repeat(30) {
+                h.controller.onContentChanged(app, 7, structural = true) { true }
+                advanceTimeBy(100)
+            }
+            assertEquals(captures + 1, h.platform.captures.size)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            assertEquals("checked again", captures + 2, h.platform.captures.size)
+            assertEquals(1, h.platform.scene.patches.size)
+            assertEquals(listOf(app), h.appsInFront)
+        }
+
+    @Test
+    fun `a resting shield and a front app it ignores never heal`() =
+        runTest {
+            val h = harness()
+            h.start(settings(allowlist = setOf(app)))
+            h.platform.front = FrontApp(app, 7)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            repeat(100) {
+                h.controller.onContentChanged(app, 7, structural = true) { true }
+                h.controller.onContentChanged(ShieldWindows.SYSTEM_UI, 2, structural = true) { false }
+                advanceTimeBy(100)
+            }
+            h.controller.setUserPause(ShieldPause(untilMillis = null))
+            repeat(100) {
+                h.controller.onContentChanged("com.whatsapp", 5, structural = true) { true }
+                advanceTimeBy(100)
+            }
+            assertEquals(0, h.platform.frontReads)
+            assertTrue(h.platform.captures.isEmpty())
+        }
+
+    /** Item 25 (debug mode): each event that starts no capture says why, at most every 2 s per reason and app. */
+    @Test
+    fun `events that start no capture log why`() =
+        runTest {
+            val h = harness()
+            h.sink.recording = true
+            h.start(settings(allowlist = setOf("com.example.ignored")))
+            h.controller.onContentChanged(ShieldWindows.SYSTEM_UI, 2, structural = true) { false }
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.controller.onContentChanged("com.whatsapp", 5, structural = true) { true }
+            h.controller.setSystemUiInFront(true, kind = OverApp.CHOOSER)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            h.controller.setSystemUiInFront(false)
+            advanceUntilIdle()
+            h.controller.setUserPause(ShieldPause(untilMillis = null))
+            repeat(3) { h.controller.onContentChanged(app, 7, structural = true) { true } }
+            h.controller.setUserPause(null)
+            advanceUntilIdle()
+            h.controller.onScreenOn(false)
+            h.controller.onScrolled(app, 0, 100, null)
+            h.controller.onScreenOn(true)
+            advanceUntilIdle()
+            h.controller.onWindowChanged("com.example.ignored", "MainActivity", 8, true)
+            h.controller.onWindowChanged(launcher, "Launcher", 3, true)
+            h.controller.onWindowChanged("com.google.android.inputmethod.latin", "Keyboard", 9, isAppWindow = false)
+            advanceUntilIdle()
+            assertEquals(
+                listOf(
+                    "skip front_app_unknown com.android.systemui",
+                    "skip not_front_app com.whatsapp front $app",
+                    "skip chooser $app",
+                    "skip paused $app",
+                    "skip screen_off $app",
+                    "skip app_ignored com.example.ignored",
+                    "skip home_screen $launcher",
+                    "skip not_app_window com.google.android.inputmethod.latin",
+                ),
+                h.sink.notes,
+            )
+
+            // A capture running, then the rate limit.
+            h.sink.notes.clear()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            advanceTimeBy(1_000)
+            h.platform.gate = CompletableDeferred()
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceTimeBy(200)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            runCurrent()
+            h.controller.onScrolled(app, 0, 100, null)
+            advanceUntilIdle()
+            assertEquals(listOf("skip capture_in_flight $app", "skip rate_limit $app"), h.sink.notes)
+
+            // Nothing is logged while the user keeps no reports.
+            h.sink.recording = false
+            h.sink.notes.clear()
+            h.controller.onContentChanged("com.whatsapp", 5, structural = true) { true }
+            assertTrue(h.sink.notes.isEmpty())
         }
 
     @Test
