@@ -2,6 +2,7 @@ package com.ghadd.feature.shield
 
 import com.ghadd.core.detection.Detection
 import com.ghadd.core.detection.FaceAwareGenderClassifier
+import com.ghadd.core.detection.FaceDetection
 import com.ghadd.core.detection.GenderClassifier
 import com.ghadd.core.detection.GenderResult
 import com.ghadd.core.detection.PersonDetector
@@ -13,6 +14,7 @@ import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.policy.AnswerSource
 import com.ghadd.core.policy.HideDecision
 import com.ghadd.core.policy.HidePolicy
+import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.Tracker
 import com.ghadd.core.policy.XShapeDetector
 
@@ -36,6 +38,39 @@ internal data class AnalysisRequest(
     val hideThreshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
     /** Developer view: also return a [DetectionMark] per person ([com.ghadd.core.model.FilterSettings.showDetections]). */
     val marks: Boolean = false,
+    /** Debug reports (decision 0046): also return the detections and a [TrackLog] per person. */
+    val record: Boolean = false,
+)
+
+/** Debug reports (decision 0046): one tracked person in one frame, hidden or shown. Screen pixels. */
+internal class TrackLog(
+    val id: Int,
+    val box: BoundingBox,
+    val held: Boolean,
+    val confirmed: Boolean,
+    val framesSeen: Int,
+    /** The track's last answer, from this frame or an earlier one. */
+    val gender: Gender,
+    val confidence: Float,
+    val source: AnswerSource,
+    /** As in the debug log: "F1@97 M0". */
+    val votes: String,
+    val rule: HideRule,
+    /** This frame's classifier call, or null when the person was not classified now. */
+    val answer: AnswerLog?,
+)
+
+/** One classifier call (decision 0043): the answer, its source, and the parts of the face path. */
+internal class AnswerLog(
+    val result: GenderResult,
+    val source: AnswerSource,
+    /** The body head's answer. Null without the face path: then [result] is the body answer. */
+    val body: GenderResult?,
+    /** The best face in the top of the person box, usable or not. */
+    val face: FaceDetection?,
+    /** The face head's answer; null when no usable face was found. */
+    val faceGender: GenderResult?,
+    val nanos: Long,
 )
 
 /**
@@ -69,6 +104,10 @@ internal data class FrameAnalysis(
     val answers: List<String> = emptyList(),
     /** Developer view: every person drawn this frame, hidden or shown. Empty unless [AnalysisRequest.marks]. */
     val marks: List<DetectionMark> = emptyList(),
+    /** Debug reports: what the detector found. Empty unless [AnalysisRequest.record]. */
+    val detections: List<Detection> = emptyList(),
+    /** Debug reports: every person hidden or shown this frame. Empty unless [AnalysisRequest.record]. */
+    val tracks: List<TrackLog> = emptyList(),
 )
 
 /** Stage times of one analysis, in nanoseconds. [finishedAtNanos] is `System.nanoTime()` at the end. */
@@ -134,9 +173,11 @@ internal class FrameAnalyzer(
         val shown = ArrayList<String>(0)
         val answers = ArrayList<String>(0)
         val marks = ArrayList<DetectionMark>(0)
+        val logs = ArrayList<TrackLog>(0)
         var classified = 0
         for (track in tracks) {
             val held = request.held.any { it === track.box }
+            var answer: AnswerLog? = null
             // A held crop shows our own patch, not the person: never classify it. The same pixels give
             // the same answer, which is not a new vote. A person hidden for good needs no more answers.
             if (!skipClassifier &&
@@ -147,9 +188,12 @@ internal class FrameAnalyzer(
             ) {
                 val classifyStart = System.nanoTime()
                 val result = classifier.classify(frame, track.box)
+                val nanos = System.nanoTime() - classifyStart
                 if (classified == classifierNanos.size) classifierNanos = classifierNanos.copyOf(classified * 2 + 4)
-                classifierNanos[classified++] = System.nanoTime() - classifyStart
-                tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f), sourceOf(result))
+                classifierNanos[classified++] = nanos
+                val source = sourceOf(result)
+                tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f), source)
+                if (request.record) answer = answerLog(result, source, nanos)
                 answers.add("${track.id} ${track.gender} ${(track.confidence * 100).toInt()}% ${track.source.label} ${track.votes}")
             }
             // A person missed in this frame keeps their cover once, and only while the pixels under
@@ -168,10 +212,38 @@ internal class FrameAnalyzer(
             if (request.marks) {
                 marks.add(DetectionMark(track.box, DetectionLabel.text(track.gender, track.confidence, track.source), shown = !hide))
             }
+            if (request.record) {
+                logs.add(
+                    TrackLog(
+                        track.id,
+                        track.box,
+                        held,
+                        confirmed,
+                        track.framesSeen,
+                        track.gender,
+                        track.confidence,
+                        track.source,
+                        track.votes.toString(),
+                        track.rule(request.target, request.hideAllPeople, request.hideThreshold),
+                        answer,
+                    ),
+                )
+            }
         }
         val glyph = if (request.findCloseGlyph) findCloseGlyph(frame) else null
         val times = AnalysisTimes(preprocessNanos, detectNanos - preprocessNanos, classifierNanos.copyOf(classified), System.nanoTime())
-        return FrameAnalysis(hidden, tracks.size, glyph, times, detections.size, shown, answers, marks)
+        return FrameAnalysis(
+            hidden,
+            tracks.size,
+            glyph,
+            times,
+            detections.size,
+            shown,
+            answers,
+            marks,
+            if (request.record) detections else emptyList(),
+            logs,
+        )
     }
 
     /**
@@ -187,6 +259,15 @@ internal class FrameAnalyzer(
             result == face -> AnswerSource.FACE
             else -> AnswerSource.BODY
         }
+    }
+
+    private fun answerLog(
+        result: GenderResult,
+        source: AnswerSource,
+        nanos: Long,
+    ): AnswerLog {
+        val detail = (classifier as? FaceAwareGenderClassifier)?.last
+        return AnswerLog(result, source, detail?.body, detail?.face, detail?.faceGender, nanos)
     }
 
     /** Checks squares at the four corners for an X glyph. Returns its screen box, or null. */

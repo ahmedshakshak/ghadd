@@ -2,6 +2,7 @@ package com.ghadd.feature.shield
 
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.dns.DnsEvent
+import com.ghadd.feature.shield.report.DebugReportStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
@@ -47,4 +48,10 @@ interface ShieldHost {
      * readable `version` wins (decision 0036).
      */
     val adRulesProviders: List<AdRulesProvider> get() = emptyList()
+
+    /**
+     * "Help improve detection" (decision 0046): the rolling buffer and the saved reports, or null when
+     * the app offers none. The shield writes into it while [DebugReportStore.enabled] is true.
+     */
+    val debugReports: DebugReportStore? get() = null
 }

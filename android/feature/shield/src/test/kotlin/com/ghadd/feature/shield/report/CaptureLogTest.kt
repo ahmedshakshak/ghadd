@@ -1,0 +1,185 @@
+package com.ghadd.feature.shield.report
+
+import com.ghadd.core.detection.Detection
+import com.ghadd.core.detection.FaceDetection
+import com.ghadd.core.detection.GenderResult
+import com.ghadd.core.detection.PixelFrame
+import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.Gender
+import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.RiskLevel
+import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.policy.AnswerSource
+import com.ghadd.core.policy.HideRule
+import com.ghadd.core.policy.RiskAssessment
+import com.ghadd.core.policy.RiskReason
+import com.ghadd.feature.shield.AnalysisTimes
+import com.ghadd.feature.shield.AnswerLog
+import com.ghadd.feature.shield.FrameAnalysis
+import com.ghadd.feature.shield.TrackLog
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Decision 0046: the log line of one capture. */
+class CaptureLogTest {
+    private val person = BoundingBox(100f, 200f, 400f, 900f)
+    private val face = FaceDetection(BoundingBox(200f, 220f, 300f, 320f), 0.97f)
+
+    private fun entry(answer: AnswerLog?): CaptureEntry {
+        val track =
+            TrackLog(
+                id = 3,
+                box = person,
+                held = false,
+                confirmed = true,
+                framesSeen = 2,
+                gender = Gender.FEMALE,
+                confidence = 0.93f,
+                source = AnswerSource.FACE,
+                votes = "F1@93 M0",
+                rule = HideRule.TARGET_VOTE,
+                answer = answer,
+            )
+        val analysis =
+            FrameAnalysis(
+                hidden = emptyList(),
+                people = 1,
+                closeGlyph = null,
+                times = AnalysisTimes(2_000_000L, 30_000_000L, longArrayOf(45_500_000L)),
+                detected = 1,
+                detections = listOf(Detection(person, 0.91f)),
+                tracks = listOf(track),
+            )
+        return CaptureEntry(
+            packageName = "com.android.chrome",
+            screen = BoundingBox(0f, 0f, 1080f, 2400f),
+            frameWidth = 461,
+            frameHeight = 1024,
+            screenScale = 2.34f,
+            includesOverlay = false,
+            windowCapture = true,
+            target = GenderTarget.WOMEN,
+            hideAllPeople = false,
+            sensitivity = 0.7f,
+            mode = ShieldMode.SMART_STRICT,
+            analysis = analysis,
+            risk = RiskAssessment(RiskLevel.NORMAL, RiskReason.NONE, null),
+            shroud = null,
+            heldBoxes = 0,
+            motion = "none",
+            captureToResultMillis = 120,
+        )
+    }
+
+    private val faceAnswer =
+        AnswerLog(
+            result = GenderResult(Gender.FEMALE, 0.93f),
+            source = AnswerSource.FACE,
+            body = GenderResult(Gender.FEMALE, 0.71f),
+            face = face,
+            faceGender = GenderResult(Gender.FEMALE, 0.93f),
+            nanos = 45_500_000L,
+        )
+
+    @Test
+    fun `the log line names the app, each person's answer with its source, the face, the rule and the timings`() {
+        val json = CaptureLog.json(entry(faceAnswer), timeMillis = 1_800_000_000_000L, backend = "detector cpu, classifier cpu")
+        assertEquals("com.android.chrome", json.text("app"))
+        assertEquals("2027-01-15T08:00:00Z", json.text("time"))
+        assertEquals("WOMEN", json.obj("settings").text("target"))
+        assertEquals(0.7, json.obj("settings")["sensitivity"]!!.jsonPrimitive.double, 1e-6)
+        assertEquals("NORMAL", json.obj("risk").text("level"))
+        assertEquals("NONE", json.obj("risk").text("reason"))
+        assertEquals("detector cpu, classifier cpu", json.text("backend"))
+        assertEquals(1, json["detections"]!!.jsonArray.size)
+        val p = json["people"]!!.jsonArray.single().jsonObject
+        assertEquals("HIDE", p.text("decision"))
+        assertEquals("TARGET_VOTE", p.text("rule"))
+        assertEquals("F1@93 M0", p.text("votes"))
+        val answer = p.obj("answer")
+        assertEquals("face", answer.text("source"))
+        assertTrue(answer["facePath"]!!.jsonPrimitive.boolean)
+        assertEquals("FEMALE", answer.obj("body").text("gender"))
+        assertTrue(answer.obj("face")["found"]!!.jsonPrimitive.boolean)
+        assertTrue(answer.obj("face")["usable"]!!.jsonPrimitive.boolean)
+        assertEquals(0.97, answer.obj("face")["score"]!!.jsonPrimitive.double, 1e-6)
+        assertEquals(
+            45.5,
+            json
+                .obj("times")["classifierMs"]!!
+                .jsonArray
+                .single()
+                .jsonPrimitive.double,
+            1e-6,
+        )
+        assertEquals(120.0, json.obj("times")["captureToResultMs"]!!.jsonPrimitive.double, 1e-6)
+    }
+
+    @Test
+    fun `without a face the log says so, and a person not classified now has no answer`() {
+        val noFace = faceAnswer.copyWithoutFace()
+        val p =
+            CaptureLog
+                .json(entry(noFace), 0L, "x")["people"]!!
+                .jsonArray
+                .single()
+                .jsonObject
+        assertFalse(
+            p
+                .obj("answer")
+                .obj("face")["found"]!!
+                .jsonPrimitive.boolean,
+        )
+        assertFalse(
+            p
+                .obj("answer")
+                .obj("face")["usable"]!!
+                .jsonPrimitive.boolean,
+        )
+        val later =
+            CaptureLog
+                .json(entry(null), 0L, "x")["people"]!!
+                .jsonArray
+                .single()
+                .jsonObject
+        assertFalse(later["classifiedNow"]!!.jsonPrimitive.boolean)
+        assertEquals("face", later.obj("lastAnswer").text("source"))
+    }
+
+    @Test
+    fun `the logcat line sums up each person`() {
+        val line = CaptureLog.summary(entry(faceAnswer))
+        assertEquals(
+            "capture com.android.chrome detected 1 people 1: #3 HIDE TARGET_VOTE now F 0.93 face (body F 0.71, face F 0.93) " +
+                "votes F1@93 M0 | risk NORMAL NONE shroud none | 120 ms",
+            line,
+        )
+    }
+
+    @Test
+    fun `a thumbnail keeps the frame's shape and maps screen boxes`() {
+        val frame = PixelFrame().apply { reset(1000, 2000, screenLeft = 0f, screenTop = 100f, screenScale = 2f) }
+        frame.pixels[1996 * 1000 + 996] = 0x123456
+        val thumb = DebugThumbnail.of(frame, IntArray(0), maxSide = 512)
+        assertEquals(256, thumb.width)
+        assertEquals(512, thumb.height)
+        assertEquals(0x123456, thumb.pixels[511 * 256 + 255])
+        // Screen x 2000 is frame x 1000, the right edge: thumbnail x 256.
+        assertEquals(256f, thumb.x(2000f), 1e-3f)
+        assertEquals(512f, thumb.y(4100f), 1e-3f)
+    }
+
+    private fun AnswerLog.copyWithoutFace() = AnswerLog(GenderResult(Gender.FEMALE, 0.71f), AnswerSource.BODY, body, null, null, nanos)
+
+    private fun JsonObject.text(key: String): String = this[key]!!.jsonPrimitive.content
+
+    private fun JsonObject.obj(key: String): JsonObject = this[key]!!.jsonObject
+}

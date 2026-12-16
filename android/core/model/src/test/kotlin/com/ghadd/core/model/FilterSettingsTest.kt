@@ -76,9 +76,23 @@ class FilterSettingsTest {
                 allowedDomains = setOf("example.org"),
                 hideSensitivity = 0.85f,
                 showDetections = true,
+                keepReports = false,
             )
         val json = Json.encodeToString(FilterSettings.serializer(), settings)
         assertEquals(settings, Json.decodeFromString(FilterSettings.serializer(), json))
+    }
+
+    @Test
+    fun `debug reports are off in store builds and on in test builds until the user chooses`() {
+        val unset = FilterSettings(GenderTarget.WOMEN)
+        assertEquals(null, unset.keepReports)
+        assertEquals(false, unset.keepsReports(testBuild = false))
+        assertEquals(true, unset.keepsReports(testBuild = true))
+        assertEquals(false, unset.copy(keepReports = false).keepsReports(testBuild = true))
+        assertEquals(true, unset.copy(keepReports = true).keepsReports(testBuild = false))
+        // Settings stored before decision 0046 have no such field.
+        val old = Json { ignoreUnknownKeys = true }.decodeFromString(FilterSettings.serializer(), """{"genderTarget":"WOMEN"}""")
+        assertEquals(null, old.keepReports)
     }
 
     @Test

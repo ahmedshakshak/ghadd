@@ -17,6 +17,9 @@ import com.ghadd.core.policy.CoverState
 import com.ghadd.core.policy.RiskEvaluator
 import com.ghadd.core.policy.RiskEvent
 import com.ghadd.core.policy.UiNode
+import com.ghadd.feature.shield.report.CaptureEntry
+import com.ghadd.feature.shield.report.DebugSink
+import com.ghadd.feature.shield.report.DebugThumbnail
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -98,6 +101,8 @@ internal class ShieldController(
     private val trace: (() -> String) -> Unit = {},
     /** True for the launcher, recents and system UI ([ShieldWindows.isNoAppInFront]). Asked when the front app changes. */
     private val homeScreen: (String) -> Boolean = { false },
+    /** Debug reports (decision 0046): gets every checked capture while the user keeps them. */
+    private val debug: DebugSink? = null,
 ) {
     private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel) }
     private val closeFinder: CloseButtonFinder? = rules?.let(::CloseButtonFinder)
@@ -618,6 +623,7 @@ internal class ShieldController(
         val settings = settings ?: return CaptureOutcome.DONE
         // Tracks from before a large or unknown move are not held as if still on screen.
         if (!frameMotion.placeable(contentBounds())) heldValid = false
+        val recorder = debug?.takeIf { it.recording }
         val request =
             AnalysisRequest(
                 target = settings.genderTarget,
@@ -629,10 +635,17 @@ internal class ShieldController(
                 motion = frameMotion,
                 hideThreshold = settings.hideThreshold,
                 marks = settings.showDetections,
+                record = recorder != null,
             )
+        var thumbnail: DebugThumbnail? = null
         val analysis =
             try {
-                withContext(inference) { analyzer.analyze(frame, request) }
+                withContext(inference) {
+                    analyzer.analyze(frame, request).also {
+                        // Before the next capture reuses the frame.
+                        if (recorder != null) thumbnail = recorder.thumbnail(frame)
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RuntimeException) {
@@ -656,8 +669,38 @@ internal class ShieldController(
         if (analysis.times.finishedAtNanos > 0L) {
             metrics.record(ShieldMetric.STAGE_OVERLAY, nanosToMillis(System.nanoTime() - analysis.times.finishedAtNanos))
         }
+        recorder?.record(captureEntry(settings, request, analysis, window != null, frameMotion, uptime() - captureStart), thumbnail)
         return CaptureOutcome.DONE
     }
+
+    /** The debug report line of one checked capture (decision 0046). */
+    private fun captureEntry(
+        settings: FilterSettings,
+        request: AnalysisRequest,
+        analysis: FrameAnalysis,
+        windowCapture: Boolean,
+        frameMotion: FrameMotion,
+        millis: Long,
+    ): CaptureEntry =
+        CaptureEntry(
+            packageName = foregroundPackage,
+            screen = platform.screenBounds,
+            frameWidth = frame.width,
+            frameHeight = frame.height,
+            screenScale = frame.screenScale,
+            includesOverlay = frame.includesOverlay,
+            windowCapture = windowCapture,
+            target = settings.genderTarget,
+            hideAllPeople = settings.hideAllPeople,
+            sensitivity = settings.hideThreshold,
+            mode = settings.shieldMode,
+            analysis = analysis,
+            risk = risk?.assess(clock.nowMillis()),
+            shroud = currentShroud()?.reason,
+            heldBoxes = request.held.size,
+            motion = frameMotion.toString(),
+            captureToResultMillis = millis,
+        )
 
     private fun recordStages(times: AnalysisTimes) {
         if (times.finishedAtNanos == 0L) return

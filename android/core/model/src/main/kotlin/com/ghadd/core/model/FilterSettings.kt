@@ -58,7 +58,17 @@ data class FilterSettings(
      * classifier's answer, on top of its covers. Off by default; switched on the hidden Diagnostics screen.
      */
     val showDetections: Boolean = false,
+    /**
+     * "Help improve detection: keep the last minute for reports" (decision 0046). While on, the shield
+     * keeps a rolling minute of frames, screen text and detection logs in private storage, for reports
+     * the user shares. Null until the user chooses: then the build decides, off in store builds and on
+     * in test builds. Read it through [keepsReports].
+     */
+    val keepReports: Boolean? = null,
 ) {
+    /** The user's choice, else the build's default: true for test builds only (decision 0046). */
+    fun keepsReports(testBuild: Boolean): Boolean = keepReports ?: testBuild
+
     /** [hideSensitivity] inside its valid range. A stored value outside it is pulled in, not rejected. */
     val hideThreshold: Float
         get() =

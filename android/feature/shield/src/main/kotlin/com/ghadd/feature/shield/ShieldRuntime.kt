@@ -28,6 +28,9 @@ import com.ghadd.core.detection.litert.DetectionModels
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.Clock
+import com.ghadd.feature.shield.report.AccessibilityTextReader
+import com.ghadd.feature.shield.report.DebugRecorder
+import com.ghadd.feature.shield.report.ScreenText
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +95,10 @@ internal class ShieldRuntime(
     private var screenshots = 0
     private var cachedScreen: BoundingBox? = null
 
+    /** Debug reports (decision 0046): null when the app offers none. */
+    private val recorder: DebugRecorder? =
+        host.debugReports?.let { store -> DebugRecorder(store, backend = { backend }, screenText = ::readScreenText) }
+
     private val controller =
         ShieldController(
             scope = scope,
@@ -110,6 +117,7 @@ internal class ShieldRuntime(
             trace = { message -> if (debug) Log.d(TAG, message()) },
             // Read on each change of front app: the user can pick another launcher at any time.
             homeScreen = { ShieldWindows.isNoAppInFront(it, homePackages(service)) },
+            debug = recorder,
         )
 
     private val screenReceiver =
@@ -164,6 +172,7 @@ internal class ShieldRuntime(
         controller.stop()
         scope.cancel()
         renderer.detach()
+        recorder?.close()
         try {
             service.unregisterReceiver(screenReceiver)
         } catch (e: IllegalArgumentException) {
@@ -369,6 +378,16 @@ internal class ShieldRuntime(
                     else -> CaptureResult.FAILED
                 },
             )
+        }
+    }
+
+    /** The text of the window in front for a debug report, password fields masked (decision 0046). */
+    private fun readScreenText(): String? {
+        val root = service.rootInActiveWindow ?: return null
+        return try {
+            ScreenText.read(root, AccessibilityTextReader)
+        } finally {
+            AccessibilityTextReader.release(root)
         }
     }
 

@@ -73,8 +73,15 @@ android {
             null
         }
 
+    // Decision 0046: test builds keep debug reports on by default. Debug builds always are; a release
+    // build is one with -Pghadd.testBuild=true (test APKs for phones).
+    val testRelease = providers.gradleProperty("ghadd.testBuild").orNull == "true"
     buildTypes {
+        debug {
+            buildConfigField("boolean", "TEST_BUILD", "true")
+        }
         release {
+            buildConfigField("boolean", "TEST_BUILD", testRelease.toString())
             signingConfig = releaseSigning
             isMinifyEnabled = true
             isShrinkResources = true

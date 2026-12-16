@@ -1,0 +1,234 @@
+package com.ghadd.feature.shield.report
+
+import com.ghadd.core.detection.GenderResult
+import com.ghadd.core.detection.PixelFrame
+import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.policy.RiskAssessment
+import com.ghadd.feature.shield.AnswerLog
+import com.ghadd.feature.shield.FrameAnalysis
+import com.ghadd.feature.shield.ShroudReason
+import com.ghadd.feature.shield.TrackLog
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import java.time.Instant
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** What the controller knows about one checked capture, for debug reports (decision 0046). */
+internal class CaptureEntry(
+    val packageName: String?,
+    val screen: BoundingBox,
+    val frameWidth: Int,
+    val frameHeight: Int,
+    val screenScale: Float,
+    /** Android 11 to 13: the capture shows our own overlay. */
+    val includesOverlay: Boolean,
+    /** Android 14+: only the app window was captured. */
+    val windowCapture: Boolean,
+    val target: GenderTarget,
+    val hideAllPeople: Boolean,
+    val sensitivity: Float,
+    val mode: ShieldMode,
+    val analysis: FrameAnalysis,
+    /** Smart Strict risk, or null without ad rules. */
+    val risk: RiskAssessment?,
+    /** The shroud over the window after this check, if any. */
+    val shroud: ShroudReason?,
+    val heldBoxes: Int,
+    val motion: String,
+    val captureToResultMillis: Long,
+)
+
+/** Builds the log line of one capture: JSON for the report, a short line for logcat. Pure. */
+internal object CaptureLog {
+    fun json(
+        entry: CaptureEntry,
+        timeMillis: Long,
+        backend: String,
+    ): JsonObject =
+        buildJsonObject {
+            put("time", Instant.ofEpochMilli(timeMillis).toString())
+            put("timeMillis", timeMillis)
+            put("app", entry.packageName)
+            put("screen", box(entry.screen))
+            putJsonObject("frame") {
+                put("width", entry.frameWidth)
+                put("height", entry.frameHeight)
+                put("screenPixelsPerFramePixel", round(entry.screenScale))
+                put("windowCapture", entry.windowCapture)
+                put("includesOverlay", entry.includesOverlay)
+            }
+            putJsonObject("settings") {
+                put("target", entry.target.name)
+                put("hideAllPeople", entry.hideAllPeople)
+                put("sensitivity", round(entry.sensitivity))
+                put("mode", entry.mode.name)
+            }
+            putJsonObject("risk") {
+                put("level", entry.risk?.level?.name)
+                put("reason", entry.risk?.reason?.name)
+            }
+            put("shroud", entry.shroud?.name)
+            put("heldBoxes", entry.heldBoxes)
+            put("motion", entry.motion)
+            putJsonArray("detections") {
+                for (d in entry.analysis.detections) {
+                    add(
+                        buildJsonObject {
+                            put("box", box(d.box))
+                            put("score", round(d.score))
+                        },
+                    )
+                }
+            }
+            putJsonArray("people") { for (t in entry.analysis.tracks) add(person(t)) }
+            putJsonObject("times") {
+                val times = entry.analysis.times
+                put("captureToResultMs", entry.captureToResultMillis)
+                put("preprocessMs", millis(times.preprocessNanos))
+                put("detectorMs", millis(times.detectorNanos))
+                put("classifierMs", JsonArray(times.classifierNanos.map { JsonPrimitive(millis(it)) }))
+            }
+            put("backend", backend)
+        }
+
+    /** One line for logcat (tag `GhaddDebug`): the app, then each person's decision, rule and answer. */
+    fun summary(entry: CaptureEntry): String {
+        val people =
+            entry.analysis.tracks.joinToString("; ") { t ->
+                val answer = t.answer?.let { " now ${answerText(it)}" }.orEmpty()
+                "#${t.id} ${t.rule.decision} ${t.rule}$answer votes ${t.votes}${if (t.held) " held" else ""}"
+            }
+        val risk = entry.risk?.let { "${it.level} ${it.reason}" } ?: "none"
+        return "capture ${entry.packageName} detected ${entry.analysis.detections.size} people ${entry.analysis.tracks.size}" +
+            (if (people.isEmpty()) "" else ": $people") +
+            " | risk $risk shroud ${entry.shroud ?: "none"} | ${entry.captureToResultMillis} ms"
+    }
+
+    private fun answerText(a: AnswerLog): String {
+        val face =
+            when {
+                a.body == null -> "no face path"
+                a.face == null -> "no face"
+                a.faceGender == null -> "face too small or unsure (${round(a.face.score)})"
+                else -> "face ${result(a.faceGender)}"
+            }
+        return "${result(a.result)} ${a.source.label} (body ${a.body?.let(::result) ?: result(a.result)}, $face)"
+    }
+
+    private fun person(t: TrackLog): JsonObject =
+        buildJsonObject {
+            put("id", t.id)
+            put("box", box(t.box))
+            put("held", t.held)
+            put("confirmed", t.confirmed)
+            put("framesSeen", t.framesSeen)
+            putJsonObject("lastAnswer") {
+                put("gender", t.gender.name)
+                put("confidence", round(t.confidence))
+                put("source", t.source.label)
+            }
+            put("votes", t.votes)
+            put("decision", t.rule.decision.name)
+            put("rule", t.rule.name)
+            val a = t.answer
+            if (a == null) {
+                put("classifiedNow", false)
+            } else {
+                put("classifiedNow", true)
+                putJsonObject("answer") {
+                    put("gender", a.result.gender.name)
+                    put("confidence", round(a.result.confidence))
+                    put("source", a.source.label)
+                    put("ms", millis(a.nanos))
+                    put("facePath", a.body != null)
+                    a.body?.let { put("body", genderJson(it)) }
+                    putJsonObject("face") {
+                        put("found", a.face != null)
+                        put("usable", a.faceGender != null)
+                        a.face?.let {
+                            put("box", box(it.box))
+                            put("score", round(it.score))
+                        }
+                        a.faceGender?.let { put("answer", genderJson(it)) }
+                    }
+                }
+            }
+        }
+
+    private fun genderJson(r: GenderResult): JsonObject =
+        buildJsonObject {
+            put("gender", r.gender.name)
+            put("confidence", round(r.confidence))
+        }
+
+    private fun result(r: GenderResult): String = "${r.gender.name.first()} ${String.format(Locale.ROOT, "%.2f", r.confidence)}"
+
+    private fun box(b: BoundingBox): JsonArray =
+        buildJsonArray {
+            add(JsonPrimitive(b.left.roundToInt()))
+            add(JsonPrimitive(b.top.roundToInt()))
+            add(JsonPrimitive(b.right.roundToInt()))
+            add(JsonPrimitive(b.bottom.roundToInt()))
+        }
+
+    private fun round(value: Float): Double = (value * 1000f).roundToInt() / 1000.0
+
+    private fun millis(nanos: Long): Double = (nanos / 10_000L) / 100.0
+}
+
+/** A small copy of one frame for debug reports, nearest-neighbor scaled. Screen boxes map with [x] and [y]. */
+internal class DebugThumbnail(
+    val width: Int,
+    val height: Int,
+    /** ARGB, row by row; may be longer than `width * height`. */
+    val pixels: IntArray,
+    private val screenLeft: Float,
+    private val screenTop: Float,
+    /** Screen pixels per thumbnail pixel. */
+    private val screenPerPixel: Float,
+) {
+    fun x(screenX: Float): Float = (screenX - screenLeft) / screenPerPixel
+
+    fun y(screenY: Float): Float = (screenY - screenTop) / screenPerPixel
+
+    companion object {
+        /** The long side of a thumbnail, in pixels. */
+        const val MAX_SIDE = 512
+
+        /** The size [of] gives a frame of [width] by [height]. */
+        fun sizeFor(
+            width: Int,
+            height: Int,
+            maxSide: Int = MAX_SIDE,
+        ): Pair<Int, Int> {
+            val scale = minOf(1f, maxSide.toFloat() / maxOf(width, height))
+            return maxOf(1, (width * scale).roundToInt()) to maxOf(1, (height * scale).roundToInt())
+        }
+
+        /** Scales [frame] into [buffer] (grown when too small). */
+        fun of(
+            frame: PixelFrame,
+            buffer: IntArray,
+            maxSide: Int = MAX_SIDE,
+        ): DebugThumbnail {
+            val (w, h) = sizeFor(frame.width, frame.height, maxSide)
+            val out = if (buffer.size >= w * h) buffer else IntArray(w * h)
+            val sx = frame.width.toFloat() / w
+            val sy = frame.height.toFloat() / h
+            for (y in 0 until h) {
+                val row = minOf(frame.height - 1, (y * sy).toInt()) * frame.width
+                for (x in 0 until w) out[y * w + x] = frame.pixels[row + minOf(frame.width - 1, (x * sx).toInt())]
+            }
+            return DebugThumbnail(w, h, out, frame.screenLeft, frame.screenTop, frame.screenScale * sx)
+        }
+    }
+}

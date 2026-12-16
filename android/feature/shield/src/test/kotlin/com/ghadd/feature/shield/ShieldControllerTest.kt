@@ -13,8 +13,13 @@ import com.ghadd.core.model.Gender
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.AdRules
+import com.ghadd.core.policy.AnswerSource
 import com.ghadd.core.policy.Clock
+import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.UiNode
+import com.ghadd.feature.shield.report.CaptureEntry
+import com.ghadd.feature.shield.report.DebugSink
+import com.ghadd.feature.shield.report.DebugThumbnail
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -86,10 +91,28 @@ class ShieldControllerTest {
         }
     }
 
+    /** Debug reports (decision 0046): keeps what the controller hands over. */
+    private class FakeSink : DebugSink {
+        override var recording = false
+        val entries = ArrayList<CaptureEntry>()
+        val thumbnails = ArrayList<DebugThumbnail?>()
+
+        override fun thumbnail(frame: PixelFrame): DebugThumbnail = DebugThumbnail.of(frame, IntArray(0), maxSide = 8)
+
+        override fun record(
+            entry: CaptureEntry,
+            thumbnail: DebugThumbnail?,
+        ) {
+            entries.add(entry)
+            thumbnails.add(thumbnail)
+        }
+    }
+
     private inner class Harness(
         val scope: TestScope,
         api: Int,
     ) {
+        val sink = FakeSink()
         val platform = FakePlatform(screen)
         val detector = FakePersonDetector(listOf(Detection(person, 0.9f)))
         val classifier = FakeGenderClassifier()
@@ -112,6 +135,7 @@ class ShieldControllerTest {
                 appInFront = { appsInFront.add(it) },
                 metrics = metrics,
                 homeScreen = { it == launcher },
+                debug = sink,
             )
 
         fun start(settings: FilterSettings? = settings()) {
@@ -133,6 +157,38 @@ class ShieldControllerTest {
     private fun TestScope.harness(api: Int = 34) = Harness(this, api)
 
     private fun expanded(box: BoundingBox) = OverlayLayout.patchRect(box, screen)
+
+    /** Decision 0046: every checked capture goes to the debug buffer while the user keeps reports, and only then. */
+    @Test
+    fun `checked captures reach the debug buffer only while reports are kept`() =
+        runTest {
+            val h = harness()
+            h.classifier.answer = { GenderResult(Gender.MALE, 0.97f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertTrue(h.sink.entries.isEmpty())
+
+            h.sink.recording = true
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            val entry = h.sink.entries.single()
+            assertEquals(app, entry.packageName)
+            assertEquals(GenderTarget.WOMEN, entry.target)
+            assertEquals(0.70f, entry.sensitivity)
+            assertTrue(entry.windowCapture)
+            assertEquals(listOf(person), entry.analysis.detections.map { it.box })
+            val track = entry.analysis.tracks.single()
+            assertEquals("the second sure answer reveals", HideRule.TWO_SURE_VOTES, track.rule)
+            assertEquals(AnswerSource.BODY, track.answer!!.source)
+            assertNotNull(entry.risk)
+            assertNotNull(h.sink.thumbnails.single())
+
+            h.sink.recording = false
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            assertEquals(1, h.sink.entries.size)
+        }
 
     @Test
     fun `a window change is captured, detected and blurred`() =
