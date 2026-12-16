@@ -91,7 +91,7 @@ class TrackerTest {
         assertEquals(1, track.id)
         assertEquals(0, track.missedFrames)
         assertEquals(Gender.MALE, track.gender)
-        assertEquals(Votes(male = true, sureMale = 2), track.votes)
+        assertEquals(Votes(topMale = 0.96f, sureMale = 2), track.votes)
         assertFalse(track.needsClassification)
     }
 
@@ -229,7 +229,7 @@ class TrackerTest {
         // A second answer for that same capture still sets the sticky flag.
         tracker.classify(1, Gender.FEMALE, 0.99f)
         tracker.classify(1, Gender.MALE, 0.99f)
-        assertEquals(Votes(female = true, male = true, sureFemale = 1, sureMale = 1), track.votes)
+        assertEquals(Votes(topFemale = 0.99f, topMale = 0.99f, sureFemale = 1, sureMale = 1), track.votes)
         assertEquals(HideDecision.HIDE, track.decide(GenderTarget.WOMEN, hideAllPeople = false))
     }
 
@@ -244,7 +244,7 @@ class TrackerTest {
         assertEquals(HideDecision.SHOW, track.decide(GenderTarget.WOMEN, hideAllPeople = false))
         tracker.update(listOf(box(0f, 0f)))
         assertTrue(track.needsClassification)
-        tracker.classify(1, Gender.FEMALE, 0.55f)
+        tracker.classify(1, Gender.FEMALE, 0.75f)
         repeat(5) {
             tracker.update(listOf(box(0f, 0f)))
             tracker.classify(1, Gender.MALE, 0.99f)
@@ -314,7 +314,7 @@ class TrackerTest {
         assertEquals(HideDecision.SHOW, tracker.tracks.single().decide(GenderTarget.WOMEN, hideAllPeople = false))
         repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES) { tracker.update(emptyList()) }
         val again = tracker.update(listOf(box(0f, 0f))).single()
-        assertEquals(Votes(male = true), again.votes)
+        assertEquals(Votes(topMale = 0.99f), again.votes)
         assertEquals(HideDecision.HIDE, again.decide(GenderTarget.WOMEN, hideAllPeople = false))
         tracker.classify(again.id, Gender.MALE, 0.99f)
         assertEquals(HideDecision.HIDE, again.decide(GenderTarget.WOMEN, hideAllPeople = false))

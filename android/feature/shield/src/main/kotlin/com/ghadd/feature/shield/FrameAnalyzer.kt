@@ -5,6 +5,7 @@ import com.ghadd.core.detection.GenderClassifier
 import com.ghadd.core.detection.PersonDetector
 import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.policy.HideDecision
 import com.ghadd.core.policy.HidePolicy
@@ -27,6 +28,8 @@ internal data class AnalysisRequest(
     val findCloseGlyph: Boolean = false,
     /** How the content moved since the last analyzed frame (decision 0039). */
     val motion: FrameMotion = FrameMotion.NONE,
+    /** The user's sticky-hide threshold, [com.ghadd.core.model.FilterSettings.hideThreshold] (decision 0044). */
+    val hideThreshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
 )
 
 /**
@@ -71,7 +74,7 @@ internal class AnalysisTimes(
 
 /**
  * The per-frame pipeline: detector, [Tracker], classifier for tracks that need it, then
- * [com.ghadd.core.policy.HidePolicy] (decisions 0006, 0012, 0021, 0042).
+ * [com.ghadd.core.policy.HidePolicy] (decisions 0006, 0012, 0021, 0042, 0044).
  * Runs on the inference thread only; not thread-safe.
  */
 internal class FrameAnalyzer(
@@ -131,7 +134,7 @@ internal class FrameAnalyzer(
                 !held &&
                 track.needsClassification &&
                 !(unchanged && track.classifiedAtFrame >= 0) &&
-                !HidePolicy.targetVoted(track.votes, request.target)
+                !HidePolicy.targetVoted(track.votes, request.target, request.hideThreshold)
             ) {
                 val classifyStart = System.nanoTime()
                 val result = classifier.classify(frame, track.box)
@@ -145,7 +148,7 @@ internal class FrameAnalyzer(
             // pixels), so it would cover the wrong place.
             val confirmed = track.isVisible
             if (!confirmed && !(motion.isNone && track.missedFrames == 1 && sameFrames.regionStill(track.box))) continue
-            if (track.decide(request.target, request.hideAllPeople) == HideDecision.HIDE) {
+            if (track.decide(request.target, request.hideAllPeople, request.hideThreshold) == HideDecision.HIDE) {
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null
                 val settled = track.framesSeen >= HidePolicy.REVEAL_VOTES
                 hidden.add(HiddenPerson(track.id, track.box, held, blur, settled, confirmed))

@@ -46,4 +46,29 @@ data class FilterSettings(
      * trailing dot. Checked before every block list; safe search still applies.
      */
     val allowedDomains: Set<String> = emptySet(),
-)
+    /**
+     * How readily the shield keeps a person hidden, for Women or Men (decisions 0042, 0044). One
+     * classifier answer that gives the target label at least this probability hides the person for
+     * good. From [MIN_HIDE_SENSITIVITY] ("hide more") to [MAX_HIDE_SENSITIVITY] ("hide less").
+     * Not used for all people. Read it through [hideThreshold].
+     */
+    val hideSensitivity: Float = DEFAULT_HIDE_SENSITIVITY,
+) {
+    /** [hideSensitivity] inside its valid range. A stored value outside it is pulled in, not rejected. */
+    val hideThreshold: Float
+        get() =
+            if (hideSensitivity.isNaN()) {
+                DEFAULT_HIDE_SENSITIVITY
+            } else {
+                hideSensitivity.coerceIn(
+                    MIN_HIDE_SENSITIVITY,
+                    MAX_HIDE_SENSITIVITY,
+                )
+            }
+
+    companion object {
+        const val MIN_HIDE_SENSITIVITY = 0.50f
+        const val MAX_HIDE_SENSITIVITY = 0.90f
+        const val DEFAULT_HIDE_SENSITIVITY = 0.70f
+    }
+}

@@ -618,6 +618,7 @@ internal class ShieldController(
                 held = heldBoxes(),
                 findCloseGlyph = adCover != null && treeCloseButton == null,
                 motion = frameMotion,
+                hideThreshold = settings.hideThreshold,
             )
         val analysis =
             try {
