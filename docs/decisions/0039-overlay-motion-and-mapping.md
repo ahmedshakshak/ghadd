@@ -1,9 +1,9 @@
 # 0039. Shield overlays after motion, screenshot mapping and stage timings
 
-- **Status:** Accepted (amended 2026-12-16 after the final emulator run: system UI in front, patch margin; amended by phone review items 14 and 16: system bars, covers that follow scrolling)
+- **Status:** Accepted (amended 2026-12-16 after the final emulator run: system UI in front, patch margin; amended by phone review items 14 and 16: system bars, covers that follow scrolling; amended by items 19, 22 and 24: covers follow scrolling in every app)
 - **Date:** 2026-12-16
 - **Type:** Technical
-- **Affects:** `feature:shield` (`ShieldController`, `CaptureScheduler`, `FrameAnalyzer`, `FrameMotion`, `FrameMemory`, `CaptureGeometry`, `FrameReader`, `ShieldRuntime`, `ShieldMetrics`, `ShieldWindows`, `OverlayLayout`, `accessibility_service_config.xml`), `core:policy` (`Tracker`), `core:detection` (`TensorRunner`, `Preprocessor`, `PersonDetector`), `app` (Diagnostics). Amends 0029.
+- **Affects:** `feature:shield` (`ShieldController`, `CaptureScheduler`, `FrameAnalyzer`, `FrameMotion`, `FrameMemory`, `CaptureGeometry`, `FrameReader`, `ShieldRuntime`, `ShieldMetrics`, `ShieldWindows`, `OverlayLayout`, `ViewAnchors`, `ScrollPredictor`, `ImageShift`, `CaptureLog`, `accessibility_service_config.xml`), `core:policy` (`Tracker`), `core:detection` (`TensorRunner`, `Preprocessor`, `PersonDetector`), `app` (Diagnostics). Amends 0029.
 
 ## Context
 
@@ -116,3 +116,62 @@ On the phone, women in Facebook's feed showed while scrolling. Captures come abo
 - Each refresh is one call into the app's process per view. Up to 100 a second while scrolling, against the app's main thread. Not measured on the phone yet.
 - A view that loses its node in a content change (a photo replaced by a video) loses its cover until the next check, about 0.5 s.
 - Lists with custom drawing are veiled whole while they scroll.
+
+## Amended (2026-12-16, phone review items 19, 22 and 24): covers follow scrolling in every app
+
+On the phone, Facebook covers stayed at the old place while the feed scrolled, then jumped. In 110 of 167 captures no view held a cover ("anchored 0"), and Facebook reports no scroll distance. So nothing moved the covers between captures, about 340 ms apart. Ahmed: this must work in every app that scrolls. On the emulator, Chrome covers also trailed the photos during a fling (item 19).
+
+Three layers now move covers between captures. None depends on one app.
+
+**Layer 1: any view that moves with the content** (`ViewAnchors.kt`):
+
+- A cover follows the smallest visible view that holds at least 60% of its box and is under 90% of the window, whatever its class: a photo, a list row, a post, a plain view group. This replaces "photo, video or list item" of item 16.
+- The view must move with the content: it lies inside a scrolling view, at any depth, or it is a photo or video. The scrolling view itself never carries a cover: its bounds stay while its content moves.
+- A view that sent scroll events counts as scrolling, also when the app does not mark it so.
+- The walk reads at most 400 nodes, 64 levels deep (was 40).
+- A miss has a reason: no tree, walk budget, no view holds the box, or only views that do not move hold it. Debug mode logs it with the closest view's class and size ("no view #12 FIXED_ONLY (android.webkit.WebView 77% scrolls)").
+- A cover whose view is gone, scrolled off or reused stays. It moves with the other views of the list, or by the prediction, and a check is asked for. This replaces "loses its cover at once" of item 16: lean toward hiding.
+
+**Layer 2: views read once per display frame** (`ShieldController`, `FramePacer`):
+
+- While a list scrolls (a scroll event in the last 300 ms), a `Choreographer` frame callback runs, up to 60 times a second. It drops to 30 when one frame's work costs over 8 ms on average. It stops when the scroll has stopped and nothing is left to move.
+- Each frame reads at most 2 views; the others move with the median move of the views read. This replaces the 20-a-second loop of item 16.
+- With a known scroll distance, views only say they are still there, at most 20 times a second.
+- A list with no child to probe is not asked again for 500 ms.
+
+**Layer 3: the scroll measured on the frames, and covers predicted** (`ImageShift.kt`, `ScrollPredictor.kt`):
+
+- When a scroll came with no known distance, the analyzer compares the frame with the one before, of the same window. It averages each row's gray level inside the scrolled view, and finds the shift that fits best (a coarse search on profiles 4 times shorter, then a fine one, then a sub-pixel step). Columns, after the vertical move, give a sideways move.
+- The shift is used only when it is clear: enough texture, one best match well below any other (a list of equal rows matches many shifts), and a small difference. Frames with our own covers in them (Android 11 to 13) are not compared.
+- A clear shift turns an unknown move into a known one for the tracker, so tracks and their votes follow the content.
+- The shift, over the time between the two screenshots, gives the velocity. Two scroll distances in a row give it too, by their event times. A view that reports distances never takes the velocity from the frames.
+- Between measurements, covers move at that velocity. The move is held for 130 ms after the last scroll event, then fades out (time constant 60 ms). It stays under 75% of the list.
+- A predicted cover stretches back to where it came from by the move since the last scroll event, and reaches 40 ms of motion ahead. A list that stops sends no more events: the cover then still holds the photo. Both at most the cover's own size. The cover is clipped to its list.
+- Views read in the last 50 ms pause the prediction: they measure the move themselves.
+- A scroll distance arrives 50 to 230 ms after its event time (Chrome, YouTube on the emulator). It reports the move since the event before it. After a check, distances count from their event times, so the part the screenshot already shows is not added twice.
+- With no velocity yet and no view, covers in the scrolled list grow along it, both ways, as fast as a calm scroll (0.6 px per ms since the scroll began), up to 60% of their size.
+
+**Veils** (item 22, Ahmed): the entering-strip veil and the whole-list veil show only in **Strict everywhere**. In Smart Strict and Blur there is no veil; covers follow by the three layers.
+
+**Measured** (`MotionStats`, Diagnostics "Covers while scrolling", `GhaddDebug` "follow"):
+
+- The **lag**: how far a photo stuck out of its cover when a screenshot was taken during a scroll. The check gives where the photo was; the cover drawn at that moment is compared. 0 means covered.
+- Per check, what had moved each cover: its view, a scroll distance, the prediction, or nothing.
+- Frame updates per second and the cost of one update. Frame shifts measured, clear ones, and their cost. Views found and missed.
+- Two adb switches measure each layer on a test phone: `setprop log.tag.GhaddMotionBaseline DEBUG` (item 16 alone: 20 reads a second, no prediction) and `setprop log.tag.GhaddMotionFramesOnly DEBUG` (no distances, no views: only the frames measure).
+
+**Consequences** (emulator, Pixel-like 1080 x 2400, apk debug test build, 9 gestures per run: slow drags, flings, a fling back):
+
+| App | How it moves covers | Lag before: mean, p50, p95 | Lag after: mean, p50, p95 |
+| --- | --- | --- | --- |
+| Chrome, Commons portraits | scroll distances | 46, 39, 145 px (65 samples) | 11, 0, 70 px (110) |
+| Chrome with only the frames (like Facebook) | frame shift | 137, 98, 611 px (57) | 73, 0, 536 px (99) |
+| YouTube search results | scroll distances, views | 52, 28, 180 px (9) | 12, 0, 63 px (21) |
+
+- During a steady drag the lag is 0 at most checks. The remaining tail is the first capture of a fast fling (2,500 to 5,000 px/s): no velocity exists yet, and the content moves more than a cover's size between two screenshots.
+- Frame updates ran 30 to 44 times a second on the emulator; one update costs p50 6 to 19 µs, p95 0.2 to 1.6 ms. Reading a view costs 1 to 57 ms on the emulator (YouTube is slow); this is one call into the app per view.
+- The frame shift costs p50 4 to 6 ms per check on the inference thread.
+- Covers are taller while they move: up to twice their size at the end of a fast scroll, until the settle check.
+- Chrome's web views were not found as anchors on the emulator: only Chrome's `WebView` and its frame held the boxes. Chrome covers follow the scroll distances.
+- Not measured on the phone yet: Facebook's tree with the new rule, and the cost of per-frame view reads there.
+
