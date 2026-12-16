@@ -261,4 +261,17 @@ class HomeViewModelTest {
                 .isEmpty(),
         )
     }
+
+    @Test
+    fun `home starts loading and never shows a false attention state`() {
+        val pending =
+            object : com.ghadd.app.data.SettingsStore by settings {
+                val gate = kotlinx.coroutines.flow.MutableSharedFlow<FilterSettings?>()
+                override val settings = gate
+            }
+        val vm = HomeViewModel(pending, protection, shield, env, apps, prefs)
+        assertTrue("loading before settings arrive", vm.state.value.loading)
+        kotlinx.coroutines.runBlocking { pending.gate.emit(FilterSettings(GenderTarget.WOMEN)) }
+        assertEquals(false, vm.state.value.loading)
+    }
 }

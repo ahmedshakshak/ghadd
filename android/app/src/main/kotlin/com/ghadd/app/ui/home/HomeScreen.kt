@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -205,11 +206,15 @@ fun HomeContent(
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Headline(state)
-                FilterRow(state, actions, navigation) { sheetFor = Feature.FILTER }
-                ShieldRow(state, actions, navigation) { sheetFor = Feature.SHIELD }
-                Spacer(Modifier.weight(1f))
-                LastAppCard(state, actions, navigation)
+                if (state.loading) {
+                    LoadingHome()
+                } else {
+                    Headline(state)
+                    FilterRow(state, actions, navigation) { sheetFor = Feature.FILTER }
+                    ShieldRow(state, actions, navigation) { sheetFor = Feature.SHIELD }
+                    Spacer(Modifier.weight(1f))
+                    LastAppCard(state, actions, navigation)
+                }
                 Spacer(Modifier.height(4.dp))
             }
         }
@@ -697,3 +702,18 @@ private fun IgnoredBar(
 
 /** How long the "ignores" bar stays. */
 const val IGNORED_BAR_MILLIS = 8_000L
+
+/** Shown for the first moment after opening, until the real state arrives. Calm, never amber. */
+@Composable
+private fun LoadingHome() {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp)
+        Text(stringResource(R.string.home_loading), style = MaterialTheme.typography.bodyLarge)
+    }
+}

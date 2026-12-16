@@ -357,4 +357,5 @@
     <string name="licenses_libraries_title">المكتبات</string>
     <string name="licenses_libraries_body">تستخدم شيفرة غضّ هذه المكتبات. يذكر كل سطر ترخيصها.</string>
     <string name="licenses_library_modules">%1$s. الترخيص: %2$s</string>
+    <string name="home_loading">نتحقق من حمايتك…</string>
 </resources>

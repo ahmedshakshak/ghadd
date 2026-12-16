@@ -362,4 +362,5 @@
     <string name="licenses_libraries_title">Libraries</string>
     <string name="licenses_libraries_body">Ghadd\'s code uses these libraries. Each line names its license.</string>
     <string name="licenses_library_modules">%1$s. License: %2$s</string>
+    <string name="home_loading">Checking your protection…</string>
 </resources>

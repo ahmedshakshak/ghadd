@@ -86,6 +86,8 @@ data class HomeUiState(
     /** The last app the shield watched, for "Let the shield ignore". Null when unknown or not a launcher app. */
     val lastApp: AppEntry? = null,
     val lastAppIgnored: Boolean = false,
+    /** True until settings and the filter and shield states first arrive, so Home never flashes a false "needs attention". */
+    val loading: Boolean = false,
 ) {
     /** The headline follows one rule: amber wins, then grey, then teal. */
     val headline: Tone
@@ -148,7 +150,7 @@ class HomeViewModel(
                 lastApp = last,
                 lastAppIgnored = last != null && s?.shieldAllowlist.orEmpty().contains(last.packageName),
             )
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState(loading = true))
 
     init {
         refresh()
