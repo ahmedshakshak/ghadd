@@ -12,6 +12,11 @@ import com.ghadd.core.dns.RecordData
 /**
  * Small LRU cache of upstream answers that honors TTLs. Thread safe.
  * It sits after the filter: a cached name is still checked against the lists on every query.
+ *
+ * Serve stale (RFC 8767, phone review item 26): for [STALE_SECONDS] after its TTL an entry still
+ * answers at once, with every TTL set to [STALE_TTL_SECONDS], and asks for one refresh in the
+ * background. A refresh asked for is not asked again for [STALE_TTL_SECONDS], so a failed one
+ * does not repeat on every query.
  */
 internal class AnswerCache(
     private val maxEntries: Int = DEFAULT_MAX_ENTRIES,
@@ -28,12 +33,15 @@ internal class AnswerCache(
     )
 
     /**
-     * A cached answer with TTLs capped at [MAX_TTL_SECONDS] and lowered by its age. [raw] is the
-     * upstream bytes with the same TTLs, or null if they cannot be rewritten.
+     * A cached answer with TTLs capped at [MAX_TTL_SECONDS] and lowered by its age, or all set to
+     * [STALE_TTL_SECONDS] when [stale]. [raw] is the upstream bytes with the same TTLs, or null if
+     * they cannot be rewritten. [refresh] asks the caller to fetch the entry again in the background.
      */
     class Hit(
         val message: DnsMessage,
         val raw: ByteArray?,
+        val stale: Boolean = false,
+        val refresh: Boolean = false,
     )
 
     private class Entry(
@@ -41,7 +49,10 @@ internal class AnswerCache(
         val raw: ByteArray,
         val storedAt: Long,
         val ttlSeconds: Long,
-    )
+    ) {
+        /** Wall-clock time from which a stale hit asks for the next refresh. */
+        var refreshFrom: Long = 0
+    }
 
     private val entries =
         object : LinkedHashMap<Key, Entry>(16, 0.75f, true) {
@@ -51,11 +62,13 @@ internal class AnswerCache(
     @Synchronized
     fun get(key: Key): Hit? {
         val entry = entries[key] ?: return null
-        val age = (clock() - entry.storedAt) / 1000
-        if (age >= entry.ttlSeconds) {
+        val now = clock()
+        val age = (now - entry.storedAt) / 1000
+        if (age >= entry.ttlSeconds + STALE_SECONDS) {
             entries.remove(key)
             return null
         }
+        if (age >= entry.ttlSeconds) return stale(entry, now)
         val message = entry.message
         return Hit(
             message.copy(
@@ -65,6 +78,25 @@ internal class AnswerCache(
             ),
             // The raw bytes are sent when the re-encoded answer is too large; their TTLs must age too (review 2026-12-16).
             DnsMessage.withTtls(entry.raw) { aged(it, age) },
+        )
+    }
+
+    private fun stale(
+        entry: Entry,
+        now: Long,
+    ): Hit {
+        val refresh = now >= entry.refreshFrom
+        if (refresh) entry.refreshFrom = now + STALE_TTL_SECONDS * 1000
+        val message = entry.message
+        return Hit(
+            message.copy(
+                answers = message.answers.map { it.staleTtl() },
+                authorities = message.authorities.map { it.staleTtl() },
+                additionals = message.additionals.map { it.staleTtl() },
+            ),
+            DnsMessage.withTtls(entry.raw) { STALE_TTL_SECONDS },
+            stale = true,
+            refresh = refresh,
         )
     }
 
@@ -87,6 +119,12 @@ internal class AnswerCache(
 
         /** Upper bound, so a list change or a moved host never waits on a day-long TTL in our cache. */
         const val MAX_TTL_SECONDS = 3600L
+
+        /** How long after its TTL an entry may still be served stale. */
+        const val STALE_SECONDS = 3600L
+
+        /** TTL of a stale answer (RFC 8767 section 4). Apps ask again after it, and get the refreshed answer. */
+        const val STALE_TTL_SECONDS = 30L
 
         fun keyFor(query: DnsMessage): Key {
             val q = query.questions.single()
@@ -128,6 +166,8 @@ internal class AnswerCache(
         }
 
         private fun DnsRecord.aged(age: Long): DnsRecord = if (type == DnsType.OPT) this else copy(ttl = aged(ttl, age))
+
+        private fun DnsRecord.staleTtl(): DnsRecord = if (type == DnsType.OPT) this else copy(ttl = STALE_TTL_SECONDS)
 
         /** A served TTL never outlives the cache's own bound, so it is capped like the entry, then aged. */
         private fun aged(

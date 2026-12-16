@@ -8,9 +8,11 @@ import com.ghadd.core.dns.DnsRecord
 import com.ghadd.core.dns.DnsType
 import com.ghadd.core.dns.RecordData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AnswerCacheTest {
@@ -53,7 +55,48 @@ class AnswerCacheTest {
                 .ttl,
         )
         now = 10_000
+        val stale = cache.get(key("a.example"))!!
+        assertTrue(stale.stale)
+        now = 10_000 + AnswerCache.STALE_SECONDS * 1000
         assertNull(cache.get(key("a.example")))
+    }
+
+    @Test
+    fun staleHitsHaveA30SecondTtlAndAskForOneRefreshEvery30Seconds() {
+        put("a.example", ttl = 10)
+        assertFalse(cache.get(key("a.example"))!!.refresh)
+        now = 11_000
+        val first = cache.get(key("a.example"))!!
+        assertTrue(first.stale)
+        assertTrue(first.refresh)
+        assertEquals(
+            AnswerCache.STALE_TTL_SECONDS,
+            first.message.answers
+                .single()
+                .ttl,
+        )
+        val raw = DnsMessage.parse(first.raw!!)!!
+        assertEquals(AnswerCache.STALE_TTL_SECONDS, raw.answers.single().ttl)
+        now = 40_000
+        assertFalse(cache.get(key("a.example"))!!.refresh)
+        now = 41_000
+        assertTrue(cache.get(key("a.example"))!!.refresh)
+    }
+
+    @Test
+    fun aNewAnswerReplacesAStaleOne() {
+        put("a.example", ttl = 10)
+        now = 20_000
+        assertTrue(cache.get(key("a.example"))!!.stale)
+        put("a.example", ttl = 10)
+        val fresh = cache.get(key("a.example"))!!
+        assertFalse(fresh.stale)
+        assertEquals(
+            10L,
+            fresh.message.answers
+                .single()
+                .ttl,
+        )
     }
 
     @Test
