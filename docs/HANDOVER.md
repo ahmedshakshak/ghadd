@@ -4,7 +4,7 @@ Read this first if you are picking up the project (human or AI agent). Then foll
 
 - **Repo:** https://github.com/ahmedshakshak/ghadd (empty until this scaffold is pushed)
 - **Full product spec (with research):** https://claude.ai/artifact/4REeNZKGN11RXMg8UVyBry
-- **Status (2026-12-16):** prototype built and tested on an Android 16 emulator (domain filter, shield wiring, pause). v1 features built. Detection models are being exported in CI (`ml-export` branch). Not yet tried on a real phone. CI green on `main`.
+- **Status (2026-12-16, 05:00):** v1 built, reviewed (security + correctness) and tested on an Android 16 emulator: domain filter, shield with real models, pause, restore after kill, accessibility. Version 1.0.0. Not yet tried on a real phone. Not yet released: signing key and store accounts are Ahmed's steps.
 
 ## 1. What the app is
 
@@ -46,27 +46,31 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 
 | Path | State |
 | --- | --- |
-| `docs/` | Spec index (`README.md`), architecture and contracts, decisions 0001–0037 (index in `decisions/README.md`), competitor research, store and release docs, emulator test reports |
+| `docs/` | Spec index (`README.md`), architecture and contracts, decisions 0001–0042 (index in `decisions/README.md`), competitor research, store and release docs, emulator test reports |
 | `blocklists/` | `lists.yaml` (verified URLs), `safesearch.yaml`, curated drafts (`curated/`, marked "needs review") |
 | `tools/blocklist-compiler/` | Go compiler: `.ghbl` + manifest + `safesearch.json` + per-file release assets (0020, 0034) |
 | `android/core/*` | `model`, `blocklist` (hash, `.ghbl`, matcher), `dns` (packet + DNS codecs, filter engine), `policy` (hide policy, tracker, Smart Strict risk, ad rules, close button, cover controller), `data` (settings, list updates), `detection` (LiteRT detector + classifier) |
 | `android/feature/vpn` | DNS-only VPN, DoH upstream, cache, pause, per-app bypass, activity log (0028, 0031–0033) |
 | `android/feature/shield` | Accessibility shield: capture, detection, blur/cover overlays, Smart Strict, ad cover, metrics, watchdog (0029, 0035, 0036) |
 | `android/app` | Compose app, en + ar: onboarding with Play disclosures, Home, Settings, Lists, Recent activity, Diagnostics |
-| `ml/` | On branch `ml-export` until merged: export scripts, eval harness, `models.yml` workflow (0025, `docs/architecture/model-format.md`) |
+| `ml/` | Model export + eval harness; heavy work runs only in CI (`models.yml`). Ships YOLO11n 384 px int8 + TinyCLIP 8M linear head (0025, 0042) |
 | `.github/workflows/` | `ci.yml`, weekly `blocklists.yml` (rolling `lists-latest` release), `release.yml` (signed APKs + AAB on `v*` tags) |
 | `Makefile` | `make test`, `lint`, `build`, `lists` |
 
 ## 4. Next steps, in order
 
-1. **Models**: merge `ml-export`, publish `models-latest`, rebuild (the build fetches models), then test the shield on the emulator and a real phone.
-2. **Real-phone test** (handover step 11): collect missed and wrongly hidden cases as the evaluation set; measure time to cover against the budgets in 0035.
-3. **Ahmed's review items**: curated draft lists (`blocklists/curated/*`), Arabic wording, the Data safety answer (`docs/store/play-console.md`), unverified `ad_rules.json` entries (`docs/architecture/ad-rules-format.md`).
-4. **Release**: create the signing key and GitHub secrets (`docs/store/signing.md`), bump `versionName`, tag `v1.0.0`, release the APK first, then submit to Play (`docs/store/release-checklist.md`).
-5. **Later (v2)**: filtered browser and iOS (0015, 0016, 0018).
+1. **Ahmed only**: create the signing key and the four GitHub secrets (`docs/store/signing.md`), then push tag `v1.0.0` (versionName is already 1.0.0). The release workflow signs APKs and builds the AAB.
+2. **Real-phone test** (step 11): install the arm64 APK, use it for a few days. Check time to cover (Diagnostics, budgets in 0035), battery, OEM battery killers, banking apps, and collect wrong covers and misses as the evaluation set (no images leave the phone: note them by hand).
+3. **Ahmed's review items**: curated drafts (`blocklists/curated/*`: per-app lists, marriage allowlist, never-block, ad-sdk hints), Arabic wording (native review), the Data safety answer (`docs/store/play-console.md`), unverified `ad_rules.json` entries (`docs/architecture/ad-rules-format.md`).
+4. **Release**: APK on GitHub first, then Play (`docs/store/release-checklist.md`), then F-Droid (`docs/store/fdroid.md`). Host the privacy policy.
+5. **Model upgrade** after real-phone data: TinyCLIP 39M/16 (94.5% vs 89.6%, +31 MB) is the measured option (0025); wrong-reveal/over-hide rates per threshold are in each models release `report.md` (0042).
+6. **Later (v2)**: filtered browser and iOS (0015, 0016, 0018).
 
 ## 5. Known risks
 
+- **Gender accuracy**: the shipped classifier is 89.6% on test crops; 0042 reveals only on two agreeing confident votes and keeps a person hidden after one target vote. Expect over-hiding of the non-target gender.
+- **Time to cover**: on the emulator, cover-after-check p95 is above the 400 ms budget while scrolling because Android allows about 3 screenshots per second; real phones are untested.
+- **Reviews**: findings and fixes are in `docs/testing/2026-12-16-review-*.md`; not verified on a device: VPN takeover rules (0041), boot restore, lock screen behaviour.
 - **Play policy**: cover-first for ads may be read as "interfering with ads" (fallback in decision 0011). Accessibility use needs a declaration form, a video and an in-app disclosure; never declare `isAccessibilityTool`.
 - **Android 17 Advanced Protection Mode** revokes accessibility access for non-accessibility tools; detect and explain.
 - **3 fps capture cap**: brief flashes possible while scrolling in Blur mode.
@@ -77,6 +81,9 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 
 ## 6. Environment notes
 
+- Emulator for tests: AVD `ghadd-api36` (Android 16, Pixel 7 profile) in `/opt/homebrew/share/android-commandlinetools`. Test reports in `docs/testing/` show how agents drove it (adb, screenshots; avoid `uiautomator dump` while checking the shield).
+- Python checks locally: `make ml-venv` (light tools only). PyTorch and model downloads run only in GitHub Actions.
+- Model releases: `models-latest` (rolling, debug builds) and immutable `models-YYYYMMDD-<sha7>`; release builds pin one in `android/core/detection/models.lock.json`.
 - Local setup (macOS, Homebrew): `brew install openjdk@17 ktlint` and `brew install --cask android-commandlinetools`. Then `sdkmanager "platform-tools" "platforms;android-37.2" "build-tools;37.0.0"`.
 - Build: `cd android && JAVA_HOME=$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home ./gradlew build`. `local.properties` (git-ignored) holds `sdk.dir`.
 - The first Claude cloud session could not reach Google Maven, so it compiled nothing. The Claude GitHub App was not installed, so its push failed.
