@@ -175,4 +175,60 @@ class FilterPauseTest {
             pause.checkEnd()
             assertEquals("a second check does nothing", listOf("close", "open"), tunnel.calls)
         }
+
+    @Test
+    fun `a pause with no end runs no timer and ends only on resume`() =
+        runTest {
+            val h = Harness(this, wallStart)
+            h.pause.pause(null)
+            assertTrue(h.pause.paused)
+            assertNull(h.pause.until)
+            advanceTimeBy(48.hours.inWholeMilliseconds)
+            runCurrent()
+            h.pause.checkEnd()
+            assertTrue("no end time, so it never ends by itself", h.pause.paused)
+            assertEquals(listOf("close"), h.tunnel.calls)
+            h.pause.resume()
+            assertFalse(h.pause.paused)
+            assertEquals(listOf("close", "open"), h.tunnel.calls)
+        }
+
+    @Test
+    fun `a timed pause can become a pause with no end, and back`() =
+        runTest {
+            val h = Harness(this, wallStart)
+            h.pause.pause(15.minutes)
+            h.pause.pause(null)
+            advanceTimeBy(1.hours.inWholeMilliseconds)
+            runCurrent()
+            assertTrue("the 15-minute timer is gone", h.pause.paused)
+            h.pause.pause(30.minutes)
+            assertEquals(wallStart + 1.hours.inWholeMilliseconds + 30.minutes.inWholeMilliseconds, h.pause.until)
+            advanceTimeBy(30.minutes.inWholeMilliseconds + 1)
+            runCurrent()
+            assertFalse(h.pause.paused)
+            assertEquals(listOf("close", "open"), h.tunnel.calls)
+        }
+
+    @Test
+    fun `a pause with no end that outlived the process still has no end`() =
+        runTest {
+            val h = Harness(this, wallStart)
+            h.pause.pauseUntil(FilterIntent.UNTIL_RESUMED)
+            assertTrue(h.pause.paused)
+            assertNull(h.pause.until)
+            advanceTimeBy(48.hours.inWholeMilliseconds)
+            runCurrent()
+            assertTrue(h.pause.paused)
+        }
+
+    @Test
+    fun `under lockdown a pause with no end forwards unfiltered until resume`() =
+        runTest {
+            val h = Harness(this, wallStart, FakeTunnel(lockdown = true))
+            h.pause.pause(null)
+            assertEquals(listOf("passThrough(true)"), h.tunnel.calls)
+            h.pause.resume()
+            assertEquals(listOf("passThrough(true)", "passThrough(false)"), h.tunnel.calls)
+        }
 }

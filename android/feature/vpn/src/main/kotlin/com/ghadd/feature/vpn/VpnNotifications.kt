@@ -105,10 +105,13 @@ internal class VpnNotifications(
         openApp()?.let { builder.setContentIntent(it) }
         when (state) {
             is VpnState.Paused -> {
-                val until = DateFormat.getTimeFormat(context).format(Date(state.untilMillis))
+                val text =
+                    state.untilMillis?.let {
+                        context.getString(R.string.ghadd_vpn_paused_text, DateFormat.getTimeFormat(context).format(Date(it)))
+                    } ?: context.getString(R.string.ghadd_vpn_paused_manual_text)
                 builder
                     .setContentTitle(context.getString(R.string.ghadd_vpn_paused_title))
-                    .setContentText(context.getString(R.string.ghadd_vpn_paused_text, until))
+                    .setContentText(text)
                     .addAction(0, context.getString(R.string.ghadd_vpn_action_resume), action(GhaddVpnService.ACTION_RESUME))
             }
             else -> {

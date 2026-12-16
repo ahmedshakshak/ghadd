@@ -58,6 +58,13 @@ class VpnNotificationsTest {
     fun `paused shows the end time and resume`() {
         val notification = notifications.build(VpnState.Paused(untilMillis = 0L), extra)
         assertEquals("Filter is paused", notification.extras.getCharSequence("android.title").toString())
-        assertEquals(listOf("Resume", "Pause shield 15 min"), notification.actions.map { it.title.toString() })
+        assertEquals(listOf("Turn back on", "Pause shield 15 min"), notification.actions.map { it.title.toString() })
+    }
+
+    @Test
+    fun `a pause with no end says so and offers to turn it back on`() {
+        val notification = notifications.build(VpnState.Paused(untilMillis = null), extra)
+        assertEquals("Paused until you turn it back on.", notification.extras.getCharSequence("android.text").toString())
+        assertEquals("Turn back on", notification.actions.first().title.toString())
     }
 }

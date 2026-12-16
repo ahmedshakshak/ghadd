@@ -46,14 +46,17 @@ internal class FilterPause(
     private var mode: Mode? = null
     private var timer: Job? = null
 
-    /** Wall-clock end of the pause, or null while filtering. */
+    /** Wall-clock end of the pause. Null while filtering, and during a pause until [resume]. */
     var until: Long? = null
         private set
 
     val paused: Boolean get() = mode != null
 
-    /** Starts a pause, or moves the end of the current one. */
-    fun pause(duration: Duration) {
+    /**
+     * Starts a pause, or moves the end of the current one. A null [duration] pauses until [resume]
+     * (decision 0045): no timer runs, and the tunnel stays as it is during any pause.
+     */
+    fun pause(duration: Duration?) {
         if (mode == null) {
             if (tunnel.lockdown) {
                 mode = Mode.PASS_THROUGH
@@ -63,19 +66,26 @@ internal class FilterPause(
                 tunnel.close()
             }
         }
-        until = clock() + duration.inWholeMilliseconds
         timer?.cancel()
-        timer =
-            scope.launch {
-                delay(duration)
-                timer = null
-                resume()
-            }
+        timer = null
+        until = duration?.let { clock() + it.inWholeMilliseconds }
+        if (duration != null) {
+            timer =
+                scope.launch {
+                    delay(duration)
+                    timer = null
+                    resume()
+                }
+        }
         onChange(true)
     }
 
-    /** Pauses until [untilMillis] (wall clock). For a pause that outlived the process (decision 0038). */
-    fun pauseUntil(untilMillis: Long) = pause((untilMillis - clock()).coerceAtLeast(0L).milliseconds)
+    /**
+     * Pauses until [untilMillis] (wall clock), or until [resume] for [FilterIntent.UNTIL_RESUMED].
+     * For a pause that outlived the process (decision 0038).
+     */
+    fun pauseUntil(untilMillis: Long) =
+        pause(if (untilMillis == FilterIntent.UNTIL_RESUMED) null else (untilMillis - clock()).coerceAtLeast(0L).milliseconds)
 
     /**
      * Ends the pause if its wall-clock end has passed. The timer counts uptime only, so after deep
