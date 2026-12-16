@@ -120,7 +120,7 @@ class DnsQueryHandlerTest {
         upstream.respond = { TestDns.answer(it, 120, "216.239.38.120") }
         ask(TestDns.query("www.google.com"))
         val second = step(TestDns.query("google.com", id = 7))
-        val reply = TestDns.reply(runBlocking { handler.resolve(second as Step.Pending) })
+        val reply = TestDns.reply((second as Step.Reply).packet)
         assertEquals(1, upstream.queries.size)
         assertEquals(7, reply.id)
         assertEquals(RecordData.Cname("forcesafesearch.google.com"), reply.answers[0].data)
@@ -141,10 +141,12 @@ class DnsQueryHandlerTest {
     }
 
     @Test
-    fun cacheEntryExpiresWithItsTtl() {
+    fun cacheEntryIsServedStaleForAnHourAfterItsTtl() {
         upstream.respond = { TestDns.answer(it, 30) }
         ask(TestDns.query("example.org"))
         now += 30_000
+        assertTrue(step(TestDns.query("example.org")) is Step.Reply)
+        now += AnswerCache.STALE_SECONDS * 1000
         assertTrue(step(TestDns.query("example.org")) is Step.Pending)
     }
 
@@ -277,10 +279,8 @@ class DnsQueryHandlerTest {
 
     @Test
     fun dropsWhatIsNotADnsQuery() {
-        val toHttps = TestDns.packet(TestDns.message("example.org"), port = 443)
         val response = TestDns.packet(TestDns.answer(TestDns.message("example.org")))
         val garbage = PacketCodec.build(UdpPacket(IpVersion.V4, TestDns.client, TestDns.server, 1, 53, byteArrayOf(1, 2, 3)))
-        assertEquals(Step.Drop, step(toHttps))
         assertEquals(Step.Drop, step(response))
         assertEquals(Step.Drop, step(garbage))
         assertEquals(Step.Drop, step(byteArrayOf(0x45, 0)))

@@ -6,11 +6,13 @@ import com.ghadd.core.dns.DnsEvent
 import com.ghadd.core.dns.DnsFlags
 import com.ghadd.core.dns.DnsMessage
 import com.ghadd.core.dns.DnsQuestion
+import com.ghadd.core.dns.DnsRcode
 import com.ghadd.core.dns.DnsRecord
 import com.ghadd.core.dns.DnsResponses
 import com.ghadd.core.dns.DnsType
 import com.ghadd.core.dns.PacketCodec
 import com.ghadd.core.dns.PacketParseResult
+import com.ghadd.core.dns.PacketRefusal
 import com.ghadd.core.dns.RecordData
 import com.ghadd.core.dns.UdpPacket
 import java.io.IOException
@@ -18,12 +20,16 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /** What the tunnel does with one packet. */
 internal sealed interface Step {
-    /** Not a DNS query we can answer. */
+    /** Not a DNS query we can answer, and nothing to refuse. */
     data object Drop : Step
 
-    /** Answer known at once: write [packet] back to the tunnel. */
-    class Reply(
+    /**
+     * Answer known at once: write [packet] back to the tunnel. A stale cache answer also carries a
+     * [refresh] to run in the background when there is capacity.
+     */
+    class Reply internal constructor(
         val packet: ByteArray,
+        internal val refresh: Refresh? = null,
     ) : Step
 
     /** Needs the upstream: run [DnsQueryHandler.resolve] off the reader thread. */
@@ -37,6 +43,14 @@ internal sealed interface Step {
         internal val forwarded: Forwarded? = null,
     ) : Step
 }
+
+/** An expired cache entry was served stale: ask [question] upstream again and store the answer under [key] (RFC 8767). */
+internal class Refresh(
+    val key: AnswerCache.Key,
+    val question: DnsQuestion,
+    /** The query to send upstream, id 0. */
+    val query: ByteArray,
+)
 
 /** A forward decision, kept until the answer is checked for CNAME cloaking. */
 internal class Forwarded(
@@ -62,7 +76,8 @@ internal class Forwarded(
  * Answers DNS queries read from the tunnel (decisions 0004, 0022). Thread safe.
  *
  * [handle] runs on the reader thread and never blocks: blocks, errors and cache hits are answered
- * at once. Forwards and rewrites come back as [Step.Pending] for [resolve].
+ * at once. Forwards and rewrites come back as [Step.Pending] for [resolve]. Other packets to the
+ * routed resolver IPs are refused at once (decision 0028, amended for item 26).
  */
 internal class DnsQueryHandler(
     private val filter: FilterHolder,
@@ -72,24 +87,27 @@ internal class DnsQueryHandler(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Called from the reader thread for a query asked after [FilterHolder.pausedUntil]. */
     private val onPauseOver: () -> Unit = {},
+    private val stats: DnsStats = DnsStats(),
+    private val refusals: RefusalLimiter = RefusalLimiter(),
 ) {
     fun handle(
         buffer: ByteArray,
         length: Int,
     ): Step {
-        val packet = (PacketCodec.parse(buffer, length) as? PacketParseResult.Udp)?.packet ?: return Step.Drop
-        if (packet.destinationPort != DNS_PORT) return Step.Drop
+        val packet = (PacketCodec.parse(buffer, length) as? PacketParseResult.Udp)?.packet
+        if (packet == null || packet.destinationPort != DNS_PORT) return refuse(buffer, length)
         val query = DnsMessage.parse(packet.payload) ?: return Step.Drop
         if (query.isResponse) return Step.Drop
-        if (query.opcode != OPCODE_QUERY) return reply(packet, notImplemented(query))
+        stats.onQuery()
+        if (query.opcode != OPCODE_QUERY) return local(reply(packet, notImplemented(query)))
         // Decision 0022: zero or several questions cannot be decided, so they are never forwarded.
-        if (query.questions.size != 1) return reply(packet, DnsResponses.formErr(query))
+        if (query.questions.size != 1) return local(reply(packet, DnsResponses.formErr(query)))
         val question = query.questions.single()
 
         if (filter.paused) {
             // Under lockdown the tunnel stays up during a pause; a late timer must not keep it unfiltered.
             if (clock() >= filter.pausedUntil) onPauseOver()
-            return Step.Pending(packet, query, null, passThrough = true)
+            return toUpstream(Step.Pending(packet, query, null, passThrough = true))
         }
         val snapshot = filter.snapshot
         val decision = snapshot.engine.decide(question, snapshot.settings)
@@ -97,14 +115,32 @@ internal class DnsQueryHandler(
         return when (decision) {
             is Decision.Block -> {
                 events(DnsEvent.of(now, question, decision))
-                reply(packet, DnsResponses.block(query, decision))
+                local(reply(packet, DnsResponses.block(query, decision)))
             }
             is Decision.Rewrite -> {
                 events(DnsEvent.of(now, question, decision))
-                Step.Pending(packet, query, decision.target)
+                rewriteFromCache(packet, query, decision.target)
             }
             is Decision.Forward -> forward(packet, query, Forwarded(now, question, decision, snapshot))
         }
+    }
+
+    /**
+     * A TCP segment, or a UDP datagram not to port 53, reached the tunnel: encrypted DNS to a routed
+     * resolver IP. A reset or ICMP port unreachable makes the client fall back at once; a drop made
+     * it wait for a timeout. Rate limited; beyond the limit the packet is dropped as before.
+     */
+    private fun refuse(
+        buffer: ByteArray,
+        length: Int,
+    ): Step {
+        val refusal = PacketRefusal.refuse(buffer, length) ?: return Step.Drop
+        if (!refusals.tryTake()) {
+            stats.onRefusalHeldBack()
+            return Step.Drop
+        }
+        stats.onRefusal(refusal.kind)
+        return Step.Reply(refusal.packet)
     }
 
     /**
@@ -128,14 +164,30 @@ internal class DnsQueryHandler(
             } catch (_: RuntimeException) {
                 DnsResponses.servfail(step.query).toByteArray()
             }
+        if (isServfail(answer)) stats.onServfail()
         step.forwarded?.let { events(it.event(block)) }
         return PacketCodec.build(step.packet.reply(answer))
     }
 
     /** Reply for a query we have no capacity for. The client may retry. A forward still logs its decision. */
     fun overloaded(step: Step.Pending): ByteArray {
+        stats.onOverloaded()
+        stats.onServfail()
         step.forwarded?.let { events(it.event(null)) }
         return PacketCodec.build(step.packet.reply(DnsResponses.servfail(step.query).toByteArray()))
+    }
+
+    /** Fetches a stale entry again and stores the answer. A failure keeps the stale entry; nobody waits for it. */
+    suspend fun refresh(refresh: Refresh) {
+        stats.onRefresh()
+        try {
+            val raw = upstream.exchange(refresh.query)
+            cache.put(refresh.key, checked(raw, refresh.question), raw)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IOException) {
+        } catch (_: RuntimeException) {
+        }
     }
 
     private fun forward(
@@ -143,13 +195,43 @@ internal class DnsQueryHandler(
         query: DnsMessage,
         forwarded: Forwarded,
     ): Step {
-        val hit = cache.get(AnswerCache.keyFor(query)) ?: return Step.Pending(packet, query, null, forwarded = forwarded)
+        val key = AnswerCache.keyFor(query)
+        val hit = cache.get(key) ?: return toUpstream(Step.Pending(packet, query, null, forwarded = forwarded))
         // The cache sits before the chain check, so a list change applies to cached chains at once.
+        // The filter decided before the cache too, so a stale answer is never served for a name it blocks now.
         val block = forwarded.cnameBlock(hit.message)
         events(forwarded.event(block))
-        if (block != null) return reply(packet, DnsResponses.block(query, block))
-        return Step.Reply(PacketCodec.build(packet.reply(fromCache(query, hit))))
+        if (block != null) return local(reply(packet, DnsResponses.block(query, block)))
+        stats.onAnswer(if (hit.stale) AnswerSource.STALE else AnswerSource.CACHE)
+        val refresh = if (hit.refresh) Refresh(key, forwarded.question, withId(packet.payload, 0)) else null
+        return Step.Reply(PacketCodec.build(packet.reply(fromCache(query, hit))), refresh)
     }
+
+    /** A rewrite whose target is cached is answered at once; else it waits for the target's answer. */
+    private fun rewriteFromCache(
+        packet: UdpPacket,
+        query: DnsMessage,
+        target: String,
+    ): Step {
+        val targetQuestion = targetQuestion(query, target)
+        val key = AnswerCache.keyFor(targetQuestion)
+        val hit = cache.get(key) ?: return toUpstream(Step.Pending(packet, query, target))
+        stats.onAnswer(if (hit.stale) AnswerSource.STALE else AnswerSource.CACHE)
+        val answer =
+            try {
+                fit(query, DnsResponses.rewrite(query, target, hit.message), null)
+            } catch (_: RuntimeException) {
+                // Any error while an answer is built gives SERVFAIL (decision 0041).
+                stats.onServfail()
+                DnsResponses.servfail(query).toByteArray()
+            }
+        val refresh = if (hit.refresh) Refresh(key, targetQuestion, targetQuery(targetQuestion)) else null
+        return Step.Reply(PacketCodec.build(packet.reply(answer)), refresh)
+    }
+
+    private fun local(step: Step): Step = step.also { stats.onAnswer(AnswerSource.LOCAL) }
+
+    private fun toUpstream(step: Step.Pending): Step = step.also { stats.onAnswer(AnswerSource.UPSTREAM) }
 
     /** Forwards upstream and caches the answer. A CNAME chain that reaches a blocked name is answered as blocked (review 2026-12-16). */
     private suspend fun forwardUpstream(
@@ -189,35 +271,42 @@ internal class DnsQueryHandler(
     private suspend fun exchange(step: Step.Pending): Pair<DnsMessage, ByteArray> {
         // RFC 8484 section 4.1: use id 0 so HTTP caches can share answers. The client's id goes back on the reply.
         val raw = upstream.exchange(withId(step.packet.payload, 0))
+        return checked(raw, step.query.questions.single()) to raw
+    }
+
+    /** Parses an upstream answer and checks that it answers [question]. */
+    private fun checked(
+        raw: ByteArray,
+        question: DnsQuestion,
+    ): DnsMessage {
         val response = DnsMessage.parse(raw) ?: throw IOException("Malformed upstream answer")
-        if (!response.isResponse ||
-            !sameQuestion(response, step.query.questions.single())
-        ) {
-            throw IOException("Upstream answered another question")
-        }
-        return response to raw
+        if (!response.isResponse || !sameQuestion(response, question)) throw IOException("Upstream answered another question")
+        return response
     }
 
     private fun capTtl(record: DnsRecord): DnsRecord = if (record.ttl <= PAUSED_TTL) record else record.copy(ttl = PAUSED_TTL)
 
+    /** Asks upstream for the rewrite target, caches it, and answers with the CNAME. [handle] found no cached target. */
     private suspend fun rewrite(
         query: DnsMessage,
         target: String,
     ): ByteArray {
-        val q = query.questions.single()
-        val targetQuestion = DnsQuestion(target, q.type, q.dnsClass)
-        val key = AnswerCache.keyFor(targetQuestion)
-        val upstreamAnswer =
-            cache.get(key)?.message ?: run {
-                val raw = upstream.exchange(DnsMessage(0, DnsFlags.RD, listOf(targetQuestion)).toByteArray())
-                val response = DnsMessage.parse(raw) ?: throw IOException("Malformed upstream answer")
-                if (!response.isResponse || !sameQuestion(response, targetQuestion)) throw IOException("Upstream answered another question")
-                cache.put(key, response, raw)
-                response
-            }
-        val answer = DnsResponses.rewrite(query, target, upstreamAnswer)
-        return fit(query, answer, null)
+        val targetQuestion = targetQuestion(query, target)
+        val raw = upstream.exchange(targetQuery(targetQuestion))
+        val response = checked(raw, targetQuestion)
+        cache.put(AnswerCache.keyFor(targetQuestion), response, raw)
+        return fit(query, DnsResponses.rewrite(query, target, response), null)
     }
+
+    private fun targetQuestion(
+        query: DnsMessage,
+        target: String,
+    ): DnsQuestion {
+        val q = query.questions.single()
+        return DnsQuestion(target, q.type, q.dnsClass)
+    }
+
+    private fun targetQuery(question: DnsQuestion): ByteArray = DnsMessage(0, DnsFlags.RD, listOf(question)).toByteArray()
 
     private fun fromCache(
         query: DnsMessage,
@@ -270,6 +359,9 @@ internal class DnsQueryHandler(
             val opt = query.additionals.firstOrNull { it.type == DnsType.OPT } ?: return CLASSIC_UDP_LIMIT
             return opt.dnsClass.coerceIn(CLASSIC_UDP_LIMIT, MAX_UDP_PAYLOAD)
         }
+
+        /** True when the wire-format [message] has rcode SERVFAIL. */
+        fun isServfail(message: ByteArray): Boolean = message.size >= 4 && message[3].toInt() and DnsFlags.RCODE_MASK == DnsRcode.SERVFAIL
 
         fun withId(
             message: ByteArray,

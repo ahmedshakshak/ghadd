@@ -24,6 +24,7 @@ import com.ghadd.feature.shield.MetricSummary
 import com.ghadd.feature.shield.MotionSummary
 import com.ghadd.feature.shield.MoveSource
 import com.ghadd.feature.shield.ShieldMetric
+import com.ghadd.feature.vpn.DnsSpeedSummary
 import java.util.Locale
 
 /** Hidden screen: long-press the version on About (decision 0035). */
@@ -43,6 +44,7 @@ fun DiagnosticsScreen(
         Hint(stringResource(R.string.diag_stages_intro))
         state.metrics.filter { it.metric.isStage }.forEach { MetricRow(it) }
         state.motion?.let { MotionRows(it) }
+        FilterSpeed(state.dns)
         OutlinedButton(onClick = viewModel::refresh) { Text(stringResource(R.string.diag_refresh)) }
         SectionTitle(stringResource(R.string.diag_section_wrong))
         if (state.wrongCovers.isEmpty()) {
@@ -119,6 +121,47 @@ private fun pixels(value: Long?): String =
 private fun micros(value: Long?): String =
     value?.let { stringResource(R.string.diag_millis_decimal, String.format(Locale.ROOT, "%.1f", it / 1000.0)) }
         ?: stringResource(R.string.diag_no_value)
+
+/** Phone review item 26: where DNS answers came from and how long the resolvers took. */
+@Composable
+private fun FilterSpeed(dns: DnsSpeedSummary) {
+    SectionTitle(stringResource(R.string.diag_section_dns))
+    Hint(stringResource(R.string.diag_dns_intro))
+    SpeedRow(
+        R.string.diag_dns_sources,
+        stringResource(R.string.diag_dns_sources_values, dns.local, dns.cacheHits, dns.staleHits, dns.upstream, dns.queries),
+    )
+    SpeedRow(
+        R.string.diag_dns_upstream,
+        stringResource(
+            R.string.diag_dns_upstream_values,
+            millis(dns.upstreamP50Millis),
+            millis(dns.upstreamP95Millis),
+            dns.upstreamSamples,
+        ),
+    )
+    SpeedRow(R.string.diag_dns_winner, stringResource(R.string.diag_dns_winner_values, dns.primaryWins, dns.secondaryWins, dns.hedged))
+    SpeedRow(
+        R.string.diag_dns_problems,
+        stringResource(R.string.diag_dns_problems_values, dns.timeouts, dns.upstreamFailures, dns.servfails, dns.overloaded),
+    )
+    SpeedRow(
+        R.string.diag_dns_refused,
+        stringResource(R.string.diag_dns_refused_values, dns.tcpResets, dns.portUnreachable, dns.refusalsHeldBack),
+    )
+    SpeedRow(R.string.diag_dns_load, stringResource(R.string.diag_dns_load_values, dns.inFlightPeak, dns.refreshes))
+}
+
+@Composable
+private fun SpeedRow(
+    @StringRes title: Int,
+    values: String,
+) {
+    Column {
+        Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+        Hint(values)
+    }
+}
 
 @Composable
 private fun millis(value: Long?): String =

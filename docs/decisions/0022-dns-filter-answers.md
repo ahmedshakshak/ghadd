@@ -1,6 +1,6 @@
 # 0022. DNS filter answers and bypass protections
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-16 by 0028 for phone review item 26: stale forwards, refusals)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:dns` (`FilterEngine`, `DnsResponses`, `SafeSearchRules`), `feature:vpn`, `docs/architecture/safesearch-format.md`, `tools/blocklist-compiler`
@@ -27,6 +27,7 @@ The DNS-only VPN (0004) must answer blocked and rewritten names itself. The answ
 - Negative answers carry a synthesized SOA (`ghadd.invalid`, minimum 60) so clients cache them for 60 s (RFC 2308).
 - Every answer echoes the query id, opcode, question, RD and CD, and sets RA.
 - Synthesized answers never carry an EDNS OPT record. They are small, so they fit the 512-byte limit without EDNS.
+- Forwarded answers may come from an expired cache entry for up to 1 hour, with every TTL set to 30 s (0028, serve stale). The filter decides first, so blocks and rewrites above never come from a stale forward.
 
 **Built-in protections, always on:**
 
@@ -44,7 +45,7 @@ These use reserved list ids (`builtin-doh-canary`, `builtin-ddr`, `builtin-safe-
 - Browsers with DoH on "default" fall back to our DNS. DoH set to "strict" or a hard-coded IP still needs the IP routes of 0004.
 - Short TTLs mean a list change takes effect within a minute.
 - Rewrites cost one upstream query for the target.
-- Not handled yet: DNS over TCP to the virtual resolver, and truncation (TC) for large forwarded answers. `feature:vpn` must answer queries with zero or several questions with FORMERR, not forward them.
+- Not handled yet: DNS over TCP to the virtual resolver, and truncation (TC) for large forwarded answers. Since item 26 (0028), a TCP connection to the virtual resolver gets a reset at once, so the client fails fast instead of waiting. `feature:vpn` must answer queries with zero or several questions with FORMERR, not forward them.
 
 ## Alternatives considered
 

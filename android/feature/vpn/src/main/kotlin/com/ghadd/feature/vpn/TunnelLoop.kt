@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A packet device such as the VPN's TUN interface. One read or write is one IP packet. */
 interface PacketDevice {
@@ -23,14 +24,17 @@ interface PacketDevice {
  * The tunnel I/O loop. Reads packets on the calling thread, which blocks on the device between
  * packets (no polling, no wake lock). Answers that need the upstream run in [scope], at most
  * [maxInFlight] at a time; beyond that a query gets SERVFAIL at once, so memory stays bounded.
+ * Background refreshes of stale answers share that bound and are skipped when it is reached.
  */
 internal class TunnelLoop(
     private val device: PacketDevice,
     private val handler: DnsQueryHandler,
     private val scope: CoroutineScope,
     maxInFlight: Int = DohUpstream.MAX_IN_FLIGHT,
+    private val stats: DnsStats = DnsStats(),
 ) {
     private val permits = Semaphore(maxInFlight)
+    private val inFlight = AtomicInteger()
     private val writeLock = Any()
 
     /** Runs until the device closes or fails. */
@@ -61,20 +65,28 @@ internal class TunnelLoop(
             }
         when (step) {
             Step.Drop -> Unit
-            is Step.Reply -> write(step.packet)
-            is Step.Pending ->
-                if (permits.tryAcquire()) {
-                    scope.launch {
-                        try {
-                            write(handler.resolve(step))
-                        } finally {
-                            permits.release()
-                        }
-                    }
-                } else {
-                    write(handler.overloaded(step))
-                }
+            is Step.Reply -> {
+                write(step.packet)
+                // Busy: skip it. The stale entry asks again after its 30 s TTL.
+                step.refresh?.let { refresh -> launchWithPermit { handler.refresh(refresh) } }
+            }
+            is Step.Pending -> if (!launchWithPermit { write(handler.resolve(step)) }) write(handler.overloaded(step))
         }
+    }
+
+    /** Runs [work] in [scope] if fewer than the bound are in flight. False when the bound is reached. */
+    private fun launchWithPermit(work: suspend () -> Unit): Boolean {
+        if (!permits.tryAcquire()) return false
+        stats.onInFlight(inFlight.incrementAndGet())
+        scope.launch {
+            try {
+                work()
+            } finally {
+                inFlight.decrementAndGet()
+                permits.release()
+            }
+        }
+        return true
     }
 
     private fun write(packet: ByteArray) {

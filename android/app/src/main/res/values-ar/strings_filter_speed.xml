@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- التشخيص: سرعة مرشّح المواقع (البند 26 من مراجعة الهاتف). -->
+<resources>
+    <string name="diag_section_dns">سرعة مرشّح المواقع</string>
+    <string name="diag_dns_intro">أعداد منذ بدء التطبيق. لا تُحفَظ أسماء المواقع أبدًا.</string>
+    <string name="diag_dns_sources">مصدر الإجابات</string>
+    <string name="diag_dns_sources_values">المرشّح مباشرة: %1$d. الذاكرة المؤقتة: %2$d. ذاكرة مؤقتة قديمة تُحدَّث في الخلفية: %3$d. الخادم: %4$d. كل الطلبات: %5$d.</string>
+    <string name="diag_dns_upstream">زمن إجابة الخادم</string>
+    <string name="diag_dns_upstream_values">p50: %1$s. p95: %2$s. الإجابات: %3$d.</string>
+    <string name="diag_dns_winner">أول خادم أجاب</string>
+    <string name="diag_dns_winner_values">Cloudflare: %1$d. Quad9: %2$d. سُئل الاثنان: %3$d.</string>
+    <string name="diag_dns_problems">مشكلات</string>
+    <string name="diag_dns_problems_values">انتهاء المهلة: %1$d. لم يُجب أي خادم: %2$d. إجابات SERVFAIL: %3$d. طلبات أكثر من الحد: %4$d.</string>
+    <string name="diag_dns_refused">رفض DNS المشفّر</string>
+    <string name="diag_dns_refused_values">إعادة ضبط TCP: %1$d. ICMP غير قابل للوصول: %2$d. أوقفها الحد: %3$d.</string>
+    <string name="diag_dns_load">الحمل</string>
+    <string name="diag_dns_load_values">أكبر عدد من الطلبات في وقت واحد: %1$d. تحديثات في الخلفية: %2$d.</string>
+</resources>
