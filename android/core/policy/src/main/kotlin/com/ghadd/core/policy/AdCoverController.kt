@@ -50,8 +50,8 @@ sealed interface CoverState {
  * [closeButtonDelay]. The ad settles before it shows (item 23): it is revealed only after
  * [SETTLE_CHECKS] safe checks in a row, the last [SETTLE_MILLIS] or more after it opened. A flagged
  * check covers it again, also after a reveal, and keeps it covered until the ad ends: a later safe
- * check never lifts it. Rewarded ads show a countdown instead of uncovering edges. Never taps
- * anything. Not thread-safe.
+ * check never lifts it. Rewarded ads show a countdown instead of uncovering edges. After
+ * [PEEK_AFTER_MILLIS] the corners open (item 27). Never taps anything. Not thread-safe.
  */
 class AdCoverController(
     private val clock: Clock,
@@ -59,6 +59,9 @@ class AdCoverController(
     rewarded: Boolean = false,
 ) {
     private val startedAt = clock.nowMillis()
+
+    /** When the ad opened, on the [clock]. */
+    val openedAtMillis: Long get() = startedAt
     private var closeButton: BoundingBox? = null
     private var safeInARow = 0
     private var revealed = false
@@ -70,6 +73,18 @@ class AdCoverController(
 
     /** True until the ad is revealed, flagged or ended: its first checks are still running (item 23). */
     val isSettling: Boolean get() = !revealed && !flagged && !ended
+
+    /**
+     * Item 27: small squares at the ad's four corners open [PEEK_AFTER_MILLIS] after it opened, while
+     * it is covered, and stay open until it ends, so the user can find a Close button no check found.
+     * The shield keeps a corner closed while a hidden person reaches into it.
+     */
+    val cornersOpen: Boolean get() = isCovered && clock.nowMillis() - startedAt >= PEEK_AFTER_MILLIS
+
+    /** Item 27: when the corners open, while the ad is covered and they are still closed; else null. */
+    val cornersOpenAtMillis: Long? get() = if (isCovered && !cornersOpen) startedAt + PEEK_AFTER_MILLIS else null
+
+    private val isCovered: Boolean get() = !ended && (flagged || !revealed)
 
     val state: CoverState get() = stateAt(clock.nowMillis())
 
@@ -141,5 +156,8 @@ class AdCoverController(
 
         /** Item 23: safe checks in a row an ad needs before it shows. */
         const val SETTLE_CHECKS = 3
+
+        /** Item 27: the corners of a covered ad open this long after it opened. Ad X buttons often show by then. */
+        const val PEEK_AFTER_MILLIS = 5_000L
     }
 }

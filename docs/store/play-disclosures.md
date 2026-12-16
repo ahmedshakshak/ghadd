@@ -136,13 +136,13 @@ Buttons: "Agree and open settings" and "Not now".
 
 **Core functionality that needs the API (short description):**
 
-Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot`), find people in them with an on-device model, and draw an overlay that blurs or covers those people. It reads the labels and class names of on-screen elements (for example Close, Skip, Sponsored) to decide when to check sooner, and to leave a gap over a Close button so the user can close an ad.
+Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot`), find people in them with an on-device model, and draw an overlay that blurs or covers those people. It reads the labels and class names of on-screen elements (for example Close, Skip, Sponsored) to decide when to check sooner, and to leave a gap over a Close button so the user can close an ad. On a covered full-screen ad, the overlay also shows a small "Close ad" button. Only when the user taps it, the app sends Android's Back (`GLOBAL_ACTION_BACK`); if the ad is still there, it offers "Go to home screen" (`GLOBAL_ACTION_HOME`), again only on a tap.
 
 **Why the API is needed:** Android offers no other way to see other apps' screens without asking for screen recording consent in every session. The overlay must sit above other apps.
 
 **What the service does not do:**
 
-- It never taps, scrolls, types or performs any action for the user. Touches pass through the overlay to the app below.
+- It never taps, scrolls or types, and it never acts on its own. Its only actions are Back and Home, sent when the user taps its own "Close ad" or "Go to home screen" button on a covered ad. Other touches pass through the overlay to the app below.
 - It does not record or store what the user types, and never reads password fields.
 - Screenshots are processed in memory on the device and discarded. The only exception is the optional "Help improve detection" switch (decision 0046): while it is on, the last minute of scaled-down screenshots, screen text and detection notes stays in private storage for a report. Nothing is sent by the app.
 - It does not change settings, install apps or grant permissions.
@@ -153,7 +153,7 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 
 **Declared as an accessibility tool?** No. The service is declared with `isAccessibilityTool` unset (false). It is not designed to help people with disabilities.
 
-**Demo video:** show the disclosure screen and Agree, the Android settings screen where the service is switched on, a covered person in another app, and the switch-off path. For ad cover (decisions 0011, 0014), show the full cycle: cover, check, reveal if safe; and an ad with a person to hide that stays covered until it ends, with the Close button gap.
+**Demo video:** show the disclosure screen and Agree, the Android settings screen where the service is switched on, a covered person in another app, and the switch-off path. For ad cover (decisions 0011, 0014), show the full cycle: cover, check, reveal if safe; and an ad with a person to hide that stays covered until it ends, with the Close button gap and the user's tap on "Close ad".
 
 ## 5. VPN service declaration form
 

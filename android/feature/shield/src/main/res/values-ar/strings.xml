@@ -12,4 +12,10 @@
     <string name="shield_label_close_button">زر الإغلاق في الأسفل</string>
     <string name="shield_label_edges_open_in">تنفتح الحواف بعد %1$d ث</string>
     <string name="shield_label_ad_ends_in">ينتهي الإعلان بعد %1$d ث</string>
+    <!-- Item 27: أزرار على الإعلان المغطّى. -->
+    <string name="shield_exit_close_ad">إغلاق الإعلان</string>
+    <string name="shield_exit_close_ad_description">إغلاق الإعلان. يعمل مثل زر الرجوع.</string>
+    <string name="shield_exit_cant_close">لا يمكن إغلاقه بعد.</string>
+    <string name="shield_exit_go_home">الذهاب إلى الشاشة الرئيسية</string>
+    <string name="shield_exit_go_home_description">الذهاب إلى الشاشة الرئيسية. يعمل مثل زر الشاشة الرئيسية.</string>
 </resources>

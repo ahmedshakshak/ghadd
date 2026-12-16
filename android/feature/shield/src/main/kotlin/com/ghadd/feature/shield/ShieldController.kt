@@ -8,6 +8,8 @@ import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.RiskLevel
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.AdCoverController
+import com.ghadd.core.policy.AdExit
+import com.ghadd.core.policy.AdExitStage
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.AdScreenMatch
 import com.ghadd.core.policy.CheckResult
@@ -18,6 +20,7 @@ import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.RiskEvaluator
 import com.ghadd.core.policy.RiskEvent
 import com.ghadd.core.policy.UiNode
+import com.ghadd.core.policy.UserAction
 import com.ghadd.feature.shield.report.CaptureEntry
 import com.ghadd.feature.shield.report.DebugSink
 import com.ghadd.feature.shield.report.DebugThumbnail
@@ -100,6 +103,15 @@ internal interface ShieldPlatform {
 
     /** Item 25: the app the user is in, from Android's window list ([ShieldWindows.frontApp]); null when unknown. */
     fun frontApp(): FrontApp? = null
+
+    /** Item 27: screen pixels per dp. */
+    val density: Float get() = 1f
+
+    /**
+     * Item 27: sends Android's Back or Home. Called only from [ShieldController.onExitTapped], on the
+     * user's tap on the shield's own button (decision 0014). True when Android took it.
+     */
+    fun performAction(action: UserAction): Boolean = false
 }
 
 /**
@@ -188,13 +200,27 @@ internal class ShieldController(
     private var coverFirst = false
     private var protectedScreen = false
     private var adCover: AdCoverController? = null
+
+    /** Item 27: the "Close ad" button of [adCover]; it lives and ends with it. */
+    private var adExit: AdExit? = null
+    private var exitStage: AdExitStage? = null
+
+    /** Item 27: the open corners last logged, "tl tr bl br" with "-" for a closed one. */
+    private var peekNote: String? = null
     private var adScreen: AdScreenMatch? = null
     private var adWindow: Int? = null
 
     /** Item 23: the last checked frame was blank (an ad loading). Read only while an ad settles. */
     private var frameBlank = false
     private var treeCloseButton: BoundingBox? = null
+
+    /** Item 27: how the last element-tree read matched a close button, for the debug log. */
+    private var treeNote = "not read"
     private var glyphCloseButton: BoundingBox? = null
+
+    /** Item 27: checks in a row that did not find the X glyph again. A found X goes after [GLYPH_MISSES]. */
+    private var glyphMisses = 0
+    private var glyphRecheckJob: Job? = null
     private var generation = 0L
 
     /** When the cover-first shroud rose, or its last successful check, on [clock]. */
@@ -427,8 +453,7 @@ internal class ShieldController(
             epoch++
             setPatches(emptyList())
             heldFrames = emptyMap()
-            treeCloseButton = null
-            glyphCloseButton = null
+            resetCloseButtons()
             coverFirst = false
             uncheckedSince = null
             changesUnderShroud = false
@@ -902,10 +927,12 @@ internal class ShieldController(
         treeScheduler.stop()
         redrawJob?.cancel()
         coverDeadlineJob?.cancel()
+        glyphRecheckJob?.cancel()
         cancelPatchTimers()
         clearUnknownScroll()
         clearAnchors()
         adCover = null
+        adExit = null
         setPatches(emptyList())
         show(OverlayScene.EMPTY)
         publishState()
@@ -1036,18 +1063,30 @@ internal class ShieldController(
         if (screen != null && running && riskIsHigh()) {
             if (adCover == null || screen != adScreen) {
                 adCover = AdCoverController(clock, settings!!.closeButtonDelay, screen.rewarded)
+                adExit = AdExit(clock)
+                exitStage = null
+                peekNote = null
                 adScreen = screen
                 adWindow = windowId
-                treeCloseButton = null
-                glyphCloseButton = null
+                resetCloseButtons()
                 coverFirst = false
             }
         } else if (adCover != null) {
             adCover?.onAdEnded()
             adCover = null
+            adExit = null
             adScreen = null
             adWindow = null
+            resetCloseButtons()
         }
+    }
+
+    private fun resetCloseButtons() {
+        treeCloseButton = null
+        treeNote = "not read"
+        glyphCloseButton = null
+        glyphMisses = 0
+        glyphRecheckJob?.cancel()
     }
 
     private suspend fun captureAndAnalyze(): CaptureOutcome {
@@ -1104,12 +1143,14 @@ internal class ShieldController(
                 style = HideStyle.forMode(settings.shieldMode),
                 epoch = epoch,
                 held = heldBoxes(),
-                findCloseGlyph = adCover != null && treeCloseButton == null,
+                // Item 27: every capture under the ad cover is searched, also after the tree found a button (log).
+                findCloseGlyph = adCovering(),
                 motion = frameMotion,
                 hideThreshold = settings.hideThreshold,
                 marks = settings.showDetections,
                 record = recorder != null,
                 shiftRegion = shiftRegion(frameMotion),
+                density = platform.density,
             )
         var thumbnail: DebugThumbnail? = null
         val adSettling = adCover?.isSettling == true
@@ -1307,11 +1348,36 @@ internal class ShieldController(
         }
         // While the ad settles and while it shows, check it as often as Android allows (items 15, 23).
         if (!ad.isFlagged) requestCapture(urgent = true)
-        if (treeCloseButton != null) return
-        analysis.closeGlyph?.let {
-            glyphCloseButton = it
-            ad.onCloseButton(it)
+        val glyphs = analysis.glyphs ?: return
+        note("ad x ${glyphs.describe()} | tree $treeNote")
+        val found = glyphs.best
+        if (found != null) {
+            glyphCloseButton = found
+            glyphMisses = 0
+        } else if (glyphCloseButton != null && ++glyphMisses >= GLYPH_MISSES) {
+            // Gone, or a photo that looked like an X for a moment: the hole closes.
+            glyphCloseButton = null
         }
+        if (treeCloseButton == null) ad.onCloseButton(glyphCloseButton)
+        // Item 27: the Close button often shows only after a countdown. Look again without screen events.
+        if (ad.isFlagged && treeCloseButton == null && glyphCloseButton == null) scheduleGlyphRecheck()
+        // Item 27: the tree is read again too, for Close buttons drawn in a web view.
+        if (treeCloseButton == null) requestTree(uptime())
+    }
+
+    /**
+     * Item 27: one more capture of a flagged ad with no close button, [GLYPH_RECHECK_MILLIS] after
+     * this one, for the first [GLYPH_RECHECK_FOR_MILLIS] of the ad. Later, screen events still start checks.
+     */
+    private fun scheduleGlyphRecheck() {
+        if (glyphRecheckJob?.isActive == true) return
+        val ad = adCover ?: return
+        if (clock.nowMillis() - ad.openedAtMillis >= GLYPH_RECHECK_FOR_MILLIS) return
+        glyphRecheckJob =
+            scope.launch {
+                delay(GLYPH_RECHECK_MILLIS)
+                if (adCover === ad && adCovering() && treeCloseButton == null && glyphCloseButton == null) requestCapture()
+            }
     }
 
     private fun onProtectedScreen() {
@@ -1354,7 +1420,16 @@ internal class ShieldController(
         val ad = adCover
         if (ad != null && closeFinder != null) {
             val screen = platform.screenBounds
-            val button = closeFinder.best(snapshot.root, screen.width.toInt(), screen.height.toInt())?.bounds
+            val found = closeFinder.best(snapshot.root, screen.width.toInt(), screen.height.toInt())
+            val button = found?.bounds
+            treeNote =
+                if (found == null) {
+                    "none"
+                } else {
+                    "found ${found.matchedBy} (${button!!.left.roundToInt()},${button.top.roundToInt()} " +
+                        "${button.width.roundToInt()}x${button.height.roundToInt()})"
+                }
+            if (button != treeCloseButton) note("ad tree $treeNote")
             treeCloseButton = button
             if (button != null || glyphCloseButton == null) ad.onCloseButton(button ?: glyphCloseButton)
         }
@@ -1404,15 +1479,67 @@ internal class ShieldController(
             // Item 18: say why, and how to get out.
             val state = ad.state
             val label = ShroudLabels.ad(state, ad.isFlagged, ad.nextChangeAtMillis, clock.nowMillis())
+            val peeks = cornerPeeks(ad, bounds)
             when (state) {
-                CoverState.Covered, is CoverState.RewardedCountdown -> return Shroud(bounds, ShroudReason.AD, label = label)
+                CoverState.Covered, is CoverState.RewardedCountdown -> return Shroud(bounds, ShroudReason.AD, peeks, label)
                 is CoverState.CloseButtonCutout ->
-                    return Shroud(bounds, ShroudReason.AD, listOfNotNull(OverlayLayout.cutoutRect(state.bounds, bounds)), label)
-                CoverState.EdgesUncovered -> return Shroud(OverlayLayout.edgesUncovered(bounds), ShroudReason.AD, label = label)
+                    return Shroud(bounds, ShroudReason.AD, listOfNotNull(OverlayLayout.cutoutRect(state.bounds, bounds)) + peeks, label)
+                CoverState.EdgesUncovered -> return Shroud(OverlayLayout.edgesUncovered(bounds), ShroudReason.AD, peeks, label)
                 CoverState.Revealed, CoverState.Ended -> Unit
             }
         }
         return if (coverFirst) Shroud(bounds, ShroudReason.COVER_FIRST, label = ShroudLabels.coverFirst(mode)) else null
+    }
+
+    /**
+     * Item 27: the open corners of a covered ad, 5 s after it opened: squares of [PEEK_DP] at the
+     * corners of the ad window inside the app area (off the system bars, item 14). A corner a hidden
+     * person's cover reaches into stays closed.
+     */
+    private fun cornerPeeks(
+        ad: AdCoverController,
+        area: BoundingBox,
+    ): List<BoundingBox> {
+        if (!ad.cornersOpen) return emptyList()
+        val people = patches.mapNotNull { OverlayLayout.patchRect(it.box, area) }
+        val peeks = OverlayLayout.cornerPeeks(drawArea(area), PEEK_DP * platform.density, people)
+        val line = peeks.withIndex().joinToString(" ") { (i, p) -> if (p != null) Corner.entries[i].code else "-" }
+        if (line != peekNote) {
+            peekNote = line
+            note("ad corners open $line")
+        }
+        return peeks.filterNotNull()
+    }
+
+    /** Item 27: the "Close ad" button on an ad cover, never on its cut-outs or open corners. */
+    private fun exitButtons(shroud: Shroud?): ExitButtons? {
+        val exit = adExit ?: return null
+        if (shroud?.reason != ShroudReason.AD) return null
+        val stage = exit.stage
+        if (stage != exitStage) {
+            if (stage == AdExitStage.OFFER_HOME && exitStage == AdExitStage.CLOSING) {
+                note("ad exit: still in front ${AdExit.CHECK_MILLIS} ms after back; home offered")
+            }
+            exitStage = stage
+        }
+        return ExitButtons(stage, shroud.bounds, shroud.cutouts)
+    }
+
+    /**
+     * Item 27: the user tapped a button on the ad cover. The only place the shield sends Back or
+     * Home: on the user's tap, never on its own (decision 0014).
+     */
+    fun onExitTapped(button: ExitButton) {
+        val exit = adExit
+        if (stopped || exit == null || !running || !adCovering()) return
+        val action =
+            when (button) {
+                ExitButton.CLOSE_AD -> exit.onCloseTapped()
+                ExitButton.GO_HOME -> exit.onHomeTapped()
+            } ?: return
+        val sent = platform.performAction(action)
+        note("ad exit ${button.name.lowercase()} tapped: ${action.name.lowercase()} ${if (sent) "sent" else "refused"}")
+        render()
     }
 
     private fun refresh() {
@@ -1474,7 +1601,8 @@ internal class ShieldController(
             }
         val veils = veilRects(clip)
         timeVeil(veils.isNotEmpty())
-        show(OverlayScene(HideStyle.forMode(mode), visible, currentShroud(area), debug, veils))
+        val shroud = currentShroud(area)
+        show(OverlayScene(HideStyle.forMode(mode), visible, shroud, debug, veils, exitButtons(shroud)))
         scheduleRedraw()
     }
 
@@ -1658,22 +1786,26 @@ internal class ShieldController(
         platform.render(scene)
     }
 
-    /** Ad covers change with time: edges uncover, countdowns tick. */
+    /** Ad covers change with time: edges uncover, countdowns tick, corners open, the Close ad button comes back. */
     private fun scheduleRedraw() {
         redrawJob?.cancel()
         val ad = adCover ?: return
+        val now = clock.nowMillis()
         val state = ad.state
         val next = ad.nextChangeAtMillis
-        val wait =
+        var wait =
             when {
                 state is CoverState.RewardedCountdown -> (state.remainingMillis - 1) % 1_000 + 1
                 // Item 18: the label counts the seconds until the edges open.
-                state == CoverState.Covered && next != null -> (next - clock.nowMillis() - 1) % 1_000 + 1
-                else -> next?.let { it - clock.nowMillis() } ?: return
+                state == CoverState.Covered && next != null -> (next - now - 1) % 1_000 + 1
+                else -> next?.let { it - now }
             }
+        // Item 27: the corners open, and "Can't close yet" shows when Back did not close the ad.
+        for (at in listOfNotNull(ad.cornersOpenAtMillis, adExit?.nextChangeAtMillis)) wait = minOf(wait ?: Long.MAX_VALUE, at - now)
+        val millis = wait ?: return
         redrawJob =
             scope.launch {
-                delay(wait.coerceAtLeast(1))
+                delay(millis.coerceAtLeast(1))
                 render()
             }
     }
@@ -1888,6 +2020,18 @@ internal class ShieldController(
 
         /** Item 16: an unmeasured scroll with no cover in its view veils this share at both ends. */
         const val FIXED_BAND_SHARE = 0.25f
+
+        /** Item 27: the side of each open corner of a covered ad, in dp. About a close button with its margin. */
+        const val PEEK_DP = 56f
+
+        /** Item 27: a found X glyph stays cut out until this many checks in a row miss it. */
+        const val GLYPH_MISSES = 3
+
+        /** Item 27: a flagged ad with no close button is checked again this often, without screen events... */
+        const val GLYPH_RECHECK_MILLIS = 1_000L
+
+        /** ...for this long after it opened. Most ads show their Close button well within a minute. */
+        const val GLYPH_RECHECK_FOR_MILLIS = 60_000L
 
         /** Element-tree reads cost many IPC calls; at most two a second. */
         const val TREE_INTERVAL_MILLIS = 500L

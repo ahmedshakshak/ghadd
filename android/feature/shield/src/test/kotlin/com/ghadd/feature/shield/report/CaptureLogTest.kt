@@ -57,7 +57,7 @@ class CaptureLogTest {
             FrameAnalysis(
                 hidden = emptyList(),
                 people = 1,
-                closeGlyph = null,
+                glyphs = null,
                 times = AnalysisTimes(2_000_000L, 30_000_000L, longArrayOf(45_500_000L)),
                 detected = 1,
                 detections = listOf(Detection(person, 0.91f)),

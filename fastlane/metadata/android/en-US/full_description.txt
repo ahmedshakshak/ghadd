@@ -16,7 +16,7 @@ It has two layers. Use either one or both.
 • "Cover risky moments first" (default) covers first at risky moments, such as full-screen ads and the start of short videos. It checks, then uncovers if it is safe. Cover-first needs Android 14 or later. Older phones use Blur.
 • "Cover every change first" (beta) covers more of the screen.
 • Apps the shield ignores, and a pause from Home: 15 minutes, 1 hour, a custom time, or until you turn it back on.
-• Screenshots are checked in memory and thrown away. Ghadd never sends them. Only if you switch on "Help improve detection" does it keep the last minute on your phone, for a report you share yourself. The shield never taps, types or acts in other apps.
+• Screenshots are checked in memory and thrown away. Ghadd never sends them. Only if you switch on "Help improve detection" does it keep the last minute on your phone, for a report you share yourself. The shield never taps or types in other apps. It sends Back or Home only when you tap its "Close ad" button.
 
 <b>Honest limits</b>
 • It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain, so Ghadd leans toward hiding.

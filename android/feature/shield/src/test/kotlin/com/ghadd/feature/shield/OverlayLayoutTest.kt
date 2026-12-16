@@ -22,6 +22,59 @@ class OverlayLayoutTest {
         assertNull(OverlayLayout.patchRect(BoundingBox(2000f, 0f, 2100f, 100f), screen))
     }
 
+    /** Item 27: the open corners sit at the ad window's corners inside the app area, off the system bars. */
+    @Test
+    fun `corner peeks sit inside the app area and stay closed where a person is`() {
+        // Galaxy S942B, portrait, 3-button navigation: app area 110 to 2214; 56 dp at density 2.625.
+        val area = BoundingBox(0f, 110f, 1080f, 2214f)
+        val side = 147f
+        assertEquals(
+            listOf(
+                BoundingBox(0f, 110f, 147f, 257f),
+                BoundingBox(933f, 110f, 1080f, 257f),
+                BoundingBox(0f, 2067f, 147f, 2214f),
+                BoundingBox(933f, 2067f, 1080f, 2214f),
+            ),
+            OverlayLayout.cornerPeeks(area, side, emptyList()),
+        )
+        // A person's cover touching the top-right square keeps that corner closed; one beside it does not.
+        val person = BoundingBox(700f, 200f, 1000f, 900f)
+        val beside = BoundingBox(200f, 300f, 600f, 900f)
+        assertEquals(
+            listOf(BoundingBox(0f, 110f, 147f, 257f), null, BoundingBox(0f, 2067f, 147f, 2214f), BoundingBox(933f, 2067f, 1080f, 2214f)),
+            OverlayLayout.cornerPeeks(area, side, listOf(person, beside)),
+        )
+        // Landscape, buttons on the right: the right squares stop at the navigation bar.
+        val landscape = BoundingBox(0f, 110f, 2214f, 1080f)
+        assertEquals(BoundingBox(2067f, 110f, 2214f, 257f), OverlayLayout.cornerPeeks(landscape, side, emptyList())[1])
+        // A tiny window gets squares of at most half its size.
+        assertEquals(BoundingBox(0f, 0f, 50f, 40f), OverlayLayout.cornerPeeks(BoundingBox(0f, 0f, 100f, 80f), side, emptyList())[0])
+    }
+
+    /** Item 27: the Close ad button sits at the bottom of the cover, above the navigation bar, off cut-outs and corners. */
+    @Test
+    fun `the close-ad button sits above the navigation bar and off the open corners and cut-outs`() {
+        val area = BoundingBox(0f, 110f, 1080f, 2214f)
+        val margin = 63f
+        val button = OverlayLayout.exitButtonRect(area, emptyList(), 400f, 150f, margin)
+        assertEquals(BoundingBox(340f, 2001f, 740f, 2151f), button)
+        // Open corners at the bottom do not reach the centred button.
+        val corners = OverlayLayout.cornerPeeks(area, 147f, emptyList()).filterNotNull()
+        assertEquals(button, OverlayLayout.exitButtonRect(area, corners, 400f, 150f, margin))
+        // A close button cut out at the bottom centre pushes it up, above the cut-out.
+        val cutout = BoundingBox(480f, 2050f, 600f, 2170f)
+        val moved = OverlayLayout.exitButtonRect(area, corners + cutout, 400f, 150f, margin)!!
+        assertTrue("$moved", moved.bottom <= cutout.top && moved.bottom > cutout.top - 2 * margin)
+        assertTrue((corners + cutout).none { it.intersection(moved) > 0f })
+        // A wide button in a narrow cover would sit on the corners: it moves above them.
+        val narrow = BoundingBox(0f, 110f, 400f, 900f)
+        val narrowCorners = OverlayLayout.cornerPeeks(narrow, 147f, emptyList()).filterNotNull()
+        val placed = OverlayLayout.exitButtonRect(narrow, narrowCorners, 260f, 100f, 20f)!!
+        assertTrue(narrowCorners.none { it.intersection(placed) > 0f })
+        // No room at all: no button.
+        assertNull(OverlayLayout.exitButtonRect(BoundingBox(0f, 0f, 300f, 120f), emptyList(), 400f, 150f, margin))
+    }
+
     /** Item 14: the app area is the screen minus the status bar and the navigation bar. */
     @Test
     fun `the app area leaves out the status bar and the navigation bar`() {

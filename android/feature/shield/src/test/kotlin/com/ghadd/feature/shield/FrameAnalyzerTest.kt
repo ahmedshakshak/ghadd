@@ -298,7 +298,7 @@ class FrameAnalyzerTest {
             dot(490 - d, 10 + d)
         }
         val result = analyzer.analyze(glyphFrame, request(glyph = true))
-        assertEquals(BoundingBox(440f, 0f, 500f, 60f), result.closeGlyph)
+        assertEquals(BoundingBox(425.5f, 0f, 500f, 75.5f), result.closeGlyph)
         assertNull(analyzer.analyze(glyphFrame, request(glyph = false)).closeGlyph)
     }
 

@@ -12,4 +12,10 @@
     <string name="shield_label_close_button">Close button below</string>
     <string name="shield_label_edges_open_in">Edges open in %1$d s</string>
     <string name="shield_label_ad_ends_in">Ad ends in %1$d s</string>
+    <!-- Item 27: buttons on a covered ad. Ghadd sends Back or Home only when the user taps one. -->
+    <string name="shield_exit_close_ad">Close ad</string>
+    <string name="shield_exit_close_ad_description">Close ad. Works like the Back button.</string>
+    <string name="shield_exit_cant_close">Can\'t close yet.</string>
+    <string name="shield_exit_go_home">Go to home screen</string>
+    <string name="shield_exit_go_home_description">Go to home screen. Works like the Home button.</string>
 </resources>

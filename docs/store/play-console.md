@@ -94,7 +94,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 **Core functionality that needs the API (paste):**
 
-> Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot` and `takeScreenshotOfWindow`), find people in them with a model that runs on the device, and draw an overlay (`TYPE_ACCESSIBILITY_OVERLAY`) that blurs or covers those people. It reads the class names and labels of on-screen elements (for example Close, Skip, Sponsored) only to decide when to check sooner, and to leave a gap over a Close button so the user can close an ad. Only if the user switches on "Help improve detection" in Settings, the app keeps the last minute of scaled-down screenshots, the screen text (password fields left out) and detection notes in its private storage, so the user can report a detection mistake. A report leaves the device only when the user shares it through Android's share sheet.
+> Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot` and `takeScreenshotOfWindow`), find people in them with a model that runs on the device, and draw an overlay (`TYPE_ACCESSIBILITY_OVERLAY`) that blurs or covers those people. It reads the class names and labels of on-screen elements (for example Close, Skip, Sponsored) only to decide when to check sooner, and to leave a gap over a Close button so the user can close an ad. On a covered full-screen ad, the overlay also shows a small "Close ad" button. Only when the user taps it, the app sends Android's Back (`performGlobalAction(GLOBAL_ACTION_BACK)`). If the ad is still there, it offers "Go to home screen" (`GLOBAL_ACTION_HOME`), again only on the user's tap. Only if the user switches on "Help improve detection" in Settings, the app keeps the last minute of scaled-down screenshots, the screen text (password fields left out) and detection notes in its private storage, so the user can report a detection mistake. A report leaves the device only when the user shares it through Android's share sheet.
 
 **Why the API is needed:** no other Android API shows the content of other apps' screens without asking for screen-recording consent in every session. The overlay must sit above other apps.
 
@@ -117,7 +117,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 **What the service does not do:**
 
-- It never taps, scrolls, types or performs any action for the user. Touches pass through the overlay to the app below.
+- It never taps, scrolls or types, and it never acts on its own. Its only actions are Back and Home, sent when the user taps its own "Close ad" or "Go to home screen" button on a covered ad. Other touches pass through the overlay to the app below.
 - It does not record or store what the user types. It never reads password fields.
 - It never sends screenshots or screen text by itself. It keeps them only while the user has "Help improve detection" on: the last minute, and the reports the user saves (at most 20, each deleted after 24 hours). Switching it off deletes them. A report leaves the device only when the user shares it.
 - It does not change settings, install apps or grant permissions.
@@ -139,7 +139,7 @@ Record on a phone with Android 14 or later. Use screen recording with no voice. 
 | 0:25 to 0:40 | Android Settings, Accessibility, Ghadd. Show the service description. Switch it on. Accept the system dialog. Ghadd comes back by itself. | "The user switches the service on in Android settings." |
 | 0:40 to 0:55 | Open a browser on a page with a stock photo of a person. The person is covered or blurred. | "The shield finds a person and covers them, on the phone." |
 | 0:55 to 1:05 | Scroll the page. Tap a link under the overlay: the tap reaches the page. | "Touches pass through. The shield never taps for the user." |
-| 1:05 to 1:15 | "Cover risky moments first" (Smart Strict): show a full-screen test ad (use a test ad page). It is covered, then checked, then revealed because it has no person. Then an ad with a person to hide: it stays covered until it ends, with the Close button gap. | "Cover, check, reveal if safe. The user closes ads themselves." |
+| 1:05 to 1:15 | "Cover risky moments first" (Smart Strict): show a full-screen test ad (use a test ad page). It is covered, then checked, then revealed because it has no person. Then an ad with a person to hide: it stays covered until it ends, with the Close button gap. Tap "Close ad" on the cover: Back closes the ad. | "Cover, check, reveal if safe. The user closes ads themselves." |
 | 1:15 to 1:25 | Back in Ghadd: tap **Pause** next to "Screen shield", then "For 15 minutes". The overlay disappears. Open Settings, Accessibility, Ghadd, switch it off. | "The user can pause or switch it off at any time." |
 | 1:25 to 1:30 | End card: "No screenshot or screen text leaves the phone, unless the user shares a report." | |
 
@@ -299,7 +299,7 @@ It has two layers. Use either one or both.
 • "Cover risky moments first" (default) covers first at risky moments, such as full-screen ads and the start of short videos. It checks, then uncovers if it is safe. Cover-first needs Android 14 or later. Older phones use Blur.
 • "Cover every change first" (beta) covers more of the screen.
 • Apps the shield ignores, and a pause from Home: 15 minutes, 1 hour, a custom time, or until you turn it back on.
-• Screenshots are checked in memory and thrown away. Ghadd never sends them. Only if you switch on "Help improve detection" does it keep the last minute on your phone, for a report you share yourself. The shield never taps, types or acts in other apps.
+• Screenshots are checked in memory and thrown away. Ghadd never sends them. Only if you switch on "Help improve detection" does it keep the last minute on your phone, for a report you share yourself. The shield never taps or types in other apps. It sends Back or Home only when you tap its "Close ad" button.
 
 <b>Honest limits</b>
 • It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain, so Ghadd leans toward hiding.
@@ -350,7 +350,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 • «تغطية اللحظات الخطرة أولًا» (الافتراضي) يغطّي أولًا في اللحظات الخطرة، مثل الإعلانات بملء الشاشة وبداية المقاطع القصيرة. ثم يفحص، ويكشف إن كان آمنًا. التغطية الأولى تحتاج أندرويد 14 أو أحدث، وتستخدم الهواتف الأقدم التمويه.
 • «تغطية كل تغيّر أولًا» (تجريبي) يغطّي مساحة أكبر من الشاشة.
 • تطبيقات يتجاهلها الدرع، وإيقاف مؤقت من الشاشة الرئيسية: 15 دقيقة أو ساعة أو مدة أخرى أو حتى تعيد تشغيله.
-• تُفحص لقطات الشاشة في الذاكرة ثم تُتلف. ولا يرسلها غضّ أبدًا. وإذا فعّلت «ساعد في تحسين الكشف» فقط، يحتفظ بآخر دقيقة على هاتفك لتقرير تشاركه بنفسك. ولا ينقر الدرع ولا يكتب ولا يتصرف في التطبيقات الأخرى.
+• تُفحص لقطات الشاشة في الذاكرة ثم تُتلف. ولا يرسلها غضّ أبدًا. وإذا فعّلت «ساعد في تحسين الكشف» فقط، يحتفظ بآخر دقيقة على هاتفك لتقرير تشاركه بنفسك. ولا ينقر الدرع ولا يكتب في التطبيقات الأخرى. ولا يرسل «رجوع» أو «الشاشة الرئيسية» إلا حين تضغط زر «إغلاق الإعلان».
 
 <b>حدود نذكرها بصراحة</b>
 • التطبيق ليس كاملًا. قد يخفي أكثر من اللازم، وقد يفوّت شخصًا. وتمييز الجنس من الجسم كله غير مؤكد، لذلك يميل التطبيق إلى الإخفاء.
@@ -382,15 +382,15 @@ Play shows only `<b>`, `<i>` and `<br>`. If the console shows the tags as text, 
 
 **Why the design is defensible:**
 
-- The shield never taps, closes, skips or mutes an ad. Only the user does.
+- The shield never taps, skips or mutes an ad, and never closes one on its own. Only the user closes it: with the ad's own Close button (the gap in the cover), with Android's Back, or with the cover's "Close ad" button, which sends Back only when the user taps it (decision 0014, item 27).
 - The cover is an overlay for a short check. The app does not block, remove or change the ad. It only draws over it.
 - The reveal step is real: an ad with nobody to hide is uncovered after a short check of about 2 seconds (decision 0014, item 23). The cover stays only on a flagged ad, until it ends, with the Close button reachable.
 - The `play` build ships no ad-network block lists. The one "observe" list never blocks (decision 0027).
 - The purpose is to protect the user's own gaze, not to remove ads. The listing says so, and does not say "ad blocker".
 
-**What to show a reviewer:** the video clip at 1:05 to 1:15: cover, check, reveal if safe, and the Close button gap. Put this sentence in the notes to the reviewer:
+**What to show a reviewer:** the video clip at 1:05 to 1:15: cover, check, reveal if safe, the Close button gap, and the user's tap on "Close ad". Put this sentence in the notes to the reviewer:
 
-> The shield covers a full-screen ad for a short time so the person-detector can check it before the user sees it. The ad is not blocked, skipped, closed or changed. The ad is revealed after a short check of about 2 seconds that finds nobody the user chose to hide. If such a person appears, the ad stays covered until it ends, and its Close button stays reachable. The user always closes ads by hand.
+> The shield covers a full-screen ad for a short time so the person-detector can check it before the user sees it. The ad is not blocked, skipped, closed or changed. The ad is revealed after a short check of about 2 seconds that finds nobody the user chose to hide. If such a person appears, the ad stays covered until it ends, and its Close button stays reachable. The user always closes ads themselves: the cover's "Close ad" button sends Android's Back only when the user taps it, and the app never sends it on its own.
 
 **Signs of a problem:** a policy email naming "Device and Network Abuse" or "Accessibility API", an update rejected after the first release, or a request to remove the declaration.
 

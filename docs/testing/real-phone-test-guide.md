@@ -70,7 +70,7 @@ Use the phone as normal. Also do each check below at least once. Mark each one a
 | S2 | Scroll the Instagram feed and Reels | Covers follow the photos; nothing stays over text after you stop |
 | S3 | Scroll YouTube Shorts and a TikTok-style feed | The start of each video is covered first (Android 14+) |
 | S4 | Find a Sponsored post on Instagram or Facebook | It is covered first, then shown if safe |
-| S5 | Play a free game with full-screen ads | The ad is covered first; the close button stays reachable; edges uncover after your delay (default 30 s) |
+| S5 | Play a free game with full-screen ads | The ad is covered first; the close button stays reachable; the four corners open after 5 s; "Close ad" on the cover goes Back (if the ad stays: "Can't close yet." and "Go to home screen"); edges uncover after your delay (default 30 s). With "Help improve detection" on, `adb logcat -s GhaddDebug` shows an `ad x …` line per check |
 | S6 | Pull down the notification shade over a covered picture | The shade has no cover on it |
 | S7 | Type with the keyboard over a page with people | Covers still work |
 | S8 | Open a banking app with the shield on | It opens. If not, try "Pause shield" on Home, and note the app name |

@@ -8,6 +8,7 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
@@ -17,35 +18,48 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.policy.AdExitStage
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
  * Draws [OverlayScene]s in one full-screen `TYPE_ACCESSIBILITY_OVERLAY` window (decisions 0005,
- * 0014). The window takes no touches: taps reach the app below, cut-outs included.
+ * 0014). The window takes no touches: taps reach the app below, cut-outs included. An ad cover's
+ * "Close ad" buttons (item 27) get a second, small window on top that takes the touches on them
+ * only; [onExitTap] gets the user's tap.
  * Main thread only. [context] must be the accessibility service.
  */
 internal class OverlayRenderer(
     private val context: Context,
+    private val onExitTap: (ExitButton) -> Unit = {},
 ) {
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private var view: OverlayView? = null
+    private var exitPanel: ExitPanel? = null
+    private var exitAttached = false
+    private var exitPlaced: Pair<ExitButtons, BoundingBox>? = null
 
     fun render(scene: OverlayScene) {
         if (scene.isEmpty && view == null) return
         val v = view ?: attach() ?: return
+        // The buttons first: the cover's label keeps clear of them.
+        v.keepClear = placeExit(scene.exit)
         v.scene = scene
         // A hidden window has no surface, so an empty overlay costs no composition.
         v.visibility = if (scene.isEmpty) View.GONE else View.VISIBLE
     }
 
-    /** Removes the window. The next non-empty scene adds it again. */
+    /** Removes the windows. The next non-empty scene adds them again. */
     fun detach() {
+        removeExit()
         val v = view ?: return
         view = null
         try {
@@ -53,6 +67,156 @@ internal class OverlayRenderer(
         } catch (e: IllegalArgumentException) {
             Log.w(TAG, "overlay already removed", e)
         }
+    }
+
+    /** Item 27: shows the buttons in their own window at the bottom of the ad cover. Returns where, or null. */
+    private fun placeExit(exit: ExitButtons?): BoundingBox? {
+        if (exit == null) {
+            removeExit()
+            return null
+        }
+        exitPlaced?.let { (placed, rect) -> if (placed == exit && exitAttached) return rect }
+        val panel = exitPanel ?: ExitPanel(context, onExitTap).also { exitPanel = it }
+        panel.show(exit.stage)
+        val density = context.resources.displayMetrics.density
+        val margin = EXIT_MARGIN_DP * density
+        val maxWidth = (exit.area.width - 2 * margin).toInt().coerceAtLeast(0)
+        panel.measure(
+            View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val rect =
+            OverlayLayout.exitButtonRect(
+                exit.area,
+                exit.avoid,
+                panel.measuredWidth.toFloat(),
+                panel.measuredHeight.toFloat(),
+                margin,
+            )
+        if (rect == null) {
+            removeExit()
+            return null
+        }
+        val params = exitParams(rect)
+        try {
+            if (exitAttached) windowManager.updateViewLayout(panel, params) else windowManager.addView(panel, params)
+            exitAttached = true
+            exitPlaced = exit to rect
+        } catch (e: WindowManager.BadTokenException) {
+            Log.e(TAG, "cannot add the close-ad buttons", e)
+            return null
+        }
+        return rect
+    }
+
+    private fun exitParams(rect: BoundingBox): WindowManager.LayoutParams =
+        WindowManager
+            .LayoutParams(
+                rect.width.roundToInt(),
+                rect.height.roundToInt(),
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                // Touchable, unlike the cover: taps on the buttons stop here. Not focusable, so keys still reach the app.
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = rect.left.roundToInt()
+                y = rect.top.roundToInt()
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                fitInsetsTypes = 0
+                title = "Ghadd close ad"
+            }
+
+    private fun removeExit() {
+        exitPlaced = null
+        val panel = exitPanel ?: return
+        if (!exitAttached) return
+        exitAttached = false
+        try {
+            windowManager.removeViewImmediate(panel)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "close-ad buttons already removed", e)
+        }
+    }
+
+    /**
+     * Item 27: "Close ad", and once Back did not close the ad, "Can't close yet" with "Go to home
+     * screen". Large touch targets; TalkBack reads what each button does.
+     */
+    private class ExitPanel(
+        context: Context,
+        onTap: (ExitButton) -> Unit,
+    ) : LinearLayout(context) {
+        private val density = resources.displayMetrics.density
+        private val message =
+            TextView(context).apply {
+                setText(R.string.shield_exit_cant_close)
+                setTextColor(ICON_COLOR)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, NOTE_SP)
+                gravity = Gravity.CENTER
+                // TalkBack says it once when it appears.
+                accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+        private val home =
+            button(context, R.string.shield_exit_go_home, R.string.shield_exit_go_home_description) { onTap(ExitButton.GO_HOME) }
+        private val close =
+            button(context, R.string.shield_exit_close_ad, R.string.shield_exit_close_ad_description) { onTap(ExitButton.CLOSE_AD) }
+
+        init {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            val pad = (PANEL_PADDING_DP * density).roundToInt()
+            setPadding(pad, pad, pad, pad)
+            background =
+                GradientDrawable().apply {
+                    cornerRadius = PANEL_RADIUS_DP * density
+                    setColor(COVER_COLOR)
+                    setStroke((1 * density).roundToInt(), NOTE_COLOR)
+                }
+            val gap = (BUTTON_GAP_DP * density).roundToInt()
+            addView(message, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            addView(home, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
+            addView(close, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
+        }
+
+        fun show(stage: AdExitStage) {
+            val offerHome = if (stage == AdExitStage.OFFER_HOME) VISIBLE else GONE
+            message.visibility = offerHome
+            home.visibility = offerHome
+            // The close button is visible but off while Back may still be closing the ad: a second
+            // Back could leave the app behind the ad too.
+            (close.layoutParams as LayoutParams).topMargin =
+                if (stage == AdExitStage.OFFER_HOME) (BUTTON_GAP_DP * density).roundToInt() else 0
+            close.isEnabled = stage != AdExitStage.CLOSING
+            close.alpha = if (close.isEnabled) 1f else DISABLED_ALPHA
+        }
+
+        private fun button(
+            context: Context,
+            text: Int,
+            description: Int,
+            onClick: () -> Unit,
+        ): Button =
+            Button(context).apply {
+                setText(text)
+                contentDescription = context.getString(description)
+                isAllCaps = false
+                stateListAnimator = null
+                setTextColor(COVER_COLOR)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, BUTTON_SP)
+                minHeight = (MIN_TOUCH_DP * density).roundToInt()
+                minimumHeight = (MIN_TOUCH_DP * density).roundToInt()
+                val h = (BUTTON_PADDING_DP * density).roundToInt()
+                setPadding(h, 0, h, 0)
+                background =
+                    GradientDrawable().apply {
+                        cornerRadius = MIN_TOUCH_DP * density / 2
+                        setColor(ICON_COLOR)
+                    }
+                setOnClickListener { onClick() }
+            }
     }
 
     private fun attach(): OverlayView? {
@@ -92,6 +256,14 @@ internal class OverlayRenderer(
                 if (field == value) return
                 field = value
                 announce(value.shroud?.label)
+                invalidate()
+            }
+
+        /** Item 27: where the close-ad buttons sit. The label keeps clear of them. Screen pixels. */
+        var keepClear: BoundingBox? = null
+            set(value) {
+                if (field == value) return
+                field = value
                 invalidate()
             }
 
@@ -218,6 +390,7 @@ internal class OverlayRenderer(
             val width = minOf(shroud.bounds.width - 2 * margin, LABEL_MAX_WIDTH_DP * density).toInt()
             if (width <= 0) return false
             layout(label, width)
+            val avoid = keepClear?.let { shroud.cutouts + it } ?: shroud.cutouts
             val main = labelLayout ?: return false
             val note = noteLayout
             val iconSide = ICON_DP * density
@@ -228,12 +401,12 @@ internal class OverlayRenderer(
                 OverlayLayout
                     .labelRect(
                         shroud.bounds,
-                        shroud.cutouts,
+                        avoid,
                         width.toFloat(),
                         withIcon,
                         margin,
                     )?.also { drawIcon(canvas, it, iconSide) }
-                    ?: OverlayLayout.labelRect(shroud.bounds, shroud.cutouts, width.toFloat(), textHeight.toFloat(), margin)
+                    ?: OverlayLayout.labelRect(shroud.bounds, avoid, width.toFloat(), textHeight.toFloat(), margin)
                     ?: return false
             var y = if (box.height >= withIcon) box.top + iconSide + gap else box.top
             canvas.withTranslation(box.left, y) { main.draw(this) }
@@ -374,5 +547,15 @@ internal class OverlayRenderer(
         const val LABEL_MARGIN_DP = 24f
         const val LABEL_GAP_DP = 12f
         const val LABEL_MAX_WIDTH_DP = 320f
+
+        /** Item 27: the close-ad buttons, above the cover's lower edge; 48 dp touch targets. */
+        const val EXIT_MARGIN_DP = 24f
+        const val PANEL_PADDING_DP = 12f
+        const val PANEL_RADIUS_DP = 16f
+        const val BUTTON_GAP_DP = 8f
+        const val BUTTON_PADDING_DP = 20f
+        const val MIN_TOUCH_DP = 48f
+        const val BUTTON_SP = 16f
+        const val DISABLED_ALPHA = 0.5f
     }
 }
