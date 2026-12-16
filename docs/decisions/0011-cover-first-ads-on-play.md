@@ -1,6 +1,6 @@
 # 0011. Cover-first for ads on Play too
 
-- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s first, item 23; a user-tapped "Close ad" button, item 27)
+- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s first, item 23; corners and an X search, item 27; the Close ad button was removed)
 - **Date:** 2026-12-15
 - **Type:** Policy
 - **Affects:** `feature:shield`, `core:policy` (`RiskEvaluator`, `AdRules`), `play` flavor, Play declarations
@@ -41,6 +41,4 @@ Release the APK first, so a Play rejection does not block launch.
 
 ## Amended (2026-12-16, phone review item 27)
 
-- A covered ad now shows a "Close ad" button. Only the user's tap on it sends Android's Back; if the ad stays, a second button offers Home (decision 0014, amended). The corners open after 5 s.
-- Play review: this makes "the user can always leave" easy to show. It also means the service sends a global action, on the user's tap only. The declaration and the reviewer notes in `docs/store/play-console.md` say so, and the demo video shows the tap.
-- Fallback if Play objects to the button: hide it in `play`. The corners and the edges after the delay stay. The ad fallback above is unchanged.
+- The corners open after 5 s. The Close ad button added first was removed the same day (decision 0014, amended): Ghadd performs no accessibility actions.

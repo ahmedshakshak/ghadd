@@ -1738,7 +1738,7 @@ internal class ShieldController(
         platform.render(scene)
     }
 
-    /** Ad covers change with time: edges uncover, countdowns tick, corners open, the Close ad button comes back. */
+    /** Ad covers change with time: edges uncover, countdowns tick, corners open. */
     private fun scheduleRedraw() {
         redrawJob?.cancel()
         val ad = adCover ?: return

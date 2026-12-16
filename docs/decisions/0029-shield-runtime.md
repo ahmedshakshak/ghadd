@@ -1,6 +1,6 @@
 # 0029. Shield runtime: capture, rendering, models and battery
 
-- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046; shroud labels added 2026-12-16, phone review item 18; a touchable "Close ad" window and the corner X search, item 27)
+- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046; shroud labels added 2026-12-16, phone review item 18; the corner X search, item 27; a touchable "Close ad" window was added and removed the same day)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `core:detection` (`ModelSpec`, `ModelStore`, LiteRT runners, `fetchModels` task), `feature:shield` (`CaptureScheduler`, `ShieldController`, `FrameAnalyzer`, `OverlayRenderer`, `GhaddAccessibilityService`)
@@ -108,12 +108,11 @@ Decisions 0005, 0006, 0009, 0011, 0014, 0021 and 0024 say what the shield does. 
 - Texts are fixed strings in `feature:shield` (`values`, `values-ar`). They never name or describe what is under the cover.
 - The overlay view is a polite live region; its content description is the label without seconds, so TalkBack reads each new label once.
 
-## Amended (2026-12-16, phone review item 27): a second window for the "Close ad" button
+## Amended (2026-12-16, phone review item 27): corner search and peeks
 
 Decision 0014 (amended) adds ways out of a covered ad. The runtime changes:
 
-- **Rendering.** The cover window still takes no touches. An ad cover's "Close ad" buttons get a second, small `TYPE_ACCESSIBILITY_OVERLAY` window above it. It takes touches on the buttons only. It is not focusable, so keys still go to the app. It is added when the buttons show and removed when they go. The renderer measures the buttons, then places them at the bottom of the cover, off its cut-outs and open corners.
-- **Actions.** `ShieldPlatform.performAction` sends `GLOBAL_ACTION_BACK` or `GLOBAL_ACTION_HOME`. Its only caller is the buttons' tap handler.
+- **No actions.** A "Close ad" window and a Back/Home action were built and then removed (decision 0014, amended). The cover window takes no touches. The service performs no accessibility actions.
 - **Close buttons.** The X check runs on every capture under an ad cover, on all four corners, in dp-sized areas, also after the element tree found a button (for the debug log). The 4 x 4 grid of 12% squares is gone. A found X goes after 3 checks in a row miss it.
 - **Captures.** A flagged ad with no close button is captured once a second for its first minute, without screen events. Each capture under an ad cover asks for an element-tree read (at most two a second, as before).
 - **Corners.** 5 s after the ad opened, 56 dp squares at the corners of the ad window inside the app area are cut out of the cover, except where a hidden person's cover reaches.

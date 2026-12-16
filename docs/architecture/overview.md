@@ -43,7 +43,7 @@ app
 
 **DNS query (feature:vpn)**: tunnel packet in → `core:dns` parses → `FilterEngine.decide(name, type)` (built-in protections, safe search, the user's allowed sites, then lists; allow lists such as `never-block` beat block lists) → `Block` (answer `0.0.0.0` / `::`, NXDOMAIN for DoH hosts), `Rewrite(target)` (resolve target upstream, answer CNAME + A/AAAA), or `Forward` (DoH upstream) → packet out. Every decision is emitted as a `DnsEvent` on the in-process bus and kept in the in-memory activity log. Ad-domain events reach the shield as early warnings (decision 0007).
 
-**Screen (feature:shield)**: accessibility event → `RiskEvaluator` (window class names, Sponsored labels, Reels/Shorts, DNS ad events) → `CaptureScheduler` (≤3 fps, only on change) → `takeScreenshot` (or `takeScreenshotOfWindow` on Android 14+) → `Detector` → `Tracker` → `GenderClassifier` on new tracks → `HidePolicy` → `OverlayRenderer` (accessibility overlay, pass-through touches, cut-outs over close buttons and an ad's corners; a small touchable "Close ad" window that sends Back or Home only on the user's tap, decision 0014).
+**Screen (feature:shield)**: accessibility event → `RiskEvaluator` (window class names, Sponsored labels, Reels/Shorts, DNS ad events) → `CaptureScheduler` (≤3 fps, only on change) → `takeScreenshot` (or `takeScreenshotOfWindow` on Android 14+) → `Detector` → `Tracker` → `GenderClassifier` on new tracks → `HidePolicy` → `OverlayRenderer` (accessibility overlay, pass-through touches, cut-outs over close buttons and an ad's corners, decision 0014; no accessibility actions).
 
 ## Shared contracts
 

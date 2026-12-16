@@ -1,9 +1,9 @@
 # 0014. Close button on covered ads
 
-- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s before it shows, item 23; ways out when no close button is found, with a user-tapped Back and Home, item 27)
+- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s before it shows, item 23; ways out when no close button is found, item 27; the Close ad button was removed the same day)
 - **Date:** 2026-12-15
 - **Type:** Technical
-- **Affects:** `core:policy` (`CloseButtonFinder`, `XShapeDetector`, `AdCoverController`, `AdExit`), `feature:shield` (`CornerGlyphSearch`, `ShieldController`, `OverlayRenderer`), `app` settings
+- **Affects:** `core:policy` (`CloseButtonFinder`, `XShapeDetector`, `AdCoverController`), `feature:shield` (`CornerGlyphSearch`, `ShieldController`, `OverlayRenderer`), `app` settings
 
 ## Context
 
@@ -83,21 +83,15 @@ A Vungle ad in CapCut stayed covered from 21:50:13 to 21:50:54 (log `phone-debug
    - While a flagged ad has no close button, it is checked once a second for its first minute, also without screen events. The X often shows only after a countdown.
    - Debug mode logs each check: `ad x tl found 0.86 (980,120 64x64) tr none 0.31 bl none - br none - | tree none`. The score is the weaker diagonal's coverage times the empty share of the midlines.
 2. **Corners open after 5 s.** 5 s after the ad opened, while it is covered, a 56 dp square opens at each corner of the ad window, inside the app area (off the system bars, item 14). They stay open until the ad ends. A corner that a hidden person's cover reaches into stays closed while the person is there (lean toward hiding). Rewarded ads open their corners too.
-3. **"Close ad" button.**
-   - The ad cover shows a small "Close ad" button at its bottom, above the navigation bar. It never sits on the close-button cut-out or an open corner. The cover's label keeps clear of it.
-   - It has its own small overlay window that takes touches. The rest of the cover still lets touches through.
-   - A tap sends Android's Back (`performGlobalAction(GLOBAL_ACTION_BACK)`). For 1.5 s the button is off, so a second tap cannot also leave the app behind the ad.
-   - If the ad is still in front after 1.5 s, the cover says "Can't close yet." and offers "Go to home screen" (`GLOBAL_ACTION_HOME`), also only on a tap, next to "Close ad".
-   - English and Arabic. TalkBack reads "Close ad. Works like the Back button." and "Go to home screen. Works like the Home button."; it says "Can't close yet." once when it shows.
-4. **The edges still open after the user's delay.** That stays the last way out.
+3. **The edges still open after the user's delay.** That stays the last way out.
 
-**Never on its own.** This replaces "Never auto-tap" above with a narrower rule. The shield never taps, types or scrolls, and never acts by itself. It sends Back or Home only inside the tap handler of its own button. No timer, check or rule sends them. Home is offered only after Back was tried. Tests check that an ad covered for 60 s with no tap gets no action.
+**No actions.** The shield never taps, types, scrolls or sends Back or Home. It performs no accessibility actions at all. The user closes the ad with the ad's own close button (the cut-out or a corner peek) or with Android's own Back.
 
-**Why this fits Play's Accessibility API policy.** Play does not let apps that are not accessibility tools use the API to act on their own (autonomous actions), to change settings, or to stop the user from leaving an app. A Back or Home the user asks for with a tap on Ghadd's own button is an action the user starts. It is the same as a navigation-button app. Ghadd does not tap the ad's controls, does not choose when to close the ad, and does not block, skip or change it. The Play declaration and the reviewer notes say so (`docs/store/play-console.md`).
-
-- Consequence: a reviewer may still read a Back sent by an accessibility service as acting on another app. If Play objects, the `play` build can hide the button; the corners and the edges stay.
-- Consequence: Back closes most full-screen ads. Some ignore Back while a countdown runs; then Home leaves the app, and the ad comes back when the user returns.
 - Consequence: about one extra capture a second while a flagged ad has no close button, for at most a minute. The corner search costs about 0.5 ms per corner on a laptop JVM; not measured on a phone yet.
 - Consequence: a person who moves into an open corner shows there until the next check closes it: the next screen event, or the once-a-second check while no close button is found. The open edges after the delay had the same gap, over a larger area.
-- Emulator (2026-12-16, Pixel 7 image, a test app with Vungle's activity name and a portrait): the cover, the button and the four corners showed; the delayed unlabeled X was found 0.35 s after it appeared and cut out; Back closed the ad; an ad that ignored Back got "Can't close yet." and Home went to the launcher. Android's own "Viewing full screen" notice for a new immersive app took the focus, so Back went to it; Home still got the user out.
+- Emulator (2026-12-16, Pixel 7 image, a test app with Vungle's activity name and a portrait): the cover and the four corners showed; the delayed unlabeled X was found 0.35 s after it appeared and cut out.
 - To verify on the phone with CapCut ads.
+
+## Amended (2026-12-16, later): the Close ad button was removed
+
+Item 27 first added a "Close ad" button that sent Back on the user's tap, and then Home. It was built and then removed at Ahmed's request (2026-12-16). Ghadd performs no accessibility actions: no `performGlobalAction`, `performAction` or gesture. The ways out are the X cut-out, the 5 s corner peek and the edge uncover after the user's delay. The better X detector, the four-corner search and its debug log stay. This replaces the "Never auto-tap" narrowing above: the rule is back to "Ghadd never acts".
