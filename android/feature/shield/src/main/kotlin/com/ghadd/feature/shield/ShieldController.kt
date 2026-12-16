@@ -654,24 +654,27 @@ internal class ShieldController(
                 if (now - lastAnchorRefreshAt < roundInterval()) continue
                 if (!running || systemUiInFront) return
                 lastAnchorRefreshAt = now
+                // The tree walk for new covers is rare and slow; it is not a frame update's cost.
+                val walked = lookupPending
                 if (lookupPending) {
                     lookupPending = false
                     findAnchors()
                 }
+                val start = System.nanoTime()
                 // A scroll with no distance is measured each frame. With a known distance the events
                 // move the covers; views then only say they are still there, at most every ANCHOR_INTERVAL_MILLIS.
                 val measuring = measuring() != null
                 if (measuring || (anchorsDirty && now - lastPresenceAt >= ANCHOR_INTERVAL_MILLIS)) {
                     if (!measuring) lastPresenceAt = now
                     anchorsDirty = false
-                    val start = System.nanoTime()
-                    if (refreshAnchors()) {
-                        val micros = (System.nanoTime() - start) / NANOS_PER_MICRO
-                        roundMicros = if (roundMicros == 0L) micros else (roundMicros * 3 + micros) / 4
-                        motionStats.onRound(micros)
-                    }
+                    refreshAnchors()
                 }
                 if (predicting() || uncertainRegion != null) render()
+                if (!walked) {
+                    val micros = (System.nanoTime() - start) / NANOS_PER_MICRO
+                    roundMicros = if (roundMicros == 0L) micros else (roundMicros * 3 + micros) / 4
+                    motionStats.onRound(micros)
+                }
             }
         } finally {
             motionStats.onLoop(uptime() - loopStart)
