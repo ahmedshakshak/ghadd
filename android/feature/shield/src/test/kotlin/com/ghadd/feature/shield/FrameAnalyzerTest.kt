@@ -44,7 +44,7 @@ class FrameAnalyzerTest {
         val first = analyzer.analyze(frame, request())
         assertEquals(listOf(person), first.hidden.map { it.box })
         assertEquals(1, first.people)
-        assertEquals(listOf("1 MALE 95% F0 M1@95"), first.answers)
+        assertEquals(listOf("1 MALE 95% body F0 M1@95"), first.answers)
         val second = analyzer.analyze(changed(), request())
         assertTrue(second.hidden.isEmpty())
         assertEquals(listOf("1 F0 M2@95"), second.shown)
@@ -315,7 +315,7 @@ class FrameAnalyzerTest {
         classifier.answer = { GenderResult(Gender.MALE, 0.97f) }
         assertTrue(analyzer.analyze(frame, request()).marks.isEmpty())
         val first = analyzer.analyze(changed(), request(marks = true))
-        assertEquals(listOf(DetectionMark(person, "M 0.97", shown = true)), first.marks)
+        assertEquals(listOf(DetectionMark(person, "M 0.97 body", shown = true)), first.marks)
         // Before any answer, and when all people are hidden without the classifier: "?".
         val all = FrameAnalyzer(detector, classifier).analyze(frame, request(target = GenderTarget.BOTH, marks = true))
         assertEquals(listOf(DetectionMark(person, "?", shown = false)), all.marks)
@@ -325,7 +325,7 @@ class FrameAnalyzerTest {
     fun `a hidden person is marked as hidden`() {
         classifier.answer = { GenderResult(Gender.FEMALE, 0.834f) }
         val result = analyzer.analyze(frame, request(marks = true))
-        assertEquals(listOf(DetectionMark(person, "F 0.83", shown = false)), result.marks)
+        assertEquals(listOf(DetectionMark(person, "F 0.83 body", shown = false)), result.marks)
         assertEquals(1, result.hidden.size)
     }
 }

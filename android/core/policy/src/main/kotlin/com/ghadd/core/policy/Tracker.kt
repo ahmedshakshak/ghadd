@@ -89,6 +89,7 @@ class Tracker(
         trackId: Int,
         gender: Gender,
         confidence: Float,
+        source: AnswerSource = AnswerSource.BODY,
     ): Boolean {
         require(confidence in 0f..1f) { "confidence out of range: $confidence" }
         val track = live.firstOrNull { it.id == trackId } ?: return false
@@ -96,6 +97,7 @@ class Tracker(
         track.votes = track.votes.add(gender, confidence, newCapture = track.classifiedAtFrame != frame)
         track.gender = gender
         track.confidence = confidence
+        track.source = source
         track.classifiedAtFrame = frame
         track.classifiedArea = track.box.area
         track.needsClassification = false

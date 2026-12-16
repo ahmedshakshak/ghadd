@@ -1,5 +1,6 @@
 package com.ghadd.core.policy
 
+import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.Gender.FEMALE
@@ -160,5 +161,36 @@ class HidePolicyTest {
         assertEquals(Votes(topFemale = 0.8f, sureMale = 2), Votes(sureMale = 2).inherit(gone))
         assertEquals(Votes(topFemale = 0.8f), Votes.NONE.inherit(gone))
         assertEquals(Votes(topFemale = 0.9f), Votes(topFemale = 0.9f).inherit(gone))
+    }
+
+    @ParameterizedTest(name = "{0}, hide all {1}: {2} -> {3}")
+    @CsvSource(
+        "WOMEN, false, '', NOT_SURE_YET",
+        "WOMEN, false, MALE 0.95, NOT_SURE_YET",
+        "WOMEN, false, MALE 0.95; MALE 0.93, TWO_SURE_VOTES",
+        "WOMEN, false, FEMALE 0.75; MALE 0.99; MALE 0.99, TARGET_VOTE",
+        "MEN, false, MALE 0.7, TARGET_VOTE",
+        "WOMEN, true, MALE 0.99; MALE 0.99, ALL_PEOPLE",
+        "BOTH, false, MALE 0.99; MALE 0.99, ALL_PEOPLE",
+    )
+    fun `the rule names why a person is hidden or shown`(
+        target: GenderTarget,
+        hideAll: Boolean,
+        answers: String?,
+        rule: HideRule,
+    ) {
+        val v = votes(answers.orEmpty())
+        assertEquals(rule, HidePolicy.rule(v, target, hideAll))
+        assertEquals(rule.decision, HidePolicy.decide(v, target, hideAll))
+    }
+
+    @Test
+    fun `a track keeps the source of its last answer`() {
+        val tracker = Tracker()
+        tracker.update(listOf(BoundingBox(0f, 0f, 10f, 10f)))
+        assertEquals(AnswerSource.BODY, tracker.tracks.single().source)
+        tracker.classify(1, FEMALE, 0.93f, AnswerSource.FACE)
+        assertEquals(AnswerSource.FACE, tracker.tracks.single().source)
+        assertEquals(HideRule.TARGET_VOTE, tracker.tracks.single().rule(GenderTarget.WOMEN, false))
     }
 }

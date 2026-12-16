@@ -80,6 +80,10 @@ internal class ShieldRuntime(
     /** Inference thread only. */
     private var models: DetectionModels? = null
 
+    /** Where each model runs, for logs and reports: "detector cpu, classifier cpu, ...". */
+    @Volatile
+    private var backend: String = "none"
+
     private var cachedWindow: Pair<Int, BoundingBox>? = null
 
     /** The last [ShieldWindows.systemUiInFront] answer sent to the controller, and when it was read. */
@@ -232,13 +236,20 @@ internal class ShieldRuntime(
                         }
                         is ModelAvailability.Ready ->
                             ShieldModels.openOrNull({ Log.e(TAG, "models do not load", it) }) {
-                                val opened = DetectionModels.open(availability)
+                                val faceError: (Exception) -> Unit = { Log.w(TAG, "face path off: the face models do not load", it) }
+                                val opened = DetectionModels.open(availability, onFaceError = faceError)
                                 models = opened
-                                Log.i(
-                                    TAG,
-                                    "models ready (${availability.origin}): detector ${opened.detector.accelerator}, classifier ${opened.classifier.accelerator}",
-                                )
-                                FrameAnalyzer(opened.detector, opened.classifier)
+                                backend =
+                                    ShieldModels.backend(
+                                        opened.detector.accelerator,
+                                        opened.classifier.accelerator,
+                                        opened.faceDetector?.accelerator,
+                                        opened.faceGender?.accelerator,
+                                        sharedEncoder = availability.spec.faceSharesEncoder,
+                                    )
+                                Log.i(TAG, "models ready (${availability.origin}): $backend")
+                                // With the face path, the face and body heads share one encoder (decision 0043).
+                                FrameAnalyzer(opened.detector, opened.personGender)
                             }
                     }
                 }

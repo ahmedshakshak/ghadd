@@ -5,6 +5,23 @@ import com.ghadd.core.model.GenderTarget
 
 enum class HideDecision { HIDE, SHOW }
 
+/** The rule behind one [HideDecision], for debug logs and reports (decision 0046). */
+enum class HideRule(
+    val decision: HideDecision,
+) {
+    /** All people, or "hide all people": no gender check. */
+    ALL_PEOPLE(HideDecision.HIDE),
+
+    /** One answer gave the target label at the user's sensitivity or more: hidden for good. */
+    TARGET_VOTE(HideDecision.HIDE),
+
+    /** Two sure answers for the other label, from different captures: shown. */
+    TWO_SURE_VOTES(HideDecision.SHOW),
+
+    /** Fewer than two sure answers yet: hidden while unsure (lean toward hiding). */
+    NOT_SURE_YET(HideDecision.HIDE),
+}
+
 /**
  * Decides whether one tracked person is hidden (decisions 0006, 0012, 0042, 0044).
  * Leans toward hiding. One confident wrong answer must never reveal a person:
@@ -44,11 +61,19 @@ object HidePolicy {
         target: GenderTarget,
         hideAllPeople: Boolean,
         threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
-    ): HideDecision {
-        if (hideAllPeople || target == GenderTarget.BOTH) return HideDecision.HIDE
-        if (targetVoted(votes, target, threshold)) return HideDecision.HIDE
+    ): HideDecision = rule(votes, target, hideAllPeople, threshold).decision
+
+    /** The rule that decides, in the order [decide] applies them. */
+    fun rule(
+        votes: Votes,
+        target: GenderTarget,
+        hideAllPeople: Boolean,
+        threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
+    ): HideRule {
+        if (hideAllPeople || target == GenderTarget.BOTH) return HideRule.ALL_PEOPLE
+        if (targetVoted(votes, target, threshold)) return HideRule.TARGET_VOTE
         val reveal = if (target == GenderTarget.WOMEN) votes.sureMale else votes.sureFemale
-        return if (reveal >= REVEAL_VOTES) HideDecision.SHOW else HideDecision.HIDE
+        return if (reveal >= REVEAL_VOTES) HideRule.TWO_SURE_VOTES else HideRule.NOT_SURE_YET
     }
 
     fun decide(

@@ -4,6 +4,7 @@ import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.policy.AnswerSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -94,14 +95,16 @@ class OverlayLayoutTest {
     }
 
     @Test
-    fun `detection labels show the answer with two decimals in ASCII digits`() {
+    fun `detection labels show the answer with two decimals in ASCII digits and its source`() {
         val before = Locale.getDefault()
         try {
             Locale.setDefault(Locale.forLanguageTag("ar-EG"))
-            assertEquals("F 0.83", DetectionLabel.text(Gender.FEMALE, 0.834f))
-            assertEquals("M 0.97", DetectionLabel.text(Gender.MALE, 0.97f))
-            assertEquals("M 1.00", DetectionLabel.text(Gender.MALE, 1.2f))
+            assertEquals("F 0.83 body", DetectionLabel.text(Gender.FEMALE, 0.834f))
+            assertEquals("M 0.97 body", DetectionLabel.text(Gender.MALE, 0.97f, AnswerSource.BODY))
+            assertEquals("F 0.93 face", DetectionLabel.text(Gender.FEMALE, 0.93f, AnswerSource.FACE))
+            assertEquals("M 1.00 face", DetectionLabel.text(Gender.MALE, 1.2f, AnswerSource.FACE))
             assertEquals("?", DetectionLabel.text(Gender.UNKNOWN, 0f))
+            assertEquals("? conflict", DetectionLabel.text(Gender.UNKNOWN, 0f, AnswerSource.CONFLICT))
         } finally {
             Locale.setDefault(before)
         }

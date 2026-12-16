@@ -1,12 +1,16 @@
 package com.ghadd.feature.shield
 
 import com.ghadd.core.detection.Detection
+import com.ghadd.core.detection.FaceAwareGenderClassifier
 import com.ghadd.core.detection.GenderClassifier
+import com.ghadd.core.detection.GenderResult
 import com.ghadd.core.detection.PersonDetector
 import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.Gender
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.policy.AnswerSource
 import com.ghadd.core.policy.HideDecision
 import com.ghadd.core.policy.HidePolicy
 import com.ghadd.core.policy.Tracker
@@ -145,8 +149,8 @@ internal class FrameAnalyzer(
                 val result = classifier.classify(frame, track.box)
                 if (classified == classifierNanos.size) classifierNanos = classifierNanos.copyOf(classified * 2 + 4)
                 classifierNanos[classified++] = System.nanoTime() - classifyStart
-                tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f))
-                answers.add("${track.id} ${track.gender} ${(track.confidence * 100).toInt()}% ${track.votes}")
+                tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f), sourceOf(result))
+                answers.add("${track.id} ${track.gender} ${(track.confidence * 100).toInt()}% ${track.source.label} ${track.votes}")
             }
             // A person missed in this frame keeps their cover once, and only while the pixels under
             // it stayed the same: after a move the box trails the content (scroll events lag the
@@ -161,11 +165,28 @@ internal class FrameAnalyzer(
             } else {
                 shown.add("${track.id} ${track.votes}")
             }
-            if (request.marks) marks.add(DetectionMark(track.box, DetectionLabel.text(track.gender, track.confidence), shown = !hide))
+            if (request.marks) {
+                marks.add(DetectionMark(track.box, DetectionLabel.text(track.gender, track.confidence, track.source), shown = !hide))
+            }
         }
         val glyph = if (request.findCloseGlyph) findCloseGlyph(frame) else null
         val times = AnalysisTimes(preprocessNanos, detectNanos - preprocessNanos, classifierNanos.copyOf(classified), System.nanoTime())
         return FrameAnalysis(hidden, tracks.size, glyph, times, detections.size, shown, answers, marks)
+    }
+
+    /**
+     * Where [result] came from (decision 0043). With the face path, [FaceAwareGenderClassifier.last]
+     * holds the body and face answers of this call; a plain classifier is the body head.
+     */
+    private fun sourceOf(result: GenderResult): AnswerSource {
+        val detail = (classifier as? FaceAwareGenderClassifier)?.last ?: return AnswerSource.BODY
+        val face = detail.faceGender ?: return AnswerSource.BODY
+        return when {
+            result.gender == Gender.UNKNOWN ->
+                if (face.gender != Gender.UNKNOWN && detail.body.gender != Gender.UNKNOWN) AnswerSource.CONFLICT else AnswerSource.BODY
+            result == face -> AnswerSource.FACE
+            else -> AnswerSource.BODY
+        }
     }
 
     /** Checks squares at the four corners for an X glyph. Returns its screen box, or null. */

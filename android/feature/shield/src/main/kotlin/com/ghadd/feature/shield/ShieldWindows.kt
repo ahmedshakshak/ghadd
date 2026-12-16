@@ -93,6 +93,26 @@ internal class WindowLayer(
 /** Opening the detection models. */
 internal object ShieldModels {
     /**
+     * Where each model runs, for logs and reports. [faceDetector] and [faceHead] are null when the
+     * face path is off: `models.json` has no face sections, or they do not load (decision 0043).
+     */
+    fun backend(
+        detector: String,
+        classifier: String,
+        faceDetector: String?,
+        faceHead: String?,
+        sharedEncoder: Boolean,
+    ): String {
+        val face =
+            if (faceDetector == null || faceHead == null) {
+                "face path off"
+            } else {
+                "face detector $faceDetector, face head ${if (sharedEncoder) "on the shared encoder" else faceHead}"
+            }
+        return "detector $detector, classifier $classifier, $face"
+    }
+
+    /**
      * Runs [open]. Any failure means no models, so the shield fails closed (decision 0036): an
      * `UnsatisfiedLinkError` or a static init error too, not only a `RuntimeException`. A fatal VM
      * error such as a stack overflow is not swallowed; the caller still marks the models missing.

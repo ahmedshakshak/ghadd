@@ -29,6 +29,10 @@ class Track internal constructor(
     var confidence: Float = 0f
         internal set
 
+    /** Where the last answer came from: the face or the body (decision 0043). */
+    var source: AnswerSource = AnswerSource.BODY
+        internal set
+
     /** Every answer so far, one per capture, plus the strongest answers of a person who left here (decision 0042). */
     var votes: Votes = Votes.NONE
         internal set
@@ -57,5 +61,13 @@ class Track internal constructor(
         threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
     ): HideDecision = HidePolicy.decide(votes, target, hideAllPeople, threshold)
 
-    override fun toString(): String = "Track(id=$id, box=$box, seen=$framesSeen, missed=$missedFrames, $gender@$confidence, votes $votes)"
+    /** Why [decide] gives what it gives, for debug logs. */
+    fun rule(
+        target: GenderTarget,
+        hideAllPeople: Boolean,
+        threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
+    ): HideRule = HidePolicy.rule(votes, target, hideAllPeople, threshold)
+
+    override fun toString(): String =
+        "Track(id=$id, box=$box, seen=$framesSeen, missed=$missedFrames, $gender@$confidence ${source.label}, votes $votes)"
 }

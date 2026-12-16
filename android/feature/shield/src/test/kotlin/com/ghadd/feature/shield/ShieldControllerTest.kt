@@ -236,7 +236,7 @@ class ShieldControllerTest {
             advanceUntilIdle()
             val scene = h.platform.scene
             assertEquals(1, scene.patches.size)
-            assertEquals(listOf(DetectionMark(person, "F 0.90", shown = false)), scene.marks)
+            assertEquals(listOf(DetectionMark(person, "F 0.90 body", shown = false)), scene.marks)
 
             h.controller.updateSettings(settings())
             assertTrue(

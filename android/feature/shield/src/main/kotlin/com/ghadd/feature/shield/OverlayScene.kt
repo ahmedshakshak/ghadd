@@ -4,6 +4,7 @@ import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.policy.AnswerSource
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -67,15 +68,19 @@ data class DetectionMark(
 
 /** Label text of a [DetectionMark]. */
 object DetectionLabel {
-    /** "F 0.83" or "M 0.97" for an answer, "?" before any. ASCII digits in every locale. */
+    /**
+     * "F 0.93 face" or "M 0.97 body" for an answer and where it came from (decision 0043), "?" before
+     * any, "? conflict" when face and body disagreed. ASCII digits and words in every locale.
+     */
     fun text(
         gender: Gender,
         confidence: Float,
+        source: AnswerSource = AnswerSource.BODY,
     ): String =
         when (gender) {
-            Gender.FEMALE -> "F ${twoDecimals(confidence)}"
-            Gender.MALE -> "M ${twoDecimals(confidence)}"
-            Gender.UNKNOWN -> "?"
+            Gender.FEMALE -> "F ${twoDecimals(confidence)} ${source.label}"
+            Gender.MALE -> "M ${twoDecimals(confidence)} ${source.label}"
+            Gender.UNKNOWN -> if (source == AnswerSource.CONFLICT) "? ${source.label}" else "?"
         }
 
     private fun twoDecimals(value: Float): String = String.format(Locale.ROOT, "%.2f", value.coerceIn(0f, 1f))
