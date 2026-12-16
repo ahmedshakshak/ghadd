@@ -22,10 +22,8 @@ jobs:
       signed: ${{ steps.signing.outputs.signed }}
     env:
       TAG: ${{ github.ref_name }}
-      KEYSTORE_BASE64: ${{ secrets.GHADD_KEYSTORE_BASE64 }}
-      GHADD_KEYSTORE_PASSWORD: ${{ secrets.GHADD_KEYSTORE_PASSWORD }}
-      GHADD_KEY_ALIAS: ${{ secrets.GHADD_KEY_ALIAS }}
-      GHADD_KEY_PASSWORD: ${{ secrets.GHADD_KEY_PASSWORD }}
+    # Signing secrets reach only "Prepare signing" and the Gradle build, never the third-party
+    # setup actions (security review 2026-12-16, decision 0040).
     steps:
       - uses: actions/checkout@v7
       - name: Check the tag against versionName
@@ -45,6 +43,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Prepare signing
         id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GHADD_KEYSTORE_BASE64 }}
+          GHADD_KEYSTORE_PASSWORD: ${{ secrets.GHADD_KEYSTORE_PASSWORD }}
+          GHADD_KEY_ALIAS: ${{ secrets.GHADD_KEY_ALIAS }}
+          GHADD_KEY_PASSWORD: ${{ secrets.GHADD_KEY_PASSWORD }}
         run: |
           if [ -n "${KEYSTORE_BASE64}" ] && [ -n "${GHADD_KEYSTORE_PASSWORD}" ] \
             && [ -n "${GHADD_KEY_ALIAS}" ] && [ -n "${GHADD_KEY_PASSWORD}" ]; then
@@ -58,7 +61,15 @@ jobs:
           fi
       - name: Build apk flavor (ABI splits and universal) and play bundle
         working-directory: android
-        run: ./gradlew assembleApkRelease bundlePlayRelease
+        env:
+          GHADD_KEYSTORE_PASSWORD: ${{ secrets.GHADD_KEYSTORE_PASSWORD }}
+          GHADD_KEY_ALIAS: ${{ secrets.GHADD_KEY_ALIAS }}
+          GHADD_KEY_PASSWORD: ${{ secrets.GHADD_KEY_PASSWORD }}
+        # No daemon: no Gradle process keeps the passwords after this step.
+        run: ./gradlew --no-daemon assembleApkRelease bundlePlayRelease
+      - name: Remove keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/ghadd-release.jks"
       - name: Collect outputs
         run: |
           mkdir -p dist
@@ -77,9 +88,6 @@ jobs:
           for apk in dist/*.apk; do
             "${apksigner}" verify --print-certs "${apk}"
           done
-      - name: Remove keystore
-        if: always()
-        run: rm -f "${RUNNER_TEMP}/ghadd-release.jks"
       - uses: actions/upload-artifact@v7
         with:
           name: ghadd-${{ github.ref_name }}-play-bundle
