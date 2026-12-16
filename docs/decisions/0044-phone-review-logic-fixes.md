@@ -1,6 +1,6 @@
 # 0044. Phone review logic fixes: app blocks at once, home screen, sensitivity, developer view
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended 2026-12-16 for the default: 0.60 (was 0.70), item 17.
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:vpn` (`ListFetchPolicy`, `GhaddVpnService`, `FilterSnapshot`), `core:data` (`BlocklistStore`, `BuiltInLists`), `core:blocklist` (`HashedDomainSet.fromDomainsText`), `app` (`BuiltInListsTask` in `build.gradle.kts`, `BuiltInListAssets`, Diagnostics, strings), `feature:shield` (`ShieldController`, `ShieldWindows`, `ShieldRuntime`, `FrameAnalyzer`, `OverlayScene`, `OverlayRenderer`), `core:policy` (`HidePolicy`, `Votes`, `Track`), `core:model` (`FilterSettings`). Amends 0031, 0034 and 0042.
@@ -34,7 +34,7 @@ Ahmed tested v1.0.0 on a Galaxy with Android 17 (`docs/testing/2026-12-16-phone-
 
 **Sensitivity (item 4, amends 0042).**
 
-- `FilterSettings.hideSensitivity`: default 0.70, valid from 0.50 to 0.90. Settings stored without it load with the default. A stored value out of range is pulled into the range, not rejected: a rejected field would reset every setting (0041).
+- `FilterSettings.hideSensitivity`: default 0.60 (was 0.70, amended: item 17), valid from 0.50 to 0.90. `hideSensitivityChosen` (default false) is set when the user moves the slider; on load, settings with it false get the current default, so a stored 0.70 that was never chosen becomes 0.60 and a chosen value stays (`SettingsRepository`). Settings stored without it load with the default. A stored value out of range is pulled into the range, not rejected: a rejected field would reset every setting (0041).
 - Decision 0042's rule "one target vote of 0.5 or more keeps a person hidden" becomes "one target vote of `hideSensitivity` or more".
 - `Votes` keeps the strongest answer per label, from 0.5 up. `HidePolicy` compares it with the threshold when it decides. So a change applies at once, also to people on the screen now.
 - The reveal rule stays: two votes from different captures, each 0.92 or more. "Women and men" and "hide all people" do not use the setting.
