@@ -9,7 +9,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0003](0003-platforms-android-first.md) | Platforms: Android first, iOS later | Business | Accepted |
 | [0004](0004-dns-only-vpn.md) | Android domain filter: in-house DNS-only VPN | Technical | Accepted |
 | [0005](0005-shield-capture-accessibility.md) | Shield capture: Accessibility Service screenshots | Technical | Accepted |
-| [0006](0006-detection-whole-person.md) | Detection: whole-person detector with a gender label | Technical | Accepted |
+| [0006](0006-detection-whole-person.md) | Detection: whole-person detector with a gender label | Technical | Accepted (amended by 0043, 0046) |
 | [0007](0007-builds-play-and-apk.md) | Builds: `play` never ships ad-network lists | Policy | Accepted |
 | [0008](0008-youtube-restricted-moderate.md) | YouTube Restricted Mode default: Moderate | Business | Accepted |
 | [0009](0009-shield-modes.md) | Shield modes: Blur, Smart Strict (default), Strict everywhere (beta) | Business | Accepted |
@@ -28,11 +28,11 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0022](0022-dns-filter-answers.md) | DNS filter answers and bypass protection | Technical | Accepted |
 | [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted (refined by 0034) |
 | [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted |
-| [0025](0025-detection-models.md) | Detection models: YOLO11n + TinyCLIP linear head | Technical | Accepted |
+| [0025](0025-detection-models.md) | Detection models: YOLO11n + TinyCLIP linear head | Technical | Accepted (amended by 0043) |
 | [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted (amended by 0045) |
 | [0027](0027-observe-only-ad-hints.md) | Observe-only ad hints for the Play build | Policy | Accepted |
 | [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Accepted (pause: see 0031) |
-| [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Accepted (amended by 0036, 0039) |
+| [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Accepted (amended by 0036, 0039, 0046) |
 | [0030](0030-apk-abi-splits.md) | APK ABI splits; Play uses App Bundles | Technical | Accepted |
 | [0031](0031-pause-behaviour.md) | Pausing the filter and the shield | Technical | Accepted (amended by 0044, 0045) |
 | [0032](0032-never-block-and-app-bypass.md) | Never-block list and per-app VPN bypass | Technical | Accepted |
@@ -46,5 +46,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0040](0040-security-review-fixes.md) | Security review fixes | Technical | Accepted |
 | [0041](0041-review-fixes-vpn-dns-shield.md) | Correctness review fixes: VPN, DNS, shield | Technical | Accepted |
 | [0042](0042-reveal-needs-agreeing-votes.md) | Reveal only on agreeing votes; sticky hide | Technical | Accepted (amended by 0044) |
+| [0043](0043-face-path.md) | Face path; one TinyCLIP 39M encoder for face and body | Technical | Accepted |
 | [0044](0044-phone-review-logic-fixes.md) | Phone review fixes: instant app blocks, launcher, sensitivity, debug view | Technical | Accepted |
 | [0045](0045-ux-redesign.md) | UX redesign: first run, Home with per-feature pause, settings by feature | Business | Accepted |
+| [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Accepted |
