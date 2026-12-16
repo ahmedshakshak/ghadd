@@ -29,7 +29,7 @@ Start here. Agents: read this, then `AGENTS.md`, then the decisions that affect 
 
 ## Testing
 
-- [Emulator: domain filter](testing/2026-12-16-emulator-domain-filter.md), [emulator: regression](testing/2026-12-16-emulator-regression.md), [emulator: v1](testing/2026-12-16-emulator-v1.md).
+- [Emulator: domain filter](testing/2026-12-16-emulator-domain-filter.md), [emulator: regression](testing/2026-12-16-emulator-regression.md), [emulator: v1](testing/2026-12-16-emulator-v1.md), [emulator: shield](testing/2026-12-16-emulator-shield.md).
 
 ## Configuration
 
