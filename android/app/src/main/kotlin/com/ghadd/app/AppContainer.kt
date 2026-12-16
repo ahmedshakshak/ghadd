@@ -3,6 +3,7 @@ package com.ghadd.app
 import android.content.Context
 import com.ghadd.app.data.AppPrefs
 import com.ghadd.app.data.AssetLicenseTexts
+import com.ghadd.app.data.BuiltInListAssets
 import com.ghadd.app.data.InstalledApps
 import com.ghadd.app.data.LicenseTexts
 import com.ghadd.app.data.ListCatalog
@@ -49,9 +50,16 @@ class AppContainer(
     val settingsRepository: SettingsRepository = SettingsRepository.create(appContext)
     val settingsStore: SettingsStore = RepositorySettingsStore(settingsRepository)
 
-    // A refresh downloads only the lists the current settings use (decision 0034).
+    // A refresh downloads only the lists the current settings use (decision 0034). The per-app
+    // lists also ship in the APK, so turning one on works at once (decision 0044).
     val blocklistStore: BlocklistStore =
-        BlocklistStore(File(appContext.filesDir, "lists"), httpClient, distribution, settings = { settingsRepository.settings.first() })
+        BlocklistStore(
+            File(appContext.filesDir, "lists"),
+            httpClient,
+            distribution,
+            settings = { settingsRepository.settings.first() },
+            builtIns = BuiltInListAssets.load(appContext.assets),
+        )
 
     // Integration seam (decision 0026). Previews and tests use fakes.
     val shieldStatus: ShieldStatus = ServiceShieldStatus()

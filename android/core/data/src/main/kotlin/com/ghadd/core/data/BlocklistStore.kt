@@ -72,6 +72,8 @@ class BlocklistStore(
     private val settings: suspend () -> FilterSettings? = { null },
     /** Told about an installed list file that cannot be read. The list is skipped; the others load. */
     private val onListError: (listId: String, error: Exception) -> Unit = { id, e -> Log.w(TAG, "list $id is unreadable; skipped", e) },
+    /** Per-app lists that ship in the APK (decision 0044). They work before any download. */
+    private val builtIns: BuiltInLists = BuiltInLists.NONE,
 ) {
     private val sets = ListSetDirectory(root)
     private val installer = ListInstaller(client, distribution)
@@ -86,13 +88,13 @@ class BlocklistStore(
     suspend fun load(settings: FilterSettings?): LoadedLists =
         withContext(dispatcher) {
             sets.withCurrent { dir ->
-                if (dir == null) return@withCurrent empty()
+                if (dir == null) return@withCurrent empty(settings)
                 try {
                     loadFrom(dir, settings)
                 } catch (e: GhblFormatException) {
-                    empty()
+                    empty(settings)
                 } catch (e: IOException) {
-                    empty()
+                    empty(settings)
                 }
             }
         }
@@ -160,7 +162,22 @@ class BlocklistStore(
             }
         }
 
-    private fun empty() = LoadedLists(DomainMatcher(emptyList()), null, null, emptySet())
+    /** No usable set: only the built-in app lists the user turned on. */
+    private fun empty(settings: FilterSettings?): LoadedLists {
+        val blocks = builtInBlocks(settings) { true }
+        return LoadedLists(DomainMatcher(blocks), null, null, blocks.map { it.id }.toSet())
+    }
+
+    /** Built-in lists turned on in [settings] that pass [use]. */
+    private fun builtInBlocks(
+        settings: FilterSettings?,
+        use: (String) -> Boolean,
+    ): List<BlockList> =
+        settings
+            ?.blockedApps
+            .orEmpty()
+            .filter { it in builtIns.ids && use(it) }
+            .mapNotNull { id -> builtIns.set(id)?.let { BlockList(id, BuiltInLists.CATEGORY, it) } }
 
     private fun loadFrom(
         dir: File,
@@ -172,8 +189,17 @@ class BlocklistStore(
         val allows = ArrayList<AllowList>()
         val observes = ArrayList<ObserveList>()
         val missing = HashSet<String>()
+        val downloadWins = builtIns.downloadWins(manifest.generatedAt)
         for (list in enabled) {
             val file = File(dir, list.file)
+            if (list.kind == ListKind.BLOCK && list.id in builtIns.ids && (!downloadWins || !file.isFile)) {
+                // The APK's copy works at once; a newer download replaces it (decision 0044).
+                val builtIn = builtIns.set(list.id)
+                if (builtIn != null) {
+                    blocks += BlockList(list.id, list.category, builtIn)
+                    continue
+                }
+            }
             if (!file.isFile) {
                 missing += list.id
                 continue
@@ -197,6 +223,8 @@ class BlocklistStore(
                 ListKind.OBSERVE -> observes += ObserveList(list.id, list.category, set)
             }
         }
+        // Built-in lists this manifest does not name at all, for example one added in a newer app.
+        blocks += builtInBlocks(settings) { id -> manifest.lists.none { it.id == id } }
         return LoadedLists(
             matcher = DomainMatcher(blocks, allows, observes),
             manifest = manifest,

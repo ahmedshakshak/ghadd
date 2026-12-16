@@ -31,6 +31,41 @@ class HashedDomainSet private constructor(
         private const val HEADER_SIZE = 16
         private const val VERSION = 1
 
+        /**
+         * Builds a set in memory from a list in the `domains` format: one name per line, `#` starts
+         * a comment. Names are normalized like the compiler does; rejected ones are skipped. For the
+         * small lists that ship in the APK (decision 0044).
+         */
+        fun fromDomainsText(text: String): HashedDomainSet {
+            val hashes =
+                text
+                    .removePrefix("\uFEFF")
+                    .lineSequence()
+                    .mapNotNull { line ->
+                        line
+                            .substringBefore('#')
+                            .trim()
+                            .split(WHITESPACE)
+                            .firstOrNull()
+                            ?.takeIf { it.isNotEmpty() }
+                    }.mapNotNull(DomainHash::normalize)
+                    .map(DomainHash::fnv1a64)
+                    // Sorted as unsigned 64-bit values, like the file: flip the sign bit, sort, flip back.
+                    .map { it xor Long.MIN_VALUE }
+                    .toSortedSet()
+                    .map { it xor Long.MIN_VALUE }
+            val buffer = ByteBuffer.allocate(HEADER_SIZE + hashes.size * 8).order(ByteOrder.LITTLE_ENDIAN)
+            buffer.put("GHBL".toByteArray(Charsets.US_ASCII))
+            buffer.putShort(VERSION.toShort())
+            buffer.putShort(0)
+            buffer.putLong(hashes.size.toLong())
+            hashes.forEach { buffer.putLong(it) }
+            buffer.rewind()
+            return read(buffer)
+        }
+
+        private val WHITESPACE = Regex("\\s+")
+
         /** Validates [source] fully and wraps it. The position and limit of [source] are not changed. */
         fun read(source: ByteBuffer): HashedDomainSet {
             val buffer = source.slice().order(ByteOrder.LITTLE_ENDIAN)
