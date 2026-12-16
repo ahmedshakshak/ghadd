@@ -32,7 +32,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted |
 | [0027](0027-observe-only-ad-hints.md) | Observe-only ad hints for the Play build | Policy | Accepted |
 | [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Accepted (pause: see 0031) |
-| [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Accepted (amended by 0036) |
+| [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Accepted (amended by 0036, 0039) |
 | [0030](0030-apk-abi-splits.md) | APK ABI splits; Play uses App Bundles | Technical | Accepted |
 | [0031](0031-pause-behaviour.md) | Pausing the filter and the shield | Technical | Accepted |
 | [0032](0032-never-block-and-app-bypass.md) | Never-block list and per-app VPN bypass | Technical | Accepted |
@@ -42,3 +42,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0036](0036-shield-feedback-and-reliability.md) | Shield feedback and reliability | Technical | Accepted |
 | [0037](0037-release-channels-and-signing.md) | Release channels and signing | Policy | Accepted |
 | [0038](0038-filter-restore-after-kill.md) | Restore the filter after a process kill | Technical | Accepted |
+| [0039](0039-overlay-motion-and-mapping.md) | Overlay motion, coordinate mapping and backend choice | Technical | Accepted |
