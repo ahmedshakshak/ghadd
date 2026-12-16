@@ -74,7 +74,7 @@ class UiSnapshotTest {
         root.setBoundsInScreen(Rect(0, 0, 1080, 2400))
         val close = AccessibilityNodeInfo.obtain()
         close.text = "Close"
-        close.contentDescription = "Close ad"
+        close.contentDescription = "Dismiss ad"
         close.viewIdResourceName = "com.ads:id/iv_close"
         close.isClickable = true
         close.setBoundsInScreen(Rect(980, 40, 1060, 120))
@@ -86,7 +86,7 @@ class UiSnapshotTest {
         assertEquals(BoundingBox(0f, 0f, 1080f, 2400f), copy.boundsInScreen)
         val child = copy.children.single()
         assertEquals("Close", child.text)
-        assertEquals("Close ad", child.contentDescription)
+        assertEquals("Dismiss ad", child.contentDescription)
         assertEquals("com.ads:id/iv_close", child.viewIdResourceName)
         assertTrue(child.isClickable)
         assertEquals(BoundingBox(980f, 40f, 1060f, 120f), child.boundsInScreen)

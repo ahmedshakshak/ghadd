@@ -51,30 +51,6 @@ class OverlayLayoutTest {
         assertEquals(BoundingBox(0f, 0f, 50f, 40f), OverlayLayout.cornerPeeks(BoundingBox(0f, 0f, 100f, 80f), side, emptyList())[0])
     }
 
-    /** Item 27: the Close ad button sits at the bottom of the cover, above the navigation bar, off cut-outs and corners. */
-    @Test
-    fun `the close-ad button sits above the navigation bar and off the open corners and cut-outs`() {
-        val area = BoundingBox(0f, 110f, 1080f, 2214f)
-        val margin = 63f
-        val button = OverlayLayout.exitButtonRect(area, emptyList(), 400f, 150f, margin)
-        assertEquals(BoundingBox(340f, 2001f, 740f, 2151f), button)
-        // Open corners at the bottom do not reach the centred button.
-        val corners = OverlayLayout.cornerPeeks(area, 147f, emptyList()).filterNotNull()
-        assertEquals(button, OverlayLayout.exitButtonRect(area, corners, 400f, 150f, margin))
-        // A close button cut out at the bottom centre pushes it up, above the cut-out.
-        val cutout = BoundingBox(480f, 2050f, 600f, 2170f)
-        val moved = OverlayLayout.exitButtonRect(area, corners + cutout, 400f, 150f, margin)!!
-        assertTrue("$moved", moved.bottom <= cutout.top && moved.bottom > cutout.top - 2 * margin)
-        assertTrue((corners + cutout).none { it.intersection(moved) > 0f })
-        // A wide button in a narrow cover would sit on the corners: it moves above them.
-        val narrow = BoundingBox(0f, 110f, 400f, 900f)
-        val narrowCorners = OverlayLayout.cornerPeeks(narrow, 147f, emptyList()).filterNotNull()
-        val placed = OverlayLayout.exitButtonRect(narrow, narrowCorners, 260f, 100f, 20f)!!
-        assertTrue(narrowCorners.none { it.intersection(placed) > 0f })
-        // No room at all: no button.
-        assertNull(OverlayLayout.exitButtonRect(BoundingBox(0f, 0f, 300f, 120f), emptyList(), 400f, 150f, margin))
-    }
-
     /** Item 14: the app area is the screen minus the status bar and the navigation bar. */
     @Test
     fun `the app area leaves out the status bar and the navigation bar`() {

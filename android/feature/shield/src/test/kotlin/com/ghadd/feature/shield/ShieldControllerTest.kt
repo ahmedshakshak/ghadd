@@ -12,13 +12,11 @@ import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.ShieldMode
-import com.ghadd.core.policy.AdExitStage
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.AnswerSource
 import com.ghadd.core.policy.Clock
 import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.UiNode
-import com.ghadd.core.policy.UserAction
 import com.ghadd.feature.shield.report.CaptureEntry
 import com.ghadd.feature.shield.report.DebugSink
 import com.ghadd.feature.shield.report.DebugThumbnail
@@ -70,14 +68,6 @@ class ShieldControllerTest {
         var paint: ((PixelFrame) -> Unit)? = null
 
         override var density = 1f
-
-        /** Item 27: every Back and Home the controller sent. */
-        val actions = ArrayList<UserAction>()
-
-        override fun performAction(action: UserAction): Boolean {
-            actions.add(action)
-            return true
-        }
 
         /** "capture" and "render" calls in order, with a shroud's reason, to check what comes first. */
         val log = ArrayList<String>()
@@ -993,7 +983,6 @@ class ShieldControllerTest {
                     .cutouts
                     .isEmpty(),
             )
-            assertTrue("no action without a tap", h.platform.actions.isEmpty())
             h.controller.onWindowChanged(app, "MainActivity", 8, true)
             advanceUntilIdle()
         }
@@ -1045,104 +1034,6 @@ class ShieldControllerTest {
                 h.platform.scene.shroud!!
                     .cutouts,
             )
-            // The buttons never sit on an open corner.
-            val exit = h.platform.scene.exit!!
-            assertEquals(
-                h.platform.scene.shroud!!
-                    .cutouts,
-                exit.avoid,
-            )
-            h.controller.onWindowChanged(app, "MainActivity", 8, true)
-            advanceUntilIdle()
-        }
-
-    @Test
-    fun `Close ad sends Back only on a tap, and offers Home when the ad stays`() =
-        runTest {
-            val h = harness()
-            h.sink.recording = true
-            h.platform.textured = true
-            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
-            h.start(settings(mode = ShieldMode.SMART_STRICT))
-            h.controller.onWindowChanged(app, adActivity, 7, true)
-            advanceTimeBy(1_000)
-            assertEquals(
-                AdExitStage.OFFER_CLOSE,
-                h.platform.scene.exit!!
-                    .stage,
-            )
-            // Home is not offered yet: a tap on it does nothing.
-            h.controller.onExitTapped(ExitButton.GO_HOME)
-            assertTrue(h.platform.actions.isEmpty())
-            h.controller.onExitTapped(ExitButton.CLOSE_AD)
-            assertEquals(listOf(UserAction.BACK), h.platform.actions)
-            assertEquals(
-                AdExitStage.CLOSING,
-                h.platform.scene.exit!!
-                    .stage,
-            )
-            // A second tap while the ad may still be closing sends nothing.
-            h.controller.onExitTapped(ExitButton.CLOSE_AD)
-            assertEquals(listOf(UserAction.BACK), h.platform.actions)
-            advanceTimeBy(1_501)
-            assertEquals(
-                AdExitStage.OFFER_HOME,
-                h.platform.scene.exit!!
-                    .stage,
-            )
-            assertTrue(h.sink.notes.any { it.startsWith("ad exit: still in front") })
-            h.controller.onExitTapped(ExitButton.GO_HOME)
-            assertEquals(listOf(UserAction.BACK, UserAction.HOME), h.platform.actions)
-            h.controller.onWindowChanged(launcher, "", 9, true)
-            assertNull(h.platform.scene.exit)
-            advanceUntilIdle()
-        }
-
-    @Test
-    fun `Back that closes the ad removes the cover and the button`() =
-        runTest {
-            val h = harness()
-            h.platform.textured = true
-            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
-            h.start(settings(mode = ShieldMode.SMART_STRICT))
-            h.controller.onWindowChanged(app, adActivity, 7, true)
-            advanceTimeBy(1_000)
-            h.controller.onExitTapped(ExitButton.CLOSE_AD)
-            advanceTimeBy(300)
-            // Android closed the ad: the app's own screen comes back.
-            h.controller.onWindowChanged(app, "MainActivity", 8, true)
-            assertNull(h.platform.scene.shroud)
-            assertNull(h.platform.scene.exit)
-            advanceTimeBy(2_000)
-            assertEquals(listOf(UserAction.BACK), h.platform.actions)
-            advanceUntilIdle()
-        }
-
-    @Test
-    fun `no Back or Home is ever sent without a tap, and no button shows without an ad cover`() =
-        runTest {
-            val h = harness()
-            h.platform.textured = true
-            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
-            h.start(settings(mode = ShieldMode.SMART_STRICT))
-            h.controller.onExitTapped(ExitButton.CLOSE_AD)
-            h.controller.onWindowChanged(app, "MainActivity", 6, true)
-            advanceTimeBy(1_000)
-            assertNull(h.platform.scene.exit)
-            h.controller.onExitTapped(ExitButton.CLOSE_AD)
-            h.controller.onWindowChanged(app, adActivity, 7, true)
-            advanceTimeBy(60_000)
-            assertEquals(
-                ShroudReason.AD,
-                h.platform.scene.shroud
-                    ?.reason,
-            )
-            assertEquals(
-                AdExitStage.OFFER_CLOSE,
-                h.platform.scene.exit!!
-                    .stage,
-            )
-            assertTrue(h.platform.actions.isEmpty())
             h.controller.onWindowChanged(app, "MainActivity", 8, true)
             advanceUntilIdle()
         }

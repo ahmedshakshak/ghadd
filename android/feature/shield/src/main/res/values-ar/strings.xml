@@ -2,7 +2,7 @@
 <resources>
     <string name="shield_service_label">درع الشاشة من غضّ</string>
     <string name="shield_service_summary">يموّه الأشخاص على الشاشة أو يغطّيهم</string>
-    <string name="shield_service_description">يفحص غضّ الشاشة ليجد الأشخاص، ثم يموّه أو يغطّي من اخترت إخفاءهم. ويغطّي أيضًا الإعلانات بملء الشاشة حتى يفحصها. تُفحص لقطات الشاشة على هاتفك، ولا تغادره إلا في تقرير ترسله أنت بنفسك. لا ينقر غضّ ولا يكتب ولا يتصرّف في التطبيقات الأخرى من تلقاء نفسه. ولا يضغط «رجوع» أو «الشاشة الرئيسية» إلا عندما تنقر أنت زر «إغلاق الإعلان».</string>
+    <string name="shield_service_description">يفحص غضّ الشاشة ليجد الأشخاص، ثم يموّه أو يغطّي من اخترت إخفاءهم. ويغطّي أيضًا الإعلانات بملء الشاشة حتى يفحصها. تُفحص لقطات الشاشة على هاتفك، ولا تغادره إلا في تقرير ترسله أنت بنفسك. لا ينقر غضّ ولا يكتب ولا يتصرّف في التطبيقات الأخرى نيابةً عنك.</string>
     <!-- Item 18: why the screen is covered. -->
     <string name="shield_label_ad_checking">نتحقق من هذا الإعلان…</string>
     <string name="shield_label_ad_stays_covered">يُعرض إعلان. يبقى مغطًّى حتى ينتهي.</string>
@@ -12,10 +12,4 @@
     <string name="shield_label_close_button">زر الإغلاق في الأسفل</string>
     <string name="shield_label_edges_open_in">تنفتح الحواف بعد %1$d ث</string>
     <string name="shield_label_ad_ends_in">ينتهي الإعلان بعد %1$d ث</string>
-    <!-- Item 27: أزرار على الإعلان المغطّى. -->
-    <string name="shield_exit_close_ad">إغلاق الإعلان</string>
-    <string name="shield_exit_close_ad_description">إغلاق الإعلان. يعمل مثل زر الرجوع.</string>
-    <string name="shield_exit_cant_close">لا يمكن إغلاقه بعد.</string>
-    <string name="shield_exit_go_home">الذهاب إلى الشاشة الرئيسية</string>
-    <string name="shield_exit_go_home_description">الذهاب إلى الشاشة الرئيسية. يعمل مثل زر الشاشة الرئيسية.</string>
 </resources>

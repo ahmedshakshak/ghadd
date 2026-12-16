@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Screen shield (decisions 0005, 0014, 0029). Reads screens and takes screenshots. Never acts on
-    its own: Back and Home only on the user's tap on its "Close ad" buttons (item 27).
+    Screen shield (decisions 0005, 0014, 0029). Reads screens and takes screenshots. Never acts: it
+    performs no accessibility actions.
     Do not declare isAccessibilityTool: Ghadd is not an accessibility tool.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"

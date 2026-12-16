@@ -7,9 +7,8 @@ import android.view.accessibility.AccessibilityEvent
 
 /**
  * The screen shield's entry point (decision 0005). The system creates it once the user turns it on
- * in Accessibility settings. It reads screens and takes screenshots. It never acts on its own: its
- * only actions are Back and Home, when the user taps its "Close ad" buttons on a covered ad
- * (decision 0014, item 27). Dependencies come from the app's [ShieldHost].
+ * in Accessibility settings. It reads screens and takes screenshots. It never acts: it performs no
+ * accessibility actions (decision 0014). Dependencies come from the app's [ShieldHost].
  */
 class GhaddAccessibilityService : AccessibilityService() {
     private var runtime: ShieldRuntime? = null

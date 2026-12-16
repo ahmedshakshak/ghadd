@@ -8,8 +8,6 @@ import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.RiskLevel
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.AdCoverController
-import com.ghadd.core.policy.AdExit
-import com.ghadd.core.policy.AdExitStage
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.AdScreenMatch
 import com.ghadd.core.policy.CheckResult
@@ -20,7 +18,6 @@ import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.RiskEvaluator
 import com.ghadd.core.policy.RiskEvent
 import com.ghadd.core.policy.UiNode
-import com.ghadd.core.policy.UserAction
 import com.ghadd.feature.shield.report.CaptureEntry
 import com.ghadd.feature.shield.report.DebugSink
 import com.ghadd.feature.shield.report.DebugThumbnail
@@ -106,12 +103,6 @@ internal interface ShieldPlatform {
 
     /** Item 27: screen pixels per dp. */
     val density: Float get() = 1f
-
-    /**
-     * Item 27: sends Android's Back or Home. Called only from [ShieldController.onExitTapped], on the
-     * user's tap on the shield's own button (decision 0014). True when Android took it.
-     */
-    fun performAction(action: UserAction): Boolean = false
 }
 
 /**
@@ -200,10 +191,6 @@ internal class ShieldController(
     private var coverFirst = false
     private var protectedScreen = false
     private var adCover: AdCoverController? = null
-
-    /** Item 27: the "Close ad" button of [adCover]; it lives and ends with it. */
-    private var adExit: AdExit? = null
-    private var exitStage: AdExitStage? = null
 
     /** Item 27: the open corners last logged, "tl tr bl br" with "-" for a closed one. */
     private var peekNote: String? = null
@@ -932,7 +919,6 @@ internal class ShieldController(
         clearUnknownScroll()
         clearAnchors()
         adCover = null
-        adExit = null
         setPatches(emptyList())
         show(OverlayScene.EMPTY)
         publishState()
@@ -1063,8 +1049,6 @@ internal class ShieldController(
         if (screen != null && running && riskIsHigh()) {
             if (adCover == null || screen != adScreen) {
                 adCover = AdCoverController(clock, settings!!.closeButtonDelay, screen.rewarded)
-                adExit = AdExit(clock)
-                exitStage = null
                 peekNote = null
                 adScreen = screen
                 adWindow = windowId
@@ -1074,7 +1058,6 @@ internal class ShieldController(
         } else if (adCover != null) {
             adCover?.onAdEnded()
             adCover = null
-            adExit = null
             adScreen = null
             adWindow = null
             resetCloseButtons()
@@ -1511,37 +1494,6 @@ internal class ShieldController(
         return peeks.filterNotNull()
     }
 
-    /** Item 27: the "Close ad" button on an ad cover, never on its cut-outs or open corners. */
-    private fun exitButtons(shroud: Shroud?): ExitButtons? {
-        val exit = adExit ?: return null
-        if (shroud?.reason != ShroudReason.AD) return null
-        val stage = exit.stage
-        if (stage != exitStage) {
-            if (stage == AdExitStage.OFFER_HOME && exitStage == AdExitStage.CLOSING) {
-                note("ad exit: still in front ${AdExit.CHECK_MILLIS} ms after back; home offered")
-            }
-            exitStage = stage
-        }
-        return ExitButtons(stage, shroud.bounds, shroud.cutouts)
-    }
-
-    /**
-     * Item 27: the user tapped a button on the ad cover. The only place the shield sends Back or
-     * Home: on the user's tap, never on its own (decision 0014).
-     */
-    fun onExitTapped(button: ExitButton) {
-        val exit = adExit
-        if (stopped || exit == null || !running || !adCovering()) return
-        val action =
-            when (button) {
-                ExitButton.CLOSE_AD -> exit.onCloseTapped()
-                ExitButton.GO_HOME -> exit.onHomeTapped()
-            } ?: return
-        val sent = platform.performAction(action)
-        note("ad exit ${button.name.lowercase()} tapped: ${action.name.lowercase()} ${if (sent) "sent" else "refused"}")
-        render()
-    }
-
     private fun refresh() {
         stall.reset()
         publishState()
@@ -1602,7 +1554,7 @@ internal class ShieldController(
         val veils = veilRects(clip)
         timeVeil(veils.isNotEmpty())
         val shroud = currentShroud(area)
-        show(OverlayScene(HideStyle.forMode(mode), visible, shroud, debug, veils, exitButtons(shroud)))
+        show(OverlayScene(HideStyle.forMode(mode), visible, shroud, debug, veils))
         scheduleRedraw()
     }
 
@@ -1800,8 +1752,8 @@ internal class ShieldController(
                 state == CoverState.Covered && next != null -> (next - now - 1) % 1_000 + 1
                 else -> next?.let { it - now }
             }
-        // Item 27: the corners open, and "Can't close yet" shows when Back did not close the ad.
-        for (at in listOfNotNull(ad.cornersOpenAtMillis, adExit?.nextChangeAtMillis)) wait = minOf(wait ?: Long.MAX_VALUE, at - now)
+        // Item 27: the corners open.
+        for (at in listOfNotNull(ad.cornersOpenAtMillis)) wait = minOf(wait ?: Long.MAX_VALUE, at - now)
         val millis = wait ?: return
         redrawJob =
             scope.launch {
