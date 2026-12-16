@@ -1,6 +1,7 @@
 package com.ghadd.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -32,11 +33,12 @@ class ArabicRtlTest {
         assertEquals(android.view.View.LAYOUT_DIRECTION_RTL, context.resources.configuration.layoutDirection)
         val vm = OnboardingViewModel(FakeSettingsStore(), FakeAppPrefs(), InMemoryProtectionController(), FakeShieldStatus())
         compose.setContent {
-            GhaddTheme(
-                dynamicColor = false,
-            ) { OnboardingScreen(vm, requestVpnPermission = {}, openAccessibilitySettings = {}, onFinished = {}) }
+            GhaddTheme { OnboardingScreen(vm, requestVpnPermission = {}, openAccessibilitySettings = {}, onFinished = {}) }
         }
+        compose.onNodeWithText("العربية").assertIsSelected()
+        compose.onNodeWithText("النساء").performClick()
         compose.onNodeWithText("متابعة").assertIsDisplayed().performClick()
-        compose.onNodeWithText("أوافق").assertIsDisplayed()
+        compose.onNodeWithText("احجب المواقع الضارة").assertIsDisplayed()
+        compose.onNodeWithText("أوافق، شغّله").assertIsDisplayed()
     }
 }

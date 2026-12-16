@@ -1,6 +1,7 @@
 package com.ghadd.core.policy
 
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.GenderTarget
 
@@ -28,7 +29,7 @@ class Track internal constructor(
     var confidence: Float = 0f
         internal set
 
-    /** Every answer so far, one per capture, plus sticky votes of a person who left here (decision 0042). */
+    /** Every answer so far, one per capture, plus the strongest answers of a person who left here (decision 0042). */
     var votes: Votes = Votes.NONE
         internal set
 
@@ -49,10 +50,12 @@ class Track internal constructor(
 
     val isVisible: Boolean get() = missedFrames == 0
 
+    /** [threshold] is the user's sticky-hide threshold ([FilterSettings.hideThreshold]). */
     fun decide(
         target: GenderTarget,
         hideAllPeople: Boolean,
-    ): HideDecision = HidePolicy.decide(votes, target, hideAllPeople)
+        threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
+    ): HideDecision = HidePolicy.decide(votes, target, hideAllPeople, threshold)
 
     override fun toString(): String = "Track(id=$id, box=$box, seen=$framesSeen, missed=$missedFrames, $gender@$confidence, votes $votes)"
 }

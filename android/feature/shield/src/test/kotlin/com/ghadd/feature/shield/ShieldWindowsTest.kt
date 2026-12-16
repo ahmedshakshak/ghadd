@@ -33,6 +33,24 @@ class ShieldWindowsTest {
         assertFalse(isApp("com.android.systemui", null))
     }
 
+    @Test
+    fun `the home screen is the default launcher, or every home app when none is chosen`() {
+        val handlers = listOf("com.sec.android.app.launcher", "com.android.settings", "android")
+        assertEquals(setOf("com.sec.android.app.launcher"), ShieldWindows.homePackages("com.sec.android.app.launcher", handlers))
+        // No default yet: Android resolves HOME to its chooser in the "android" package.
+        assertEquals(setOf("com.sec.android.app.launcher", "com.android.settings"), ShieldWindows.homePackages("android", handlers))
+        assertEquals(setOf("com.sec.android.app.launcher", "com.android.settings"), ShieldWindows.homePackages(null, handlers))
+    }
+
+    @Test
+    fun `the launcher, recents and system UI are no app in front`() {
+        val home = setOf("com.google.android.apps.nexuslauncher")
+        // Recents is drawn by the launcher on Pixel and Samsung, by System UI on some other phones.
+        assertTrue(ShieldWindows.isNoAppInFront("com.google.android.apps.nexuslauncher", home))
+        assertTrue(ShieldWindows.isNoAppInFront(ShieldWindows.SYSTEM_UI, home))
+        assertFalse(ShieldWindows.isNoAppInFront("com.example.feed", home))
+    }
+
     private val screen = BoundingBox(0f, 0f, 1080f, 2400f)
     private val statusBar = window(AccessibilityWindowInfo.TYPE_SYSTEM, 2, BoundingBox(0f, 0f, 1080f, 74f))
     private val chrome = window(AccessibilityWindowInfo.TYPE_APPLICATION, 0, BoundingBox(0f, 136f, 1080f, 2400f), "com.android.chrome")

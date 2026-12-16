@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghadd: Gaze Guard - UX proposal (2026-12-16)</title>
+<style>
+:root{
+  --pri:#0F6B64; --pri-ink:#0B4F4A; --on-pri:#fff;
+  --pri-c:#BCEEE6; --soft:#E3F3F0; --card:#E8F4F1;
+  --bg:#F6FBF9; --surface:#fff; --ink:#172120; --muted:#52615F; --line:#D5E2DF;
+  --amber:#8A6100; --amber-c:#FFE6B0; --amber-soft:#FFF4D9; --amber-ink:#3D2B00;
+  --off:#6B7775; --off-c:#E4E9E8;
+  --page:#EDF3F1;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,sans-serif;line-height:1.5}
+:lang(ar){font-family:"Noto Naskh Arabic","Noto Sans Arabic","Geeza Pro","Segoe UI",Tahoma,system-ui,sans-serif}
+a{color:var(--pri)}
+.wrap{max-width:1580px;margin:0 auto;padding:0 20px}
+header.top{background:linear-gradient(180deg,#0F6B64,#0D5D57);color:#fff;padding:28px 0 22px}
+header.top h1{margin:0 0 6px;font-size:28px;line-height:1.2;font-weight:650}
+header.top p{margin:4px 0;max-width:900px;color:#DDF2EE}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.02em;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.tag.cur{background:#DCE1F9;color:#2E3F6B}
+.tag.a{background:#BCEEE6;color:#00423C}
+.tag.b{background:#FFE6B0;color:#4A3500}
+.tag.rec{background:#fff;color:#0F6B64;border:1px solid #0F6B64}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;font-size:14px}
+nav.toc a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+section.sec{padding:30px 0 10px;border-bottom:1px solid #D3E0DD}
+section.sec>.wrap>h2{font-size:22px;margin:0 0 4px}
+.lead{color:#3C4B49;max-width:900px;margin:0 0 14px}
+h3.grp{font-size:15px;margin:22px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.flow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;align-items:center}
+.flow span{font-size:12.5px;background:#fff;border:1px solid #CFDCD9;border-radius:8px;padding:3px 8px}
+.flow span.sys{background:#F1F1F1;border-style:dashed;color:#555}
+.flow i{font-style:normal;color:#7A8A88;font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:26px 22px;align-items:flex-start}
+.frame{width:360px;flex:0 0 auto}
+.flabel{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;font-weight:650;min-height:26px}
+.notes{margin:10px 2px 0;padding-left:18px;font-size:13px;color:#3C4B49}
+.notes li{margin:2px 0}
+.cards2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin:8px 0 6px}
+.dcard{background:#fff;border:1px solid #D3E0DD;border-radius:16px;padding:16px 18px}
+.dcard h3{margin:0 0 6px;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dcard ul{margin:6px 0 0;padding-left:18px;font-size:14px}
+table.t{border-collapse:collapse;width:100%;background:#fff;font-size:14px;border-radius:12px;overflow:hidden}
+table.t th,table.t td{border-bottom:1px solid #E1EAE8;padding:8px 10px;text-align:left;vertical-align:top}
+table.t th{background:#E3F3F0;font-weight:650}
+.tblwrap{overflow-x:auto;margin:8px 0 18px}
+footer.end{padding:24px 0 40px;color:#52615F;font-size:13px}
+
+/* ---------- phone ---------- */
+.phone{width:360px;height:760px;border:10px solid #1E2625;border-radius:38px;background:var(--bg);overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 12px 30px rgba(15,50,46,.16);font-size:14px;line-height:1.45;color:var(--ink)}
+.phone.cur{--pri:#465B8E;--pri-ink:#3F558A;--pri-c:#DCE1F9;--card:#DCE1F9;--soft:#E9ECFB;--bg:#F8F7FC;--line:#CAC8D3;--muted:#4A4A55;--ink:#1B1B21}
+.sb{height:26px;flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-size:11px;color:#3B4644}
+.sb .ics{display:flex;gap:4px;align-items:center}
+.sb .ics b{display:inline-block;width:9px;height:9px;border-radius:2px;background:#5B6664}
+.sb .ics b:last-child{width:6px;height:11px;border-radius:1px}
+.scr{flex:1;min-height:0;overflow:hidden;padding:4px 16px 12px;display:flex;flex-direction:column;gap:10px;position:relative}
+.scr.fade::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(rgba(255,255,255,0),var(--bg))}
+.foot{flex:0 0 auto;padding:8px 16px 6px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.handle{flex:0 0 auto;height:18px;display:grid;place-items:center}
+.handle::before{content:"";width:110px;height:4px;border-radius:2px;background:#2F3836}
+.appbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px}
+.appbar .ttl{font-size:21px;font-weight:500;display:flex;align-items:center;gap:8px}
+.appbar .act{color:var(--pri);font-weight:600;font-size:14px;display:flex;align-items:center;gap:4px}
+.appbar .back{display:flex;align-items:center;gap:6px;font-size:19px}
+.appbar .back .ic{color:var(--ink)}
+.cur .appbar .back{gap:18px}
+.cur .appbar .back small{font-size:14px;color:var(--pri);font-weight:600}
+.h1{font-size:23px;line-height:1.25;color:var(--pri-ink);margin:2px 0;font-weight:500}
+.h1.dark{color:var(--ink);font-weight:600}
+.p{margin:0}
+.hint{font-size:12.5px;color:var(--muted);margin:0}
+.sect{font-size:13.5px;font-weight:650;color:var(--pri);margin:6px 0 0}
+.bul{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:5px}
+.bul li{padding-inline-start:2px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:22px;font-weight:600;font-size:14.5px;padding:0 18px;text-align:center}
+.btn.fill{background:var(--pri);color:var(--on-pri)}
+.btn.fill.amb{background:var(--amber);color:#fff}
+.btn.out{border:1px solid #9AA9A6;color:var(--ink)}
+.cur .btn.out{border-color:#77767F}
+.btn.txt{color:var(--pri);min-height:36px}
+.btn.dis{background:#E2E2E6;color:#9A9AA2}
+.btn.small{min-height:34px;font-size:13px;padding:0 14px;border-radius:17px;display:inline-flex}
+.card{border-radius:16px;padding:14px;background:var(--card)}
+.card.white{background:var(--surface);border:1px solid var(--line)}
+.card.amb{background:var(--amber-soft);border:1px solid #F0D592}
+.card.pink{background:#F9D8F5;color:#3A2238}
+.kv{display:flex;flex-direction:column}
+.kv .k{font-size:12.5px;font-weight:600}
+.kv .v{font-size:21px;line-height:1.2}
+.prog{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.prog .bar{height:4px;border-radius:2px;background:var(--pri-c);position:relative;overflow:hidden}
+.prog .bar i{position:absolute;inset-inline-start:0;top:0;bottom:0;background:var(--pri);border-radius:2px}
+.dots{display:flex;gap:6px;justify-content:center;padding:2px 0}
+.dots i{width:7px;height:7px;border-radius:50%;background:#C3D3D0}
+.dots i.on{background:var(--pri);width:18px;border-radius:4px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.ic.s{width:16px;height:16px}
+.ic.l{width:24px;height:24px}
+[dir=rtl] .flip{transform:scaleX(-1)}
+.logo{width:30px;height:30px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center}
+.logo .ic{width:20px;height:20px;stroke-width:2}
+.seg{display:inline-flex;border:1px solid #9AA9A6;border-radius:18px;overflow:hidden;font-size:12.5px}
+.seg span{padding:5px 11px}
+.seg span.on{background:var(--pri-c);color:#00332E;font-weight:650}
+.seg.wide{display:flex}
+.seg.wide span{flex:1;text-align:center;padding:7px 8px}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid #56625F;flex:0 0 auto;position:relative}
+.radio.on{border-color:var(--pri)}
+.radio.on::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--pri)}
+.rrow{display:flex;align-items:flex-start;gap:14px;padding:9px 0}
+.rrow .radio{margin-top:1px}
+.rrow .t{font-size:15px}
+.opt{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:11px 12px}
+.opt.on{border:2px solid var(--pri);background:var(--soft);padding:10px 11px}
+.opt .t{font-weight:600}
+.opt .d{font-size:12.5px;color:var(--muted)}
+.sw{width:42px;height:24px;border-radius:12px;background:#E1E6E5;border:2px solid #74807E;position:relative;flex:0 0 auto}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:14px;height:14px;border-radius:50%;background:#74807E}
+.sw.on{background:var(--pri);border-color:var(--pri)}
+.sw.on::after{inset-inline-start:21px;background:#fff;width:16px;height:16px;top:2px}
+.lrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.lrow:last-child{border-bottom:0}
+.lrow .m{flex:1;min-width:0}
+.lrow .t{font-size:14.5px}
+.lrow .d{font-size:12.5px;color:var(--muted);line-height:1.35}
+.lrow .lead-ic{width:34px;height:34px;border-radius:10px;background:var(--soft);color:var(--pri);display:grid;place-items:center;flex:0 0 auto}
+.lrow .chev{color:#8A9896}
+.lrow .rbtn{color:var(--pri);font-weight:650;font-size:13.5px}
+.lrow .rbtn.neg{color:#8C3B2E}
+.group{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:2px 14px}
+.glabel{font-size:12.5px;font-weight:650;color:var(--muted);margin:4px 2px -4px;text-transform:uppercase;letter-spacing:.04em}
+[lang=ar] .glabel{text-transform:none;letter-spacing:0}
+.emblem{width:124px;height:124px;border-radius:50%;display:grid;place-items:center;margin:14px auto 6px;background:var(--pri-c);color:var(--pri);box-shadow:0 0 0 12px var(--soft)}
+.emblem .ic{width:62px;height:62px;stroke-width:1.6}
+.emblem.warn{background:var(--amber-c);color:var(--amber);box-shadow:0 0 0 12px var(--amber-soft)}
+.emblem.small{width:84px;height:84px;margin-top:8px}
+.emblem.small .ic{width:42px;height:42px}
+.headline{text-align:center;font-size:24px;font-weight:650;line-height:1.25;margin:6px 6px 0}
+.subline{text-align:center;color:var(--muted);margin:0 8px}
+.stat{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.stat .m{flex:1}
+.stat .t{font-size:12.5px;color:var(--muted)}
+.stat .v{font-weight:650}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--pri);flex:0 0 auto}
+.dot.warn{background:#C98A00}
+.dot.off{background:#9AA5A3}
+.quiet{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.quiet .t{font-size:12.5px;color:var(--muted)}
+.links{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px}
+.links span{color:var(--pri);font-weight:650;font-size:13.5px}
+.fcard{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px}
+.fcard.amb{background:var(--amber-soft);border-color:#EBCB7D}
+.fcard .top{display:flex;align-items:center;gap:10px}
+.fcard .top .lead-ic{width:38px;height:38px;border-radius:12px;background:var(--soft);color:var(--pri);display:grid;place-items:center}
+.fcard.amb .top .lead-ic{background:var(--amber-c);color:var(--amber)}
+.fcard .top .m{flex:1}
+.fcard .top .t{font-weight:650;font-size:16px}
+.fcard .top .d{font-size:13px;color:var(--muted)}
+.fcard hr{border:0;border-top:1px solid var(--line);margin:10px 0 6px}
+.scrim{position:absolute;inset:0;background:rgba(8,28,25,.42);z-index:2}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:3;background:var(--surface);border-radius:24px 24px 0 0;padding:10px 18px 22px;display:flex;flex-direction:column;gap:10px}
+.sheet .grab{width:36px;height:4px;border-radius:2px;background:#C5CFCD;margin:0 auto 4px}
+.sheet .st{font-size:19px;font-weight:650}
+.snack{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;background:#253230;color:#F1F6F5;border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:13.5px;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+.snack .m{flex:1 1 150px}
+.snack b{color:#8EE3D7;font-weight:700}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.strip .s{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center;font-size:12px;line-height:1.3}
+.strip .n{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--pri);color:#fff;font-size:11px;font-weight:700;margin-bottom:4px}
+.mini{height:34px;border-radius:6px;background:#F0F4F3;margin:0 0 6px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:10px;color:#334}
+.mini .bar{width:44px;height:6px;border-radius:3px;background:#C8D4D2}
+.mini .sw{transform:scale(.75)}
+.mini .dlg{width:56px;height:26px;border-radius:5px;background:#fff;border:1px solid #C8D4D2;display:flex;align-items:flex-end;justify-content:flex-end;padding:2px 4px;font-size:8px;color:var(--pri);font-weight:700}
+.discl h4{margin:4px 0 2px;font-size:13px;color:var(--pri-ink)}
+.discl ul{margin:0;padding-inline-start:18px;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.summary{background:var(--soft);border-radius:14px;padding:10px 12px;font-size:13.5px}
+.slider{padding:4px 4px 0}
+.track{position:relative;height:6px;background:var(--pri-c);border-radius:3px;margin:16px 10px 10px;display:flex;justify-content:space-between;align-items:center}
+.track .st{width:6px;height:6px;border-radius:50%;background:var(--pri)}
+.track .thumb{position:absolute;top:50%;inset-inline-start:50%;width:24px;height:24px;border-radius:50%;background:var(--pri);transform:translate(-50%,-50%);box-shadow:0 0 0 6px rgba(15,107,100,.15)}
+[dir=rtl] .track .thumb{transform:translate(50%,-50%)}
+.slabels{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.slabels b{color:var(--ink)}
+.check{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;border:2px solid #9AA9A6}
+.check.done{background:var(--pri);border-color:var(--pri);color:#fff}
+.check .ic{width:14px;height:14px;stroke-width:3}
+.search{display:flex;align-items:center;gap:8px;border:1px solid #8E9C99;border-radius:10px;padding:9px 12px;color:var(--muted)}
+.cur .search{border-radius:4px;padding:12px}
+.pill{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--amber-c);color:var(--amber-ink)}
+.pill.t{background:var(--pri-c);color:#00332E}
+.quote{font-size:12.5px;color:var(--muted);text-align:center;font-style:italic;border-top:1px solid var(--line);padding-top:8px}
+.bdi{unicode-bidi:isolate}
+
+@media (max-width:420px){
+  .wrap{padding:0 12px}
+  .frame{width:100%}
+  .phone{width:100%;height:auto;min-height:720px;max-height:760px}
+  header.top h1{font-size:23px}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.2c0 4.4-3 8.2-7 9.8-4-1.6-7-5.4-7-9.8V6l7-3z"/><path d="M8.6 12.2l2.4 2.4 4.4-4.6"/></symbol>
+    <symbol id="i-shield-alert" viewBox="0 0 24 24"><path d="M12 3l7 3v5.2c0 4.4-3 8.2-7 9.8-4-1.6-7-5.4-7-9.8V6l7-3z"/><path d="M12 8v4.6"/><path d="M12 15.8v.2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M3.5 10.5c2.4 3 5.2 4.5 8.5 4.5s6.1-1.5 8.5-4.5"/><path d="M6.4 13.6l-1.5 2.1M10.1 14.8l-.5 2.5M13.9 14.8l.5 2.5M17.6 13.6l1.5 2.1"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5S9.6 5.9 12 3.5z"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2"/><path d="M10.5 18h3"/><path d="M9.5 8.5l2 2 3-3.2"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5.5 12.5l4 4 9-9.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+    <symbol id="i-person-off" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-lang" viewBox="0 0 24 24"><path d="M4 6h9M8.5 4v2M6 6c.8 3.4 3 6 6.5 7.6M11 6c-.8 3.6-3.2 6.6-6.6 8.2"/><path d="M13 20l3.6-8.5L20.2 20M14.2 17.3h4.8"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="4" y="7" width="15" height="10" rx="2"/><path d="M21 10.5v3"/><path d="M7.5 12h5"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.2M12 7.8v.2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11"/><path d="M4.5 7h.01M4.5 12h.01M4.5 17h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <h1>Ghadd: Gaze Guard - UX proposal</h1>
+    <p>For Ahmed to choose a direction before any screen changes. 2026-12-16.</p>
+    <p>Each frame is a phone screen (about 360 by 760). The label above it says which version it is. The notes under it say what changed and why. The written review is in <code>2026-12-16-ux-review.md</code>, next to this file.</p>
+    <div class="legend">
+      <span class="tag cur">Current (v1)</span>
+      <span class="tag a">Direction A: one big status</span>
+      <span class="tag b">Direction B: two cards</span>
+      <span class="tag rec">A is recommended</span>
+    </div>
+    <nav class="toc" aria-label="Sections">
+      <a href="#directions">The two directions</a>
+      <a href="#first-run">First run</a>
+      <a href="#home">Home</a>
+      <a href="#attention">Something needs attention</a>
+      <a href="#arabic">Arabic</a>
+      <a href="#settings">Settings</a>
+      <a href="#lists">Block lists</a>
+      <a href="#ignored">Apps the shield ignores</a>
+      <a href="#choose">Trade-offs and items 1-10</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<!-- ===================== DIRECTIONS ===================== -->
+<section class="sec" id="directions"><div class="wrap">
+  <h2>The two directions</h2>
+  <p class="lead">Both use the same plain names, the same Settings and the same Advanced area. They differ in Home and in first run. Both keep every Play disclosure.</p>
+  <div class="cards2">
+    <div class="dcard">
+      <h3><span class="tag a">A</span> One big status, everything else tucked away <span class="tag rec">Recommended</span></h3>
+      <ul>
+        <li>Home answers one question: am I protected?</li>
+        <li>One main button: Pause, Resume, Turn on, or the fix for a problem.</li>
+        <li>Two short lines show the site filter and the screen shield. Tap one to open its settings.</li>
+        <li>First run has 4 screens.</li>
+        <li>Keeps Ahmed's Settings order (item 7).</li>
+      </ul>
+    </div>
+    <div class="dcard">
+      <h3><span class="tag b">B</span> Two cards, Sites and Screen, with simple switches</h3>
+      <ul>
+        <li>Home has a card per feature, each with a switch and two links.</li>
+        <li>A problem turns that card amber, with the fix inside.</li>
+        <li>First run ends in a setup checklist that stays on Home until done.</li>
+        <li>Settings is grouped by feature. This changes item 7's order.</li>
+        <li>Teaches the two features better. Asks the user to read more.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- ===================== FIRST RUN ===================== -->
+<section class="sec" id="first-run"><div class="wrap">
+  <h2>First run</h2>
+  <p class="lead">Play needs a separate disclosure before the VPN prompt and before the Accessibility step, each with Agree and Not now. Both directions keep that. They remove the screens between the disclosure and its system step.</p>
+
+  <h3 class="grp"><span class="tag cur">Current</span> 7 app screens and 2 to 3 Android screens</h3>
+  <div class="flow">
+    <span>1 Welcome</span><i>then</i><span>2 VPN disclosure</span><i>then</i><span>3 Accessibility disclosure</span><i>then</i><span>4 Whom to hide</span><i>then</i><span>5 Start the filter</span><i>then</i><span class="sys">Android: notifications, VPN request</span><i>then</i><span>6 Turn on the shield</span><i>then</i><span class="sys">Android: Accessibility settings</span><i>then</i><span>7 You are set</span>
+  </div>
+  <div class="row">
+
+    <div class="frame">
+      <div class="flabel"><span class="tag cur">Current</span> Step 2 of 7: filter disclosure</div>
+      <div class="phone cur">
+        <div class="sb"><span>12:14</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="prog"><span class="hint">Step 2 of 7</span><div class="bar"><i style="width:28%"></i></div></div>
+          <div class="h1">Domain filter: how Ghadd uses the VPN</div>
+          <p class="p">Before Android asks for VPN access, here is what Ghadd does with it.</p>
+          <ul class="bul">
+            <li>Ghadd sets up a local VPN on your phone. Android shows a VPN icon while it runs.</li>
+            <li>Only DNS lookups enter this VPN. A DNS lookup is the question your phone asks to turn a website name into an address. The rest of your traffic does not pass through Ghadd.</li>
+            <li>Ghadd compares each website name with block lists stored on your phone. It blocks adult, gambling, dating, malware and filter-bypass sites, and turns on safe search.</li>
+            <li>Ghadd does not read pages, messages or passwords.</li>
+            <li>Ghadd has no server and no account. It does not keep or share the sites you visit. Allowed lookups go, encrypted, to Cloudflare's public DNS (1.1.1.1)...</li>
+          </ul>
+        </div>
+        <div class="foot">
+          <div class="btn fill">Agree</div>
+          <div class="btn txt">Not now</div>
+          <div class="btn out">Back</div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>About 190 words of technical text.</li>
+        <li>Android's prompt comes 3 screens later.</li>
+        <li>Three stacked buttons on every step.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag cur">Current</span> Step 4 of 7: whom to hide</div>
+      <div class="phone cur">
+        <div class="sb"><span>12:14</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="prog"><span class="hint">Step 4 of 7</span><div class="bar"><i style="width:57%"></i></div></div>
+          <div class="h1">Whom should Ghadd hide?</div>
+          <p class="p">Ghadd guesses gender from the whole body, so it can be wrong. It leans toward hiding when it is unsure. Choosing all people is the safest option. You can change this later.</p>
+          <div class="rrow"><span class="radio"></span><span class="t">Women</span></div>
+          <div class="rrow"><span class="radio"></span><span class="t">Men</span></div>
+          <div class="rrow"><span class="radio"></span><span class="t">Women and men</span></div>
+          <div class="rrow"><span class="radio"></span><span class="t">All people, with no gender check</span></div>
+        </div>
+        <div class="foot">
+          <div class="btn dis">Continue</div>
+          <div class="btn out">Back</div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>"Women and men" and "All people" do the same thing (item 1).</li>
+        <li>No language choice anywhere (item 9).</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag cur">Current</span> Step 7 of 7: done, shield skipped</div>
+      <div class="phone cur">
+        <div class="sb"><span>12:15</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="prog"><span class="hint">Step 7 of 7</span><div class="bar"><i style="width:100%"></i></div></div>
+          <div class="h1">You are set</div>
+          <p class="p">Ghadd is ready. You can change anything in Settings.</p>
+          <p class="p" style="font-size:16px">Domain filter: On</p>
+          <p class="p" style="font-size:16px">Screen shield: Off</p>
+          <p class="hint">Anything you skipped can be finished from the home screen.</p>
+        </div>
+        <div class="foot"><div class="btn fill">Open Ghadd</div></div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Says "You are set" while the shield is off.</li>
+        <li>No button to finish the skipped step.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 class="grp"><span class="tag a">A</span> 4 app screens. Agree opens Android's step at once.</h3>
+  <div class="flow">
+    <span>1 Welcome and who to hide</span><i>then</i><span>2 Site filter: Agree</span><i>opens</i><span class="sys">Android: notifications, VPN request</span><i>then</i><span>3 Screen shield: Agree</span><i>opens</i><span class="sys">Android: Accessibility settings</span><i>returns to</i><span>4 Done</span>
+  </div>
+  <div class="row">
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> 1 of 4: welcome and who to hide</div>
+      <div class="phone">
+        <div class="sb"><span>12:14</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="logo"><svg class="ic"><use href="#i-eye"/></svg></span><span class="seg"><span class="on">English</span><span lang="ar">العربية</span></span></div>
+          <div class="h1 dark">Lower your gaze, with help</div>
+          <p class="p">Ghadd hides people on your screen and blocks harmful sites. It is free. No account. No ads.</p>
+          <p class="sect">Who should Ghadd hide?</p>
+          <div class="opt on"><span class="radio on"></span><div><div class="t">Women</div></div></div>
+          <div class="opt"><span class="radio"></span><div><div class="t">Men</div></div></div>
+          <div class="opt"><span class="radio"></span><div><div class="t">All people</div><div class="d">The safest choice. Ghadd does not guess gender.</div></div></div>
+          <p class="hint">Ghadd guesses gender from the body, so it can be wrong. You can change this later.</p>
+        </div>
+        <div class="foot">
+          <div class="btn fill">Continue</div>
+          <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Language switch on the first screen (item 9).</li>
+        <li>Three choices (item 1). Still no default (decision 0026).</li>
+        <li>Back is the system back. No Back button in the footer.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> 2 of 4: site filter disclosure</div>
+      <div class="phone">
+        <div class="sb"><span>12:15</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg></span><span class="hint">Step 2 of 4</span></div>
+          <div class="h1 dark">Block harmful sites</div>
+          <div class="summary">Ghadd checks website names on your phone. It blocks adult, gambling and similar sites. It turns on safe search.</div>
+          <div class="discl">
+            <h4>What it does</h4>
+            <ul>
+              <li>Sets up a local VPN on your phone. Android shows a key icon.</li>
+              <li>Only DNS lookups enter it: the website names your phone asks for. Other traffic does not.</li>
+              <li>Checks each name against block lists stored on your phone.</li>
+              <li>Sends allowed lookups, encrypted, to Cloudflare, or Quad9 if Cloudflare is down. They see the names and your IP address. Blocked names never leave your phone.</li>
+              <li>Downloads new block lists from GitHub.</li>
+            </ul>
+            <h4>What it never does</h4>
+            <ul>
+              <li>Read pages, messages or passwords.</li>
+              <li>Keep or share the sites you visit.</li>
+            </ul>
+            <h4>How to turn it off</h4>
+            <ul><li>Tap Pause on Home, or switch off the VPN in Android settings. There is no PIN.</li></ul>
+          </div>
+        </div>
+        <div class="foot">
+          <div class="btn fill">Agree and turn on</div>
+          <div class="btn txt">Not now</div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Same facts as <code>play-disclosures.md</code>, under three headings.</li>
+        <li>Agree opens Android's VPN request at once.</li>
+        <li>Rewording needs the store doc and a new demo video. Regrouping alone is safer.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> 3 of 4: screen shield disclosure</div>
+      <div class="phone">
+        <div class="sb"><span>12:15</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg></span><span class="hint">Step 3 of 4</span></div>
+          <div class="h1 dark">Hide people on your screen</div>
+          <p class="hint" style="color:var(--ink)">Next, Android settings open. Do this:</p>
+          <div class="strip">
+            <div class="s"><div class="mini"><span class="bar"></span></div><span class="n">1</span><br>Tap Ghadd</div>
+            <div class="s"><div class="mini"><span class="sw on"></span></div><span class="n">2</span><br>Switch it on</div>
+            <div class="s"><div class="mini"><span class="dlg">Allow</span></div><span class="n">3</span><br>Tap Allow</div>
+          </div>
+          <p class="hint">Android warns that Ghadd can see your screen. That is normal for this kind of app.</p>
+          <div class="discl">
+            <h4>What it does</h4>
+            <ul>
+              <li>Uses Android's Accessibility Service. You turn it on yourself.</li>
+              <li>Takes screenshots, up to three a second, only when the screen changes.</li>
+              <li>Reads screen labels such as Close, Skip and Sponsored.</li>
+              <li>Finds people on your phone only, then blurs or covers them.</li>
+            </ul>
+            <h4>What it never does</h4>
+            <ul>
+              <li>Save or send screenshots, screen text or app use.</li>
+              <li>Record what you type, or collect passwords or messages.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="foot">
+          <div class="btn fill">Agree and open settings</div>
+          <div class="btn txt">Not now</div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Three pictures before the user leaves the app.</li>
+        <li>The rest of the disclosure follows when scrolled: never taps for you, not perfect, how to turn it off.</li>
+        <li>Ghadd returns by itself once the switch is on.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> 4 of 4: done, shield skipped</div>
+      <div class="phone">
+        <div class="sb"><span>12:16</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="emblem warn small"><svg class="ic"><use href="#i-shield-alert"/></svg></div>
+          <div class="headline">Almost there</div>
+          <p class="subline">One part is not on yet.</p>
+          <div class="stat"><span class="dot"></span><div class="m"><div class="t">Site filter</div><div class="v">On</div></div><svg class="ic" style="color:var(--pri)"><use href="#i-check"/></svg></div>
+          <div class="stat"><span class="dot off"></span><div class="m"><div class="t">Screen shield</div><div class="v">Off</div></div><span class="btn small fill">Turn on</span></div>
+          <p class="hint" style="text-align:center">You can also turn it on later from Home.</p>
+        </div>
+        <div class="foot">
+          <div class="btn out">Go to Home</div>
+          <div class="dots"><i></i><i></i><i></i><i class="on"></i></div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Tells the truth about each part.</li>
+        <li>With both on, it says "You are protected".</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 class="grp"><span class="tag b">B</span> Welcome, who to hide, then a setup checklist</h3>
+  <div class="flow">
+    <span>1 Welcome</span><i>then</i><span>2 Who to hide</span><i>then</i><span>3 Setup checklist</span><i>each row opens</i><span>its disclosure</span><i>then</i><span class="sys">Android's step</span><i>back to</i><span>the checklist</span>
+  </div>
+  <div class="row">
+
+    <div class="frame">
+      <div class="flabel"><span class="tag b">B</span> 1: welcome</div>
+      <div class="phone">
+        <div class="sb"><span>12:14</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="logo"><svg class="ic"><use href="#i-eye"/></svg></span><span class="seg"><span class="on">English</span><span lang="ar">العربية</span></span></div>
+          <div class="emblem"><svg class="ic"><use href="#i-eye"/></svg></div>
+          <div class="headline">Lower your gaze, with help</div>
+          <p class="subline">Based on the command to lower the gaze (An-Nur 24:30).</p>
+          <div class="group">
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-globe"/></svg></span><div class="m"><div class="t">Blocks harmful sites</div></div></div>
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-screen"/></svg></span><div class="m"><div class="t">Hides people on your screen</div></div></div>
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-check"/></svg></span><div class="m"><div class="t">Free. No account. No ads.</div></div></div>
+          </div>
+        </div>
+        <div class="foot"><div class="btn fill">Start</div><div class="dots"><i class="on"></i><i></i><i></i></div></div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes"><li>Same language switch as A.</li><li>Introduces the two features by name.</li></ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag b">B</span> 2: who to hide</div>
+      <div class="phone">
+        <div class="sb"><span>12:14</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg></span><span></span></div>
+          <div class="h1 dark">Who should Ghadd hide?</div>
+          <div class="opt on"><span class="radio on"></span><div><div class="t">Women</div></div></div>
+          <div class="opt"><span class="radio"></span><div><div class="t">Men</div></div></div>
+          <div class="opt"><span class="radio"></span><div><div class="t">All people</div><div class="d">The safest choice. Ghadd does not guess gender.</div></div></div>
+          <p class="sect">When Ghadd is unsure</p>
+          <div class="slider">
+            <div class="track"><span class="st"></span><span class="st"></span><span class="st"></span><span class="st"></span><span class="st"></span><span class="thumb"></span></div>
+            <div class="slabels"><span>Hide more</span><b>Balanced</b><span>Hide less</span></div>
+          </div>
+          <p class="hint">Balanced suits most people. You can change it later.</p>
+        </div>
+        <div class="foot"><div class="btn fill">Continue</div><div class="dots"><i></i><i class="on"></i><i></i></div></div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes"><li>Shows the sensitivity slider early (item 4).</li><li>One more screen than A.</li></ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag b">B</span> 3: setup checklist</div>
+      <div class="phone">
+        <div class="sb"><span>12:16</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg></span><span></span></div>
+          <div class="h1 dark">Set up Ghadd</div>
+          <p class="p">Do these once. You can stop and come back later.</p>
+          <div class="fcard"><div class="top"><span class="check done"><svg class="ic"><use href="#i-check"/></svg></span><div class="m"><div class="t">Site filter</div><div class="d">On. Blocks harmful sites.</div></div></div></div>
+          <div class="fcard"><div class="top"><span class="check"></span><div class="m"><div class="t">Screen shield</div><div class="d">Hides people on your screen.</div></div><span class="btn small fill">Set up</span></div></div>
+          <div class="fcard"><div class="top"><span class="check"></span><div class="m"><div class="t">Keep Ghadd running</div><div class="d">Samsung phones may close Ghadd. Two steps stop this.</div></div><span class="btn small out">Set up</span></div></div>
+        </div>
+        <div class="foot"><div class="btn txt">Finish later</div><div class="dots"><i></i><i></i><i class="on"></i></div></div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes"><li>Each "Set up" opens the same disclosure as A, then Android's step.</li><li>The checklist stays on Home until done.</li><li>The battery row shows only on brands that often stop apps.</li></ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- ===================== HOME ===================== -->
+<section class="sec" id="home"><div class="wrap">
+  <h2>Home, all on</h2>
+  <p class="lead">Today Home has four status lines, three off controls, a tip and a long note. A shows one answer and one button. B shows one card per feature.</p>
+  <div class="row">
+
+    <div class="frame">
+      <div class="flabel"><span class="tag cur">Current</span> Home</div>
+      <div class="phone cur">
+        <div class="sb"><span>12:47</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="ttl">Ghadd</span><span class="act">Settings</span></div>
+          <div class="card" style="display:flex;flex-direction:column;gap:8px">
+            <div style="font-weight:600;font-size:15px">Protection</div>
+            <div class="kv"><span class="k">Domain filter</span><span class="v">On</span></div>
+            <div class="kv"><span class="k">Screen shield</span><span class="v">On</span></div>
+            <div>Mode: Smart Strict</div>
+            <div>Hiding: Women</div>
+          </div>
+          <div class="btn fill">Stop protection</div>
+          <p class="p">Strongest protection: make Ghadd your always-on VPN. Android then keeps the filter running.</p>
+          <div class="btn txt" style="justify-content:flex-start;padding:0 14px">Open VPN settings</div>
+          <p class="sect" style="font-size:16px">Screen shield</p>
+          <div class="btn out">Pause shield</div>
+          <p class="p">A pause stops screenshots and removes covers. Android still shows the shield as on, because only you can switch off an accessibility service. If an app, such as a banking app, still refuses to run, switch the shield off in Accessibility settings.</p>
+          <div class="btn out">Accessibility settings</div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Four lines to combine into one answer.</li>
+        <li>"Stop protection" stops only the filter.</li>
+        <li>A tip and a 50-word note on every visit.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Home, all on</div>
+      <div class="phone">
+        <div class="sb"><span>12:47</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="ttl"><span class="logo"><svg class="ic"><use href="#i-eye"/></svg></span>Ghadd</span><span class="act"><svg class="ic s"><use href="#i-gear"/></svg>Settings</span></div>
+          <div class="emblem"><svg class="ic"><use href="#i-shield"/></svg></div>
+          <div class="headline">You are protected</div>
+          <div class="stat"><span class="dot"></span><div class="m"><div class="t">Site filter</div><div class="v">On</div></div><svg class="ic chev flip" style="color:#8A9896"><use href="#i-chev"/></svg></div>
+          <div class="stat"><span class="dot"></span><div class="m"><div class="t">Screen shield</div><div class="v">On, hiding women</div></div><svg class="ic chev flip" style="color:#8A9896"><use href="#i-chev"/></svg></div>
+          <div class="btn fill"><svg class="ic"><use href="#i-pause"/></svg>Pause</div>
+          <div class="quiet" style="margin-top:auto">
+            <div class="t">Last app the shield saw: <b class="bdi">Gmail</b></div>
+            <div class="links"><span>Wrong cover?</span><span>Let the shield ignore <bdi>Gmail</bdi></span></div>
+          </div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>One headline, one main button.</li>
+        <li>Each line opens that feature's settings.</li>
+        <li>Mode, list date and tips move to Settings.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Pause sheet</div>
+      <div class="phone">
+        <div class="sb"><span>12:48</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="ttl"><span class="logo"><svg class="ic"><use href="#i-eye"/></svg></span>Ghadd</span><span class="act"><svg class="ic s"><use href="#i-gear"/></svg>Settings</span></div>
+          <div class="emblem"><svg class="ic"><use href="#i-shield"/></svg></div>
+          <div class="headline">You are protected</div>
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <div class="st">Pause protection</div>
+          <div class="seg wide"><span class="on">Both</span><span>Screen shield only</span></div>
+          <div class="group">
+            <div class="lrow"><svg class="ic" style="color:var(--pri)"><use href="#i-clock"/></svg><div class="m"><div class="t">For 15 minutes</div></div></div>
+            <div class="lrow"><svg class="ic" style="color:var(--pri)"><use href="#i-clock"/></svg><div class="m"><div class="t">For 1 hour</div></div></div>
+            <div class="lrow"><svg class="ic" style="color:var(--pri)"><use href="#i-pause"/></svg><div class="m"><div class="t">Until I turn it back on</div></div></div>
+          </div>
+          <p class="hint">While paused, sites are not filtered and people are not hidden.</p>
+          <div class="links" style="margin-top:0"><span>A banking app will not open?</span></div>
+          <div class="quote">"Lower your gaze." An-Nur 24:30-31 (optional)</div>
+        </div>
+        <div class="handle" style="position:relative;z-index:4;background:var(--surface)"></div>
+      </div>
+      <ul class="notes">
+        <li>One place to pause both parts, or only the shield.</li>
+        <li>"Until I turn it back on" uses the pause path, so always-on lockdown keeps the internet.</li>
+        <li>The banking link opens Accessibility settings with one line of help.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag b">B</span> Home, all on</div>
+      <div class="phone">
+        <div class="sb"><span>12:47</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="ttl"><span class="logo"><svg class="ic"><use href="#i-eye"/></svg></span>Ghadd</span><span class="act"><svg class="ic s"><use href="#i-gear"/></svg>Settings</span></div>
+          <div class="fcard">
+            <div class="top"><span class="lead-ic"><svg class="ic"><use href="#i-globe"/></svg></span><div class="m"><div class="t">Site filter</div><div class="d">On. Blocks adult, gambling and more.</div></div><span class="sw on"></span></div>
+            <hr>
+            <div class="links"><span>What it blocks</span><span>Apps it ignores</span></div>
+          </div>
+          <div class="fcard">
+            <div class="top"><span class="lead-ic"><svg class="ic"><use href="#i-screen"/></svg></span><div class="m"><div class="t">Screen shield</div><div class="d">On. Hiding women.</div></div><span class="sw on"></span></div>
+            <hr>
+            <div class="t" style="font-size:12.5px;color:var(--muted)">Last app: <b class="bdi">Gmail</b></div>
+            <div class="links"><span>Wrong cover?</span><span>Ignore <bdi>Gmail</bdi></span></div>
+            <hr>
+            <div class="links"><span>Who to hide</span><span>Apps it ignores (2)</span></div>
+          </div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Each feature is visible, with its own switch.</li>
+        <li>The shield switch cannot truly switch off. It opens the pause sheet.</li>
+        <li>More to read than A.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- ===================== ATTENTION ===================== -->
+<section class="sec" id="attention"><div class="wrap">
+  <h2>Home, something needs attention</h2>
+  <p class="lead">Example: the phone stopped the screen shield to save battery. Today this is one small grey line near the bottom. In A and B it is the first thing the user sees, with one fix.</p>
+  <div class="row">
+
+    <div class="frame">
+      <div class="flabel"><span class="tag cur">Current</span> Shield stopped</div>
+      <div class="phone cur">
+        <div class="sb"><span>5:03</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="ttl">Ghadd</span><span class="act">Settings</span></div>
+          <div class="card" style="display:flex;flex-direction:column;gap:8px">
+            <div style="font-weight:600;font-size:15px">Protection</div>
+            <div class="kv"><span class="k">Domain filter</span><span class="v">On</span></div>
+            <div class="kv"><span class="k">Screen shield</span><span class="v">Off</span></div>
+            <div>Mode: Smart Strict</div>
+            <div>Hiding: Women</div>
+          </div>
+          <div class="btn fill">Stop protection</div>
+          <p class="p">Strongest protection: make Ghadd your always-on VPN. Android then keeps the filter running.</p>
+          <div class="btn txt" style="justify-content:flex-start;padding:0 14px">Open VPN settings</div>
+          <p class="sect" style="font-size:16px">Screen shield</p>
+          <div class="btn out">Accessibility settings</div>
+          <p class="hint" style="font-size:13px">The shield is off. Turn it on in Accessibility settings.</p>
+          <p class="sect" style="font-size:16px">Block lists</p>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>The problem is a small grey line.</li>
+        <li>The big button still says "Stop protection".</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Needs attention</div>
+      <div class="phone">
+        <div class="sb"><span>5:03</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="ttl"><span class="logo"><svg class="ic"><use href="#i-eye"/></svg></span>Ghadd</span><span class="act"><svg class="ic s"><use href="#i-gear"/></svg>Settings</span></div>
+          <div class="emblem warn"><svg class="ic"><use href="#i-shield-alert"/></svg></div>
+          <div class="headline">Your phone stopped the screen shield</div>
+          <p class="subline">People on screen are not hidden right now.</p>
+          <div class="stat"><span class="dot"></span><div class="m"><div class="t">Site filter</div><div class="v">On</div></div><svg class="ic flip" style="color:#8A9896"><use href="#i-chev"/></svg></div>
+          <div class="stat" style="border-color:#EBCB7D;background:var(--amber-soft)"><span class="dot warn"></span><div class="m"><div class="t">Screen shield</div><div class="v">Stopped</div></div><svg class="ic flip" style="color:#8A9896"><use href="#i-chev"/></svg></div>
+          <div class="btn fill amb">Turn it back on</div>
+          <div class="btn txt">Why does this happen?</div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Amber, not red. No blame.</li>
+        <li>The main button becomes the fix.</li>
+        <li>"Why" opens Keep Ghadd running.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Two problems at once</div>
+      <div class="phone">
+        <div class="sb"><span>5:04</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="ttl"><span class="logo"><svg class="ic"><use href="#i-eye"/></svg></span>Ghadd</span><span class="act"><svg class="ic s"><use href="#i-gear"/></svg>Settings</span></div>
+          <div class="emblem warn small"><svg class="ic"><use href="#i-shield-alert"/></svg></div>
+          <div class="headline">2 things need your attention</div>
+          <div class="group">
+            <div class="lrow"><span class="dot warn"></span><div class="m"><div class="t">A phone setting skips the site filter</div><div class="d">Set "Private DNS" to Automatic.</div></div><span class="rbtn">Fix</span></div>
+            <div class="lrow"><span class="dot warn"></span><div class="m"><div class="t">The screen shield is off</div><div class="d">People on screen are not hidden.</div></div><span class="rbtn">Fix</span></div>
+          </div>
+          <div class="btn fill amb">Open the Private DNS setting</div>
+          <p class="hint" style="text-align:center">Tips, such as always-on VPN, show once and then live in Settings.</p>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Each problem: what happened, what it means, one fix.</li>
+        <li>No jargon in titles. "Private DNS" appears only as the name of Android's setting.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag b">B</span> Needs attention</div>
+      <div class="phone">
+        <div class="sb"><span>5:03</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="ttl"><span class="logo"><svg class="ic"><use href="#i-eye"/></svg></span>Ghadd</span><span class="act"><svg class="ic s"><use href="#i-gear"/></svg>Settings</span></div>
+          <div class="fcard">
+            <div class="top"><span class="lead-ic"><svg class="ic"><use href="#i-globe"/></svg></span><div class="m"><div class="t">Site filter</div><div class="d">On. Blocks adult, gambling and more.</div></div><span class="sw on"></span></div>
+            <hr>
+            <div class="links"><span>What it blocks</span><span>Apps it ignores</span></div>
+          </div>
+          <div class="fcard amb">
+            <div class="top"><span class="lead-ic"><svg class="ic"><use href="#i-screen"/></svg></span><div class="m"><div class="t">Screen shield</div><div class="d">Stopped</div></div><span class="sw"></span></div>
+            <hr>
+            <p class="p" style="font-weight:650">Your phone stopped the screen shield.</p>
+            <p class="p" style="font-size:13px;color:var(--muted)">People on screen are not hidden right now.</p>
+            <div class="btn fill amb" style="margin-top:8px">Turn it back on</div>
+            <div class="links"><span>Why does this happen?</span></div>
+          </div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>The problem shows inside its own card.</li>
+        <li>Clear which part is affected. Easy to miss if the user only looks at the top card.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- ===================== ARABIC ===================== -->
+<section class="sec" id="arabic"><div class="wrap">
+  <h2>Arabic, right to left (Direction A)</h2>
+  <p class="lead">The whole layout mirrors. Chevrons and the switch flip. App names stay isolated, so "Gmail" does not break the line order. Arabic wording needs a native review.</p>
+  <div class="row">
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Home, all on (Arabic)</div>
+      <div class="phone" dir="rtl" lang="ar">
+        <div class="sb"><span>12:47</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="ttl"><span class="logo"><svg class="ic"><use href="#i-eye"/></svg></span>غضّ</span><span class="act"><svg class="ic s"><use href="#i-gear"/></svg>الإعدادات</span></div>
+          <div class="emblem"><svg class="ic"><use href="#i-shield"/></svg></div>
+          <div class="headline">أنت محميّ</div>
+          <div class="stat"><span class="dot"></span><div class="m"><div class="t">مرشّح المواقع</div><div class="v">يعمل</div></div><svg class="ic flip" style="color:#8A9896"><use href="#i-chev"/></svg></div>
+          <div class="stat"><span class="dot"></span><div class="m"><div class="t">درع الشاشة</div><div class="v">يعمل، ويُخفي النساء</div></div><svg class="ic flip" style="color:#8A9896"><use href="#i-chev"/></svg></div>
+          <div class="btn fill"><svg class="ic"><use href="#i-pause"/></svg>إيقاف مؤقت</div>
+          <div class="quiet" style="margin-top:auto">
+            <div class="t">آخر تطبيق رآه الدرع: <b><bdi>Gmail</bdi></b></div>
+            <div class="links"><span>غطاء خاطئ؟</span><span>اجعل الدرع يتجاهل <bdi>Gmail</bdi></span></div>
+          </div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes"><li>Same structure as the English frame.</li><li>Language can be changed in Settings, in the row "Language / <bdi lang="ar">اللغة</bdi>".</li></ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Needs attention (Arabic)</div>
+      <div class="phone" dir="rtl" lang="ar">
+        <div class="sb"><span>5:03</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="ttl"><span class="logo"><svg class="ic"><use href="#i-eye"/></svg></span>غضّ</span><span class="act"><svg class="ic s"><use href="#i-gear"/></svg>الإعدادات</span></div>
+          <div class="emblem warn"><svg class="ic"><use href="#i-shield-alert"/></svg></div>
+          <div class="headline">أوقف هاتفك درع الشاشة</div>
+          <p class="subline">الأشخاص على الشاشة غير مخفيّين الآن.</p>
+          <div class="stat"><span class="dot"></span><div class="m"><div class="t">مرشّح المواقع</div><div class="v">يعمل</div></div><svg class="ic flip" style="color:#8A9896"><use href="#i-chev"/></svg></div>
+          <div class="stat" style="border-color:#EBCB7D;background:var(--amber-soft)"><span class="dot warn"></span><div class="m"><div class="t">درع الشاشة</div><div class="v">متوقف</div></div><svg class="ic flip" style="color:#8A9896"><use href="#i-chev"/></svg></div>
+          <div class="btn fill amb">أعِد تشغيله</div>
+          <div class="btn txt">لماذا يحدث هذا؟</div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes"><li>The warning pattern is the same in both languages.</li></ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- ===================== SETTINGS ===================== -->
+<section class="sec" id="settings"><div class="wrap">
+  <h2>Settings</h2>
+  <p class="lead">Today Settings opens on expert choices. The lists and ignored apps sit four screens down. A uses one short list in Ahmed's order (item 7). B groups by feature.</p>
+  <div class="row">
+
+    <div class="frame">
+      <div class="flabel"><span class="tag cur">Current</span> Settings, top</div>
+      <div class="phone cur">
+        <div class="sb"><span>4:09</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="back"><small>Back</small>Settings</span><span></span></div>
+          <p class="sect" style="font-size:15px">Whom to hide</p>
+          <div class="rrow"><span class="radio on"></span><span class="t">Women</span></div>
+          <div class="rrow"><span class="radio"></span><span class="t">Men</span></div>
+          <div class="rrow"><span class="radio"></span><span class="t">Women and men</span></div>
+          <div class="rrow"><span class="radio"></span><span class="t">All people, with no gender check</span></div>
+          <p class="sect" style="font-size:15px">Shield mode</p>
+          <div class="rrow"><span class="radio"></span><div><div class="t">Blur</div><div class="hint">Hides people right after they appear.</div></div></div>
+          <div class="rrow"><span class="radio on"></span><div><div class="t">Smart Strict</div><div class="hint">Blurs in normal use. Covers first at risky moments, such as full-screen ads.</div></div></div>
+          <div class="rrow"><span class="radio"></span><div><div class="t">Strict everywhere (Beta)</div><div class="hint">Covers every screen change first, then shows the safe parts.</div></div></div>
+          <p class="sect" style="font-size:15px">Close-button delay</p>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Then: delay, protected screens, YouTube, a 90-word always-on VPN block.</li>
+        <li>Only then "More": lists, ignored apps, activity, keep running, about.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Settings</div>
+      <div class="phone">
+        <div class="sb"><span>4:09</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg>Settings</span><span></span></div>
+          <div class="group">
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-person-off"/></svg></span><div class="m"><div class="t">Who to hide</div><div class="d">Women, balanced</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-globe"/></svg></span><div class="m"><div class="t">Blocked sites and apps</div><div class="d">Adult, gambling, dating and 4 more</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-screen"/></svg></span><div class="m"><div class="t">Apps the shield ignores</div><div class="d">2 apps</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-apps"/></svg></span><div class="m"><div class="t">Apps the filter ignores</div><div class="d">None</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-list"/></svg></span><div class="m"><div class="t">Recently blocked sites</div><div class="d">See them, and allow a site</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+          </div>
+          <div class="group">
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-lang"/></svg></span><div class="m"><div class="t">Language / <span lang="ar">اللغة</span></div><div class="d">Phone language</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-battery"/></svg></span><div class="m"><div class="t">Keep Ghadd running</div><div class="d">Stop your phone from closing it</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-sliders"/></svg></span><div class="m"><div class="t">Advanced</div><div class="d">Shield style, ads, YouTube, tests</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-info"/></svg></span><div class="m"><div class="t">About</div><div class="d">Version, privacy, licenses</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+          </div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Fits one screen. Each row shows its value.</li>
+        <li>Rows 2 to 5 follow item 7: lists, shield ignores, filter ignores, activity last.</li>
+        <li>The row "Language / <bdi lang="ar">اللغة</bdi>" is readable in either language.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Who to hide, with sensitivity</div>
+      <div class="phone">
+        <div class="sb"><span>4:10</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg>Who to hide</span><span></span></div>
+          <div class="opt on"><span class="radio on"></span><div><div class="t">Women</div></div></div>
+          <div class="opt"><span class="radio"></span><div><div class="t">Men</div></div></div>
+          <div class="opt"><span class="radio"></span><div><div class="t">All people</div><div class="d">The safest choice. Ghadd does not guess gender.</div></div></div>
+          <p class="sect">When Ghadd is unsure</p>
+          <div class="card white">
+            <div class="slider">
+              <div class="track"><span class="st"></span><span class="st"></span><span class="st"></span><span class="st"></span><span class="st"></span><span class="thumb"></span></div>
+              <div class="slabels"><span>Hide more</span><b>Balanced</b><span>Hide less</span></div>
+            </div>
+            <p class="p" style="margin-top:10px">Balanced suits most people.</p>
+            <p class="hint" style="margin-top:6px">Hide more: fewer people slip through. More covers will be wrong.</p>
+            <p class="hint">Hide less: fewer wrong covers. Some people may show.</p>
+          </div>
+          <p class="hint">Gender is guessed from the body, so it can be wrong. This setting is hidden when "All people" is chosen.</p>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Item 4: five stops, 50% to 90%. The middle is the 70% default.</li>
+        <li>No percentage shown. The sentence changes with the stop.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Advanced</div>
+      <div class="phone">
+        <div class="sb"><span>4:11</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg>Advanced</span><span></span></div>
+          <p class="glabel">Screen shield</p>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">How the shield hides</div><div class="d">Cover risky moments first (recommended)</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><div class="m"><div class="t">Uncover a covered ad after</div><div class="d">30 seconds. Ghadd never taps for you.</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><div class="m"><div class="t">Apps that block screenshots</div><div class="d">Leave them alone</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+          </div>
+          <p class="glabel">Site filter</p>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">YouTube Restricted Mode</div><div class="d">Moderate</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><div class="m"><div class="t">Block lists</div><div class="d">Updated Dec 16, 2026</div></div><span class="rbtn">Update now</span></div>
+          </div>
+          <p class="glabel">For testing</p>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">Shield speed</div><div class="d">Times stay on this phone</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><div class="m"><div class="t">Show what the shield finds</div><div class="d">Draws boxes and labels. Saves nothing.</div></div><span class="sw"></span></div>
+          </div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Everything technical in one place.</li>
+        <li>The Android 11 to 13 note sits under "How the shield hides".</li>
+        <li>"Show what the shield finds" is item 2a.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag b">B</span> Settings, grouped by feature</div>
+      <div class="phone">
+        <div class="sb"><span>4:09</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg>Settings</span><span></span></div>
+          <p class="glabel">Screen shield</p>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">Who to hide</div><div class="d">Women</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><div class="m"><div class="t">When Ghadd is unsure</div><div class="d">Balanced</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><div class="m"><div class="t">Apps the shield ignores</div><div class="d">2 apps</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><div class="m"><div class="t">How the shield hides</div><div class="d">Cover risky moments first</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+          </div>
+          <p class="glabel">Site filter</p>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">Blocked sites and apps</div><div class="d">Adult, gambling, dating and 4 more</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><div class="m"><div class="t">Apps the filter ignores</div><div class="d">None</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><div class="m"><div class="t">Recently blocked sites</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+          </div>
+          <p class="glabel">App</p>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">Language / <span lang="ar">اللغة</span></div><div class="d">Phone language</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><div class="m"><div class="t">Keep Ghadd running</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+            <div class="lrow"><div class="m"><div class="t">Advanced</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
+          </div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Mirrors the two Home cards.</li>
+        <li>Each ignore list sits under its feature, which changes item 7's order.</li>
+        <li>Longer: needs a scroll.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- ===================== LISTS ===================== -->
+<section class="sec" id="lists"><div class="wrap">
+  <h2>Block lists</h2>
+  <p class="lead">Each category gets one plain line (item 10). Sources and licenses move behind one link and stay on About. "Block apps" says what it does, and what to do after (item 6).</p>
+  <div class="row">
+
+    <div class="frame">
+      <div class="flabel"><span class="tag cur">Current</span> Block lists</div>
+      <div class="phone cur">
+        <div class="sb"><span>12:16</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="back"><small>Back</small>Block lists</span><span></span></div>
+          <p class="hint" style="font-size:14px">Lists updated: Dec 16, 2026</p>
+          <div><span class="btn out small">Update now</span></div>
+          <p class="sect" style="font-size:15px">Adult content</p>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Adult sites (HaGeZi NSFW)</div><div class="d">102,273 domains<br>License: GPL-3.0<br>HaGeZi DNS Blocklists (https://github.com/hagezi/dns-blocklists)</div></div><span class="sw on"></span></div>
+          <p class="sect" style="font-size:15px">Immodest imagery</p>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Lingerie and mixed adult sites (UT1)</div><div class="d">342 domains<br>License: CC-BY-SA-4.0<br>Université Toulouse Capitole blacklists (https://dsi.ut-capitole.fr/blacklists/)</div></div><span class="sw on"></span></div>
+          <p class="sect" style="font-size:15px">Gambling</p>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Gambling, short list (HaGeZi)</div><div class="d">77,694 domains<br>License: GPL-3.0</div></div><span class="sw on"></span></div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Source, count, license and URL; no line on what it blocks.</li>
+        <li>"Block single apps" is at the very bottom.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Blocked sites and apps</div>
+      <div class="phone">
+        <div class="sb"><span>12:16</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg>Blocked sites and apps</span><span></span></div>
+          <div class="summary">Safe search is always on for Google, Bing, DuckDuckGo and YouTube.</div>
+          <p class="glabel">Sites</p>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">Adult content</div><div class="d">Pornography and other explicit sites.</div></div><span class="sw on"></span></div>
+            <div class="lrow"><div class="m"><div class="t">Immodest images</div><div class="d">Lingerie and similar sites full of immodest photos.</div></div><span class="sw on"></span></div>
+            <div class="lrow"><div class="m"><div class="t">Gambling</div><div class="d">Betting, casinos and lotteries.</div></div><span class="sw on"></span></div>
+            <div class="lrow"><div class="m"><div class="t">Dating</div><div class="d">Dating and hook-up sites. Some Muslim marriage apps stay open.</div></div><span class="sw on"></span></div>
+            <div class="lrow"><div class="m"><div class="t">Piracy</div><div class="d">Movie, TV and sports streams, torrents and cracked apps shared without permission.</div></div><span class="sw"></span></div>
+          </div>
+          <p class="glabel">Apps</p>
+          <p class="hint" style="color:var(--ink)">Stops the app from going online. It still opens, but loads nothing.</p>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">Facebook</div><div class="d" style="color:var(--amber)">Blocked. Close Facebook and open it again.</div></div><span class="sw on"></span></div>
+          </div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>One line per category. Scams, filter bypass, unsafe search and more apps follow when scrolled.</li>
+        <li>"Sources and licenses" is the last row, and stays on About.</li>
+        <li>The line after a switch answers item 6's "it still works".</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag b">B</span> Blocked sites and apps, two tabs</div>
+      <div class="phone">
+        <div class="sb"><span>12:16</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg>What the filter blocks</span><span></span></div>
+          <div class="seg wide"><span class="on">Sites</span><span>Apps</span></div>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">Adult content</div><div class="d">Pornography and other explicit sites.</div></div><span class="sw on"></span></div>
+            <div class="lrow"><div class="m"><div class="t">Immodest images</div><div class="d">Lingerie and similar sites full of immodest photos.</div></div><span class="sw on"></span></div>
+            <div class="lrow" style="flex-wrap:wrap;border-bottom:0"><div class="m"><div class="t">Gambling</div><div class="d">Betting, casinos and lotteries.</div></div><span class="sw on"></span></div>
+            <div style="background:var(--soft);border-radius:12px;padding:6px 10px;margin:0 0 10px">
+              <div class="rrow" style="padding:6px 0"><span class="radio on"></span><div><div class="t" style="font-size:14px">Standard (recommended)</div></div></div>
+              <div class="rrow" style="padding:6px 0"><span class="radio"></span><div><div class="t" style="font-size:14px">Full</div><div class="hint">Catches more. May block a few normal sites.</div></div></div>
+              <p class="hint">Source: HaGeZi DNS Blocklists, GPL-3.0</p>
+            </div>
+            <div class="lrow"><div class="m"><div class="t">Dating</div><div class="d">Dating and hook-up sites. Some Muslim marriage apps stay open.</div></div><span class="sw on"></span></div>
+          </div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Tap a category to see its stronger option and its source.</li>
+        <li>Apps get their own tab, with the same line and bar as A.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- ===================== IGNORED ===================== -->
+<section class="sec" id="ignored"><div class="wrap">
+  <h2>Apps the shield ignores</h2>
+  <p class="lead">Ahmed ignored Discord from Home, then could not find how to undo it (item 5). The fix: a Manage link right after the tap, ignored apps on top, and a count in Settings. "Apps the filter ignores" works the same way (item 8).</p>
+  <div class="row">
+
+    <div class="frame">
+      <div class="flabel"><span class="tag cur">Current</span> Apps the shield ignores</div>
+      <div class="phone cur">
+        <div class="sb"><span>1:17</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="back"><small>Back</small>Apps the shield ignores</span><span></span></div>
+          <p class="p">The shield does nothing in the apps you switch on here. Use it for apps that are safe for you.</p>
+          <div class="search">Search apps</div>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Android Auto</div></div><span class="sw"></span></div>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Calendar</div></div><span class="sw"></span></div>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Camera</div></div><span class="sw"></span></div>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Chrome</div></div><span class="sw"></span></div>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Clock</div></div><span class="sw"></span></div>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Contacts</div></div><span class="sw"></span></div>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Discord</div></div><span class="sw on"></span></div>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Drive</div></div><span class="sw"></span></div>
+          <div class="lrow" style="border:0"><div class="m"><div class="t">Files</div></div><span class="sw"></span></div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Ignored apps hide inside an A to Z list.</li>
+        <li>Reached only through Settings, then "More".</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Home, right after "ignore"</div>
+      <div class="phone">
+        <div class="sb"><span>1:18</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr">
+          <div class="appbar"><span class="ttl"><span class="logo"><svg class="ic"><use href="#i-eye"/></svg></span>Ghadd</span><span class="act"><svg class="ic s"><use href="#i-gear"/></svg>Settings</span></div>
+          <div class="emblem"><svg class="ic"><use href="#i-shield"/></svg></div>
+          <div class="headline">You are protected</div>
+          <div class="stat"><span class="dot"></span><div class="m"><div class="t">Site filter</div><div class="v">On</div></div><svg class="ic flip" style="color:#8A9896"><use href="#i-chev"/></svg></div>
+          <div class="stat"><span class="dot"></span><div class="m"><div class="t">Screen shield</div><div class="v">On, hiding women. Ignores 2 apps.</div></div><svg class="ic flip" style="color:#8A9896"><use href="#i-chev"/></svg></div>
+          <div class="btn fill"><svg class="ic"><use href="#i-pause"/></svg>Pause</div>
+        </div>
+        <div class="snack"><span class="m">The shield now ignores <bdi>Discord</bdi>.</span><b>Undo</b><b>Manage</b></div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Undo and Manage right after the tap.</li>
+        <li>The shield line says how many apps it ignores.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag a">A</span> Apps the shield ignores</div>
+      <div class="phone">
+        <div class="sb"><span>1:18</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg>Apps the shield ignores</span><span></span></div>
+          <p class="p">The shield does nothing in these apps. Use it for apps you trust.</p>
+          <p class="glabel">Ignored now (2)</p>
+          <div class="group">
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-apps"/></svg></span><div class="m"><div class="t">Discord</div></div><span class="rbtn neg">Remove</span></div>
+            <div class="lrow"><span class="lead-ic"><svg class="ic"><use href="#i-apps"/></svg></span><div class="m"><div class="t">Maps</div></div><span class="rbtn neg">Remove</span></div>
+          </div>
+          <p class="glabel">Add an app</p>
+          <div class="search"><svg class="ic s"><use href="#i-search"/></svg>Search apps</div>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">Calendar</div></div><span class="rbtn"><svg class="ic s" style="vertical-align:-3px"><use href="#i-plus"/></svg> Ignore</span></div>
+            <div class="lrow"><div class="m"><div class="t">Camera</div></div><span class="rbtn"><svg class="ic s" style="vertical-align:-3px"><use href="#i-plus"/></svg> Ignore</span></div>
+            <div class="lrow"><div class="m"><div class="t">Chrome</div></div><span class="rbtn"><svg class="ic s" style="vertical-align:-3px"><use href="#i-plus"/></svg> Ignore</span></div>
+            <div class="lrow"><div class="m"><div class="t">Clock</div></div><span class="rbtn"><svg class="ic s" style="vertical-align:-3px"><use href="#i-plus"/></svg> Ignore</span></div>
+          </div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>What is ignored now is on top, with Remove.</li>
+        <li>Remove shows "Undo" for a few seconds.</li>
+      </ul>
+    </div>
+
+    <div class="frame">
+      <div class="flabel"><span class="tag b">B</span> Apps the shield ignores</div>
+      <div class="phone">
+        <div class="sb"><span>1:18</span><span class="ics"><b></b><b></b><b></b></span></div>
+        <div class="scr fade">
+          <div class="appbar"><span class="back"><svg class="ic flip"><use href="#i-back"/></svg>Apps the shield ignores</span><span></span></div>
+          <p class="p">Switch an app on, and the shield does nothing in it.</p>
+          <div class="search"><svg class="ic s"><use href="#i-search"/></svg>Search apps</div>
+          <p class="glabel">Ignored (2)</p>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">Discord</div></div><span class="sw on"></span></div>
+            <div class="lrow"><div class="m"><div class="t">Maps</div></div><span class="sw on"></span></div>
+          </div>
+          <p class="glabel">Other apps</p>
+          <div class="group">
+            <div class="lrow"><div class="m"><div class="t">Calendar</div></div><span class="sw"></span></div>
+            <div class="lrow"><div class="m"><div class="t">Camera</div></div><span class="sw"></span></div>
+            <div class="lrow"><div class="m"><div class="t">Chrome</div></div><span class="sw"></span></div>
+            <div class="lrow"><div class="m"><div class="t">Clock</div></div><span class="sw"></span></div>
+          </div>
+        </div>
+        <div class="handle"></div>
+      </div>
+      <ul class="notes">
+        <li>Keeps today's switches, with ignored apps pinned on top.</li>
+        <li>Reached from the shield card: "Apps it ignores (2)".</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- ===================== CHOOSE ===================== -->
+<section class="sec" id="choose"><div class="wrap">
+  <h2>Trade-offs</h2>
+  <div class="tblwrap">
+    <table class="t">
+      <thead><tr><th></th><th><span class="tag a">A</span> One big status</th><th><span class="tag b">B</span> Two cards</th></tr></thead>
+      <tbody>
+        <tr><td>"Am I protected?"</td><td>One glance</td><td>Two cards to read</td></tr>
+        <tr><td>Pause everything</td><td>2 taps</td><td>4 taps (two switches)</td></tr>
+        <tr><td>Pause only the shield</td><td>3 taps (choice in the sheet)</td><td>2 taps</td></tr>
+        <tr><td>Teaches that there are two features</td><td>Weaker</td><td>Stronger</td></tr>
+        <tr><td>Honest about the shield switch</td><td>Clear: Pause, and a link to Android</td><td>Murky: a switch that cannot really switch off</td></tr>
+        <tr><td>Large text, small screens</td><td>Fits one screen</td><td>Scrolls at font size 2.0</td></tr>
+        <tr><td>Room for later features</td><td>Settings grows</td><td>Home grows</td></tr>
+        <tr><td>Item 7 order</td><td>Kept as decided</td><td>Changed (grouped by feature)</td></tr>
+        <tr><td>Main risk</td><td>One "protected" can hide a weak part, such as Blur only on Android 11 to 13</td><td>More words on Home. Two switches behave differently.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="dcard" style="margin-bottom:18px">
+    <h3><span class="tag rec">Recommendation</span> Direction A</h3>
+    <p style="margin:4px 0">Non-technical users need one answer and one action. The best-reviewed filters use one main switch. Two cards double the reading and the controls. A also keeps the Settings order Ahmed already decided.</p>
+    <p style="margin:4px 0">Borrow two things from B: the two status lines open that feature's settings, and the Done screen shows B's checklist when a step was skipped.</p>
+  </div>
+
+  <h2>Ahmed's items 1 to 10</h2>
+  <div class="tblwrap">
+    <table class="t">
+      <thead><tr><th>#</th><th>Item</th><th>In this proposal</th><th>See</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Three gender choices</td><td>Women, Men, All people</td><td><a href="#first-run">First run A1</a>, <a href="#settings">Who to hide</a></td></tr>
+        <tr><td>2</td><td>Shield accuracy</td><td>Not UI. The slider and "Wrong cover?" support it. "Show what the shield finds" is in Advanced</td><td><a href="#settings">Advanced</a></td></tr>
+        <tr><td>3</td><td>No shield on the launcher</td><td>Not UI. A trust issue; the logic fix is enough</td><td>Review, section 1</td></tr>
+        <tr><td>4</td><td>Sensitivity, default 70%</td><td>"When Ghadd is unsure": five stops, middle is the default, no number shown</td><td><a href="#settings">Who to hide</a></td></tr>
+        <tr><td>5</td><td>Undo "ignore this app"</td><td>Undo and Manage bar, ignored apps on top, counts</td><td><a href="#ignored">Apps the shield ignores</a></td></tr>
+        <tr><td>6</td><td>Block single apps</td><td>"Block apps" line, "close and reopen" bar</td><td><a href="#lists">Block lists</a></td></tr>
+        <tr><td>7</td><td>Settings order</td><td>Kept in A. B groups by feature</td><td><a href="#settings">Settings</a></td></tr>
+        <tr><td>8</td><td>One verb: "ignores"</td><td>"Apps the filter ignores" everywhere, en and ar</td><td><a href="#settings">Settings</a></td></tr>
+        <tr><td>9</td><td>Language</td><td>Switch on the first screen; a "Language / <bdi lang="ar">اللغة</bdi>" row</td><td><a href="#first-run">First run A1</a>, <a href="#settings">Settings</a></td></tr>
+        <tr><td>10</td><td>List descriptions</td><td>One line per category, en and ar in the review</td><td><a href="#lists">Block lists</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div></section>
+
+</main>
+<footer class="end"><div class="wrap">Mockups only. No people are shown anywhere, by design (decision 0026). Colours use the fixed teal palette from <code>Theme.kt</code>. Current frames use the lavender tones the emulator showed with dynamic colour.</div></footer>
+</body>
+</html>

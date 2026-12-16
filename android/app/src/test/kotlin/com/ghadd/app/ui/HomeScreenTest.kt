@@ -1,0 +1,217 @@
+package com.ghadd.app.ui
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import com.ghadd.app.MainDispatcherRule
+import com.ghadd.app.data.AppPrefsState
+import com.ghadd.app.fakes.FakeAppPrefs
+import com.ghadd.app.fakes.FakeInstalledApps
+import com.ghadd.app.fakes.FakeSettingsStore
+import com.ghadd.app.fakes.FakeShieldStatus
+import com.ghadd.app.fakes.FakeSystemEnvironment
+import com.ghadd.app.fakes.SampleData
+import com.ghadd.app.integration.InMemoryProtectionController
+import com.ghadd.app.integration.VpnDetails
+import com.ghadd.app.integration.VpnState
+import com.ghadd.app.ui.home.HomeNavigation
+import com.ghadd.app.ui.home.HomeScreen
+import com.ghadd.app.ui.home.HomeViewModel
+import com.ghadd.app.ui.home.IGNORED_BAR_TAG
+import com.ghadd.app.ui.home.PAUSE_SHEET_TAG
+import com.ghadd.app.ui.home.SHIELD_ROW_TAG
+import com.ghadd.app.ui.home.customPause
+import com.ghadd.app.ui.theme.GhaddTheme
+import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GenderTarget
+import com.ghadd.feature.shield.ShieldState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+
+/** Home (decision 0045): the headline, one row per part, the pause sheet and the custom time. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class, sdk = [34], qualifiers = "w411dp-h2000dp")
+class HomeScreenTest {
+    private val main = MainDispatcherRule()
+    private val compose = createComposeRule()
+
+    @get:Rule val chain: RuleChain = RuleChain.outerRule(main).around(compose)
+
+    private val settings = FakeSettingsStore(FilterSettings(GenderTarget.WOMEN))
+    private val shield = FakeShieldStatus(true)
+    private val protection = InMemoryProtectionController(VpnState.RUNNING)
+    private var opened = mutableListOf<String>()
+
+    private fun show() {
+        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 3, alwaysOn = true))
+        val vm =
+            HomeViewModel(
+                settings,
+                protection,
+                shield,
+                FakeSystemEnvironment(),
+                FakeInstalledApps(SampleData.apps),
+                FakeAppPrefs(
+                    AppPrefsState(vpnDisclosureAccepted = true, shieldDisclosureAccepted = true, filterSetUp = true, shieldSetUp = true),
+                ),
+            )
+        compose.setContent {
+            GhaddTheme {
+                HomeScreen(
+                    vm,
+                    HomeNavigation(
+                        openSettings = { opened += "settings" },
+                        openShieldIgnored = { opened += "shield-ignored" },
+                        openFilterIgnored = { opened += "filter-ignored" },
+                        openKeepRunning = { opened += "keep-running" },
+                    ),
+                    askVpnPermission = { opened += "vpn" },
+                    openAccessibilitySettings = { opened += "accessibility" },
+                )
+            }
+        }
+    }
+
+    private fun click(text: String) = compose.onNodeWithText(text).performClick()
+
+    private fun inSheet(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(PAUSE_SHEET_TAG)) and hasClickAction())
+
+    @Test
+    fun `all on shows the headline and one pause per part`() {
+        show()
+        compose.onNodeWithText("You are protected").assertIsDisplayed()
+        compose.onNodeWithText("On. Blocks harmful sites.").assertIsDisplayed()
+        compose.onNodeWithText("On, hiding women.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Pause the site filter").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Pause the screen shield").assertIsDisplayed()
+    }
+
+    @Test
+    fun `pause the shield for an hour, then turn it back on`() {
+        show()
+        compose.onNodeWithContentDescription("Pause the screen shield").performClick()
+        compose.onNodeWithText("Pause the screen shield").assertIsDisplayed()
+        compose.onNodeWithText("People on screen will not be hidden.").assertIsDisplayed()
+        click("For 1 hour")
+        compose.waitForIdle()
+        assertEquals(ShieldState.PausedByUser(FakeShieldStatus.PAUSE_START + 3_600_000L), shield.current.value)
+        compose.onNodeWithText("Protection is paused").assertIsDisplayed()
+        compose.onNodeWithText("The screen shield is paused. The site filter is still on.").assertIsDisplayed()
+        compose.onNodeWithText("Paused until", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Turn the screen shield back on").performClick()
+        assertEquals(FakeShieldStatus.RUNNING, shield.current.value)
+        compose.onNodeWithText("You are protected").assertIsDisplayed()
+    }
+
+    @Test
+    fun `pause the filter until it is turned back on`() {
+        show()
+        compose.onNodeWithContentDescription("Pause the site filter").performClick()
+        compose.onNodeWithText("Sites will not be filtered.").assertIsDisplayed()
+        compose.onNodeWithText("A banking app will not open?").assertDoesNotExist()
+        click("Until I turn it back on")
+        compose.waitForIdle()
+        assertEquals(VpnState.PAUSED, protection.current)
+        compose.onNodeWithText("Paused until you turn it back on").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Turn the site filter back on").performClick()
+        assertEquals(VpnState.RUNNING, protection.current)
+    }
+
+    @Test
+    fun `custom picks hours and minutes, and pause stays off at zero`() {
+        show()
+        compose.onNodeWithContentDescription("Pause the screen shield").performClick()
+        click("Custom…")
+        compose.onNodeWithText("Pause the screen shield for…").assertIsDisplayed()
+        compose.onNodeWithText("It turns back on at", substring = true).assertIsDisplayed()
+        val hours = compose.onNode(hasContentDescription("Hours"))
+        val minutes = compose.onNode(hasContentDescription("Minutes"))
+        hours.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        minutes.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        inSheet("Pause").assertIsNotEnabled()
+        compose.onNodeWithText("It turns back on at", substring = true).assertDoesNotExist()
+        hours.performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+        minutes.performSemanticsAction(SemanticsActions.SetProgress) { it(9f) }
+        inSheet("Pause").assertIsEnabled().performClick()
+        compose.waitForIdle()
+        assertEquals(
+            ShieldState.PausedByUser(FakeShieldStatus.PAUSE_START + (2.hours + 45.minutes).inWholeMilliseconds),
+            shield.current.value,
+        )
+    }
+
+    @Test
+    fun `custom duration is hours plus minutes`() {
+        assertNull(customPause(0, 0))
+        assertEquals(5.minutes, customPause(0, 5))
+        assertEquals(23.hours + 55.minutes, customPause(23, 55))
+    }
+
+    @Test
+    fun `a shield switched off in Android settings turns the row amber with one fix`() {
+        shield.setEnabled(false)
+        show()
+        compose.onNodeWithText("Something needs attention").assertIsDisplayed()
+        compose.onNodeWithText("People on screen are not hidden right now.").assertIsDisplayed()
+        compose.onNode(hasText("Turn it back on") and hasAnyAncestor(hasTestTag(SHIELD_ROW_TAG))).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("accessibility"), opened)
+        click("Why did this happen?")
+        assertEquals("keep-running", opened.last())
+    }
+
+    @Test
+    fun `ignore the last app, then undo or manage from the bar`() {
+        shield.last.value = "com.example.bank"
+        show()
+        compose.onNodeWithText("Last app the shield saw: Bank").assertIsDisplayed()
+        click("Let the shield ignore Bank")
+        compose.onNodeWithTag(IGNORED_BAR_TAG).assertIsDisplayed()
+        compose.onNodeWithText("The shield now ignores Bank.").assertIsDisplayed()
+        assertEquals(setOf("com.example.bank"), settings.state.value?.shieldAllowlist)
+        click("Undo")
+        assertEquals(emptySet<String>(), settings.state.value?.shieldAllowlist)
+        click("Let the shield ignore Bank")
+        compose.onNode(hasText("Manage") and hasAnyAncestor(hasTestTag(IGNORED_BAR_TAG))).performClick()
+        assertEquals("shield-ignored", opened.last())
+    }
+
+    @Test
+    fun `apps it ignores opens each part's list`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, shieldAllowlist = setOf("a", "b"))
+        show()
+        compose.onNodeWithText("Apps it ignores (2)").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Apps the shield ignores").performClick()
+        compose.onNodeWithContentDescription("Apps the filter ignores").performClick()
+        assertEquals(listOf("shield-ignored", "filter-ignored"), opened)
+    }
+
+    @Test
+    fun `missing models are amber with a way to get the latest version`() {
+        shield.current.value = ShieldState.ModelsMissing
+        show()
+        compose.onNodeWithText("This copy cannot find people").assertIsDisplayed()
+        compose.onNodeWithText("Get the latest version").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Pause the screen shield").assertDoesNotExist()
+    }
+}

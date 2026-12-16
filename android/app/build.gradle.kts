@@ -1,6 +1,10 @@
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.process.ExecOperations
+import java.io.ByteArrayOutputStream
+import java.time.Instant
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
@@ -102,6 +106,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.activity.compose)
+    // Per-app language on Android 11 and 12 (decision 0045). Apache-2.0.
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.navigation.compose)
@@ -192,8 +198,70 @@ abstract class LibraryLicensesTask : DefaultTask() {
     }
 }
 
+/**
+ * Copies the curated per-app lists, `blocklists/curated/apps/<name>.txt`, into assets as
+ * `builtin-lists/app-<name>.txt`, plus `generated-at.txt`: when git last changed that folder.
+ * The app blocks with them at once, offline; a list download from a newer set replaces them
+ * (decision 0044). Without git the date is 1970, so any download wins.
+ */
+abstract class BuiltInListsTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sourceDir: DirectoryProperty
+
+    @get:Internal
+    abstract val repoDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    @TaskAction
+    fun run() {
+        val dir = outputDir.get().asFile.resolve("builtin-lists")
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val lists =
+            sourceDir
+                .get()
+                .asFile
+                .listFiles { f -> f.name.endsWith(".txt") }
+                .orEmpty()
+        if (lists.isEmpty()) throw GradleException("No curated app lists in ${sourceDir.get().asFile}")
+        lists.sortedBy { it.name }.forEach { it.copyTo(dir.resolve("app-${it.name}")) }
+        dir.resolve("generated-at.txt").writeText(lastChange() + "\n")
+    }
+
+    private fun lastChange(): String {
+        val out = ByteArrayOutputStream()
+        val seconds =
+            try {
+                exec.exec {
+                    commandLine("git", "log", "-1", "--format=%ct", "--", sourceDir.get().asFile.absolutePath)
+                    workingDir = repoDir.get().asFile
+                    standardOutput = out
+                    isIgnoreExitValue = true
+                }
+                out.toString().trim().toLongOrNull()
+            } catch (e: Exception) {
+                logger.warn("Built-in lists: no git date (${e.message}); downloads will replace them.")
+                null
+            }
+        return Instant.ofEpochSecond(seconds ?: 0L).toString()
+    }
+}
+
 androidComponents {
     onVariants { variant ->
+        val builtInLists =
+            tasks.register<BuiltInListsTask>("${variant.name}BuiltInLists") {
+                sourceDir.set(rootProject.layout.projectDirectory.dir("../blocklists/curated/apps"))
+                repoDir.set(rootProject.layout.projectDirectory.dir(".."))
+                outputDir.set(layout.buildDirectory.dir("generated/ghadd/builtinLists/${variant.name}"))
+            }
+        variant.sources.assets?.addGeneratedSourceDirectory(builtInLists, BuiltInListsTask::outputDir)
         val task =
             tasks.register<LibraryLicensesTask>("${variant.name}LibraryLicenses") {
                 modules.set(

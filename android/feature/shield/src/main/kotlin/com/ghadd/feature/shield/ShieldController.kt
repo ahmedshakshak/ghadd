@@ -96,6 +96,8 @@ internal class ShieldController(
     private val warn: (String, Throwable?) -> Unit = { _, _ -> },
     /** Debug log of each analysis. The message is built only when the log is on. */
     private val trace: (() -> String) -> Unit = {},
+    /** True for the launcher, recents and system UI ([ShieldWindows.isNoAppInFront]). Asked when the front app changes. */
+    private val homeScreen: (String) -> Boolean = { false },
 ) {
     private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel) }
     private val closeFinder: CloseButtonFinder? = rules?.let(::CloseButtonFinder)
@@ -116,10 +118,16 @@ internal class ShieldController(
     private var systemUiInFront = false
 
     private var foregroundPackage: String? = null
+
+    /** The home screen is in front: no app to check, so nothing is captured or drawn (decision 0044). */
+    private var onHomeScreen = false
     private var windowId: Int? = null
     private var epoch = 0
 
     private var patches: List<Patch> = emptyList()
+
+    /** Developer view of the last analysis (decision 0044). Drawn only while the setting is on. */
+    private var marks: List<DetectionMark> = emptyList()
     private var heldFrames: Map<Int, Int> = emptyMap()
     private var heldValid = true
     private var coverFirst = false
@@ -178,6 +186,7 @@ internal class ShieldController(
                 screenOn &&
                 settings != null &&
                 !isAllowlisted(foregroundPackage) &&
+                !onHomeScreen &&
                 (!modelsMissing || (mode != ShieldMode.BLUR && apiLevel >= MIN_WINDOW_CAPTURE_API))
 
     init {
@@ -264,7 +273,8 @@ internal class ShieldController(
         if (stopped || !isAppWindow) return
         if (packageName != foregroundPackage) {
             foregroundPackage = packageName
-            if (packageName != ownPackage) appInFront(packageName)
+            onHomeScreen = homeScreen(packageName)
+            if (packageName != ownPackage && !onHomeScreen) appInFront(packageName)
             epoch++
             setPatches(emptyList())
             heldFrames = emptyMap()
@@ -354,6 +364,7 @@ internal class ShieldController(
         val shiftX = -dx.toFloat()
         val shiftY = -dy.toFloat()
         patches = patches.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
+        marks = marks.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
         motion = motion.then(FrameMotion(shiftX, shiftY, container))
         render()
     }
@@ -402,8 +413,13 @@ internal class ShieldController(
         unknownScrollJob = null
     }
 
-    private fun setPatches(new: List<Patch>) {
+    /** Replaces the patches. The developer marks go with them unless [newMarks] are given. */
+    private fun setPatches(
+        new: List<Patch>,
+        newMarks: List<DetectionMark> = emptyList(),
+    ) {
         patches = new
+        marks = newMarks
         patchesVersion++
     }
 
@@ -611,6 +627,8 @@ internal class ShieldController(
                 held = heldBoxes(),
                 findCloseGlyph = adCover != null && treeCloseButton == null,
                 motion = frameMotion,
+                hideThreshold = settings.hideThreshold,
+                marks = settings.showDetections,
             )
         val analysis =
             try {
@@ -680,6 +698,7 @@ internal class ShieldController(
                     }
                 Patch(person.trackId, box, person.blur)
             },
+            analysis.marks,
         )
         // Held counts grow while a box stays under our patch. Once at the cap, the track is released
         // and keeps that mark until it expires, so the detector must find the person again.
@@ -844,7 +863,13 @@ internal class ShieldController(
         // Patches stay inside the captured window: never over the status bar (decision 0039).
         val clip = contentBounds()
         val visible = patches.mapNotNull { p -> OverlayLayout.patchRect(p.box, clip)?.let { p.copy(box = it) } }
-        show(OverlayScene(HideStyle.forMode(mode), visible, currentShroud()))
+        val debug =
+            if (settings?.showDetections == true) {
+                marks.mapNotNull { m -> OverlayLayout.intersect(m.box, clip)?.let { m.copy(box = it) } }
+            } else {
+                emptyList()
+            }
+        show(OverlayScene(HideStyle.forMode(mode), visible, currentShroud(), debug))
         scheduleRedraw()
     }
 
@@ -878,7 +903,7 @@ internal class ShieldController(
                 stopped -> ShieldState.Disabled
                 userPause != null -> ShieldState.PausedByUser(userPause?.untilMillis)
                 modelsMissing -> ShieldState.ModelsMissing
-                settings == null || !screenOn || isAllowlisted(foregroundPackage) -> ShieldState.Paused
+                settings == null || !screenOn || onHomeScreen || isAllowlisted(foregroundPackage) -> ShieldState.Paused
                 else -> ShieldState.Running(mode, analyzer != null)
             }
         if (state != lastState) {

@@ -11,6 +11,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.ghadd.core.dns.SafeSearchFormatException
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -48,6 +50,9 @@ class GhaddVpnService : VpnService() {
     private var latest: FilterSnapshot? = null
     private var extraAction: NotificationAction? = null
     private var refreshJob: Job? = null
+
+    /** Waits to try a failed forced download again ([ListFetchPolicy.onDownloadFailed]). */
+    private var retryJob: Job? = null
 
     private var fetchPolicy = ListFetchPolicy()
 
@@ -102,6 +107,20 @@ class GhaddVpnService : VpnService() {
             // If Android refuses, the old tunnel keeps running; onRevoke handles a lost consent.
             start(TunDevice(establish(apps) ?: return))
             old.wake()
+        }
+
+        /**
+         * Sets up a new tunnel after the block lists changed, so Android starts a new DNS cache and
+         * a just-blocked app cannot use answers it cached before (decision 0044). As in a resume
+         * (decision 0031) the old tunnel closes first: a new one built beside it with the same
+         * settings keeps the old network and its cache. Skipped under always-on lockdown, where
+         * closing cuts the network, and while paused: the resume builds a new tunnel anyway.
+         * False when Android refuses the new tunnel.
+         */
+        fun renewNetwork(): Boolean {
+            if (lockdown || tunnel == null) return true
+            close()
+            return open()
         }
 
         private fun start(device: TunDevice) {
@@ -206,8 +225,8 @@ class GhaddVpnService : VpnService() {
         stopSelf()
     }
 
-    /** Turns filtering off for [duration]. The tunnel closes, except under always-on lockdown. */
-    internal fun pause(duration: Duration) {
+    /** Turns filtering off for [duration], or until [resume] when null. The tunnel closes, except under always-on lockdown. */
+    internal fun pause(duration: Duration?) {
         session?.pause?.pause(duration)
     }
 
@@ -222,14 +241,20 @@ class GhaddVpnService : VpnService() {
 
     internal fun onPauseChanged(ok: Boolean) {
         if (ok) {
-            val current = session
-            // Kept on disk, so a restore after a kill keeps the pause until its end.
-            intentStore.update { it.copy(pausedUntil = current?.pause?.until) }
-            current?.holder?.pausedUntil = current?.pause?.until ?: Long.MAX_VALUE
+            val pause = session?.pause
+            val paused = pause?.paused == true
+            // Kept on disk, so a restore after a kill keeps the pause until its end, or until the user resumes.
+            intentStore.update { it.copy(pausedUntil = if (paused) pause?.until ?: FilterIntent.UNTIL_RESUMED else null) }
+            session?.holder?.pausedUntil = pause?.until ?: Long.MAX_VALUE
             return publish()
         }
-        // The tunnel did not come back. Never ask prepare why: for a Ghadd the user once consented
-        // to, it takes the VPN from the app that has it now (decision 0041).
+        tunnelLost()
+    }
+
+    /** A new tunnel was refused, after a resume or a list change. */
+    private fun tunnelLost() {
+        // Never ask prepare why: for a Ghadd the user once consented to, it takes the VPN from the
+        // app that has it now (decision 0041).
         teardown()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         if (VpnEnvironment.otherVpnActive(this)) {
@@ -302,8 +327,10 @@ class GhaddVpnService : VpnService() {
                 FilterLoader(dependencies.blocklistStore::load, bundled),
                 holder,
             ) {
+                val previous = latest
                 latest = it
                 started.setBypassApps(it.settings.filterBypassApps)
+                if (it.blocksChangedFrom(previous) && !started.renewNetwork()) return@FilterReloader tunnelLost()
                 publish()
                 fetchListsIfNeeded(it)
             }
@@ -378,19 +405,34 @@ class GhaddVpnService : VpnService() {
             scope.launch {
                 val result = if (force) store.refresh() else store.refreshIfDue()
                 result?.onSuccess { VpnController.reloadLists() }
+                result?.onFailure { e ->
+                    Log.w(TAG, "list download failed (forced: $force)", e)
+                    if (force) scheduleRetry()
+                }
+            }
+    }
+
+    /** A list the user turned on could not be downloaded: try again soon, a few times (decision 0044). */
+    private fun scheduleRetry() {
+        val wait = fetchPolicy.onDownloadFailed() ?: return
+        retryJob?.cancel()
+        retryJob =
+            scope.launch {
+                delay(wait)
+                latest?.let(::fetchListsIfNeeded)
             }
     }
 
     private fun publish() {
         val current = session ?: return
         val loaded = latest
-        val until = current.pause.until
+        val pause = current.pause
         val alwaysOn = isAlwaysOn
         // The user can make Ghadd always-on while it runs; Android then starts it once more.
         intentStore.update { it.copy(alwaysOn = alwaysOn) }
         val state =
             when {
-                until != null -> VpnState.Paused(until)
+                pause.paused -> VpnState.Paused(pause.until)
                 loaded == null -> VpnState.Starting
                 else -> VpnState.Running(loaded.listsLoaded, current.privateDns.hostname, alwaysOn)
             }
@@ -433,6 +475,7 @@ class GhaddVpnService : VpnService() {
 
     private fun teardown() {
         refreshJob?.cancel()
+        retryJob?.cancel()
         session?.stop()
         session = null
         latest = null
@@ -460,6 +503,7 @@ class GhaddVpnService : VpnService() {
         val NOTIFICATION_PAUSE: Duration = 15.minutes
 
         private const val BUNDLED_SAFE_SEARCH = "safesearch-fallback.json"
+        private const val TAG = "GhaddVpn"
 
         /** How long a resume waits for the last tunnel's reader to close it. It needs only a moment. */
         private const val READER_JOIN_MILLIS = 1_000L

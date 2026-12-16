@@ -21,7 +21,7 @@ sealed interface ShieldState {
     /** No usable detection models. The app should say so; the shield hides nothing. */
     data object ModelsMissing : ShieldState
 
-    /** Not working right now: screen off, an allowlisted app or our own app in front, or onboarding not done. */
+    /** Not working right now: screen off, the home screen, an allowlisted app or our own app in front, or onboarding not done. */
     data object Paused : ShieldState
 
     /**

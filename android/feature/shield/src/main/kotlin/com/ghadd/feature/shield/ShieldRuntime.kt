@@ -100,14 +100,13 @@ internal class ShieldRuntime(
             platform = this,
             ownPackage = service.packageName,
             publish = ShieldStatus::set,
-            appInFront = { if (it !in homePackages) ShieldStatus.setLastApp(it) },
+            appInFront = ShieldStatus::setLastApp,
             metrics = metrics,
             warn = { message, e -> Log.w(TAG, message, e) },
             trace = { message -> if (debug) Log.d(TAG, message()) },
+            // Read on each change of front app: the user can pick another launcher at any time.
+            homeScreen = { ShieldWindows.isNoAppInFront(it, homePackages(service)) },
         )
-
-    /** Home screen apps. Leaving an app through the launcher must not make the launcher the "last app". */
-    private val homePackages: Set<String> by lazy { homePackages(service) }
 
     private val screenReceiver =
         object : BroadcastReceiver() {
@@ -474,16 +473,26 @@ internal class ShieldRuntime(
         /** `AccessibilityEvent` reports -1 when a scroll delta is unknown. */
         const val UNDEFINED_DELTA = -1
 
+        /** The default launcher, or every home app when none is chosen ([ShieldWindows.homePackages]). */
         fun homePackages(context: Context): Set<String> {
+            val pm = context.packageManager
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            val found =
+            val default =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    context.packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+                    pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
                 } else {
                     @Suppress("DEPRECATION")
-                    context.packageManager.queryIntentActivities(intent, 0)
+                    pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                }?.activityInfo?.packageName
+            if (default != null && default != ShieldWindows.ANDROID) return setOf(default)
+            val found =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.queryIntentActivities(intent, 0)
                 }
-            return found.mapTo(HashSet()) { it.activityInfo.packageName }
+            return ShieldWindows.homePackages(default, found.map { it.activityInfo.packageName })
         }
 
         private fun versionCode(context: Context): Int {

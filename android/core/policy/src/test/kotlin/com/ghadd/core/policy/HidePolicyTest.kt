@@ -41,13 +41,13 @@ class HidePolicyTest {
         "WOMEN, MALE 0.88; MALE 0.95, HIDE",
         // Weaker answers for the non-target label in between do not block a reveal.
         "WOMEN, MALE 0.95; MALE 0.7; MALE 0.94, SHOW",
-        // One answer for the target label at 0.5 or more hides for good.
-        "WOMEN, FEMALE 0.55; MALE 0.99; MALE 0.99; MALE 0.99, HIDE",
-        "WOMEN, MALE 0.99; MALE 0.99; FEMALE 0.6, HIDE",
-        "MEN, MALE 0.51; FEMALE 0.99; FEMALE 0.99, HIDE",
-        // A tie votes for both labels.
-        "WOMEN, MALE 0.5; MALE 0.99; MALE 0.99, HIDE",
-        "MEN, FEMALE 0.5; FEMALE 0.99; FEMALE 0.99, HIDE",
+        // One answer for the target label at the default threshold (0.70) or more hides for good.
+        "WOMEN, FEMALE 0.75; MALE 0.99; MALE 0.99; MALE 0.99, HIDE",
+        "WOMEN, MALE 0.99; MALE 0.99; FEMALE 0.7, HIDE",
+        "MEN, MALE 0.71; FEMALE 0.99; FEMALE 0.99, HIDE",
+        // A weaker target answer does not stick at the default: two sure answers still reveal (decision 0044).
+        "WOMEN, FEMALE 0.55; MALE 0.99; MALE 0.99, SHOW",
+        "MEN, MALE 0.69; FEMALE 0.99; FEMALE 0.99, SHOW",
         // People in the target are hidden at any confidence.
         "WOMEN, FEMALE 0.99; FEMALE 0.99, HIDE",
         "MEN, MALE 0.99; MALE 0.99, HIDE",
@@ -65,6 +65,39 @@ class HidePolicyTest {
         assertEquals(expected, HidePolicy.decide(votes(answers), target, hideAllPeople = false))
     }
 
+    /** Phone review 2026-12-16, item 4: the user's sensitivity is the sticky threshold (decision 0044). */
+    @ParameterizedTest(name = "{0} at {1}: {2} -> {3}")
+    @CsvSource(
+        // Hide more (0.50): the 0042 rule. A tie votes for both labels.
+        "WOMEN, 0.50, FEMALE 0.55; MALE 0.99; MALE 0.99, HIDE",
+        "WOMEN, 0.50, MALE 0.5; MALE 0.99; MALE 0.99, HIDE",
+        "MEN, 0.50, FEMALE 0.5; FEMALE 0.99; FEMALE 0.99, HIDE",
+        // Hide less (0.90): only a strong target answer sticks.
+        "WOMEN, 0.90, FEMALE 0.85; MALE 0.95; MALE 0.95, SHOW",
+        "WOMEN, 0.90, FEMALE 0.9; MALE 0.95; MALE 0.95, HIDE",
+        // The two-vote reveal rule (0.92) stays at every setting.
+        "WOMEN, 0.90, MALE 0.91; MALE 0.91, HIDE",
+        "WOMEN, 0.90, MALE 0.99, HIDE",
+    )
+    fun `the sticky threshold follows the user's sensitivity`(
+        target: GenderTarget,
+        threshold: Float,
+        answers: String,
+        expected: HideDecision,
+    ) {
+        assertEquals(expected, HidePolicy.decide(votes(answers), target, hideAllPeople = false, threshold = threshold))
+    }
+
+    @Test
+    fun `the settings overload uses the stored sensitivity, but never for all people`() {
+        val answers = votes("FEMALE 0.6; MALE 0.95; MALE 0.95")
+        val women = FilterSettings(genderTarget = GenderTarget.WOMEN)
+        assertEquals(SHOW, HidePolicy.decide(answers, women))
+        assertEquals(HIDE, HidePolicy.decide(answers, women.copy(hideSensitivity = 0.5f)))
+        assertEquals(HIDE, HidePolicy.decide(answers, women.copy(hideSensitivity = 0.9f, hideAllPeople = true)))
+        assertEquals(HIDE, HidePolicy.decide(answers, FilterSettings(genderTarget = GenderTarget.BOTH, hideSensitivity = 0.9f)))
+    }
+
     @Test
     fun `the Marie Curie answer alone never reveals`() {
         // Emulator, 2026-12-16: a woman's portrait re-detected as a new track, one answer MALE 0.88.
@@ -77,6 +110,8 @@ class HidePolicyTest {
         val woman = votes("FEMALE 0.7; FEMALE 0.95")
         assertTrue(HidePolicy.targetVoted(woman, GenderTarget.WOMEN))
         assertFalse(HidePolicy.targetVoted(woman, GenderTarget.MEN))
+        assertTrue(HidePolicy.targetVoted(votes("FEMALE 0.6"), GenderTarget.WOMEN, threshold = 0.5f))
+        assertFalse(HidePolicy.targetVoted(votes("FEMALE 0.6"), GenderTarget.WOMEN, threshold = 0.7f))
         assertTrue(HidePolicy.targetVoted(Votes.NONE, GenderTarget.BOTH))
         assertFalse(HidePolicy.targetVoted(Votes.NONE, GenderTarget.WOMEN))
     }
@@ -110,17 +145,20 @@ class HidePolicyTest {
                 .add(MALE, 0.95f)
                 .add(MALE, 0.6f)
                 .add(FEMALE, 0.93f)
-        assertEquals(Votes(female = true, male = true, sureFemale = 1, sureMale = 1), v)
-        // The same capture answered twice: only the sticky flags change.
-        val again = Votes.NONE.add(MALE, 0.95f).add(MALE, 0.95f, newCapture = false)
-        assertEquals(Votes(male = true, sureMale = 1), again)
-        assertEquals(Votes(female = true, sureMale = 1), again.copy(male = false).add(FEMALE, 0.6f, newCapture = false))
+        assertEquals(Votes(topFemale = 0.93f, topMale = 0.95f, sureFemale = 1, sureMale = 1), v)
+        // The same capture answered twice: only the strongest answers change.
+        val again = Votes.NONE.add(MALE, 0.95f).add(MALE, 0.97f, newCapture = false)
+        assertEquals(Votes(topMale = 0.97f, sureMale = 1), again)
+        assertEquals(Votes(topFemale = 0.6f, sureMale = 1), again.copy(topMale = 0f).add(FEMALE, 0.6f, newCapture = false))
+        // Below 0.5 an answer can never count for its label.
+        assertEquals(Votes(topMale = 0.6f), Votes.NONE.add(MALE, 0.6f))
     }
 
     @Test
-    fun `inherit passes only the sticky flags`() {
-        val gone = Votes(female = true, male = false, sureFemale = 0, sureMale = 1)
-        assertEquals(Votes(female = true, sureMale = 2), Votes(sureMale = 2).inherit(gone))
-        assertEquals(Votes(female = true), Votes.NONE.inherit(gone))
+    fun `inherit passes only the strongest answers`() {
+        val gone = Votes(topFemale = 0.8f, topMale = 0f, sureFemale = 0, sureMale = 1)
+        assertEquals(Votes(topFemale = 0.8f, sureMale = 2), Votes(sureMale = 2).inherit(gone))
+        assertEquals(Votes(topFemale = 0.8f), Votes.NONE.inherit(gone))
+        assertEquals(Votes(topFemale = 0.9f), Votes(topFemale = 0.9f).inherit(gone))
     }
 }

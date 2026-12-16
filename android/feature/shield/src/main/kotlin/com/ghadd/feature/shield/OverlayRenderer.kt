@@ -99,6 +99,17 @@ internal class OverlayRenderer(
                 textAlign = Paint.Align.CENTER
                 textSize = 20 * density
             }
+        private val markPaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2 * density
+            }
+        private val labelBackground = Paint()
+        private val labelPaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = MARK_TEXT
+                textSize = 12 * density
+            }
         private val icon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ghadd_shield_cover)?.mutate()
         private val location = IntArray(2)
         private val rect = RectF()
@@ -130,6 +141,23 @@ internal class OverlayRenderer(
             }
             blurBitmaps.keys.retainAll(used)
             current.shroud?.let { drawShroud(canvas, it) }
+            // Developer view last, on top of every cover: outlines and text only (decision 0044).
+            for (mark in current.marks) drawMark(canvas, mark)
+        }
+
+        private fun drawMark(
+            canvas: Canvas,
+            mark: DetectionMark,
+        ) {
+            rect.set(mark.box)
+            markPaint.color = if (mark.shown) MARK_SHOWN else MARK_HIDDEN
+            canvas.drawRect(rect, markPaint)
+            val pad = 3 * density
+            val width = labelPaint.measureText(mark.label) + 2 * pad
+            val height = labelPaint.textSize + 2 * pad
+            labelBackground.color = markPaint.color
+            canvas.drawRect(rect.left, rect.top, rect.left + width, rect.top + height, labelBackground)
+            canvas.drawText(mark.label, rect.left + pad, rect.top + pad - labelPaint.ascent(), labelPaint)
         }
 
         private fun drawShroud(
@@ -192,6 +220,11 @@ internal class OverlayRenderer(
         const val BLUR_TINT = 0x553E4A47
 
         const val ICON_COLOR = 0xFFD5DED9.toInt()
+
+        /** Developer view: amber outlines for hidden people, cyan for shown ones, black label text. */
+        const val MARK_HIDDEN = 0xFFFFC107.toInt()
+        const val MARK_SHOWN = 0xFF26C6DA.toInt()
+        const val MARK_TEXT = 0xFF000000.toInt()
         const val ICON_DP = 40f
         const val MIN_ICON_PX = 16
     }

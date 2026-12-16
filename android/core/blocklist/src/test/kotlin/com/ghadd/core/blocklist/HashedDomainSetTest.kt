@@ -70,4 +70,27 @@ class HashedDomainSetTest {
 
     @Test
     fun `rejects duplicates`() = fails(GhblWriter.write(listOf(2, 2)), "Duplicate")
+
+    @Test
+    fun `a domains text builds the same set as the compiler`() {
+        val text = "\uFEFF# Draft\nFacebook.com\n\n  fbcdn.net  # shared CDN\nfacebook.com\n10.0.0.1\nfb.me extra\n"
+        val set = HashedDomainSet.fromDomainsText(text)
+        assertEquals(3, set.size)
+        val matcher = DomainMatcher(listOf(BlockList("app-facebook", "apps", set)))
+        assertEquals(MatchResult.Blocked("app-facebook", "apps"), matcher.match("graph.facebook.com"))
+        assertEquals(MatchResult.Blocked("app-facebook", "apps"), matcher.match("scontent.xx.fbcdn.net"))
+        assertEquals(MatchResult.Blocked("app-facebook", "apps"), matcher.match("fb.me"))
+        assertEquals(MatchResult.NotListed, matcher.match("example.com"))
+    }
+
+    @Test
+    fun `every curated app list builds as many entries as it lists`() {
+        val dir = java.io.File("../../../blocklists/curated/apps")
+        val files = dir.listFiles { f -> f.name.endsWith(".txt") }.orEmpty()
+        assertTrue(files.isNotEmpty(), dir.absolutePath)
+        for (file in files) {
+            val names = file.readLines().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+            assertEquals(names.toSet().size, HashedDomainSet.fromDomainsText(file.readText()).size, file.name)
+        }
+    }
 }

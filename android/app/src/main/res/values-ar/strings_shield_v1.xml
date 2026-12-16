@@ -2,7 +2,6 @@
 <!-- Shield v1: wrong-cover feedback, diagnostics, keep running (decisions 0035, 0036). -->
 <resources>
     <!-- Home: wrong-cover feedback -->
-    <string name="wrong_cover_action">كان غطاءٌ في %1$s خاطئًا</string>
     <string name="wrong_cover_noted">سُجّلت الملاحظة على هذا الهاتف فقط. لم تُحفَظ أي صورة ولم تُرسَل. إذا تكررت الأغطية الخاطئة في %1$s، فاجعل الدرع يتجاهله.</string>
 
     <!-- Diagnostics -->
@@ -30,13 +29,16 @@
     <string name="diag_wrong_count">%1$s: %2$d</string>
     <string name="diag_refresh">تحديث</string>
     <string name="diag_clear_wrong">مسح الأعداد</string>
+    <string name="diag_section_developer">عرض المطوّر</string>
+    <string name="diag_show_detections">إظهار ما يكتشفه الدرع</string>
+    <string name="diag_show_detections_hint">يحيط كل شخص يجده الدرع بإطار، مع إجابة النموذج: F أو M ودرجة الثقة، أو ? قبل الإجابة. الكهرماني: مخفي. الأزرق: ظاهر. للاختبار فقط.</string>
 
     <!-- Keep the shield running -->
-    <string name="settings_keep_running">إبقاء الدرع يعمل</string>
-    <string name="settings_keep_running_desc">إعدادات البطارية وخطوات خاصة بهاتفك</string>
-    <string name="keep_title">إبقاء الدرع يعمل</string>
-    <string name="keep_intro">بعض الهواتف توقف التطبيقات العاملة في الخلفية لتوفير البطارية، وقد يتوقف الدرع بذلك دون تنبيه. تساعد هذه الخطوات على إبقائه يعمل.</string>
-    <string name="keep_battery_title">تحسين البطارية</string>
+    <string name="settings_keep_running">إبقاء غضّ يعمل</string>
+    <string name="settings_keep_running_desc">امنع هاتفك من إغلاقه</string>
+    <string name="keep_title">إبقاء غضّ يعمل</string>
+    <string name="keep_intro">بعض الهواتف توقف التطبيقات العاملة في الخلفية لتوفير البطارية، وقد يتوقف المرشّح أو الدرع بذلك دون تنبيه. تساعد هذه الخطوات على إبقائهما يعملان.</string>
+    <string name="keep_shield_title">درع الشاشة: البطارية</string>
     <string name="keep_battery_ok">لا يقيّد أندرويد استهلاك غضّ للبطارية.</string>
     <string name="keep_battery_limited">قد يوقف أندرويد غضّ لتوفير البطارية.</string>
     <string name="keep_battery_steps">في القائمة اختر «كل التطبيقات»، ثم ابحث عن غضّ واختر «عدم التحسين».</string>

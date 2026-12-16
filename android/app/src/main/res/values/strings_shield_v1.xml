@@ -2,7 +2,6 @@
 <!-- Shield v1: wrong-cover feedback, diagnostics, keep running (decisions 0035, 0036). -->
 <resources>
     <!-- Home: wrong-cover feedback -->
-    <string name="wrong_cover_action">A cover in %1$s was wrong</string>
     <string name="wrong_cover_noted">Noted on this phone only. No picture was saved or sent. If %1$s often gets wrong covers, let the shield ignore it.</string>
 
     <!-- Diagnostics -->
@@ -30,13 +29,16 @@
     <string name="diag_wrong_count">%1$s: %2$d</string>
     <string name="diag_refresh">Refresh</string>
     <string name="diag_clear_wrong">Clear the counts</string>
+    <string name="diag_section_developer">Developer view</string>
+    <string name="diag_show_detections">Show detections</string>
+    <string name="diag_show_detections_hint">Outlines each person the shield finds, with the model\'s answer: F or M and its confidence, or ? before an answer. Amber: hidden. Blue: shown. For testing only.</string>
 
-    <!-- Keep the shield running -->
-    <string name="settings_keep_running">Keep the shield running</string>
-    <string name="settings_keep_running_desc">Battery settings and steps for your phone</string>
-    <string name="keep_title">Keep the shield running</string>
-    <string name="keep_intro">Some phones stop apps in the background to save battery. This can switch the shield off without a warning. These steps help it keep running.</string>
-    <string name="keep_battery_title">Battery optimization</string>
+    <!-- Keep Ghadd running (one page for both parts) -->
+    <string name="settings_keep_running">Keep Ghadd running</string>
+    <string name="settings_keep_running_desc">Stop your phone from closing it</string>
+    <string name="keep_title">Keep Ghadd running</string>
+    <string name="keep_intro">Some phones stop apps in the background to save battery. This can switch the filter or the shield off without a warning. These steps help both keep running.</string>
+    <string name="keep_shield_title">Screen shield: battery</string>
     <string name="keep_battery_ok">Android does not limit Ghadd\'s battery use.</string>
     <string name="keep_battery_limited">Android may stop Ghadd to save battery.</string>
     <string name="keep_battery_steps">In the list, choose All apps, find Ghadd, then choose Don\'t optimize.</string>

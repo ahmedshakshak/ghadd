@@ -16,6 +16,30 @@ class FilterSettingsTest {
         assertEquals(false, settings.coverProtectedScreens)
         assertEquals(emptySet<String>(), settings.filterBypassApps)
         assertEquals(emptySet<String>(), settings.allowedDomains)
+        assertEquals(0.70f, settings.hideSensitivity)
+        assertEquals(false, settings.showDetections)
+    }
+
+    @Test
+    fun `settings stored before hideSensitivity existed still load with the default`() {
+        // Phone review 2026-12-16, item 4 (decision 0044).
+        val old = """{"genderTarget":"WOMEN","shieldMode":"BLUR","blockedApps":["app-x"],"allowedDomains":["ok.example"]}"""
+        val settings = Json.decodeFromString(FilterSettings.serializer(), old)
+        assertEquals(FilterSettings.DEFAULT_HIDE_SENSITIVITY, settings.hideSensitivity)
+        assertEquals(0.70f, settings.hideThreshold)
+        assertEquals(false, settings.showDetections)
+    }
+
+    @Test
+    fun `the hide threshold stays between 0_50 and 0_90`() {
+        fun threshold(value: Float) = FilterSettings(GenderTarget.WOMEN, hideSensitivity = value).hideThreshold
+        assertEquals(0.50f, threshold(0.50f))
+        assertEquals(0.85f, threshold(0.85f))
+        assertEquals(0.90f, threshold(0.90f))
+        // A stored value out of range, for example from a newer app, is pulled in instead of failing.
+        assertEquals(0.50f, threshold(0.2f))
+        assertEquals(0.90f, threshold(1.5f))
+        assertEquals(FilterSettings.DEFAULT_HIDE_SENSITIVITY, threshold(Float.NaN))
     }
 
     @Test
@@ -50,6 +74,8 @@ class FilterSettingsTest {
                 coverProtectedScreens = true,
                 filterBypassApps = setOf("com.example.bank"),
                 allowedDomains = setOf("example.org"),
+                hideSensitivity = 0.85f,
+                showDetections = true,
             )
         val json = Json.encodeToString(FilterSettings.serializer(), settings)
         assertEquals(settings, Json.decodeFromString(FilterSettings.serializer(), json))

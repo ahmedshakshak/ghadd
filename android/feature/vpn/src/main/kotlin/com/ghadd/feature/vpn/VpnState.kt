@@ -22,11 +22,12 @@ sealed interface VpnState {
     ) : VpnState
 
     /**
-     * Filtering is off until [untilMillis] (wall clock). The tunnel is closed, so DNS goes to the
-     * phone's network directly. Under always-on lockdown it goes through us, unfiltered.
+     * Filtering is off until [untilMillis] (wall clock), or until the user turns it back on when it
+     * is null (decision 0045). The tunnel is closed, so DNS goes to the phone's network directly.
+     * Under always-on lockdown it goes through us, unfiltered.
      */
     data class Paused(
-        val untilMillis: Long,
+        val untilMillis: Long?,
     ) : VpnState
 
     /**

@@ -31,7 +31,9 @@ class FrameAnalyzerTest {
         held: List<BoundingBox> = emptyList(),
         glyph: Boolean = false,
         motion: FrameMotion = FrameMotion.NONE,
-    ) = AnalysisRequest(target, hideAll, style, epoch, held, glyph, motion)
+        threshold: Float = 0.70f,
+        marks: Boolean = false,
+    ) = AnalysisRequest(target, hideAll, style, epoch, held, glyph, motion, threshold, marks)
 
     /** The screen changed: one pixel differs, so the analyzer runs the models again. */
     private fun changed(): PixelFrame = frame.also { it.pixels[0] = it.pixels[0] + 1 }
@@ -42,10 +44,10 @@ class FrameAnalyzerTest {
         val first = analyzer.analyze(frame, request())
         assertEquals(listOf(person), first.hidden.map { it.box })
         assertEquals(1, first.people)
-        assertEquals(listOf("1 MALE 95% F0 M!1"), first.answers)
+        assertEquals(listOf("1 MALE 95% F0 M1@95"), first.answers)
         val second = analyzer.analyze(changed(), request())
         assertTrue(second.hidden.isEmpty())
-        assertEquals(listOf("1 F0 M!2"), second.shown)
+        assertEquals(listOf("1 F0 M2@95"), second.shown)
         assertEquals(2, classifier.classified.size)
     }
 
@@ -72,10 +74,23 @@ class FrameAnalyzerTest {
 
     @Test
     fun `one target answer hides for good, whatever comes after`() {
-        val answers = ArrayDeque(listOf(GenderResult(Gender.FEMALE, 0.6f), GenderResult(Gender.MALE, 0.99f)))
+        val answers = ArrayDeque(listOf(GenderResult(Gender.FEMALE, 0.75f), GenderResult(Gender.MALE, 0.99f)))
         classifier.answer = { answers.removeFirstOrNull() ?: GenderResult(Gender.MALE, 0.99f) }
         repeat(4) { assertEquals(1, analyzer.analyze(changed(), request()).hidden.size) }
         assertEquals(1, classifier.classified.size)
+    }
+
+    /** Phone review 2026-12-16, item 4 (decision 0044): the user's sensitivity sets the sticky threshold. */
+    @Test
+    fun `a weak target answer hides for good only at a low threshold`() {
+        classifier.answer = { GenderResult(Gender.FEMALE, 0.6f) }
+        assertEquals(1, analyzer.analyze(changed(), request(threshold = 0.5f)).hidden.size)
+        classifier.answer = { GenderResult(Gender.MALE, 0.99f) }
+        repeat(3) { assertEquals(1, analyzer.analyze(changed(), request(threshold = 0.5f)).hidden.size) }
+        assertEquals(1, classifier.classified.size)
+        // The user moves the slider to "hide less": the same answers no longer stick, so two sure answers reveal.
+        assertEquals(1, analyzer.analyze(changed(), request(threshold = 0.7f)).hidden.size)
+        assertTrue(analyzer.analyze(changed(), request(threshold = 0.7f)).hidden.isEmpty())
     }
 
     /** The portrait is hidden, missed until its track expires, then found again a little off as a new track. */
@@ -206,7 +221,7 @@ class FrameAnalyzerTest {
         detector.detections = listOf(Detection(BoundingBox(100f, 700f, 400f, 1400f), 0.9f))
         val result = analyzer.analyze(changed(), request(motion = FrameMotion(0f, 500f)))
         assertTrue("the same track, two sure answers: shown", result.hidden.isEmpty())
-        assertEquals(listOf("1 F0 M!2"), result.shown)
+        assertEquals(listOf("1 F0 M2@95"), result.shown)
         assertEquals(2, classifier.classified.size)
     }
 
@@ -292,5 +307,25 @@ class FrameAnalyzerTest {
         detector.detections = emptyList()
         frame.pixels.fill(0xFF_20_20_20.toInt())
         assertNull(analyzer.analyze(frame, request(glyph = true)).closeGlyph)
+    }
+
+    /** Phone review 2026-12-16, item 2a (decision 0044): the developer view marks hidden and shown people. */
+    @Test
+    fun `the developer view marks every person with the answer, only when asked`() {
+        classifier.answer = { GenderResult(Gender.MALE, 0.97f) }
+        assertTrue(analyzer.analyze(frame, request()).marks.isEmpty())
+        val first = analyzer.analyze(changed(), request(marks = true))
+        assertEquals(listOf(DetectionMark(person, "M 0.97", shown = true)), first.marks)
+        // Before any answer, and when all people are hidden without the classifier: "?".
+        val all = FrameAnalyzer(detector, classifier).analyze(frame, request(target = GenderTarget.BOTH, marks = true))
+        assertEquals(listOf(DetectionMark(person, "?", shown = false)), all.marks)
+    }
+
+    @Test
+    fun `a hidden person is marked as hidden`() {
+        classifier.answer = { GenderResult(Gender.FEMALE, 0.834f) }
+        val result = analyzer.analyze(frame, request(marks = true))
+        assertEquals(listOf(DetectionMark(person, "F 0.83", shown = false)), result.marks)
+        assertEquals(1, result.hidden.size)
     }
 }

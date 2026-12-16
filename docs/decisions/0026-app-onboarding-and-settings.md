@@ -1,6 +1,6 @@
 # 0026. App onboarding, disclosures, settings and languages
 
-- **Status:** Accepted (disclosure gate on Home and Keep running added by 0040)
+- **Status:** Accepted (disclosure gate on Home and Keep running added by 0040; first run, Home, Settings, three choices, language and theme replaced by 0045)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `android/app`, `docs/store/play-disclosures.md`, Play declarations

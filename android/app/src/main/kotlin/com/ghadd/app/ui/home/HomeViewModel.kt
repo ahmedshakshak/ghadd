@@ -5,9 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.ghadd.app.data.AppEntry
 import com.ghadd.app.data.AppPrefs
 import com.ghadd.app.data.InstalledApps
-import com.ghadd.app.data.ListCatalog
 import com.ghadd.app.data.SettingsStore
-import com.ghadd.app.integration.COVER_FIRST_MIN_SDK
 import com.ghadd.app.integration.PrivateDnsMode
 import com.ghadd.app.integration.ProtectionController
 import com.ghadd.app.integration.ShieldStatus
@@ -18,57 +16,100 @@ import com.ghadd.app.shield.InMemoryWrongCoverLog
 import com.ghadd.app.shield.WrongCoverLog
 import com.ghadd.app.ui.common.Disclosure
 import com.ghadd.app.ui.common.DisclosureGate
-import com.ghadd.core.model.FilterSettings
-import com.ghadd.core.model.ShieldMode
+import com.ghadd.app.ui.common.HideChoice
 import com.ghadd.feature.shield.ShieldState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 
-enum class HomeWarning { FILTER_STOPPED, OTHER_VPN, PRIVATE_DNS, OLD_ANDROID, NO_LISTS }
+/** The three colours of Home (decision 0045): teal on, grey paused by you, amber needs attention. */
+enum class Tone { ON, PAUSED, ATTENTION }
+
+/** What the site filter row says. Each one has one colour and one button. */
+enum class FilterStatus(
+    val tone: Tone,
+) {
+    ON(Tone.ON),
+    STARTING(Tone.ON),
+
+    /** On, before the first list download: only safe search and the built-in rules work (decision 0023). */
+    GETTING_LISTS(Tone.ON),
+    PAUSED(Tone.PAUSED),
+
+    /** Never turned on, for example skipped in first run. */
+    NOT_SET_UP(Tone.ATTENTION),
+
+    /** The user wants it on, but the phone stopped it (decision 0038). */
+    STOPPED_BY_PHONE(Tone.ATTENTION),
+
+    /** Switched off in Android's VPN settings, or the VPN prompt was refused. */
+    OFF_IN_SETTINGS(Tone.ATTENTION),
+    OTHER_VPN(Tone.ATTENTION),
+
+    /** Private DNS sends lookups around the filter. */
+    PRIVATE_DNS(Tone.ATTENTION),
+}
+
+/** What the screen shield row says. */
+enum class ShieldRowStatus(
+    val tone: Tone,
+) {
+    ON(Tone.ON),
+    LOADING(Tone.ON),
+    PAUSED(Tone.PAUSED),
+    NOT_SET_UP(Tone.ATTENTION),
+    OFF_IN_SETTINGS(Tone.ATTENTION),
+    NO_MODELS(Tone.ATTENTION),
+}
 
 data class HomeUiState(
-    val vpnState: VpnState = VpnState.STOPPED,
-    val vpnDetails: VpnDetails = VpnDetails(),
-    val shield: ShieldState = ShieldState.Disabled,
-    /** The last app the shield watched, for "allow this app". Null when unknown or not a launcher app. */
+    val filter: FilterStatus = FilterStatus.NOT_SET_UP,
+    /** End of the filter's pause, or null for a pause until the user turns it back on. */
+    val filterPausedUntil: Long? = null,
+    /** Host of Android's Private DNS, when known. */
+    val privateDnsHost: String? = null,
+    val shield: ShieldRowStatus = ShieldRowStatus.NOT_SET_UP,
+    /** End of the shield's pause, or null for a pause until the user turns it back on. */
+    val shieldPausedUntil: Long? = null,
+    /** Whom the shield hides, once onboarding saved it. */
+    val choice: HideChoice? = null,
+    val filterIgnoredApps: Int = 0,
+    val shieldIgnoredApps: Int = 0,
+    /** The last app the shield watched, for "Let the shield ignore". Null when unknown or not a launcher app. */
     val lastApp: AppEntry? = null,
-    val settings: FilterSettings? = null,
-    /** `generatedAt` of the installed lists, or null before the first download. */
-    val listsGeneratedAt: String? = null,
-    val refreshing: Boolean = false,
-    val refreshFailed: Boolean = false,
-    val warnings: Set<HomeWarning> = emptySet(),
+    val lastAppIgnored: Boolean = false,
 ) {
-    /** True while the accessibility service runs, paused or not. */
-    val shieldEnabled: Boolean get() = shield !is ShieldState.Disabled
-
-    /** True when the shield already ignores [lastApp]. */
-    val lastAppAllowed: Boolean get() = lastApp != null && settings?.shieldAllowlist.orEmpty().contains(lastApp.packageName)
-
-    /** The filter runs but Android could still kill it: suggest always-on VPN (decision 0038). */
-    val suggestAlwaysOn: Boolean get() = vpnState == VpnState.RUNNING && vpnDetails.alwaysOn == false
+    /** The headline follows one rule: amber wins, then grey, then teal. */
+    val headline: Tone
+        get() =
+            when {
+                filter.tone == Tone.ATTENTION || shield.tone == Tone.ATTENTION -> Tone.ATTENTION
+                filter.tone == Tone.PAUSED || shield.tone == Tone.PAUSED -> Tone.PAUSED
+                else -> Tone.ON
+            }
 }
+
+/** Which part a pause sheet is for. */
+enum class Feature { FILTER, SHIELD }
 
 class HomeViewModel(
     private val settings: SettingsStore,
     private val protection: ProtectionController,
     private val shield: ShieldStatus,
-    private val catalog: ListCatalog,
     private val environment: SystemEnvironment,
     private val apps: InstalledApps,
-    prefs: AppPrefs,
+    private val prefs: AppPrefs,
     private val wrongCovers: WrongCoverLog = InMemoryWrongCoverLog(),
 ) : ViewModel() {
-    /** Start and "Accessibility settings" go through the disclosures first (decisions 0026, 0040). */
+    /** Turn on and the fixes pass through the disclosures first (decisions 0026, 0040). */
     val disclosures = DisclosureGate(prefs)
 
     private data class Env(
@@ -76,16 +117,13 @@ class HomeViewModel(
         val otherVpn: Boolean,
     )
 
-    private data class Lists(
-        val generatedAt: String? = null,
-        val refreshing: Boolean = false,
-        val failed: Boolean = false,
-    )
-
     private val env = MutableStateFlow(readEnv())
-    private val lists = MutableStateFlow(Lists())
 
-    // Only launcher apps can go on the allowlist (decision 0026), so others get no quick action.
+    /** The app just ignored, for the "Undo · Manage" bar. Null when the bar is gone. */
+    private val justIgnored = MutableStateFlow<AppEntry?>(null)
+    val ignoredBar: StateFlow<AppEntry?> = justIgnored.asStateFlow()
+
+    // Only launcher apps can be ignored (decision 0026), so others get no quick action.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val lastApp: Flow<AppEntry?> =
         shield.lastApp.mapLatest { pkg -> pkg?.let { apps.launchable().firstOrNull { app -> app.packageName == it } } }
@@ -96,23 +134,34 @@ class HomeViewModel(
             combine(protection.vpnState, protection.vpnDetails, ::Pair),
             combine(shield.state, lastApp, ::Pair),
             env,
-            lists,
-        ) { s, (vpn, details), (shieldState, last), e, l ->
+            prefs.state,
+        ) { s, (vpn, details), (shieldState, last), e, p ->
             HomeUiState(
-                vpnState = vpn,
-                vpnDetails = details,
-                shield = shieldState,
+                filter = filterStatus(vpn, details, e, p.filterSetUp),
+                filterPausedUntil = details.pausedUntilMillis.takeIf { vpn == VpnState.PAUSED },
+                privateDnsHost = details.privateDnsHostname,
+                shield = shieldStatus(shieldState, p.shieldSetUp),
+                shieldPausedUntil = (shieldState as? ShieldState.PausedByUser)?.untilMillis,
+                choice = s?.let(HideChoice::of),
+                filterIgnoredApps = s?.filterBypassApps?.size ?: 0,
+                shieldIgnoredApps = s?.shieldAllowlist?.size ?: 0,
                 lastApp = last,
-                settings = s,
-                listsGeneratedAt = l.generatedAt,
-                refreshing = l.refreshing,
-                refreshFailed = l.failed,
-                warnings = warnings(s, vpn, details, e),
+                lastAppIgnored = last != null && s?.shieldAllowlist.orEmpty().contains(last.packageName),
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 
     init {
         refresh()
+        // Remember that each part ran once, so a later stop reads as "off", not "not set up".
+        viewModelScope.launch {
+            combine(protection.vpnState, shield.accessibilityEnabled, ::Pair).collect { (vpn, shieldOn) ->
+                val filterOn = vpn == VpnState.RUNNING || vpn == VpnState.PAUSED
+                val now = prefs.state.value
+                if ((filterOn && !now.filterSetUp) || (shieldOn && !now.shieldSetUp)) {
+                    prefs.update { it.copy(filterSetUp = it.filterSetUp || filterOn, shieldSetUp = it.shieldSetUp || shieldOn) }
+                }
+            }
+        }
     }
 
     /**
@@ -122,70 +171,100 @@ class HomeViewModel(
     fun refresh() {
         protection.restoreIfWanted()
         env.value = readEnv()
-        viewModelScope.launch {
-            val manifest = catalog.manifest()
-            lists.update { it.copy(generatedAt = manifest?.generatedAt) }
-        }
     }
 
-    fun stopProtection() = protection.stopVpn()
-
-    fun resumeProtection() = protection.resumeVpn()
-
-    /** Start: the VPN disclosure if not agreed yet, then the system VPN prompt. */
-    fun requestStart() = disclosures.request(Disclosure.VPN)
-
-    /** "Accessibility settings": the shield disclosure if not agreed yet, then the settings. */
-    fun requestShieldSettings() = disclosures.request(Disclosure.SHIELD)
+    /** "Turn on", "Turn it back on" or "Use Ghadd's filter": the VPN disclosure if not agreed yet, then the VPN prompt. */
+    fun turnOnFilter() = disclosures.request(Disclosure.VPN)
 
     /** Call after the system VPN prompt returned OK. */
-    fun startProtection() = protection.startVpn()
+    fun startProtection() {
+        protection.startVpn()
+        prefs.update { it.copy(filterSetUp = true) }
+    }
 
-    /** Pauses the shield for [duration], or until [resumeShield] when it is null. */
+    /** Pauses the filter for [duration], or until [resumeFilter] when null. */
+    fun pauseFilter(duration: Duration?) = protection.pauseVpn(duration)
+
+    fun resumeFilter() = protection.resumeVpn()
+
+    /** "Turn on" or "Turn it back on" for the shield: the disclosure if not agreed yet, then accessibility settings. */
+    fun turnOnShield() = disclosures.request(Disclosure.SHIELD)
+
+    /** Pauses the shield for [duration], or until [resumeShield] when null. */
     fun pauseShield(duration: Duration?) = shield.pause(duration)
 
     fun resumeShield() = shield.resume()
 
-    /** Adds the last app to the shield allowlist, or takes it off again with [allowed] false. */
-    fun setLastAppAllowed(allowed: Boolean) {
+    fun pause(
+        feature: Feature,
+        duration: Duration?,
+    ) = if (feature == Feature.FILTER) pauseFilter(duration) else pauseShield(duration)
+
+    /** "Let the shield ignore <app>", then the "Undo · Manage" bar. */
+    fun ignoreLastApp() {
         val app = state.value.lastApp ?: return
-        viewModelScope.launch {
-            settings.update {
-                it.copy(shieldAllowlist = if (allowed) it.shieldAllowlist + app.packageName else it.shieldAllowlist - app.packageName)
-            }
-        }
+        setIgnored(app, true)
+        justIgnored.value = app
     }
 
-    /** "This was wrong" for the last app: a local count only (decision 0036). */
+    /** Undo on the bar. */
+    fun undoIgnore() {
+        val app = justIgnored.value ?: return
+        setIgnored(app, false)
+        justIgnored.value = null
+    }
+
+    fun dismissIgnoredBar() {
+        justIgnored.value = null
+    }
+
+    /** "Wrong cover?" for the last app: a local count only (decision 0036). */
     fun reportWrongCover() {
         state.value.lastApp?.let { wrongCovers.record(it.packageName) }
     }
 
-    fun updateListsNow() {
+    private fun setIgnored(
+        app: AppEntry,
+        ignored: Boolean,
+    ) {
         viewModelScope.launch {
-            lists.update { it.copy(refreshing = true, failed = false) }
-            val result = catalog.refresh()
-            val manifest = catalog.manifest()
-            lists.value = Lists(generatedAt = manifest?.generatedAt, refreshing = false, failed = result.isFailure)
+            settings.update {
+                it.copy(shieldAllowlist = if (ignored) it.shieldAllowlist + app.packageName else it.shieldAllowlist - app.packageName)
+            }
         }
     }
 
     private fun readEnv() = Env(environment.privateDnsMode(), environment.vpnNetworkActive())
 
-    private fun warnings(
-        settings: FilterSettings?,
+    private fun filterStatus(
         vpn: VpnState,
         details: VpnDetails,
         e: Env,
-    ): Set<HomeWarning> =
-        buildSet {
-            val active = vpn == VpnState.RUNNING || vpn == VpnState.STARTING || vpn == VpnState.PAUSED
-            if (vpn == VpnState.REPLACED || (!active && e.otherVpn)) add(HomeWarning.OTHER_VPN)
-            if (vpn == VpnState.STOPPED && details.interrupted && HomeWarning.OTHER_VPN !in this) add(HomeWarning.FILTER_STOPPED)
-            if (e.privateDns == PrivateDnsMode.SPECIFIC_PROVIDER || details.privateDnsHostname != null) add(HomeWarning.PRIVATE_DNS)
-            if (vpn == VpnState.RUNNING && details.listsLoaded == 0) add(HomeWarning.NO_LISTS)
-            if (settings != null && settings.shieldMode != ShieldMode.BLUR && environment.sdkInt < COVER_FIRST_MIN_SDK) {
-                add(HomeWarning.OLD_ANDROID)
-            }
+        setUp: Boolean,
+    ): FilterStatus {
+        val active = vpn == VpnState.RUNNING || vpn == VpnState.STARTING || vpn == VpnState.PAUSED
+        return when {
+            vpn == VpnState.REPLACED || (!active && e.otherVpn) -> FilterStatus.OTHER_VPN
+            vpn == VpnState.PAUSED -> FilterStatus.PAUSED
+            active && (details.privateDnsHostname != null || e.privateDns == PrivateDnsMode.SPECIFIC_PROVIDER) -> FilterStatus.PRIVATE_DNS
+            vpn == VpnState.STARTING -> FilterStatus.STARTING
+            vpn == VpnState.RUNNING -> if (details.listsLoaded == 0) FilterStatus.GETTING_LISTS else FilterStatus.ON
+            details.interrupted -> FilterStatus.STOPPED_BY_PHONE
+            !setUp -> FilterStatus.NOT_SET_UP
+            else -> FilterStatus.OFF_IN_SETTINGS
+        }
+    }
+
+    private fun shieldStatus(
+        shieldState: ShieldState,
+        setUp: Boolean,
+    ): ShieldRowStatus =
+        when (shieldState) {
+            // Paused here means our own app is in front, or the screen is off: the shield is on.
+            ShieldState.Paused -> ShieldRowStatus.ON
+            is ShieldState.Running -> if (shieldState.modelsReady) ShieldRowStatus.ON else ShieldRowStatus.LOADING
+            is ShieldState.PausedByUser -> ShieldRowStatus.PAUSED
+            ShieldState.ModelsMissing -> ShieldRowStatus.NO_MODELS
+            ShieldState.Disabled -> if (setUp) ShieldRowStatus.OFF_IN_SETTINGS else ShieldRowStatus.NOT_SET_UP
         }
 }

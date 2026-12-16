@@ -195,6 +195,8 @@ lists:
     defaultOn: []
 
 # Per-app blocks: off by default; the user turns each one on. Curated in this repo.
+# The app also ships these files in the APK, so a block works at once (decision 0044).
+# Keep one source per app, named blocklists/curated/apps/<id without app->.txt.
 apps:
   - id: app-tiktok
     name: TikTok

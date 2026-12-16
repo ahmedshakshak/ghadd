@@ -67,7 +67,8 @@ class ListsViewModelTest {
                 .map { it.id },
         )
         assertEquals(
-            listOf("app-tiktok", "app-instagram"),
+            "in the design's order",
+            listOf("app-instagram", "app-tiktok"),
             vm.state.value.apps
                 .map { it.id },
         )
@@ -185,5 +186,81 @@ class ListsViewModelTest {
                 .state.value.observe
                 .isEmpty(),
         )
+    }
+
+    @Test
+    fun `a category switch turns its default list on, or every list off`() {
+        val vm = vm(Distribution.APK, adListsAllowed = true)
+        val gambling =
+            vm.state.value.groups
+                .first { it.category == "gambling" }
+        assertFalse(gambling.enabled)
+        vm.toggleCategory("gambling", true)
+        assertEquals("no default here, so the first list", mapOf("hagezi-gambling-full" to true), store.state.value!!.listOverrides)
+        assertTrue(
+            vm.state.value.groups
+                .first { it.category == "gambling" }
+                .enabled,
+        )
+        vm.toggleCategory("adult", false)
+        assertFalse(
+            vm.state.value.groups
+                .first { it.category == "adult" }
+                .enabled,
+        )
+        assertEquals(false, store.state.value!!.listOverrides["hagezi-nsfw"])
+    }
+
+    @Test
+    fun `choosing an option turns the other lists of the category off`() {
+        catalog.manifest =
+            SampleData.manifest().let { m ->
+                m.copy(
+                    lists =
+                        m.lists +
+                            m.lists.first { it.id == "hagezi-gambling-full" }.copy(
+                                id = "hagezi-gambling-mini",
+                                defaultOn =
+                                    mapOf(
+                                        "play" to true,
+                                        "apk" to true,
+                                    ),
+                            ),
+                )
+            }
+        val vm = vm(Distribution.PLAY, adListsAllowed = false)
+        val gambling =
+            vm.state.value.groups
+                .first { it.category == "gambling" }
+        assertTrue(gambling.hasOptions)
+        assertEquals("hagezi-gambling-mini", gambling.selected?.id)
+        vm.chooseOption("gambling", "hagezi-gambling-full")
+        assertEquals(mapOf("hagezi-gambling-full" to true, "hagezi-gambling-mini" to false), store.state.value!!.listOverrides)
+        assertEquals(
+            "hagezi-gambling-full",
+            vm.state.value.groups
+                .first { it.category == "gambling" }
+                .selected
+                ?.id,
+        )
+        vm.toggleCategory("gambling", false)
+        vm.toggleCategory("gambling", true)
+        assertEquals(
+            "on again means the default list",
+            "hagezi-gambling-mini",
+            vm.state.value.groups
+                .first {
+                    it.category == "gambling"
+                }.selected
+                ?.id,
+        )
+    }
+
+    @Test
+    fun `update now reports a failure`() {
+        catalog.refreshResult = Result.failure(java.io.IOException("offline"))
+        val vm = vm(Distribution.PLAY, false)
+        vm.updateNow()
+        assertTrue(vm.state.value.refreshFailed)
     }
 }

@@ -3,14 +3,15 @@ package com.ghadd.app
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import com.ghadd.app.ui.nav.GhaddNavHost
 import com.ghadd.app.ui.nav.Routes
 import com.ghadd.app.ui.theme.GhaddTheme
 
-class MainActivity : ComponentActivity() {
+/** AppCompat, so the in-app language also works on Android 11 and 12 (decision 0045). */
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -26,8 +27,23 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_KEEP_RUNNING = "com.ghadd.app.KEEP_RUNNING"
 
-        /** Opens "Keep the shield running" over Home. From the "shield stopped" notification. */
+        /** Opens "Keep Ghadd running" over Home. From the "shield stopped" notification. */
         fun keepRunningIntent(context: Context): Intent =
             Intent(context, MainActivity::class.java).putExtra(EXTRA_KEEP_RUNNING, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /**
+         * Brings Ghadd back to the front, for example when the user switched the shield on in
+         * Android settings during first run. Android allows it while the accessibility service is bound.
+         */
+        fun bringToFront(context: Context) {
+            val intent =
+                Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            try {
+                context.startActivity(intent)
+            } catch (_: RuntimeException) {
+                // Android refused a start from the background; the user comes back by hand.
+            }
+        }
     }
 }

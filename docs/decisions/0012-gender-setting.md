@@ -1,6 +1,6 @@
 # 0012. Gender setting: women, men or both
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 0045: three choices, Women, Men, All people)
 - **Date:** 2026-12-15
 - **Type:** Business
 - **Affects:** `core:model` (`GenderTarget`), `core:policy` (`HidePolicy`), `app` settings

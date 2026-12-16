@@ -1,6 +1,6 @@
 # 0031. Pausing the filter and the shield
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 0044: a change of block lists also opens a new tunnel; 0045 adds a filter pause with no end and a custom time)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:vpn` (`FilterPause`), `feature:shield`, `app` Home and notification. Replaces the pause rule in 0028.

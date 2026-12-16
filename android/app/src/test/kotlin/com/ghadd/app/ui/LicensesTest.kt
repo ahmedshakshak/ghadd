@@ -75,7 +75,7 @@ class LicensesTest {
     fun `about credits the models and opens the licenses`() {
         var opened = false
         val vm = AboutViewModel(FakeListCatalog(SampleData.manifest()), Distribution.APK, adListsAllowed = true)
-        compose.setContent { GhaddTheme(dynamicColor = false) { AboutScreen(vm, {}, onOpenLicenses = { opened = true }) } }
+        compose.setContent { GhaddTheme { AboutScreen(vm, {}, onOpenLicenses = { opened = true }) } }
         text("YOLO11n by Ultralytics. License: AGPL-3.0.").assertIsDisplayed()
         text("TinyCLIP ViT-8M/16 image encoder by Microsoft. License: MIT.").assertIsDisplayed()
         text("Open Images V7 by Google LLC").assertIsDisplayed()
@@ -94,7 +94,7 @@ class LicensesTest {
                 tsv,
             )
         val vm = LicensesViewModel(texts)
-        compose.setContent { GhaddTheme(dynamicColor = false) { LicensesScreen(vm, onBack = {}) } }
+        compose.setContent { GhaddTheme { LicensesScreen(vm, onBack = {}) } }
         text("androidx.compose.ui").assertIsDisplayed()
         text("ui 1.11.0, ui-text 1.11.0. License: Apache-2.0").assertIsDisplayed()
         text("com.squareup.okhttp3").assertIsDisplayed()
@@ -110,7 +110,7 @@ class LicensesTest {
     @Test
     fun `a build without models says it has no model notice`() {
         val vm = LicensesViewModel(FakeTexts(mapOf(LicenseDoc.APACHE_2 to "Apache License"), tsv))
-        compose.setContent { GhaddTheme(dynamicColor = false) { LicensesScreen(vm, onBack = {}) } }
+        compose.setContent { GhaddTheme { LicensesScreen(vm, onBack = {}) } }
         text("This build has no detection models").assertIsDisplayed()
         compose.onNodeWithText("Detection models notice").assertDoesNotExist()
     }

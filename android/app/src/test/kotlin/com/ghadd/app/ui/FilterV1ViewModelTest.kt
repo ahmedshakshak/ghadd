@@ -30,7 +30,19 @@ class FilterV1ViewModelTest {
 
     private val vpn = MutableStateFlow(VpnState.RUNNING)
 
-    private fun activity() = ActivityViewModel(store, source, FakeListCatalog(SampleData.manifest()), vpn, throttleMillis = 0)
+    /** The log with every decision, not only blocks. */
+    private fun activity() =
+        ActivityViewModel(store, source, FakeListCatalog(SampleData.manifest()), vpn, throttleMillis = 0).also { it.setBlockedOnly(false) }
+
+    @Test
+    fun `recent activity opens on blocked sites only`() {
+        val vm = ActivityViewModel(store, source, FakeListCatalog(SampleData.manifest()), vpn, throttleMillis = 0)
+        assertTrue(vm.state.value.blockedOnly)
+        assertTrue(
+            vm.state.value.rows
+                .all { it.status == com.ghadd.app.ui.filter.ActivityStatus.BLOCKED },
+        )
+    }
 
     @Test
     fun `rows show status, list and attribution, newest first`() {
@@ -117,6 +129,7 @@ class FilterV1ViewModelTest {
     fun `an empty list says why`() {
         val empty = FakeActivitySource()
         val vm = ActivityViewModel(store, empty, FakeListCatalog(SampleData.manifest()), vpn, throttleMillis = 0)
+        vm.setBlockedOnly(false)
         assertEquals(ActivityEmpty.NOTHING_YET, vm.state.value.empty)
         vm.setBlockedOnly(true)
         assertEquals(ActivityEmpty.NOTHING_BLOCKED, vm.state.value.empty)
@@ -146,19 +159,26 @@ class FilterV1ViewModelTest {
         val vm = FilterBypassViewModel(store, FakeBypassCandidates(apps))
         assertFalse(vm.state.value.loading)
         assertTrue(
-            vm.state.value.items
-                .none { it.bypassed },
+            vm.state.value.ignored
+                .isEmpty(),
         )
+        assertEquals(3, vm.state.value.others.size)
         vm.setBypassed("com.google.android.projection.gearhead", true)
         vm.setBypassed("com.example.bank", true)
         assertEquals(setOf("com.google.android.projection.gearhead", "com.example.bank"), store.state.value!!.filterBypassApps)
         vm.setBypassed("com.example.bank", false)
         assertEquals(setOf("com.google.android.projection.gearhead"), store.state.value!!.filterBypassApps)
-        vm.setQuery("auto")
         assertEquals(
-            listOf(true),
-            vm.state.value.items
-                .map { it.bypassed },
+            "ignored apps on top",
+            listOf("Android Auto"),
+            vm.state.value.ignored
+                .map { it.label },
+        )
+        vm.setQuery("bank")
+        assertEquals(
+            listOf("Bank"),
+            vm.state.value.others
+                .map { it.label },
         )
     }
 }

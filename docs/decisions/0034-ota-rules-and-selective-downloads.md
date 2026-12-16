@@ -1,6 +1,6 @@
 # 0034. Over-the-air ad rules and selective list downloads
 
-- **Status:** Accepted
+- **Status:** Accepted (missing-list retries amended by 0044; per-app lists also ship in the APK)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `docs/architecture/blocklist-format.md` (manifest `extras`, release assets), `docs/architecture/ad-rules-format.md`, `tools/blocklist-compiler`, `.github/workflows/blocklists.yml`, `core:blocklist` (`Manifest`, `ManifestExtra`), `core:data` (`BlocklistStore`, `SelectiveInstaller`), `feature:vpn`, `app` (`GhaddApp.adRulesProviders`). Refines 0023.

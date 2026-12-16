@@ -26,8 +26,13 @@ import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.openUrl
+import com.ghadd.app.ui.common.openVpnSettings
 
-/** [openAccessibilitySettings] runs after the shield disclosure (decision 0040); tests replace it. */
+/**
+ * "Keep Ghadd running" (decision 0045): one page for both parts. The filter's always-on VPN
+ * (decision 0038), then the shield's battery steps (decision 0036). [openAccessibilitySettings]
+ * runs after the shield disclosure (decision 0040); tests replace it.
+ */
 @Composable
 fun KeepRunningScreen(
     viewModel: KeepRunningViewModel,
@@ -44,6 +49,7 @@ fun KeepRunningScreen(
             onOpenBattery = { context.openBatteryOptimizationSettings() },
             onOpenHelp = { context.openUrl(state.brand.helpUrl) },
             onOpenAccessibility = viewModel::requestShieldSettings,
+            onOpenVpnSettings = { context.openVpnSettings() },
         )
     }
 }
@@ -55,11 +61,19 @@ fun KeepRunningContent(
     onOpenBattery: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenAccessibility: () -> Unit,
+    onOpenVpnSettings: () -> Unit = {},
 ) {
     ScreenScaffold(stringResource(R.string.keep_title), stringResource(R.string.navigate_up), onBack) {
         Body(stringResource(R.string.keep_intro))
 
-        SectionTitle(stringResource(R.string.keep_battery_title))
+        // The site filter: Android's always-on VPN, and the lockdown trade-off (decision 0038).
+        SectionTitle(stringResource(R.string.keep_filter_title))
+        Body(stringResource(R.string.settings_keep_filter_body))
+        BulletList(stringArrayResource(R.array.settings_keep_filter_steps).toList())
+        OutlinedButton(onClick = onOpenVpnSettings) { Text(stringResource(R.string.action_vpn_settings)) }
+        Hint(stringResource(R.string.settings_lockdown_body))
+
+        SectionTitle(stringResource(R.string.keep_shield_title))
         Body(stringResource(if (state.batteryUnrestricted) R.string.keep_battery_ok else R.string.keep_battery_limited))
         if (!state.batteryUnrestricted) {
             Hint(stringResource(R.string.keep_battery_steps))

@@ -3,6 +3,7 @@ package com.ghadd.app.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -24,10 +25,12 @@ import com.ghadd.app.ui.about.AboutScreen
 import com.ghadd.app.ui.about.AboutViewModel
 import com.ghadd.app.ui.diagnostics.DiagnosticsScreen
 import com.ghadd.app.ui.diagnostics.DiagnosticsViewModel
+import com.ghadd.app.ui.home.HomeNavigation
 import com.ghadd.app.ui.home.HomeScreen
 import com.ghadd.app.ui.home.HomeViewModel
 import com.ghadd.app.ui.keeprunning.KeepRunningScreen
 import com.ghadd.app.ui.keeprunning.KeepRunningViewModel
+import com.ghadd.app.ui.settings.SettingsNavigation
 import com.ghadd.app.ui.settings.SettingsScreen
 import com.ghadd.app.ui.settings.SettingsViewModel
 import com.ghadd.app.ui.theme.GhaddTheme
@@ -57,7 +60,7 @@ class ShieldV1ScreensTest {
     private val wrongCovers = InMemoryWrongCoverLog()
 
     private fun show(content: @androidx.compose.runtime.Composable () -> Unit) =
-        compose.setContent { GhaddTheme(dynamicColor = false) { content() } }
+        compose.setContent { GhaddTheme { content() } }
 
     private fun text(
         value: String,
@@ -72,14 +75,13 @@ class ShieldV1ScreensTest {
                 settings,
                 InMemoryProtectionController(VpnState.RUNNING),
                 shield,
-                FakeListCatalog(SampleData.manifest()),
                 FakeSystemEnvironment(),
                 FakeInstalledApps(SampleData.apps),
                 FakeAppPrefs(),
                 wrongCovers,
             )
-        show { HomeScreen(vm, onOpenSettings = {}) }
-        text("A cover in Bank was wrong").performScrollTo().performClick()
+        show { HomeScreen(vm, HomeNavigation()) }
+        compose.onNodeWithContentDescription("Wrong cover in Bank?").performScrollTo().performClick()
         assertEquals(mapOf("com.example.bank" to 1), wrongCovers.counts.value)
         text("Noted on this phone only", substring = true).assertIsDisplayed()
         text("Let the shield ignore Bank").performScrollTo().performClick()
@@ -99,7 +101,7 @@ class ShieldV1ScreensTest {
         wrongCovers.record("com.example.bank")
         wrongCovers.record("com.example.bank")
         wrongCovers.record("com.gone.app")
-        val vm = DiagnosticsViewModel(DiagnosticsSource { metrics }, wrongCovers, FakeInstalledApps(SampleData.apps))
+        val vm = DiagnosticsViewModel(DiagnosticsSource { metrics }, wrongCovers, FakeInstalledApps(SampleData.apps), settings)
         show { DiagnosticsScreen(vm, onBack = {}) }
         text("p50: 180 ms. p95: 450 ms. Samples: 12.").assertIsDisplayed()
         text("Budget: p95 up to 400 ms. Over budget.").assertIsDisplayed()
@@ -111,6 +113,20 @@ class ShieldV1ScreensTest {
         text("com.gone.app: 1").performScrollTo().assertIsDisplayed()
         text("Clear the counts").performScrollTo().performClick()
         text("None yet.").assertIsDisplayed()
+    }
+
+    /** Phone review 2026-12-16, item 2a (decision 0044). */
+    @Test
+    fun `diagnostics switch the shield's developer view on and off`() {
+        val vm = DiagnosticsViewModel(DiagnosticsSource { emptyList() }, wrongCovers, FakeInstalledApps(SampleData.apps), settings)
+        show { DiagnosticsScreen(vm, onBack = {}) }
+        assertEquals(false, settings.state.value?.showDetections)
+        text("Show detections").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(true, settings.state.value?.showDetections)
+        text("Show detections").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(false, settings.state.value?.showDetections)
     }
 
     @Test
@@ -125,11 +141,11 @@ class ShieldV1ScreensTest {
     }
 
     @Test
-    fun `settings lead to keep the shield running`() {
+    fun `settings lead to keep Ghadd running`() {
         var opened = false
         val vm = SettingsViewModel(settings)
-        show { SettingsScreen(vm, {}, {}, {}, {}, onOpenKeepRunning = { opened = true }) }
-        text("Keep the shield running").performScrollTo().performClick()
+        show { SettingsScreen(vm, SettingsNavigation(keepRunning = { opened = true })) }
+        text("Keep Ghadd running").performScrollTo().performClick()
         assertTrue(opened)
     }
 
@@ -137,19 +153,21 @@ class ShieldV1ScreensTest {
     fun `keep running shows the battery step and the maker's steps`() {
         val vm = KeepRunningViewModel({ false }, OemBrand.SAMSUNG, FakeAppPrefs())
         show { KeepRunningScreen(vm, onBack = {}) }
-        text("Android may stop Ghadd to save battery.").assertIsDisplayed()
-        text("Open battery optimization").assertIsDisplayed()
-        text("Steps for Samsung phones").assertIsDisplayed()
-        text("Add Ghadd to Never sleeping apps.").assertIsDisplayed()
-        text("More help on dontkillmyapp.com").assertIsDisplayed()
+        text("Site filter: always-on VPN").assertIsDisplayed()
+        text("Open VPN settings").performScrollTo().assertIsDisplayed()
+        text("Android may stop Ghadd to save battery.").performScrollTo().assertIsDisplayed()
+        text("Open battery optimization").performScrollTo().assertIsDisplayed()
+        text("Steps for Samsung phones").performScrollTo().assertIsDisplayed()
+        text("Add Ghadd to Never sleeping apps.").performScrollTo().assertIsDisplayed()
+        text("More help on dontkillmyapp.com").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun `keep running on an unknown phone with no battery limit`() {
         val vm = KeepRunningViewModel({ true }, OemBrand.OTHER, FakeAppPrefs())
         show { KeepRunningScreen(vm, onBack = {}) }
-        text("Android does not limit Ghadd's battery use.").assertIsDisplayed()
+        text("Android does not limit Ghadd's battery use.").performScrollTo().assertIsDisplayed()
         text("Open battery optimization").assertDoesNotExist()
-        text("Steps for your phone").assertIsDisplayed()
+        text("Steps for your phone").performScrollTo().assertIsDisplayed()
     }
 }

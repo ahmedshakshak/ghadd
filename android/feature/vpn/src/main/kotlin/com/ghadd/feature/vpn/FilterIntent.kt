@@ -13,13 +13,18 @@ import kotlinx.coroutines.flow.asStateFlow
 data class FilterIntent(
     /** The user turned the filter on. Only Stop, a revoke or another VPN clear it. */
     val wanted: Boolean = false,
-    /** Wall-clock end of the user's pause, or null. */
+    /** Wall-clock end of the user's pause, [UNTIL_RESUMED] for a pause until the user resumes, or null. */
     val pausedUntil: Long? = null,
     /** Android ran the filter as its always-on VPN the last time the filter ran. */
     val alwaysOn: Boolean = false,
     /** The "Filter stopped" notice went out for the current stop. Cleared when the filter runs again. */
     val told: Boolean = false,
-)
+) {
+    companion object {
+        /** [pausedUntil] of a pause with no end: it lasts until the user turns the filter back on (decision 0045). */
+        const val UNTIL_RESUMED = Long.MAX_VALUE
+    }
+}
 
 /** Reads and writes the [FilterIntent]. Writes reach the disk before they return. */
 interface FilterIntentStore {

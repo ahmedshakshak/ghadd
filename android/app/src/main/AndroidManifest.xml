@@ -38,6 +38,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Keeps the in-app language on Android 11 and 12, where Android has no per-app language
+             (decision 0045). Android 13 and later store it in LocaleManager. -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
+
         <!-- The shield's Pause and Resume button on the filter's notification. Our PendingIntents only. -->
         <receiver
             android:name=".integration.ShieldActionReceiver"
