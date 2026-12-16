@@ -98,8 +98,76 @@ class Preprocessor(
     private var y1 = IntArray(0)
     private var fy = FloatArray(0)
 
+    /** Each channel's normalized value for every 8-bit level, so float inputs skip the arithmetic. */
+    private val floatLevels = Array(3) { c -> FloatArray(256) { v -> normalized(v, c) } }
+
     /** Writes [frame]'s region described by [letterbox] into [input]. */
     fun fill(
+        frame: PixelFrame,
+        letterbox: Letterbox,
+        input: TensorInput,
+    ) {
+        if (input.type == ModelSpec.InputType.FLOAT32) fillFloat(frame, letterbox, input) else fillAny(frame, letterbox, input)
+    }
+
+    /**
+     * The float32 path (decision 0039): the same samples and values as [fillAny], written through
+     * per-channel lookup tables with whole padding runs filled at once.
+     */
+    private fun fillFloat(
+        frame: PixelFrame,
+        letterbox: Letterbox,
+        input: TensorInput,
+    ) {
+        require(letterbox.size == input.size) { "letterbox and input sizes differ" }
+        val size = input.size
+        prepareTables(frame, letterbox, size)
+        val out = input.floats
+        val levelR = floatLevels[0]
+        val levelG = floatLevels[1]
+        val levelB = floatLevels[2]
+        val padR = levelR[PAD]
+        val padG = levelG[PAD]
+        val padB = levelB[PAD]
+        val pixels = frame.pixels
+        val stride = frame.width
+        val contentLeft = letterbox.padLeft
+        val contentRight = letterbox.padLeft + letterbox.contentWidth
+        var index = 0
+        for (my in 0 until size) {
+            val rowInside = my >= letterbox.padTop && my < letterbox.padTop + letterbox.contentHeight
+            val firstContent = if (rowInside) contentLeft else size
+            val endContent = if (rowInside) contentRight else size
+            for (mx in 0 until firstContent) {
+                out[index++] = padR
+                out[index++] = padG
+                out[index++] = padB
+            }
+            if (rowInside) {
+                val r0 = y0[my] * stride
+                val r1 = y1[my] * stride
+                val wy = fy[my]
+                for (mx in firstContent until endContent) {
+                    val wx = fx[mx]
+                    val p00 = pixels[r0 + x0[mx]]
+                    val p01 = pixels[r0 + x1[mx]]
+                    val p10 = pixels[r1 + x0[mx]]
+                    val p11 = pixels[r1 + x1[mx]]
+                    out[index++] = levelR[lerp2(p00 shr 16 and 0xFF, p01 shr 16 and 0xFF, p10 shr 16 and 0xFF, p11 shr 16 and 0xFF, wx, wy)]
+                    out[index++] = levelG[lerp2(p00 shr 8 and 0xFF, p01 shr 8 and 0xFF, p10 shr 8 and 0xFF, p11 shr 8 and 0xFF, wx, wy)]
+                    out[index++] = levelB[lerp2(p00 and 0xFF, p01 and 0xFF, p10 and 0xFF, p11 and 0xFF, wx, wy)]
+                }
+            }
+            for (mx in endContent until size) {
+                out[index++] = padR
+                out[index++] = padG
+                out[index++] = padB
+            }
+        }
+    }
+
+    /** Any input type, one pixel at a time. Tests compare the float path with it. */
+    internal fun fillAny(
         frame: PixelFrame,
         letterbox: Letterbox,
         input: TensorInput,

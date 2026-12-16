@@ -107,8 +107,11 @@ class CaptureScheduler(
         /** Lets a change finish drawing before the capture. */
         const val DEBOUNCE_MILLIS = 80L
 
-        /** During a long scroll, capture at least this often. */
-        const val MAX_WAIT_MILLIS = 340L
+        /**
+         * A burst of changes is captured at most this long after its first change, so a long
+         * scroll is captured as often as Android allows (decision 0039; was 340 ms).
+         */
+        const val MAX_WAIT_MILLIS = 160L
 
         /** A fling keeps moving after its last event; the settle capture waits this long. */
         const val SETTLE_MILLIS = 300L

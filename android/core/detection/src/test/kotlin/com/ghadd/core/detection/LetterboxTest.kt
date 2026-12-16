@@ -1,7 +1,9 @@
 package com.ghadd.core.detection
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.util.Random
 
 class LetterboxTest {
     @Test
@@ -102,5 +104,21 @@ class LetterboxTest {
         // Content is column 0 or 1 of a 2x2 input; the right half of the frame is white.
         val content = (0 until 4).map { input.bytes[it * 3].toInt() and 0xFF }.filter { it != 114 }
         assertEquals(listOf(255, 255), content)
+    }
+
+    @Test
+    fun `the float path writes exactly what the general path writes`() {
+        val random = Random(7)
+        val frame = PixelFrame().apply { reset(97, 211) }
+        for (i in 0 until frame.width * frame.height) frame.pixels[i] = (0xFF shl 24) or random.nextInt(0x1000000)
+        val normalize = ModelSpec.Normalize(listOf(0.48f, 0.45f, 0.4f), listOf(0.26f, 0.26f, 0.27f))
+        val preprocessor = Preprocessor(normalize, null)
+        for (lb in listOf(Letterbox().set(0f, 0f, 97f, 211f, 64), Letterbox().set(10.5f, 30.25f, 60f, 20f, 48))) {
+            val fast = TensorInput(ModelSpec.InputType.FLOAT32, lb.size)
+            val general = TensorInput(ModelSpec.InputType.FLOAT32, lb.size)
+            preprocessor.fill(frame, lb, fast)
+            preprocessor.fillAny(frame, lb, general)
+            assertArrayEquals(general.floats, fast.floats, 0f)
+        }
     }
 }

@@ -117,6 +117,8 @@ class CaptureSchedulerTest {
             assertTrue("captures: $times", times.size in 9..11)
             times.zipWithNext().forEach { (a, b) -> assertTrue("$a then $b", b - a >= CaptureScheduler.MIN_INTERVAL_MILLIS) }
             assertTrue("first capture waits at most maxWait", times.first() <= CaptureScheduler.MAX_WAIT_MILLIS)
+            // While it scrolls, captures come as often as Android allows.
+            times.dropLast(1).zipWithNext().forEach { (a, b) -> assertEquals(CaptureScheduler.MIN_INTERVAL_MILLIS, b - a) }
             assertTrue("last capture follows the last change", times.last() >= 187 * 16)
         }
 
