@@ -19,14 +19,15 @@ dev = [
   "pytest>=8",
   "ruff>=0.8",
 ]
-# Heavy. Install only in CI (.github/workflows/models.yml).
+# Heavy. Install only in CI (.github/workflows/models.yml). Exact pins: the NHWC export patches
+# Ultralytics' and litert-torch's internals (export/detector.py), and results must be reproducible.
 export = [
   "jsonschema>=4.21",
-  "torch>=2.4,<2.16",
-  "torchvision",
-  "ultralytics[export-litert]>=8.4.188",
-  "litert-torch>=0.11.1",
-  "ai-edge-litert>=2.4.1",
+  "torch==2.14.1",
+  "torchvision==0.29.2",
+  "ultralytics[export-litert]==8.4.239",
+  "litert-torch==0.11.1",
+  "ai-edge-litert==2.4.1",
   "open-clip-torch>=3.0",
   "transformers>=4.50",
 ]
