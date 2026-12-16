@@ -32,8 +32,8 @@ internal data class AnalysisRequest(
 /**
  * One hidden person. [held] is true when the box came from [AnalysisRequest.held], not from the
  * detector. [settled] is true once the hide policy could have revealed them (seen in two frames).
- * [confirmed] is false for a person the detector missed in this frame: their box is where the last
- * frame saw them, moved by a known scroll. Kept for one frame, so a detector flicker shows nothing.
+ * [confirmed] is false for a person the detector missed in this frame on a still screen: their box
+ * is where the last frame saw them. Kept for one frame, so a detector flicker shows nothing.
  */
 internal data class HiddenPerson(
     val trackId: Int,
@@ -134,9 +134,10 @@ internal class FrameAnalyzer(
                     tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f))
                 }
             }
-            // A person missed in this frame keeps their cover once, if their box can still be placed.
+            // A person missed in this frame keeps their cover once, and only on a still screen: after
+            // a move, even a known one, the box trails the content (scroll events lag the pixels).
             val confirmed = track.isVisible
-            if (!confirmed && !(placeable && track.missedFrames == 1)) continue
+            if (!confirmed && !(motion.isNone && track.missedFrames == 1)) continue
             if (track.decide(request.target, request.hideAllPeople) == HideDecision.HIDE) {
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null
                 val settled = track.framesSeen >= HidePolicy.MIN_FRAMES_TO_REVEAL

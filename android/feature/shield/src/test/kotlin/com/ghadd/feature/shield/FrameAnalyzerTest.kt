@@ -75,17 +75,35 @@ class FrameAnalyzerTest {
     }
 
     @Test
-    fun `a person missed after a known scroll keeps the cover once, moved with the content`() {
+    fun `a person missed on a still screen keeps the cover once`() {
+        classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+        val first = analyzer.analyze(frame, request()).hidden.single()
+        detector.detections = emptyList()
+        val second = analyzer.analyze(changed(), request()).hidden.single()
+        assertEquals(first.trackId, second.trackId)
+        assertFalse(second.confirmed)
+        assertEquals(person, second.box)
+        // Missed again: the cover goes.
+        assertTrue(analyzer.analyze(changed(), request()).hidden.isEmpty())
+    }
+
+    @Test
+    fun `a person missed after a known scroll is not kept, but the track follows the content`() {
         classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
         val first = analyzer.analyze(frame, request()).hidden.single()
         detector.detections = emptyList()
         val scrolled = FrameMotion(0f, -150f, region = null)
-        val second = analyzer.analyze(changed(), request(motion = scrolled)).hidden.single()
-        assertEquals(first.trackId, second.trackId)
-        assertFalse(second.confirmed)
-        assertEquals(BoundingBox(100f, 50f, 400f, 750f), second.box)
-        // Missed again: the cover goes.
-        assertTrue(analyzer.analyze(changed(), request()).hidden.isEmpty())
+        assertTrue(analyzer.analyze(changed(), request(motion = scrolled)).hidden.isEmpty())
+        // Found again where the content moved: the same track, so no new check is needed.
+        detector.detections = listOf(Detection(BoundingBox(100f, 50f, 400f, 750f), 0.9f))
+        assertEquals(
+            first.trackId,
+            analyzer
+                .analyze(changed(), request())
+                .hidden
+                .single()
+                .trackId,
+        )
     }
 
     @Test
