@@ -265,16 +265,22 @@ internal class ShieldController(
         requestTree(atMillis)
     }
 
-    /** `TYPE_WINDOW_CONTENT_CHANGED`. [structural] is false for text-only changes. */
+    /**
+     * `TYPE_WINDOW_CONTENT_CHANGED`. [structural] is false for text-only changes. Before any window
+     * change (right after the service connects) the first app window's change names the front app;
+     * [isAppWindow] is asked only then. System UI or the keyboard must never become the front app:
+     * every event of the real app would then be ignored (review 2026-12-16).
+     */
     fun onContentChanged(
         packageName: String,
         windowId: Int,
         structural: Boolean,
         atMillis: Long = uptime(),
+        isAppWindow: () -> Boolean,
     ) {
         if (stopped) return
         if (foregroundPackage == null) {
-            onWindowChanged(packageName, "", windowId, isAppWindow = true, atMillis)
+            onWindowChanged(packageName, "", windowId, isAppWindow(), atMillis)
             return
         }
         if (packageName != foregroundPackage || !running) return
@@ -786,6 +792,13 @@ internal class ShieldController(
             uncheckedSince = null
             changesUnderShroud = false
             treeEventsSince = null
+            // The content moves on while nothing is checked: old boxes must not come back on resume,
+            // nor be held as our own cover on Android 11 to 13 (review 2026-12-16). A new epoch also
+            // drops the analyzer's tracks and any capture still in flight.
+            epoch++
+            setPatches(emptyList())
+            heldFrames = emptyMap()
+            heldValid = false
             show(OverlayScene.EMPTY)
         }
     }

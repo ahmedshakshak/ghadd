@@ -157,7 +157,7 @@ class ShieldControllerTest {
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
             assertEquals(1, h.platform.scene.patches.size)
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             advanceUntilIdle()
             assertTrue(
                 h.platform.scene.patches
@@ -209,7 +209,7 @@ class ShieldControllerTest {
             h.controller.setUserPause(ShieldPause(untilMillis = 5_000L))
             assertEquals(ShieldState.PausedByUser(5_000L), h.state)
             assertTrue(h.platform.scene.isEmpty)
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             h.controller.onScrolled(app, 0, 40, null)
             advanceUntilIdle()
             assertEquals(captures, h.platform.captures.size)
@@ -282,7 +282,7 @@ class ShieldControllerTest {
             assertEquals(ShieldState.Paused, h.state)
             assertTrue(h.platform.scene.isEmpty)
             val captures = h.platform.captures.size
-            h.controller.onContentChanged(app, 7, true)
+            h.controller.onContentChanged(app, 7, true) { true }
             advanceUntilIdle()
             assertEquals(captures, h.platform.captures.size)
             h.controller.onScreenOn(true)
@@ -347,7 +347,7 @@ class ShieldControllerTest {
             advanceUntilIdle()
             assertTrue(h.platform.scene.isEmpty)
             h.controller.setCoverProtectedScreens(true)
-            h.controller.onContentChanged(app, 7, true)
+            h.controller.onContentChanged(app, 7, true) { true }
             advanceUntilIdle()
             assertEquals(
                 ShroudReason.PROTECTED_SCREEN,
@@ -367,7 +367,7 @@ class ShieldControllerTest {
             // Our patch now hides the person in the capture; the detector finds nobody.
             h.detector.detections = emptyList()
             repeat(4) {
-                h.controller.onContentChanged(app, 7, true)
+                h.controller.onContentChanged(app, 7, true) { true }
                 advanceUntilIdle()
                 assertEquals(1, h.platform.scene.patches.size)
             }
@@ -426,7 +426,7 @@ class ShieldControllerTest {
             assertEquals(OverlayLayout.cutoutRect(close, screen), shroud.cutouts.single())
 
             h.platform.tree = TreeSnapshot(app, node())
-            h.controller.onContentChanged(app, 7, true)
+            h.controller.onContentChanged(app, 7, true) { true }
             advanceTimeBy(31_000)
             assertEquals(
                 OverlayLayout.edgesUncovered(screen),
@@ -453,7 +453,7 @@ class ShieldControllerTest {
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
             h.platform.gate = CompletableDeferred()
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             runCurrent()
             assertEquals(
                 ShroudReason.COVER_FIRST,
@@ -474,7 +474,7 @@ class ShieldControllerTest {
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
             val before = h.platform.scenes.size
-            h.controller.onContentChanged(app, 7, structural = false)
+            h.controller.onContentChanged(app, 7, structural = false) { true }
             runCurrent()
             assertTrue(
                 h.platform.scenes
@@ -493,7 +493,7 @@ class ShieldControllerTest {
             advanceUntilIdle()
             h.controller.onAdHint("ads.example")
             h.platform.gate = CompletableDeferred()
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             runCurrent()
             assertEquals(
                 ShroudReason.COVER_FIRST,
@@ -532,7 +532,7 @@ class ShieldControllerTest {
             assertEquals(0L, h.summary(ShieldMetric.COVER_FIRST).count)
 
             // The same person in the next frame was covered all along: no new sample.
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             advanceUntilIdle()
             assertEquals(1L, h.summary(ShieldMetric.COVER_AFTER_CHECK).count)
             assertEquals(2L, h.summary(ShieldMetric.CAPTURE_TO_RESULT).count)
@@ -545,7 +545,7 @@ class ShieldControllerTest {
             h.start(settings(mode = ShieldMode.STRICT_EVERYWHERE))
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
-            h.controller.onContentChanged(app, 7, structural = true, atMillis = currentTime - 12)
+            h.controller.onContentChanged(app, 7, structural = true, atMillis = currentTime - 12) { true }
             advanceUntilIdle()
             val first = h.summary(ShieldMetric.COVER_FIRST)
             assertEquals(2L, first.count)
@@ -573,7 +573,7 @@ class ShieldControllerTest {
             advanceUntilIdle()
             h.controller.onAdHint("ads.example")
             h.platform.log.clear()
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             // No coroutine has run yet: the event call itself drew the shroud.
             assertEquals(listOf("render COVER_FIRST"), h.platform.log)
             advanceUntilIdle()
@@ -621,7 +621,7 @@ class ShieldControllerTest {
             assertNull("nobody in the ad: revealed", h.platform.scene.shroud)
             h.platform.log.clear()
             h.detector.detections = listOf(Detection(person, 0.9f))
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             assertEquals(listOf("render COVER_FIRST"), h.platform.log)
             advanceTimeBy(2_000)
             // The end card shows a person: the ad is flagged and stays covered.
@@ -689,7 +689,7 @@ class ShieldControllerTest {
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             assertNull(h.platform.scene.shroud)
             h.controller.onAdHint("ads.example")
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             assertEquals(
                 ShroudReason.COVER_FIRST,
                 h.platform.scene.shroud
@@ -701,7 +701,7 @@ class ShieldControllerTest {
             assertNull(h.platform.scene.shroud)
             // No new trap in the same window.
             h.controller.onAdHint("ads.example")
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             assertNull(h.platform.scene.shroud)
             // A new window at a HIGH-risk moment is covered again.
             h.controller.onWindowChanged(app, "DetailActivity", 7, true)
@@ -719,7 +719,7 @@ class ShieldControllerTest {
             advanceTimeBy(1_000)
             assertNull(h.platform.scene.shroud)
             h.platform.result = CaptureResult.FAILED
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             advanceTimeBy(10_000)
             assertEquals(
                 ShroudReason.COVER_FIRST,
@@ -794,7 +794,7 @@ class ShieldControllerTest {
             advanceTimeBy(1_000)
             val captures = h.platform.captures.size
             h.detector.detections = emptyList()
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             advanceTimeBy(CaptureScheduler.DEBOUNCE_MILLIS + 1)
             // Missed once: the cover stays, unconfirmed, and a confirming frame is asked for.
             assertEquals(captures + 1, h.platform.captures.size)
@@ -816,7 +816,7 @@ class ShieldControllerTest {
             advanceTimeBy(1_000)
             val captures = h.platform.captures.size
             h.detector.detections = emptyList()
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             advanceTimeBy(CaptureScheduler.DEBOUNCE_MILLIS + 1)
             assertEquals(captures + 1, h.platform.captures.size)
             assertEquals(1, h.platform.scene.patches.size)
@@ -836,7 +836,7 @@ class ShieldControllerTest {
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
             h.platform.result = CaptureResult.FAILED
-            h.controller.onContentChanged(app, 7, structural = true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             advanceTimeBy(ShieldController.STALE_MILLIS - 100)
             assertEquals(1, h.platform.scene.patches.size)
             assertTrue("failed captures are retried", h.platform.captures.size >= 4)
@@ -964,7 +964,7 @@ class ShieldControllerTest {
             advanceUntilIdle()
             // Our patch hides the person; the detector sees nobody.
             h.detector.detections = emptyList()
-            h.controller.onContentChanged(app, 7, true)
+            h.controller.onContentChanged(app, 7, true) { true }
             advanceUntilIdle()
             assertEquals(1, h.platform.scene.patches.size)
             // A scroll of a third of the screen: the box is not held as if still there.
@@ -982,4 +982,40 @@ class ShieldControllerTest {
         bounds: BoundingBox = screen,
         children: List<UiNode> = emptyList(),
     ): UiNode = SnapshotNode(text, null, null, null, clickable, bounds, children)
+
+    @Test
+    fun `a system UI event after a reconnect does not become the front app`() =
+        runTest {
+            // Review 2026-12-16: after a rebind, the status bar clock ticked first. It became the
+            // front app and every event of the real app was ignored: no captures, no covers.
+            val h = harness()
+            h.start()
+            h.controller.onContentChanged("com.android.systemui", 3, structural = true) { false }
+            repeat(3) {
+                h.controller.onContentChanged(app, 7, structural = true) { true }
+                advanceUntilIdle()
+            }
+            assertEquals(listOf(app), h.appsInFront)
+            assertTrue(h.platform.captures.isNotEmpty())
+            assertEquals(1, h.platform.scene.patches.size)
+        }
+
+    @Test
+    fun `covers from before a user pause do not come back after it`() =
+        runTest {
+            // Review 2026-12-16: the pause hid the overlay but kept its boxes. On resume they were
+            // drawn at their old places, and Android 11 to 13 held them for 9 more frames.
+            val h = harness(api = 33)
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(1, h.platform.scene.patches.size)
+
+            h.controller.setUserPause(ShieldPause(untilMillis = null))
+            h.detector.detections = emptyList()
+            h.controller.setUserPause(null)
+            assertTrue("nothing old is redrawn", h.platform.scene.patches.isEmpty())
+            advanceUntilIdle()
+            assertTrue("nor held as our own cover", h.platform.scene.patches.isEmpty())
+        }
 }
