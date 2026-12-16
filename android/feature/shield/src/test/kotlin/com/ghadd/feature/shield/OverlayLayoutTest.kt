@@ -5,6 +5,7 @@ import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.ShieldMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OverlayLayoutTest {
@@ -12,9 +13,31 @@ class OverlayLayoutTest {
 
     @Test
     fun `patches grow by the margin and stay on screen`() {
-        assertEquals(BoundingBox(88f, 176f, 312f, 624f), OverlayLayout.patchRect(BoundingBox(100f, 200f, 300f, 600f), screen))
-        assertEquals(BoundingBox(0f, 0f, 106f, 106f), OverlayLayout.patchRect(BoundingBox(0f, 0f, 100f, 100f), screen))
+        assertEquals(BoundingBox(80f, 160f, 320f, 640f), OverlayLayout.patchRect(BoundingBox(100f, 200f, 300f, 600f), screen))
+        assertEquals(BoundingBox(0f, 0f, 110f, 110f), OverlayLayout.patchRect(BoundingBox(0f, 0f, 100f, 100f), screen))
         assertNull(OverlayLayout.patchRect(BoundingBox(2000f, 0f, 2100f, 100f), screen))
+    }
+
+    @Test
+    fun `small patches still grow by the minimum margin`() {
+        assertEquals(BoundingBox(492f, 492f, 548f, 568f), OverlayLayout.patchRect(BoundingBox(500f, 500f, 540f, 560f), screen))
+    }
+
+    @Test
+    fun `the margin stays inside the captured window`() {
+        val chrome = BoundingBox(0f, 136f, 1080f, 2400f)
+        assertEquals(BoundingBox(160f, 136f, 640f, 975f), OverlayLayout.patchRect(BoundingBox(200f, 150f, 600f, 900f), chrome))
+    }
+
+    @Test
+    fun `the cover reaches the photo's edges`() {
+        // Emulator 2026-12-16 (bug B): Marie Curie's portrait in Chrome spans x 213 to 869 from
+        // y 620. The detector's box started at y 692, and a 6% margin left a 23 px sliver showing.
+        val detected = BoundingBox(216f, 692f, 866f, 1520f)
+        val cover = OverlayLayout.patchRect(detected, BoundingBox(0f, 136f, 1080f, 2400f))!!
+        assertTrue("top ${cover.top}", cover.top <= 620f)
+        assertTrue("left ${cover.left}", cover.left <= 213f)
+        assertTrue("right ${cover.right}", cover.right >= 869f)
     }
 
     @Test

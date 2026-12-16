@@ -67,8 +67,14 @@ data class OverlayScene(
 
 /** Geometry for the overlay. Pure functions, screen pixels. */
 object OverlayLayout {
-    /** Each patch grows by this share of its size on every side, so limbs at the edge stay hidden. */
-    const val PATCH_MARGIN = 0.06f
+    /**
+     * Each patch grows by this share of its size on every side, so hair and limbs at the edge stay
+     * hidden. Detector boxes often start below the top of the head (decision 0039, amended).
+     */
+    const val PATCH_MARGIN = 0.10f
+
+    /** Every side grows by at least this many screen pixels, so small patches get a margin too. */
+    const val MIN_PATCH_MARGIN = 8f
 
     /** With no close button found in time, this share of the shorter screen side is uncovered at every edge (decision 0014). */
     const val EDGE_BAND = 0.12f
@@ -79,7 +85,7 @@ object OverlayLayout {
     fun patchRect(
         box: BoundingBox,
         clip: BoundingBox,
-    ): BoundingBox? = grow(box, PATCH_MARGIN).clippedTo(clip)
+    ): BoundingBox? = grow(box, PATCH_MARGIN, MIN_PATCH_MARGIN).clippedTo(clip)
 
     fun cutoutRect(
         button: BoundingBox,
@@ -109,9 +115,10 @@ object OverlayLayout {
     private fun grow(
         box: BoundingBox,
         share: Float,
+        minimum: Float = 0f,
     ): BoundingBox {
-        val dx = box.width * share
-        val dy = box.height * share
+        val dx = maxOf(box.width * share, minimum)
+        val dy = maxOf(box.height * share, minimum)
         return BoundingBox(box.left - dx, box.top - dy, box.right + dx, box.bottom + dy)
     }
 
