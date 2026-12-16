@@ -29,6 +29,15 @@
     <string name="diag_wrong_count">%1$s: %2$d</string>
     <string name="diag_refresh">تحديث</string>
     <string name="diag_clear_wrong">مسح الأعداد</string>
+    <string name="diag_section_scroll">الأغطية أثناء التمرير</string>
+    <string name="diag_scroll_intro">كيف تحركت الأغطية مع صورها بين الفحوص. القفزة هي المسافة التي نقل بها الفحصُ الغطاءَ إلى صورته. الصغيرة أفضل.</string>
+    <string name="diag_scroll_moved">الأغطية عند الفحوص: %1$d تحركت مع عنصرها، و%2$d بمسافة التمرير، و%3$d بالسرعة المقيسة، و%4$d لم تتحرك.</string>
+    <string name="diag_scroll_jump">القفزة عند الفحص: المتوسط %1$s، و p50 %2$s، و p95 %3$s. العينات: %4$d.</string>
+    <string name="diag_scroll_frames">تحديثات الإطارات: %1$s في الثانية. الكلفة: p50 %2$s، و p95 %3$s.</string>
+    <string name="diag_scroll_shifts">تمريرات قيست من لقطات الشاشة: %1$d من %2$d واضحة. الكلفة: p50 %3$s.</string>
+    <string name="diag_scroll_views">عناصر وُجدت للأغطية: %1$d. لم توجد: %2$d.</string>
+    <string name="diag_px">%1$d بكسل</string>
+    <string name="diag_millis_decimal">%1$s ملّي ثانية</string>
     <string name="diag_section_developer">عرض المطوّر</string>
     <string name="diag_show_detections">إظهار ما يكتشفه الدرع</string>
     <string name="diag_show_detections_hint">يحيط كل شخص يجده الدرع بإطار، مع إجابة النموذج: F أو M ودرجة الثقة، ثم face (الوجه) أو body (الجسم) لمصدر الإجابة، أو ? قبل الإجابة. الكهرماني: مخفي. الأزرق: ظاهر. للاختبار فقط.</string>

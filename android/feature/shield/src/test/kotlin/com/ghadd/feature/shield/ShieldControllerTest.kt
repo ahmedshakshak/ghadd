@@ -1304,7 +1304,11 @@ class ShieldControllerTest {
                     assertEquals(mode.name, listOf(screen), h.platform.scene.veils)
                     assertEquals(mode.name, expanded(person), box)
                 } else {
-                    assertTrue(mode.name, h.platform.scene.veils.isEmpty())
+                    assertTrue(
+                        mode.name,
+                        h.platform.scene.veils
+                            .isEmpty(),
+                    )
                     val grow = person.height * ShieldController.UNSURE_GROW_SHARE
                     assertEquals(mode.name, expanded(BoundingBox(person.left, person.top - grow, person.right, person.bottom + grow)), box)
                 }

@@ -38,6 +38,8 @@ import com.ghadd.core.model.Distribution
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.feature.shield.MetricSummary
+import com.ghadd.feature.shield.MotionSummary
+import com.ghadd.feature.shield.MoveSource
 import com.ghadd.feature.shield.ShieldMetric
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -113,6 +115,41 @@ class ShieldV1ScreensTest {
         text("com.gone.app: 1").performScrollTo().assertIsDisplayed()
         text("Clear the counts").performScrollTo().performClick()
         text("None yet.").assertIsDisplayed()
+    }
+
+    /** Phone review 2026-12-16, item 24: how covers followed scrolling. */
+    @Test
+    fun `diagnostics show how covers followed scrolling`() {
+        val source =
+            object : DiagnosticsSource {
+                override fun metrics() = emptyList<MetricSummary>()
+
+                override fun motion() =
+                    MotionSummary(
+                        coversBy = mapOf(MoveSource.ANCHOR to 5L, MoveSource.DISTANCE to 2L, MoveSource.SHIFT to 7L, MoveSource.NONE to 1L),
+                        jumpSamples = 15,
+                        jumpMeanPx = 22,
+                        jumpP50Px = 12,
+                        jumpP95Px = 60,
+                        roundP50Micros = 400,
+                        roundP95Micros = 1_500,
+                        roundsPerSecond = 58,
+                        shifts = 9,
+                        confidentShifts = 8,
+                        shiftP50Micros = 2_100,
+                        anchorsFound = 5,
+                        anchorMisses = 3,
+                    )
+            }
+        val vm = DiagnosticsViewModel(source, wrongCovers, FakeInstalledApps(SampleData.apps), settings)
+        show { DiagnosticsScreen(vm, onBack = {}) }
+        text("Covers at checks: 5 moved with their view, 2 by the scroll distance, 7 by the measured speed, 1 did not move.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        text("Jump at a check: average 22 px, p50 12 px, p95 60 px. Samples: 15.").performScrollTo().assertIsDisplayed()
+        text("Frame updates: 58 a second. Cost: p50 0.4 ms, p95 1.5 ms.").performScrollTo().assertIsDisplayed()
+        text("Scrolls measured on screenshots: 8 of 9 clear. Cost: p50 2.1 ms.").performScrollTo().assertIsDisplayed()
+        text("Views found for covers: 5. Not found: 3.").performScrollTo().assertIsDisplayed()
     }
 
     /** Phone review 2026-12-16, item 2a (decision 0044). */

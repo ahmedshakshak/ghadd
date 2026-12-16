@@ -21,7 +21,10 @@ import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.feature.shield.MetricSummary
+import com.ghadd.feature.shield.MotionSummary
+import com.ghadd.feature.shield.MoveSource
 import com.ghadd.feature.shield.ShieldMetric
+import java.util.Locale
 
 /** Hidden screen: long-press the version on About (decision 0035). */
 @Composable
@@ -39,6 +42,7 @@ fun DiagnosticsScreen(
         SectionTitle(stringResource(R.string.diag_section_stages))
         Hint(stringResource(R.string.diag_stages_intro))
         state.metrics.filter { it.metric.isStage }.forEach { MetricRow(it) }
+        state.motion?.let { MotionRows(it) }
         OutlinedButton(onClick = viewModel::refresh) { Text(stringResource(R.string.diag_refresh)) }
         SectionTitle(stringResource(R.string.diag_section_wrong))
         if (state.wrongCovers.isEmpty()) {
@@ -77,6 +81,44 @@ private fun MetricRow(summary: MetricSummary) {
         }
     }
 }
+
+/** Phone review item 24: how covers followed scrolling. */
+@Composable
+private fun MotionRows(m: MotionSummary) {
+    SectionTitle(stringResource(R.string.diag_section_scroll))
+    Hint(stringResource(R.string.diag_scroll_intro))
+    val by = m.coversBy
+    Body(
+        stringResource(
+            R.string.diag_scroll_moved,
+            by[MoveSource.ANCHOR] ?: 0L,
+            by[MoveSource.DISTANCE] ?: 0L,
+            by[MoveSource.SHIFT] ?: 0L,
+            by[MoveSource.NONE] ?: 0L,
+        ),
+    )
+    Body(stringResource(R.string.diag_scroll_jump, pixels(m.jumpMeanPx), pixels(m.jumpP50Px), pixels(m.jumpP95Px), m.jumpSamples))
+    Body(
+        stringResource(
+            R.string.diag_scroll_frames,
+            m.roundsPerSecond?.toString() ?: stringResource(R.string.diag_no_value),
+            micros(m.roundP50Micros),
+            micros(m.roundP95Micros),
+        ),
+    )
+    Body(stringResource(R.string.diag_scroll_shifts, m.confidentShifts, m.shifts, micros(m.shiftP50Micros)))
+    Body(stringResource(R.string.diag_scroll_views, m.anchorsFound, m.anchorMisses))
+}
+
+@Composable
+private fun pixels(value: Long?): String =
+    value?.let { stringResource(R.string.diag_px, it.toInt()) } ?: stringResource(R.string.diag_no_value)
+
+/** Microseconds as milliseconds with one decimal: view reads take well under a millisecond. */
+@Composable
+private fun micros(value: Long?): String =
+    value?.let { stringResource(R.string.diag_millis_decimal, String.format(Locale.ROOT, "%.1f", it / 1000.0)) }
+        ?: stringResource(R.string.diag_no_value)
 
 @Composable
 private fun millis(value: Long?): String =

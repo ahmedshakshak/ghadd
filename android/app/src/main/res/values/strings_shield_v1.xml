@@ -29,6 +29,15 @@
     <string name="diag_wrong_count">%1$s: %2$d</string>
     <string name="diag_refresh">Refresh</string>
     <string name="diag_clear_wrong">Clear the counts</string>
+    <string name="diag_section_scroll">Covers while scrolling</string>
+    <string name="diag_scroll_intro">How covers moved with their photos between checks. A jump is how far a check moved a cover onto its photo. Small is good.</string>
+    <string name="diag_scroll_moved">Covers at checks: %1$d moved with their view, %2$d by the scroll distance, %3$d by the measured speed, %4$d did not move.</string>
+    <string name="diag_scroll_jump">Jump at a check: average %1$s, p50 %2$s, p95 %3$s. Samples: %4$d.</string>
+    <string name="diag_scroll_frames">Frame updates: %1$s a second. Cost: p50 %2$s, p95 %3$s.</string>
+    <string name="diag_scroll_shifts">Scrolls measured on screenshots: %1$d of %2$d clear. Cost: p50 %3$s.</string>
+    <string name="diag_scroll_views">Views found for covers: %1$d. Not found: %2$d.</string>
+    <string name="diag_px">%1$d px</string>
+    <string name="diag_millis_decimal">%1$s ms</string>
     <string name="diag_section_developer">Developer view</string>
     <string name="diag_show_detections">Show detections</string>
     <string name="diag_show_detections_hint">Outlines each person the shield finds, with the model\'s answer: F or M, its confidence, and face or body for where it came from, or ? before an answer. Amber: hidden. Blue: shown. For testing only.</string>

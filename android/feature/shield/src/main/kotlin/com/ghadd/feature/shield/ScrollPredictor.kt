@@ -164,7 +164,8 @@ internal class ScrollPredictor {
     }
 
     /** Velocity in pixels per second, for logs. */
-    fun velocityText(): String = if (hasVelocity) "(${(vx * 1000).toInt()}, ${(vy * 1000).toInt()}) px/s${if (fromImage) " image" else ""}" else "none"
+    fun velocityText(): String =
+        if (hasVelocity) "(${(vx * 1000).toInt()}, ${(vy * 1000).toInt()}) px/s${if (fromImage) " image" else ""}" else "none"
 
     private fun clearVelocity() {
         vx = 0f

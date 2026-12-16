@@ -8,6 +8,7 @@ import com.ghadd.app.shield.DebugReports
 import com.ghadd.app.shield.DiagnosticsSource
 import com.ghadd.app.shield.WrongCoverLog
 import com.ghadd.feature.shield.MetricSummary
+import com.ghadd.feature.shield.MotionSummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,8 @@ data class WrongCoverCount(
 
 data class DiagnosticsUiState(
     val metrics: List<MetricSummary> = emptyList(),
+    /** How covers followed scrolling (phone review item 24). */
+    val motion: MotionSummary? = null,
     val wrongCovers: List<WrongCoverCount> = emptyList(),
     /** The shield's developer view ([com.ghadd.core.model.FilterSettings.showDetections]). */
     val showDetections: Boolean = false,
@@ -41,7 +44,7 @@ class DiagnosticsViewModel(
     private val settings: SettingsStore,
     private val reports: DebugReports? = null,
 ) : ViewModel() {
-    private val metrics = MutableStateFlow(source.metrics())
+    private val metrics = MutableStateFlow(source.metrics() to source.motion())
     private val labels = MutableStateFlow<Map<String, String>>(emptyMap())
 
     val state: StateFlow<DiagnosticsUiState> =
@@ -51,9 +54,10 @@ class DiagnosticsViewModel(
             labels,
             settings.settings,
             combine(reports?.enabled ?: flowOf(false), reports?.reports ?: flowOf(emptyList())) { on, saved -> on to saved.size },
-        ) { m, counts, names, current, (keep, saved) ->
+        ) { (m, motion), counts, names, current, (keep, saved) ->
             DiagnosticsUiState(
                 metrics = m,
+                motion = motion,
                 wrongCovers =
                     counts
                         .map { (pkg, count) -> WrongCoverCount(pkg, names[pkg] ?: pkg, count) }
@@ -62,7 +66,7 @@ class DiagnosticsViewModel(
                 keepReports = keep,
                 reportCount = saved,
             )
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, DiagnosticsUiState(metrics = metrics.value))
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, DiagnosticsUiState(metrics = metrics.value.first, motion = metrics.value.second))
 
     init {
         viewModelScope.launch { labels.value = apps.launchable().associate { it.packageName to it.label } }
@@ -70,7 +74,7 @@ class DiagnosticsViewModel(
 
     /** Reads the newest numbers. The screen calls it on resume and on Refresh. */
     fun refresh() {
-        metrics.value = source.metrics()
+        metrics.value = source.metrics() to source.motion()
     }
 
     fun clearWrongCovers() = wrongCovers.clear()

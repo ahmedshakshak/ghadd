@@ -137,8 +137,11 @@ internal object ShiftEstimator {
                 val cc = shrink(cur, n)
                 val costs = FloatArray(2 * coarseLimit + 1) { cost(cp, cc, cn, it - coarseLimit, maxOf(minOverlap / COARSE, 2)) }
                 costs.indices
-                    .filter { i -> costs[i] < Float.MAX_VALUE && (i == 0 || costs[i] <= costs[i - 1]) && (i == costs.lastIndex || costs[i] <= costs[i + 1]) }
-                    .sortedBy { costs[it] }
+                    .filter { i ->
+                        costs[i] < Float.MAX_VALUE &&
+                            (i == 0 || costs[i] <= costs[i - 1]) &&
+                            (i == costs.lastIndex || costs[i] <= costs[i + 1])
+                    }.sortedBy { costs[it] }
                     .take(CANDIDATES)
                     .map { (it - coarseLimit) * COARSE }
             } else {
@@ -149,7 +152,16 @@ internal object ShiftEstimator {
         if (centers == null) {
             fine(prev, cur, n, -limit, limit, minOverlap)?.let(results::add)
         } else {
-            for (c in centers) fine(prev, cur, n, maxOf(-limit, c - COARSE - 1), minOf(limit, c + COARSE + 1), minOverlap)?.let(results::add)
+            for (c in centers) {
+                fine(
+                    prev,
+                    cur,
+                    n,
+                    maxOf(-limit, c - COARSE - 1),
+                    minOf(limit, c + COARSE + 1),
+                    minOverlap,
+                )?.let(results::add)
+            }
         }
         val (best, bestCost) = results.minByOrNull { it.second } ?: return null
         // The best match elsewhere: a list of equal rows matches at many shifts.

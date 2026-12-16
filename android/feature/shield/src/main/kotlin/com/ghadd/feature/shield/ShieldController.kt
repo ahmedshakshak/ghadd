@@ -1491,7 +1491,11 @@ internal class ShieldController(
             for (p in patches) {
                 val before = drawnAtCheck[p.trackId] ?: continue
                 val after = followed(p.box, ahead)
-                val jump = hypot((before.left + before.right - after.left - after.right) / 2, (before.top + before.bottom - after.top - after.bottom) / 2)
+                val jump =
+                    hypot(
+                        (before.left + before.right - after.left - after.right) / 2,
+                        (before.top + before.bottom - after.top - after.bottom) / 2,
+                    )
                 motionStats.onChecked(sourceOf(p.trackId), jump.roundToLong())
             }
         }
@@ -1552,7 +1556,9 @@ internal class ShieldController(
     private fun followNote(shift: ImageShift?): String {
         val parts = ArrayList<String>(3)
         if (shift != null) {
-            parts.add("shift (${shift.dx.roundToInt()}, ${shift.dy.roundToInt()})${if (shift.confident) "" else " unsure"} ${shift.nanos / NANOS_PER_MICRO} us")
+            parts.add(
+                "shift (${shift.dx.roundToInt()}, ${shift.dy.roundToInt()})${if (shift.confident) "" else " unsure"} ${shift.nanos / NANOS_PER_MICRO} us",
+            )
         }
         if (scrolling()) parts.add("v ${predictor.velocityText()}")
         if (missNotes.isNotEmpty()) {

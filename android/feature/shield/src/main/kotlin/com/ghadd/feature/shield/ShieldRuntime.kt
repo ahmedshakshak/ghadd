@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -131,6 +132,8 @@ internal class ShieldRuntime(
             debug = recorder,
             anchorDispatcher = anchorDispatcher,
             motionStats = ShieldDiagnostics.motion,
+            frames = MotionSwitches.pacer,
+            predict = { !MotionSwitches.baseline() },
         )
 
     private val screenReceiver =
@@ -241,7 +244,7 @@ internal class ShieldRuntime(
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 val dx = event.scrollDeltaX
                 val dy = event.scrollDeltaY
-                val known = dx != UNDEFINED_DELTA && dy != UNDEFINED_DELTA
+                val known = dx != UNDEFINED_DELTA && dy != UNDEFINED_DELTA && !MotionSwitches.framesOnly()
                 val source = sourceBounds(event)
                 if (debug) Log.d(TAG, "scrolled $pkg ${event.className} delta ($dx, $dy) y=${event.scrollY} source $source")
                 controller.onScrolled(pkg, dx.takeIf { known }, dy.takeIf { known }, source, event.eventTime)
@@ -549,6 +552,7 @@ internal class ShieldRuntime(
         boxes: List<BoundingBox>,
         scrollers: List<BoundingBox>,
     ): List<AnchorLookup> {
+        if (MotionSwitches.framesOnly()) return boxes.map { AnchorLookup.NO_TREE }
         val (root, window) =
             withWindows { windows ->
                 val info = windows.firstOrNull { it.id == windowId } ?: return@withWindows null
@@ -563,6 +567,7 @@ internal class ShieldRuntime(
     }
 
     override fun scrollProbe(region: BoundingBox): AnchorHit? {
+        if (MotionSwitches.framesOnly()) return null
         val source = lastScrollSource ?: return null
         if (!source.refresh()) return null
         val list = AccessibilityAnchorTree.bounds(source)
@@ -647,6 +652,52 @@ internal class ShieldRuntime(
             AdRulesLoader.load(host.adRulesProviders + AssetAdRulesProvider(context), versionCode(context)) { message, e ->
                 Log.w(TAG, message, e)
             }
+    }
+}
+
+/**
+ * Item 24: switches to measure each way covers follow a scroll on a test phone, with adb.
+ * `adb shell setprop log.tag.GhaddMotionBaseline DEBUG` brings back item 16 alone: views read 20
+ * times a second, no prediction. `adb shell setprop log.tag.GhaddMotionFramesOnly DEBUG` ignores
+ * scroll distances and views, so only the frames measure scrolls. Both off by default. Read at most
+ * once a second.
+ */
+private object MotionSwitches {
+    private const val BASELINE = "GhaddMotionBaseline"
+    private const val FRAMES_ONLY = "GhaddMotionFramesOnly"
+    private const val READ_EVERY_MILLIS = 1_000L
+
+    @Volatile
+    private var readAt = Long.MIN_VALUE / 2
+
+    @Volatile
+    private var baseline = false
+
+    @Volatile
+    private var framesOnly = false
+
+    fun baseline(): Boolean {
+        read()
+        return baseline
+    }
+
+    fun framesOnly(): Boolean {
+        read()
+        return framesOnly
+    }
+
+    /** Layer 2: the next display frame, or a 50 ms wait for the baseline. */
+    val pacer =
+        FramePacer {
+            if (baseline()) delay(ShieldController.ANCHOR_INTERVAL_MILLIS) else awaitFrame()
+        }
+
+    private fun read() {
+        val now = SystemClock.uptimeMillis()
+        if (now - readAt < READ_EVERY_MILLIS) return
+        readAt = now
+        baseline = Log.isLoggable(BASELINE, Log.DEBUG)
+        framesOnly = Log.isLoggable(FRAMES_ONLY, Log.DEBUG)
     }
 }
 

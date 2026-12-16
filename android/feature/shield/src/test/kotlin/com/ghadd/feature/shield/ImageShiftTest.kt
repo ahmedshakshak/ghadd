@@ -78,7 +78,11 @@ class ImageShiftTest {
     @Test
     fun `a blank page, a repeating list or new content give no sure shift`() {
         val blank: (PixelFrame) -> Unit = { f -> f.pixels.fill(SyntheticFeed.gray(250), 0, f.width * f.height) }
-        val blankShift = shift({ blank(it); it.pixels[0] = 1 }, blank)
+        val blankShift =
+            shift({
+                blank(it)
+                it.pixels[0] = 1
+            }, blank)
         assertTrue("blank: $blankShift", blankShift == null || !blankShift.confident)
 
         // Equal cards every 100 rows: a move of 40 rows also fits 140 or -60.
