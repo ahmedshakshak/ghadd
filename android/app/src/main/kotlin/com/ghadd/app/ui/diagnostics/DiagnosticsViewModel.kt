@@ -8,6 +8,7 @@ import com.ghadd.app.shield.DebugReports
 import com.ghadd.app.shield.DiagnosticsSource
 import com.ghadd.app.shield.WrongCoverLog
 import com.ghadd.feature.shield.MetricSummary
+import com.ghadd.feature.vpn.DnsSpeedSummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,8 @@ data class WrongCoverCount(
 
 data class DiagnosticsUiState(
     val metrics: List<MetricSummary> = emptyList(),
+    /** The site filter's speed numbers (phone review item 26). */
+    val dns: DnsSpeedSummary = DnsSpeedSummary(),
     val wrongCovers: List<WrongCoverCount> = emptyList(),
     /** The shield's developer view ([com.ghadd.core.model.FilterSettings.showDetections]). */
     val showDetections: Boolean = false,
@@ -40,20 +43,24 @@ class DiagnosticsViewModel(
     private val apps: InstalledApps,
     private val settings: SettingsStore,
     private val reports: DebugReports? = null,
+    /** The site filter's speed numbers, kept by the VPN in this process. */
+    private val dnsSpeed: () -> DnsSpeedSummary = { DnsSpeedSummary() },
 ) : ViewModel() {
     private val metrics = MutableStateFlow(source.metrics())
+    private val dns = MutableStateFlow(dnsSpeed())
     private val labels = MutableStateFlow<Map<String, String>>(emptyMap())
 
     val state: StateFlow<DiagnosticsUiState> =
         combine(
-            metrics,
+            combine(metrics, dns, ::Pair),
             wrongCovers.counts,
             labels,
             settings.settings,
             combine(reports?.enabled ?: flowOf(false), reports?.reports ?: flowOf(emptyList())) { on, saved -> on to saved.size },
-        ) { m, counts, names, current, (keep, saved) ->
+        ) { (m, speed), counts, names, current, (keep, saved) ->
             DiagnosticsUiState(
                 metrics = m,
+                dns = speed,
                 wrongCovers =
                     counts
                         .map { (pkg, count) -> WrongCoverCount(pkg, names[pkg] ?: pkg, count) }
@@ -62,7 +69,7 @@ class DiagnosticsViewModel(
                 keepReports = keep,
                 reportCount = saved,
             )
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, DiagnosticsUiState(metrics = metrics.value))
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, DiagnosticsUiState(metrics = metrics.value, dns = dns.value))
 
     init {
         viewModelScope.launch { labels.value = apps.launchable().associate { it.packageName to it.label } }
@@ -71,6 +78,7 @@ class DiagnosticsViewModel(
     /** Reads the newest numbers. The screen calls it on resume and on Refresh. */
     fun refresh() {
         metrics.value = source.metrics()
+        dns.value = dnsSpeed()
     }
 
     fun clearWrongCovers() = wrongCovers.clear()

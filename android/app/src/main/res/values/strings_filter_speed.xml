@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diagnostics: site filter speed (phone review item 26). -->
+<resources>
+    <string name="diag_section_dns">Site filter speed</string>
+    <string name="diag_dns_intro">Counts since the app started. Site names are never kept.</string>
+    <string name="diag_dns_sources">Where answers came from</string>
+    <string name="diag_dns_sources_values">Filter at once: %1$d. Cache: %2$d. Old cache, refreshed in the background: %3$d. Resolver: %4$d. All lookups: %5$d.</string>
+    <string name="diag_dns_upstream">Resolver time</string>
+    <string name="diag_dns_upstream_values">p50: %1$s. p95: %2$s. Answers: %3$d.</string>
+    <string name="diag_dns_winner">First resolver to answer</string>
+    <string name="diag_dns_winner_values">Cloudflare: %1$d. Quad9: %2$d. Both asked: %3$d.</string>
+    <string name="diag_dns_problems">Problems</string>
+    <string name="diag_dns_problems_values">Timeouts: %1$d. No resolver answered: %2$d. SERVFAIL sent: %3$d. Too many at once: %4$d.</string>
+    <string name="diag_dns_refused">Encrypted DNS refused</string>
+    <string name="diag_dns_refused_values">TCP resets: %1$d. ICMP unreachable: %2$d. Held back by the limit: %3$d.</string>
+    <string name="diag_dns_load">Load</string>
+    <string name="diag_dns_load_values">Most lookups at once: %1$d. Background refreshes: %2$d.</string>
+</resources>

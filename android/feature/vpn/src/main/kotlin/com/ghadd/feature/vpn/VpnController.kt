@@ -30,6 +30,8 @@ class VpnDependencies(
     val upstreams: List<DohEndpoint> = DohEndpoints.DEFAULT,
     /** One extra button for the filter's notification, such as the shield's pause. Null shows none. */
     val notificationAction: Flow<NotificationAction?> = flowOf(null),
+    /** True while debug logs are on (debug reports, decision 0046): the DNS speed line goes to logcat. */
+    val debugLogging: () -> Boolean = { false },
 )
 
 /** A button on the filter's notification that the app supplies. [title] is already localized. */
@@ -53,6 +55,16 @@ object VpnController {
 
     /** The last 500 decisions, in memory only, for the "Recent activity" screen (decision 0033). */
     val activityLog = DnsActivityLog()
+
+    /**
+     * Site filter speed since the app started, for Diagnostics (phone review item 26). In debug mode
+     * a summary line goes to logcat with tag `GhaddDebug`, at most once a minute.
+     */
+    val dnsStats =
+        DnsStats(
+            logEnabled = { dependencies?.debugLogging?.invoke() == true },
+            log = { Log.i(DEBUG_TAG, it) },
+        )
 
     @Volatile internal var dependencies: VpnDependencies? = null
         private set
@@ -207,4 +219,5 @@ object VpnController {
         }
 
     private const val TAG = "GhaddVpn"
+    private const val DEBUG_TAG = "GhaddDebug"
 }

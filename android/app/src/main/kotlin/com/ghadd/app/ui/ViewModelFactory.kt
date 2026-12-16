@@ -18,6 +18,7 @@ import com.ghadd.app.ui.reports.ReportsViewModel
 import com.ghadd.app.ui.settings.AllowlistViewModel
 import com.ghadd.app.ui.settings.ListsViewModel
 import com.ghadd.app.ui.settings.SettingsViewModel
+import com.ghadd.feature.vpn.VpnController
 
 /** Builds every ViewModel from the manual [AppContainer]. */
 class ViewModelFactory(
@@ -86,6 +87,7 @@ class ViewModelFactory(
                     container.installedApps,
                     container.settingsStore,
                     container.debugReports,
+                    VpnController.dnsStats::summary,
                 )
             ReportsViewModel::class.java -> ReportsViewModel(container.debugReports, container.installedApps)
             KeepRunningViewModel::class.java ->

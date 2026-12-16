@@ -65,19 +65,26 @@ class GhaddVpnService : VpnService() {
     private inner class Session(
         val holder: FilterHolder,
         val handler: DnsQueryHandler,
+        val upstream: DohUpstream,
         val io: CoroutineScope,
         val privateDns: PrivateDnsMonitor,
     ) : PausableTunnel {
         val pause = FilterPause(scope, System::currentTimeMillis, this, ::onPauseChanged)
         val jobs = mutableListOf<Job>()
 
-        /** The pause timer counts uptime only; screen on and unlock catch a pause that ended in sleep. */
+        /**
+         * The pause timer counts uptime only; screen on and unlock catch a pause that ended in sleep.
+         * They also warm the DoH connections, so the first lookups after a wake skip the handshake.
+         */
         private val wake =
             object : BroadcastReceiver() {
                 override fun onReceive(
                     context: Context,
                     intent: Intent,
-                ) = pause.checkEnd()
+                ) {
+                    pause.checkEnd()
+                    warmUp(force = false)
+                }
             }
         private var wakeRegistered = false
         private var tunnel: TunDevice? = null
@@ -123,8 +130,20 @@ class GhaddVpnService : VpnService() {
             return open()
         }
 
+        /** Opens the DoH connections ahead of the next lookups (item 26). Only while a tunnel is up. */
+        fun warmUp(force: Boolean) {
+            if (tunnel == null) return
+            io.launch { upstream.warmUp(force) }
+        }
+
+        /** The default network changed: drop idle DoH connections of the old one and open new ones. */
+        fun onNetworkChanged() {
+            upstream.onNetworkChanged()
+            warmUp(force = true)
+        }
+
         private fun start(device: TunDevice) {
-            val loop = TunnelLoop(device, handler, io)
+            val loop = TunnelLoop(device, handler, io, stats = VpnController.dnsStats)
             tunnel = device
             reader =
                 thread(name = "ghadd-tunnel") {
@@ -286,25 +305,29 @@ class GhaddVpnService : VpnService() {
 
         val bundled = bundledSafeSearch()
         val holder = FilterHolder(FilterSnapshot.empty(bundled))
+        val stats = VpnController.dnsStats
+        val upstream = DohUpstream.create(dependencies.httpClient, dependencies.upstreams, stats)
         val handler =
             DnsQueryHandler(
                 holder,
-                DohUpstream.create(dependencies.httpClient, dependencies.upstreams),
+                upstream,
                 AnswerCache(clock = System::currentTimeMillis),
                 { event ->
                     DnsEventBus.emit(event)
                     VpnController.activityLog.record(event)
                 },
                 onPauseOver = { main.post(::checkPauseEnd) },
+                stats = stats,
             )
         val privateDns =
             PrivateDnsMonitor(this, { publish() }) {
                 checkPauseEnd()
+                session?.onNetworkChanged()
                 // A new network may make a failed download work now.
                 fetchPolicy.onNetworkAvailable()
                 latest?.let(::fetchListsIfNeeded)
             }
-        val started = Session(holder, handler, TunnelLoop.newScope(), privateDns)
+        val started = Session(holder, handler, upstream, TunnelLoop.newScope(), privateDns)
         // A pause that outlived the process stays: no tunnel until it ends. Under lockdown the
         // pause needs the tunnel up, to forward unfiltered (decision 0031).
         val startClosed = keepPauseUntil != null && !started.lockdown

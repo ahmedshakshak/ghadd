@@ -80,6 +80,8 @@ class AppContainer(
             settings = settingsRepository,
             httpClient = httpClient,
             notificationAction = shieldNotificationAction(appContext, shieldStatus.state),
+            // The DNS speed line joins the shield's GhaddDebug lines while debug reports are on.
+            debugLogging = { debugReports.enabled.value },
         )
 
     // A running filter loads new lists as soon as they are installed.
