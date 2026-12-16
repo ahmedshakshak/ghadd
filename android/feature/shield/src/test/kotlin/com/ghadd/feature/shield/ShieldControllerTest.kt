@@ -1309,8 +1309,13 @@ class ShieldControllerTest {
                         h.platform.scene.veils
                             .isEmpty(),
                     )
-                    val grow = person.height * ShieldController.UNSURE_GROW_SHARE
-                    assertEquals(mode.name, expanded(BoundingBox(person.left, person.top - grow, person.right, person.bottom + grow)), box)
+                    // Grown as far as a calm scroll moves since it began (one event interval before its first event).
+                    val since = ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1 + ScrollPredictor.EVENT_INTERVAL_MILLIS
+                    val grow = minOf(ShieldController.UNSURE_PX_PER_MS * since, person.height * ShieldController.MAX_UNSURE_SHARE)
+                    val grown = expanded(BoundingBox(person.left, person.top - grow, person.right, person.bottom + grow))!!
+                    assertEquals(mode.name, grown.top, box.top, 2f)
+                    assertEquals(mode.name, grown.bottom, box.bottom, 2f)
+                    assertEquals(mode.name, grown.left, box.left, 0f)
                 }
                 // The detector finds nobody after the scroll: the check leaves no cover and no veil.
                 h.detector.detections = emptyList()

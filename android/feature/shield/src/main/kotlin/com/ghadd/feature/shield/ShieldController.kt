@@ -640,7 +640,7 @@ internal class ShieldController(
                         motionStats.onRound(micros)
                     }
                 }
-                if (predicting()) render()
+                if (predicting() || uncertainRegion != null) render()
             }
         } finally {
             motionStats.onLoop(uptime() - loopStart)
@@ -1561,9 +1561,11 @@ internal class ShieldController(
         if (ahead != null && inside(box, predictor.region)) return predictor.cover(box, ahead, uptime())
         val unsure = uncertainRegion
         if (unsure != null && inside(box, unsure)) {
+            // The list may have moved this far since it began, either way: the cover reaches that far.
             val vertical = unsure.height >= unsure.width
-            val gx = if (vertical) 0f else box.width * UNSURE_GROW_SHARE
-            val gy = if (vertical) box.height * UNSURE_GROW_SHARE else 0f
+            val moved = UNSURE_PX_PER_MS * (uptime() - scrollStartAt + ScrollPredictor.EVENT_INTERVAL_MILLIS).coerceAtLeast(0L)
+            val gx = if (vertical) 0f else minOf(moved, box.width * MAX_UNSURE_SHARE)
+            val gy = if (vertical) minOf(moved, box.height * MAX_UNSURE_SHARE) else 0f
             return BoundingBox(box.left - gx, box.top - gy, box.right + gx, box.bottom + gy)
         }
         return box
@@ -1709,8 +1711,12 @@ internal class ShieldController(
         /** Item 24: views not found, kept for one debug line. */
         const val MAX_MISS_NOTES = 4
 
-        /** Item 24: after a scroll nothing measured, covers there grow by this share of their size along it. */
-        const val UNSURE_GROW_SHARE = 0.25f
+        /**
+         * Item 24: after a scroll nothing measured, covers there grow along it, both ways, as fast as
+         * a calm scroll moves (pixels per millisecond), up to [MAX_UNSURE_SHARE] of their size.
+         */
+        const val UNSURE_PX_PER_MS = 0.6f
+        const val MAX_UNSURE_SHARE = 0.6f
 
         private const val NANOS_PER_MICRO = 1_000L
 
