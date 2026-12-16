@@ -25,3 +25,10 @@ A. FIXED. Chrome with the Curie cover, then `cmd statusbar expand-notifications`
 B. FIXED. Every hide box now grows 10% per side, at least 8 px. The detector's box starts 72 px below the photo top; the cover now starts above it, and no sliver of the photo shows (v01, v11, v11-top).
 
 Seen during the re-test, not fixed (build before the fixes, same page): after the address-bar keyboard was closed, the detector found Curie again as a new track, and the classifier called her MALE 88%. That is over the 0.85 reveal threshold, so the portrait was shown uncovered (m02, m03). On the next app start she stayed covered. Classifier accuracy, not overlay logic.
+
+C. FIXED (decision 0042, the Curie MALE 88% reveal above). apk debug build of the reveal-vote change, same emulator, Women + Smart Strict, debug log on. Shots: /private/tmp/claude-501/s/017191989520/scratchpad/votes/shots/ (`exec-out screencap -p`, 0.8 s and 2.5 s after each return; contact sheets `../curie-sheet.png`, `../omni-sheet.png`, `../obama-sheet.png`).
+- Curie, 5 cycles of two 1,500 px swipes away and two back: covered in 10 of 10 shots (r1a to r5, r1 to r5). Each return made a new track. It took over the old track's FEMALE vote and was not classified again.
+- Curie, 3 cycles of the original repro (tap the address bar, suggestions hide the page for 3 s, Back twice): covered in 6 of 6 shots (o1a to o3). The track found again took over the FEMALE vote each time.
+- Curie's answers across all runs: MALE 0.54 to 0.80 (12) and FEMALE 0.60 to 0.97 (8). None reached 0.92 for MALE.
+- Found during the re-test and fixed before the shots above: a box that scrolled off the screen was not moved back by the return scroll, and a 15-frame memory ran out during one round trip (16 captures). Now boxes move across the whole scroll axis and the memory lasts 10 s.
+- Barack Obama (target Women, a man, over-hiding allowed): shown on 5 of 5 returns (b1 to b5) and in the 0.8 s shots (b1a to b5a). Each return kept him covered for one capture until the second sure vote. Answers: MALE 0.95 to 0.99 (11).

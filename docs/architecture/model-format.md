@@ -169,7 +169,7 @@ Then:
    - `logits`: output shape `[1, 2]`. `P = softmax(output)`. `P(female)` is the value at the index of `female` in `labels`.
    - `embedding`: output shape `[1, dim]`. Divide the output by its L2 norm, giving `e`. For each class, `logit = logitScale × mean over its vectors p of (e · p / |p|)`. `P = softmax([logitFemale, logitMale])`.
 
-The app's `HidePolicy` turns `P(female)` into a decision. For women it hides when `P(female)` is high enough; for men it uses `1 − P(female)`. Its thresholds lean toward hiding (decision 0006) and are not part of this file.
+The app's `HidePolicy` turns each `P(female)` into a vote, one per capture, and decides from the votes. For women it reads `P(female)`; for men it uses `1 − P(female)`. Its thresholds lean toward hiding (decisions 0006, 0042) and are not part of this file.
 
 ## Checks the app must make
 

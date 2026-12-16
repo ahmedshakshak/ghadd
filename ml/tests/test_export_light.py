@@ -5,9 +5,10 @@ from pathlib import Path
 
 import numpy as np
 
+from eval import reveal
 from export import config
 from export.datasets import MAX_PER_IMAGE, choose_boxes, permissive_licenses, tags_for
-from export.package import classifier_table, detector_table
+from export.package import classifier_table, detector_table, reveal_section
 
 WOMAN, MAN = "/m/03bt1vf", "/m/04yx4"
 
@@ -89,6 +90,20 @@ def test_report_tables_render():
     table = classifier_table([report])
     assert "| tiny | MIT | 8.0 | 224 | 80.0% |" in table[2]
     assert all(line.count("|") == table[0].count("|") for line in table)
+
+
+def test_reveal_section_reads_the_shipped_answers(tmp_path):
+    assert reveal_section(tmp_path / "answers.json") == []
+    views = [np.array([0.9, 0.05, 0.03]), np.array([0.8, 0.04, 0.02])]
+    document = reveal.document(["female", "female", "male"], views, ["crop", "inset"])
+    (tmp_path / "answers.json").write_text(json.dumps(document))
+    section = reveal_section(tmp_path / "answers.json")
+    assert section[1].startswith("## Reveal rule")
+    assert "inset (5% trimmed per side)" in section[3]
+    # One woman read as a sure man in both views: revealed by every rule.
+    assert "| women | old: one answer >= 0.85 | 50.0% (1/2) | 0.0% (0/1) |" in section
+    assert len(config.REVEAL_VOTE_THRESHOLDS) == 3
+    assert sum(line.startswith("| women |") for line in section) == 1 + 2 * len(config.REVEAL_VOTE_THRESHOLDS)
 
 
 def test_config_cli_lists_candidates_for_the_workflow_matrix():

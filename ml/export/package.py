@@ -12,6 +12,7 @@ import os
 import shutil
 from pathlib import Path
 
+from eval import reveal
 from export import config, datasets
 from ghadd_ml import contract
 
@@ -79,6 +80,25 @@ def classifier_table(reports: list[dict]) -> list[str]:
     return lines
 
 
+def reveal_section(answers_file: Path) -> list[str]:
+    """Wrong-reveal and over-hide rates of the reveal rules on the shipped classifier's answers (decision 0042)."""
+    if not answers_file.is_file():
+        return []
+    answers = reveal.parse(json.loads(answers_file.read_text()))
+    rows = reveal.rows(answers, config.REVEAL_OLD_THRESHOLD, config.REVEAL_VOTE_THRESHOLDS)
+    return [
+        "",
+        f"## Reveal rule: {config.SHIP_CLASSIFIER} on the test crops (decision 0042)",
+        "",
+        "Wrong reveal: people in the target whom the rule shows. Over-hide: other people it keeps hidden. "
+        "Each crop is classified as cut and in more views: "
+        + ", ".join(f"{name} ({-expand:.0%} trimmed per side)" for name, expand in config.REVEAL_VIEWS)
+        + ". A trimmed view stands for a box a little off on the next capture.",
+        "",
+        *reveal.format_table(rows).splitlines(),
+    ]
+
+
 def retime(detector_dir: Path, detector_report: dict, classifiers: dict[Path, dict]) -> None:
     """Times every model again on this one machine, so rows compare fairly. Jobs on other runners vary a lot."""
     from export.litert import latency_ms
@@ -144,7 +164,9 @@ def main() -> None:
     lines += detector_table(detector_report)
     lines += ["", "## Gender classifier: Open Images V7 test crops (Man / Woman)", ""]
     lines += classifier_table(reports)
-    lines += ["", f"Train crops: {chosen['trainCrops']}. Test crops: {chosen['testCrops']}.", ""]
+    lines += ["", f"Train crops: {chosen['trainCrops']}. Test crops: {chosen['testCrops']}."]
+    lines += reveal_section(folder / "answers.json")
+    lines += [""]
     args.report.write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 

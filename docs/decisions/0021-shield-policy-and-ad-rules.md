@@ -1,6 +1,6 @@
 # 0021. Shield policy thresholds and the ad rules format
 
-- **Status:** Accepted
+- **Status:** Accepted (hide policy and re-classification amended by 0042: a reveal needs two agreeing votes)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:policy`, `feature:shield`, `android/feature/shield/src/main/assets/ad_rules.json`, `docs/architecture/ad-rules-format.md`
