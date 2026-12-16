@@ -239,6 +239,10 @@ func TestBuildRejectsBadExtras(t *testing.T) {
 		"dotdot":   {{ID: "a", File: ".."}},
 		"manifest": {{ID: "a", File: "manifest.json"}},
 		"list":     {{ID: "a", File: "adult.ghbl"}},
+		// Review 2026-12-16: reserved names belong to the manifest, the set pointer or their own extra.
+		"current":    {{ID: "a", File: "CURRENT"}},
+		"safesearch": {{ID: "a", File: "safesearch.json"}},
+		"adrules":    {{ID: ExtraSafeSearch, File: "ad_rules.json"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := Build(context.Background(), testSource, testLists, Options{Out: t.TempDir(), Extras: extras}); err == nil {

@@ -33,6 +33,8 @@ func TestParseErrors(t *testing.T) {
 		"format":   "lists:\n  - {id: a, kind: block, format: csv, sources: [x]}\n",
 		"build":    "lists:\n  - {id: a, kind: block, format: domains, sources: [x], allowedIn: [web]}\n",
 		"nosource": "lists:\n  - {id: a, kind: block, format: domains}\n",
+		"path id":  "lists:\n  - {id: ../a, kind: block, format: domains, sources: [x]}\n",
+		"upper id": "lists:\n  - {id: Manifest, kind: block, format: domains, sources: [x]}\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := Parse([]byte(y)); err == nil {

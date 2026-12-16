@@ -77,7 +77,9 @@ The compiler writes one manifest per build next to the `.ghbl` files:
 }
 ```
 
-File names (`file`) are flat: no `/`, no `\`, not `.` or `..`. Each file name appears once in the whole manifest, and no extra is named `manifest.json`. Readers reject a manifest that breaks this.
+File names (`file`) are flat: no `/`, no `\`, not `.` or `..`. Each file name appears once in the whole manifest. Four names are reserved (decision 0041): no list and no extra is named `manifest.json` or `CURRENT`, and `safesearch.json` and `ad_rules.json` belong only to the `safesearch` and `ad-rules` extras. Readers reject a manifest that breaks this. List ids hold only `a-z`, `0-9` and `-`; the compiler checks them.
+
+The app skips a single list file it cannot read and loads the others; it reports the list as missing, so the next refresh downloads it again (decision 0041). The `play` app also drops any `block` list of category `ads`, whatever `allowedIn` says (decision 0007).
 
 `kind` is one of:
 

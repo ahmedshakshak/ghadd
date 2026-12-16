@@ -19,6 +19,7 @@ internal object ListResolver {
     ): List<ManifestList> =
         manifest.listsFor(distribution).filter { list ->
             when {
+                isForbiddenAdBlock(list, distribution) -> false
                 list.kind == ListKind.ALLOW -> true
                 settings == null -> list.isDefaultOn(distribution)
                 list.id in settings.blockedApps -> true
@@ -38,4 +39,15 @@ internal object ListResolver {
         val enabled = enabled(manifest, distribution, settings).mapTo(HashSet()) { it.id }
         return manifest.listsFor(distribution).filter { it.kind != ListKind.BLOCK || it.id in enabled }
     }
+
+    /**
+     * Decision 0007: `play` never blocks ads. It may only observe them (0027). The compiler keeps
+     * such lists out of `play`; the app enforces it too, whatever a manifest says (review 2026-12-16).
+     */
+    private fun isForbiddenAdBlock(
+        list: ManifestList,
+        distribution: Distribution,
+    ): Boolean = distribution == Distribution.PLAY && list.kind == ListKind.BLOCK && list.category == ADS
+
+    private const val ADS = "ads"
 }

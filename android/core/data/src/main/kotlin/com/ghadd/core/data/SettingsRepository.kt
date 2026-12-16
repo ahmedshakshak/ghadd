@@ -30,6 +30,9 @@ internal object StoredSettingsSerializer : Serializer<StoredSettings> {
         Json {
             ignoreUnknownKeys = true
             encodeDefaults = true
+            // An unknown value, for example after a downgrade, falls back to that field's default
+            // instead of wiping every setting (review 2026-12-16). A field without one still fails.
+            coerceInputValues = true
         }
 
     override val defaultValue = StoredSettings()
