@@ -131,8 +131,23 @@ internal class ShieldController(
     /** A cover-first shroud timed out unchecked. No new one in this window until a check succeeds. */
     private var coverLapsed = false
     private var coverDeadlineJob: Job? = null
-    private var scroll: ScrollShift? = null
     private var redrawJob: Job? = null
+
+    /** Content motion since the capture of the last analyzed frame started (decision 0039). */
+    private var motion = FrameMotion.NONE
+
+    /** A scroll of unknown distance, waiting briefly for a known one that reports the same move. */
+    private var unknownScrollPending = false
+    private var unknownScrollRegion: BoundingBox? = null
+    private var unknownScrollJob: Job? = null
+
+    /** Views whose scrolls this app also reports with a distance; their unknown scrolls are ignored. */
+    private val measuredScrollers = ArrayList<BoundingBox>()
+
+    /** Grows each time [patches] is replaced or trimmed, so a timer can tell it is out of date. */
+    private var patchesVersion = 0L
+    private var unconfirmedJob: Job? = null
+    private var staleJob: Job? = null
     private var lastState: ShieldState? = null
     private var lastScene: OverlayScene? = null
 
@@ -144,13 +159,6 @@ internal class ShieldController(
 
     /** Event time of the oldest change since the last element-tree read. */
     private var treeEventsSince: Long? = null
-
-    /** Scrolling since the running capture started; applied to its result. */
-    private class ScrollShift(
-        val dx: Float,
-        val dy: Float,
-        val container: BoundingBox?,
-    )
 
     private val mode: ShieldMode get() = settings?.shieldMode ?: ShieldMode.SMART_STRICT
 
@@ -227,13 +235,19 @@ internal class ShieldController(
             foregroundPackage = packageName
             if (packageName != ownPackage) appInFront(packageName)
             epoch++
-            patches = emptyList()
+            setPatches(emptyList())
             heldFrames = emptyMap()
             treeCloseButton = null
             glyphCloseButton = null
             coverFirst = false
             uncheckedSince = null
             changesUnderShroud = false
+            measuredScrollers.clear()
+            clearUnknownScroll()
+            motion = FrameMotion.NONE
+        } else {
+            // Another screen of the same app: boxes from the last frame cannot be placed in it.
+            motion = motion.then(FrameMotion.unknown(null))
         }
         this.windowId = windowId
         heldValid = false
@@ -280,18 +294,79 @@ internal class ShieldController(
     ) {
         if (packageName != foregroundPackage || !running) return
         risk?.onEvent(RiskEvent.Scrolled(clock.nowMillis(), packageName))
-        if (dx != null && dy != null) {
-            // Content moves opposite to the scroll position; covers follow it until the next frame.
-            val shiftX = -dx.toFloat()
-            val shiftY = -dy.toFloat()
-            patches = patches.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
-            val previous = scroll
-            scroll = ScrollShift((previous?.dx ?: 0f) + shiftX, (previous?.dy ?: 0f) + shiftY, container)
-            render()
-        } else {
-            heldValid = false
+        if (dx != null && dy != null) onKnownScroll(dx, dy, container) else onUnknownScroll(container)
+        if (onScreenChange(structural = true, atMillis, motion = true)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
+    }
+
+    /** Content moves opposite to the scroll position; boxes in the scrolled view follow it at once. */
+    private fun onKnownScroll(
+        dx: Int,
+        dy: Int,
+        container: BoundingBox?,
+    ) {
+        if (unknownScrollPending && FrameMotion.sameRegion(unknownScrollRegion, container)) {
+            // The app reports this move twice: once without a distance (Chrome's WebView), once with.
+            val region = container ?: unknownScrollRegion
+            if (region != null && measuredScrollers.none { FrameMotion.sameRegion(it, region) } && measuredScrollers.size < MAX_SCROLLERS) {
+                measuredScrollers.add(region)
+            }
+            clearUnknownScroll()
         }
-        if (onScreenChange(structural = true, atMillis)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
+        if (dx == 0 && dy == 0) return
+        val shiftX = -dx.toFloat()
+        val shiftY = -dy.toFloat()
+        patches = patches.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
+        motion = motion.then(FrameMotion(shiftX, shiftY, container))
+        render()
+    }
+
+    private fun onUnknownScroll(container: BoundingBox?) {
+        if (measuredScrollers.any { FrameMotion.sameRegion(it, container) }) return
+        unknownScrollRegion =
+            when {
+                !unknownScrollPending -> container
+                unknownScrollRegion == null || container == null -> null
+                else -> FrameMotion.union(unknownScrollRegion!!, container)
+            }
+        unknownScrollPending = true
+        if (unknownScrollJob?.isActive != true) {
+            unknownScrollJob =
+                scope.launch {
+                    delay(UNKNOWN_SCROLL_GRACE_MILLIS)
+                    resolveUnknownScroll()
+                }
+        }
+    }
+
+    /**
+     * The scroll's distance stayed unknown. Boxes in that view can no longer be placed: blur
+     * patches show old pixels in the wrong place, so they go; covers stay until the next check.
+     */
+    private fun resolveUnknownScroll() {
+        if (!unknownScrollPending) return
+        val region = unknownScrollRegion
+        clearUnknownScroll()
+        motion = motion.then(FrameMotion.unknown(region))
+        heldValid = false
+        if (mode == ShieldMode.BLUR) {
+            val kept = patches.filterNot { inside(it.box, region) }
+            if (kept.size != patches.size) {
+                setPatches(kept)
+                render()
+            }
+        }
+    }
+
+    private fun clearUnknownScroll() {
+        unknownScrollPending = false
+        unknownScrollRegion = null
+        unknownScrollJob?.cancel()
+        unknownScrollJob = null
+    }
+
+    private fun setPatches(new: List<Patch>) {
+        patches = new
+        patchesVersion++
     }
 
     /** A DNS ad-domain lookup (decision 0009). A hint only. */
@@ -306,8 +381,10 @@ internal class ShieldController(
         treeScheduler.stop()
         redrawJob?.cancel()
         coverDeadlineJob?.cancel()
+        cancelPatchTimers()
+        clearUnknownScroll()
         adCover = null
-        patches = emptyList()
+        setPatches(emptyList())
         show(OverlayScene.EMPTY)
         publishState()
     }
@@ -322,13 +399,15 @@ internal class ShieldController(
         }
     }
 
-    /** A change to check. Returns true when it raised a cover-first shroud. */
+    /** A change to check. [motion] marks a scroll. Returns true when it raised a cover-first shroud. */
     private fun onScreenChange(
         structural: Boolean,
         atMillis: Long,
+        motion: Boolean = false,
     ): Boolean {
         generation++
         if (uncheckedSince == null) uncheckedSince = atMillis
+        scheduleStaleCheck()
         var raised = false
         if (structural && !adCovering() && !coverFirst && !coverLapsed && riskIsHigh()) {
             // Cover first, then check (decision 0009): the shroud goes up on the event, before any
@@ -340,8 +419,59 @@ internal class ShieldController(
             scheduleCoverDeadline()
         }
         if (shroudUp()) changesUnderShroud = true
-        if (analyzer != null) scheduler.onScreenChanged()
+        if (analyzer != null) scheduler.onScreenChanged(settle = motion)
         return raised
+    }
+
+    /**
+     * After a change, boxes are only right until something moves. If no capture starts within
+     * [STALE_MILLIS] of the oldest unchecked change (captures fail or are refused), they go
+     * (decision 0039). The cover-first shroud has its own, longer rule (decision 0036).
+     */
+    private fun scheduleStaleCheck() {
+        if (staleJob?.isActive == true || patches.isEmpty()) return
+        staleJob =
+            scope.launch {
+                while (true) {
+                    val since = uncheckedSince ?: return@launch
+                    val wait = since + STALE_MILLIS - uptime()
+                    if (wait > 0) {
+                        delay(wait)
+                        continue
+                    }
+                    if (patches.isNotEmpty()) {
+                        warn("boxes dropped: no check for ${uptime() - since} ms after a change", null)
+                        setPatches(emptyList())
+                        heldFrames = emptyMap()
+                        render()
+                    }
+                    return@launch
+                }
+            }
+    }
+
+    /**
+     * A person the detector missed keeps their cover for one frame, unconfirmed. Ask for a frame to
+     * confirm it. If none comes in [UNCONFIRMED_MILLIS], the cover goes (decision 0039).
+     */
+    private fun scheduleUnconfirmedExpiry(analysis: FrameAnalysis) {
+        unconfirmedJob?.cancel()
+        val ids = analysis.hidden.filterNot { it.confirmed }.mapTo(HashSet()) { it.trackId }
+        if (ids.isEmpty()) return
+        requestCapture()
+        val version = patchesVersion
+        unconfirmedJob =
+            scope.launch {
+                delay(UNCONFIRMED_MILLIS)
+                if (patchesVersion != version) return@launch
+                setPatches(patches.filterNot { it.trackId in ids })
+                render()
+            }
+    }
+
+    private fun cancelPatchTimers() {
+        unconfirmedJob?.cancel()
+        staleJob?.cancel()
     }
 
     /** True while an ad cover hides the window. A revealed ad gets cover-first like any HIGH screen. */
@@ -399,7 +529,9 @@ internal class ShieldController(
         if (!running) return CaptureOutcome.DONE
         val startGeneration = generation
         val startEpoch = epoch
-        scroll = null
+        resolveUnknownScroll()
+        val frameMotion = motion
+        motion = FrameMotion.NONE
         val since = uncheckedSince
         val underShroud = changesUnderShroud
         uncheckedSince = null
@@ -408,10 +540,15 @@ internal class ShieldController(
         val window = if (apiLevel >= MIN_WINDOW_CAPTURE_API) windowId else null
         val result = platform.capture(window, allowFullScreen = currentShroud() == null, frame)
         if (!running || epoch != startEpoch) return CaptureOutcome.DONE
+        if (result != CaptureResult.CAPTURED) {
+            // No frame: the next one is compared with the last analyzed frame.
+            motion = frameMotion.then(motion)
+        }
         if (since != null && (result == CaptureResult.RATE_LIMITED || result == CaptureResult.FAILED)) {
             // Not checked: those changes wait for the next capture, measured from the oldest.
             uncheckedSince = minOf(since, uncheckedSince ?: since)
             changesUnderShroud = underShroud
+            scheduleStaleCheck()
         }
         when (result) {
             CaptureResult.RATE_LIMITED -> return CaptureOutcome.RETRY
@@ -424,6 +561,8 @@ internal class ShieldController(
         }
         if (protectedScreen) protectedScreen = false
         val settings = settings ?: return CaptureOutcome.DONE
+        // Tracks from before a large or unknown move are not held as if still on screen.
+        if (!frameMotion.placeable(contentBounds())) heldValid = false
         val request =
             AnalysisRequest(
                 target = settings.genderTarget,
@@ -432,6 +571,7 @@ internal class ShieldController(
                 epoch = epoch,
                 held = heldBoxes(),
                 findCloseGlyph = adCover != null && treeCloseButton == null,
+                motion = frameMotion,
             )
         val analysis =
             try {
@@ -442,6 +582,8 @@ internal class ShieldController(
                 // A model that throws counts as a failed check: the cover stays (decision 0036).
                 warn("detection failed", e)
                 if (since != null) uncheckedSince = minOf(since, uncheckedSince ?: since)
+                motion = frameMotion.then(motion)
+                scheduleStaleCheck()
                 return onCaptureFailed()
             }
         metrics.record(ShieldMetric.CAPTURE_TO_RESULT, uptime() - captureStart)
@@ -464,7 +606,10 @@ internal class ShieldController(
     /** Boxes our own overlay hides in this frame. Only Android 11 to 13 captures show the overlay. */
     private fun heldBoxes(): List<BoundingBox> {
         if (!frame.includesOverlay || !heldValid) return emptyList()
-        return patches.filter { (heldFrames[it.trackId] ?: 0) < MAX_HELD_FRAMES }.map { it.box }
+        val visible = frame.screenBounds
+        return patches
+            .filter { (heldFrames[it.trackId] ?: 0) < MAX_HELD_FRAMES && it.box.intersection(visible) > it.box.area / 2 }
+            .map { it.box }
     }
 
     /** [measureFrom]: event time of the oldest change this check covers, if the user could see it. */
@@ -476,17 +621,21 @@ internal class ShieldController(
     ) {
         val shownBefore = patches.mapTo(HashSet()) { it.trackId }
         heldValid = true
-        val shift = scroll
-        patches =
-            analysis.hidden.map { person ->
+        // The content kept moving while the frame was checked: move the new boxes with it.
+        val inFlight = motion
+        setPatches(
+            analysis.hidden.mapNotNull { person ->
                 val box =
-                    if (shift != null && inside(person.box, shift.container)) {
-                        OverlayLayout.shifted(person.box, shift.dx, shift.dy)
-                    } else {
-                        person.box
+                    when {
+                        inFlight.isNone || !inside(person.box, inFlight.region) -> person.box
+                        inFlight.known -> OverlayLayout.shifted(person.box, inFlight.dx, inFlight.dy)
+                        // Moved by an unknown distance: a blur would show old pixels; a cover stays until the next check.
+                        mode == ShieldMode.BLUR -> return@mapNotNull null
+                        else -> person.box
                     }
                 Patch(person.trackId, box, person.blur)
-            }
+            },
+        )
         // Held counts grow while a box stays under our patch. Once at the cap, the track is released
         // and keeps that mark until it expires, so the detector must find the person again.
         heldFrames =
@@ -506,6 +655,7 @@ internal class ShieldController(
         if (coverFirst) coverFirstSince = clock.nowMillis()
         scheduleCoverDeadline()
         render()
+        scheduleUnconfirmedExpiry(analysis)
         if (measureFrom != null && analysis.hidden.any { it.trackId !in shownBefore }) {
             metrics.record(ShieldMetric.COVER_AFTER_CHECK, uptime() - measureFrom)
         }
@@ -538,14 +688,18 @@ internal class ShieldController(
         protectedScreen = coverProtectedScreens
         if (!coverProtectedScreens) {
             // Leave protected screens alone (decision 0005): nothing to check, nothing to cover.
-            patches = emptyList()
+            setPatches(emptyList())
             coverFirst = false
         }
         render()
     }
 
-    /** Fail closed (decision 0036): the cover stays and the capture is retried until the deadline. */
-    private fun onCaptureFailed(): CaptureOutcome = if (coverFirst) CaptureOutcome.RETRY else CaptureOutcome.DONE
+    /**
+     * Fail closed (decision 0036): the cover stays and the capture is retried until the deadline.
+     * Boxes after an unchecked change are retried too, until they expire (decision 0039).
+     */
+    private fun onCaptureFailed(): CaptureOutcome =
+        if (coverFirst || (patches.isNotEmpty() && uncheckedSince != null)) CaptureOutcome.RETRY else CaptureOutcome.DONE
 
     private fun requestTree(atMillis: Long) {
         val pkg = foregroundPackage ?: return
@@ -583,6 +737,13 @@ internal class ShieldController(
         return CaptureOutcome.DONE
     }
 
+    /** The front app window on the screen, or the screen when its bounds are unknown. */
+    private fun contentBounds(): BoundingBox {
+        val screen = platform.screenBounds
+        val window = windowId?.let(platform::windowBounds) ?: return screen
+        return OverlayLayout.intersect(window, screen) ?: screen
+    }
+
     private fun currentShroud(): Shroud? {
         val bounds = windowId?.let(platform::windowBounds) ?: platform.screenBounds
         if (protectedScreen) return Shroud(bounds, ShroudReason.PROTECTED_SCREEN)
@@ -610,6 +771,9 @@ internal class ShieldController(
             treeScheduler.stop()
             redrawJob?.cancel()
             coverDeadlineJob?.cancel()
+            cancelPatchTimers()
+            clearUnknownScroll()
+            motion = FrameMotion.NONE
             coverFirst = false
             uncheckedSince = null
             changesUnderShroud = false
@@ -620,8 +784,9 @@ internal class ShieldController(
 
     private fun render() {
         if (!running) return
-        val screen = platform.screenBounds
-        val visible = patches.mapNotNull { p -> OverlayLayout.patchRect(p.box, screen)?.let { p.copy(box = it) } }
+        // Patches stay inside the captured window: never over the status bar (decision 0039).
+        val clip = contentBounds()
+        val visible = patches.mapNotNull { p -> OverlayLayout.patchRect(p.box, clip)?.let { p.copy(box = it) } }
         show(OverlayScene(HideStyle.forMode(mode), visible, currentShroud()))
         scheduleRedraw()
     }
@@ -683,6 +848,18 @@ internal class ShieldController(
 
         /** A box held under our own patch is re-checked after this many frames (Android 11 to 13). */
         const val MAX_HELD_FRAMES = 9
+
+        /** A scroll of unknown distance waits this long for a known one that reports the same move. */
+        const val UNKNOWN_SCROLL_GRACE_MILLIS = 100L
+
+        /** At most this many views remembered as reporting scroll distances, per app. */
+        const val MAX_SCROLLERS = 8
+
+        /** A cover the detector did not confirm goes after this long without a new frame. */
+        const val UNCONFIRMED_MILLIS = 1_000L
+
+        /** Boxes go when no capture starts for this long after a change. */
+        const val STALE_MILLIS = 1_500L
 
         /** Element-tree reads cost many IPC calls; at most two a second. */
         const val TREE_INTERVAL_MILLIS = 500L

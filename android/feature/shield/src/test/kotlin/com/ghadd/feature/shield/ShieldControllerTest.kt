@@ -57,7 +57,10 @@ class ShieldControllerTest {
 
         val scene: OverlayScene get() = scenes.lastOrNull() ?: OverlayScene.EMPTY
 
-        override fun windowBounds(windowId: Int): BoundingBox = screenBounds
+        /** The front window's visible bounds; null means the whole screen. */
+        var window: BoundingBox? = null
+
+        override fun windowBounds(windowId: Int): BoundingBox = window ?: screenBounds
 
         override suspend fun capture(
             windowId: Int?,
@@ -753,6 +756,184 @@ class ShieldControllerTest {
             advanceTimeBy(6_000)
             assertNull(h.platform.scene.shroud)
             assertEquals(ShieldState.Running(ShieldMode.STRICT_EVERYWHERE, modelsReady = true), h.state)
+        }
+
+    @Test
+    fun `a person scrolled up the page leaves no cover where the photo was (bug A)`() =
+        runTest {
+            val h = harness()
+            val low = BoundingBox(100f, 1200f, 400f, 1900f)
+            h.detector.detections = listOf(Detection(low, 0.9f))
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(expanded(low), h.platform.scene.patches.single().box)
+            // The page scrolls 1000 px in three events. The person is now 1000 px higher.
+            val high = OverlayLayout.shifted(low, 0f, -1000f)
+            h.detector.detections = listOf(Detection(high, 0.9f))
+            listOf(400, 400, 200).forEach { h.controller.onScrolled(app, 0, it, screen) }
+            advanceTimeBy(5_000)
+            assertEquals(listOf(expanded(high)), h.platform.scene.patches.map { it.box })
+        }
+
+    @Test
+    fun `a person the detector stops finding loses the cover after one confirming frame`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceTimeBy(1_000)
+            val captures = h.platform.captures.size
+            h.detector.detections = emptyList()
+            h.controller.onContentChanged(app, 7, structural = true)
+            advanceTimeBy(CaptureScheduler.DEBOUNCE_MILLIS + 1)
+            // Missed once: the cover stays, unconfirmed, and a confirming frame is asked for.
+            assertEquals(captures + 1, h.platform.captures.size)
+            assertEquals(1, h.platform.scene.patches.size)
+            advanceTimeBy(2_000)
+            assertTrue(h.platform.scene.patches.isEmpty())
+            assertEquals(captures + 2, h.platform.captures.size)
+        }
+
+    @Test
+    fun `an unconfirmed cover expires when the confirming capture fails`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceTimeBy(1_000)
+            val captures = h.platform.captures.size
+            h.detector.detections = emptyList()
+            h.controller.onContentChanged(app, 7, structural = true)
+            advanceTimeBy(CaptureScheduler.DEBOUNCE_MILLIS + 1)
+            assertEquals(captures + 1, h.platform.captures.size)
+            assertEquals(1, h.platform.scene.patches.size)
+            h.platform.result = CaptureResult.FAILED
+            advanceTimeBy(ShieldController.UNCONFIRMED_MILLIS + 10)
+            assertTrue(h.platform.scene.patches.isEmpty())
+        }
+
+    @Test
+    fun `boxes go when captures keep failing after a change, and the retries stop`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.platform.result = CaptureResult.FAILED
+            h.controller.onContentChanged(app, 7, structural = true)
+            advanceTimeBy(ShieldController.STALE_MILLIS - 100)
+            assertEquals(1, h.platform.scene.patches.size)
+            assertTrue("failed captures are retried", h.platform.captures.size >= 4)
+            advanceTimeBy(200)
+            assertTrue(h.platform.scene.patches.isEmpty())
+            // At most the retry already planned runs; then nothing.
+            advanceTimeBy(CaptureScheduler.MIN_INTERVAL_MILLIS)
+            val captures = h.platform.captures.size
+            advanceTimeBy(5_000)
+            assertEquals(captures, h.platform.captures.size)
+        }
+
+    @Test
+    fun `blur hides its patches on a scroll of unknown distance, covers stay until the next check`() =
+        runTest {
+            val blur = harness()
+            blur.start()
+            blur.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            blur.platform.gate = CompletableDeferred()
+            blur.controller.onScrolled(app, dx = null, dy = null, container = screen)
+            advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
+            assertTrue(blur.platform.scene.patches.isEmpty())
+            blur.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, blur.platform.scene.patches.size)
+
+            val cover = harness()
+            cover.start(settings(mode = ShieldMode.SMART_STRICT))
+            cover.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            cover.platform.gate = CompletableDeferred()
+            cover.controller.onScrolled(app, dx = null, dy = null, container = screen)
+            advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
+            assertEquals(expanded(person), cover.platform.scene.patches.single().box)
+            // The detector finds nobody after the scroll: the next check leaves no cover behind.
+            cover.detector.detections = emptyList()
+            cover.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+            assertTrue(cover.platform.scene.patches.isEmpty())
+        }
+
+    @Test
+    fun `an unknown scroll that the app also reports with a distance moves the blur instead`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.platform.gate = CompletableDeferred()
+            val webView = BoundingBox(0f, 136f, 1080f, 1986f)
+            val content = BoundingBox(0f, 136f, 1080f, 2337f)
+            // Chrome: the WebView reports no distance, a content view reports it.
+            h.controller.onScrolled(app, dx = null, dy = null, container = webView)
+            h.controller.onScrolled(app, dx = 0, dy = 100, container = content)
+            advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
+            assertEquals(expanded(OverlayLayout.shifted(person, 0f, -100f)), h.platform.scene.patches.single().box)
+            // Later unknown scrolls of that view are the same motion: nothing is hidden.
+            h.controller.onScrolled(app, dx = null, dy = null, container = webView)
+            advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
+            assertEquals(1, h.platform.scene.patches.size)
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a scroll is checked again once it has settled`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceTimeBy(1_000)
+            val before = h.platform.captures.size
+            h.controller.onScrolled(app, 0, 50, screen)
+            advanceUntilIdle()
+            // One capture after the debounce, one after the fling could have coasted to a stop.
+            assertEquals(before + 2, h.platform.captures.size)
+        }
+
+    @Test
+    fun `patches stay inside the app window, never over the status bar (bug D)`() =
+        runTest {
+            val h = harness()
+            // Pixel 7 emulator: 1080 x 2400, status bar 0 to 136, Chrome's window below it.
+            h.platform.window = BoundingBox(0f, 136f, 1080f, 2400f)
+            // A photo cut by the window's top edge: the detector box starts at the window's top.
+            val atTop = BoundingBox(168f, 136f, 902f, 955f)
+            h.detector.detections = listOf(Detection(atTop, 0.9f))
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            val box = h.platform.scene.patches.single().box
+            assertEquals(136f, box.top)
+            assertEquals(OverlayLayout.patchRect(atTop, screen)!!.bottom, box.bottom)
+        }
+
+    @Test
+    fun `Android 11 to 13 release held boxes after a large scroll`() =
+        runTest {
+            val h = harness(api = 33)
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            // Our patch hides the person; the detector sees nobody.
+            h.detector.detections = emptyList()
+            h.controller.onContentChanged(app, 7, true)
+            advanceUntilIdle()
+            assertEquals(1, h.platform.scene.patches.size)
+            // A scroll of a third of the screen: the box is not held as if still there.
+            h.controller.onScrolled(app, 0, 900, screen)
+            advanceUntilIdle()
+            assertTrue(h.platform.scene.patches.isEmpty())
         }
 
     private fun node(

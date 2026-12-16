@@ -100,6 +100,12 @@ object OverlayLayout {
 
     fun countdownSeconds(remainingMillis: Long): Int = ceil(remainingMillis / 1000.0).toInt().coerceAtLeast(0)
 
+    /** The overlap of [a] and [b], or null when they do not overlap. */
+    fun intersect(
+        a: BoundingBox,
+        b: BoundingBox,
+    ): BoundingBox? = a.clippedTo(b)
+
     private fun grow(
         box: BoundingBox,
         share: Float,

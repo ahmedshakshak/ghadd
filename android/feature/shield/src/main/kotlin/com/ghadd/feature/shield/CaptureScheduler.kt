@@ -21,6 +21,9 @@ enum class CaptureOutcome {
  *   [maxWaitMillis] after the first change, so a long scroll is still checked.
  * - Rate limit: captures start at least [minIntervalMillis] apart. Android allows about 3 per second.
  * - One capture at a time. Changes during a capture lead to exactly one more capture.
+ * - Settle: after motion (a scroll), one capture starts at least [settleMillis] after the last
+ *   motion event. Content can keep moving without events (a fling), so the scene is checked once
+ *   it has stopped (decision 0039).
  *
  * Runs on [scope], normally the main thread. [now] must use the same clock as [delay]
  * (`SystemClock.uptimeMillis()` on Android, virtual time in tests).
@@ -31,16 +34,20 @@ class CaptureScheduler(
     private val minIntervalMillis: Long = MIN_INTERVAL_MILLIS,
     private val debounceMillis: Long = DEBOUNCE_MILLIS,
     private val maxWaitMillis: Long = MAX_WAIT_MILLIS,
+    private val settleMillis: Long = SETTLE_MILLIS,
     private val capture: suspend () -> CaptureOutcome,
 ) {
     init {
-        require(minIntervalMillis >= 0 && debounceMillis >= 0 && maxWaitMillis >= debounceMillis) { "bad timings" }
+        require(minIntervalMillis >= 0 && debounceMillis >= 0 && maxWaitMillis >= debounceMillis && settleMillis >= 0) { "bad timings" }
     }
 
     private var pending = false
     private var firstChangeAt = 0L
     private var lastChangeAt = 0L
     private var lastCaptureAt = Long.MIN_VALUE / 2
+
+    /** A capture must start at or after this time, or null when none is owed. */
+    private var settleAt: Long? = null
     private var job: Job? = null
 
     /** Captures started so far. For tests and logs. */
@@ -49,25 +56,34 @@ class CaptureScheduler(
 
     val isIdle: Boolean get() = job?.isActive != true
 
-    /** The screen changed. A capture follows. */
-    fun onScreenChanged() {
+    /** The screen changed. A capture follows. [settle] marks motion: a settle capture is owed too. */
+    fun onScreenChanged(settle: Boolean = false) {
         val t = now()
         if (!pending) firstChangeAt = t
         pending = true
         lastChangeAt = t
+        if (settle) settleAt = t + settleMillis
         if (job?.isActive != true) job = scope.launch { loop() }
     }
 
     /** Drops pending work and cancels a running capture. */
     fun stop() {
         pending = false
+        settleAt = null
         job?.cancel()
         job = null
     }
 
     private suspend fun loop() {
-        while (pending) {
-            val due = maxOf(minOf(lastChangeAt + debounceMillis, firstChangeAt + maxWaitMillis), lastCaptureAt + minIntervalMillis)
+        while (true) {
+            val settle = settleAt
+            if (settle != null && lastCaptureAt >= settle) settleAt = null
+            val due =
+                when {
+                    pending -> maxOf(minOf(lastChangeAt + debounceMillis, firstChangeAt + maxWaitMillis), lastCaptureAt + minIntervalMillis)
+                    settleAt != null -> maxOf(settleAt!!, lastCaptureAt + minIntervalMillis)
+                    else -> return
+                }
             val wait = due - now()
             if (wait > 0) {
                 delay(wait)
@@ -93,5 +109,8 @@ class CaptureScheduler(
 
         /** During a long scroll, capture at least this often. */
         const val MAX_WAIT_MILLIS = 340L
+
+        /** A fling keeps moving after its last event; the settle capture waits this long. */
+        const val SETTLE_MILLIS = 300L
     }
 }

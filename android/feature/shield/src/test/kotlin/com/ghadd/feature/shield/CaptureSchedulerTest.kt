@@ -49,6 +49,37 @@ class CaptureSchedulerTest {
         }
 
     @Test
+    fun `motion owes one settle capture after the last scroll event`() =
+        runTest {
+            val recorder = Recorder(this)
+            val scheduler = scheduler(recorder)
+            // A short fling: events every 20 ms for 100 ms, then nothing while it coasts.
+            repeat(5) {
+                scheduler.onScreenChanged(settle = true)
+                advanceTimeBy(20)
+            }
+            advanceUntilIdle()
+            val last = 80L
+            assertEquals(listOf(last + CaptureScheduler.DEBOUNCE_MILLIS, last + CaptureScheduler.DEBOUNCE_MILLIS + CaptureScheduler.MIN_INTERVAL_MILLIS), recorder.times)
+            assertTrue(recorder.times.last() >= last + CaptureScheduler.SETTLE_MILLIS)
+            assertTrue(scheduler.isIdle)
+        }
+
+    @Test
+    fun `a capture that already started after the settle time owes nothing more`() =
+        runTest {
+            val recorder = Recorder(this)
+            val scheduler = scheduler(recorder)
+            scheduler.onScreenChanged(settle = true)
+            advanceTimeBy(CaptureScheduler.SETTLE_MILLIS + 50)
+            // A plain change later: its capture starts after the settle time.
+            scheduler.onScreenChanged()
+            advanceUntilIdle()
+            assertEquals(2, recorder.times.size)
+            assertEquals(CaptureScheduler.SETTLE_MILLIS + 50 + CaptureScheduler.DEBOUNCE_MILLIS, recorder.times.last())
+        }
+
+    @Test
     fun `a burst collapses into one capture after it ends`() =
         runTest {
             val recorder = Recorder(this)
