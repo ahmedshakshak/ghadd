@@ -134,10 +134,11 @@ internal class FrameAnalyzer(
                     tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f))
                 }
             }
-            // A person missed in this frame keeps their cover once, and only on a still screen: after
-            // a move, even a known one, the box trails the content (scroll events lag the pixels).
+            // A person missed in this frame keeps their cover once, and only while the pixels under
+            // it stayed the same: after a move the box trails the content (scroll events lag the
+            // pixels), so it would cover the wrong place.
             val confirmed = track.isVisible
-            if (!confirmed && !(motion.isNone && track.missedFrames == 1)) continue
+            if (!confirmed && !(motion.isNone && track.missedFrames == 1 && sameFrames.regionStill(track.box))) continue
             if (track.decide(request.target, request.hideAllPeople) == HideDecision.HIDE) {
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null
                 val settled = track.framesSeen >= HidePolicy.MIN_FRAMES_TO_REVEAL

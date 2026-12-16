@@ -88,6 +88,16 @@ class FrameAnalyzerTest {
     }
 
     @Test
+    fun `a person missed where the pixels changed is not kept, even before any scroll event`() {
+        analyzer.analyze(frame, request())
+        detector.detections = emptyList()
+        // The photo moved away, but no scroll event has arrived yet: the box now shows other pixels.
+        val moved = PixelFrame().apply { reset(540, 1200, screenScale = 2f) }
+        moved.pixels.fill(0xFF_F0_F0_F0.toInt())
+        assertTrue(analyzer.analyze(moved, request()).hidden.isEmpty())
+    }
+
+    @Test
     fun `a person missed after a known scroll is not kept, but the track follows the content`() {
         classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
         val first = analyzer.analyze(frame, request()).hidden.single()
