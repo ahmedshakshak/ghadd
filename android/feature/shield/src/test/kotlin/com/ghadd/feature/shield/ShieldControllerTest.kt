@@ -164,7 +164,7 @@ class ShieldControllerTest {
         runTest {
             val h = harness()
             h.classifier.answer = { GenderResult(Gender.MALE, 0.97f) }
-            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.start(settings(mode = ShieldMode.SMART_STRICT).copy(hideSensitivity = 0.7f, hideSensitivityChosen = true))
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
             assertTrue(h.sink.entries.isEmpty())

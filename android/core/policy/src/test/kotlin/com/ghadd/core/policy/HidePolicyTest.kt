@@ -42,11 +42,11 @@ class HidePolicyTest {
         "WOMEN, MALE 0.88; MALE 0.95, HIDE",
         // Weaker answers for the non-target label in between do not block a reveal.
         "WOMEN, MALE 0.95; MALE 0.7; MALE 0.94, SHOW",
-        // One answer for the target label at the default threshold (0.70) or more hides for good.
+        // One answer for the target label at the threshold (0.70 in these cases) or more hides for good.
         "WOMEN, FEMALE 0.75; MALE 0.99; MALE 0.99; MALE 0.99, HIDE",
         "WOMEN, MALE 0.99; MALE 0.99; FEMALE 0.7, HIDE",
         "MEN, MALE 0.71; FEMALE 0.99; FEMALE 0.99, HIDE",
-        // A weaker target answer does not stick at the default: two sure answers still reveal (decision 0044).
+        // A weaker target answer does not stick: two sure answers still reveal (decision 0044).
         "WOMEN, FEMALE 0.55; MALE 0.99; MALE 0.99, SHOW",
         "MEN, MALE 0.69; FEMALE 0.99; FEMALE 0.99, SHOW",
         // People in the target are hidden at any confidence.
@@ -63,7 +63,7 @@ class HidePolicyTest {
         answers: String,
         expected: HideDecision,
     ) {
-        assertEquals(expected, HidePolicy.decide(votes(answers), target, hideAllPeople = false))
+        assertEquals(expected, HidePolicy.decide(votes(answers), target, hideAllPeople = false, threshold = 0.70f))
     }
 
     /** Phone review 2026-12-16, item 4: the user's sensitivity is the sticky threshold (decision 0044). */
@@ -92,7 +92,7 @@ class HidePolicyTest {
     @Test
     fun `the settings overload uses the stored sensitivity, but never for all people`() {
         val answers = votes("FEMALE 0.6; MALE 0.95; MALE 0.95")
-        val women = FilterSettings(genderTarget = GenderTarget.WOMEN)
+        val women = FilterSettings(genderTarget = GenderTarget.WOMEN, hideSensitivity = 0.7f, hideSensitivityChosen = true)
         assertEquals(SHOW, HidePolicy.decide(answers, women))
         assertEquals(HIDE, HidePolicy.decide(answers, women.copy(hideSensitivity = 0.5f)))
         assertEquals(HIDE, HidePolicy.decide(answers, women.copy(hideSensitivity = 0.9f, hideAllPeople = true)))
