@@ -116,7 +116,7 @@ internal class Anchored(
     }
 }
 
-/** Which views a cover may follow (item 16). Pure rules. */
+/** Which views a cover may follow (items 16, 24). Pure rules. */
 internal object AnchorRules {
     /** A view must hold at least this share of the person's box. */
     const val MIN_CONTAINED = 0.6f
@@ -143,6 +143,17 @@ internal object AnchorRules {
             node.area > 0f &&
             node.area < window.area * MAX_WINDOW_SHARE &&
             node.intersection(box) / box.area >= MIN_CONTAINED
+
+    /**
+     * Item 24: true when a view moves with the scrolled content. Any view inside a scrolling view
+     * does, whatever its class: an image, a list row, a post. The scrolling view itself does not:
+     * its content moves, its bounds stay. Photos and videos count anywhere (item 16).
+     */
+    fun movesWithContent(
+        underScroller: Boolean,
+        scroller: Boolean,
+        className: String?,
+    ): Boolean = !scroller && (underScroller || isMedia(className))
 
     /** The middle value of the first [n] values of [values]; sorts them in place. */
     fun median(
@@ -175,56 +186,126 @@ internal interface AnchorTree<N> {
     fun className(node: N): String?
 }
 
+/** Item 24: why no view was found for a cover. Logged in debug mode and counted in [MotionStats]. */
+internal enum class AnchorMiss {
+    /** The window has no element tree to read (it is gone, or the app draws without one). */
+    NO_TREE,
+
+    /** The walk read [AnchorFinder.MAX_NODES] nodes and stopped before it was done. */
+    BUDGET,
+
+    /** No visible view smaller than most of the window holds the box: the app draws it without views. */
+    NO_HOLDER,
+
+    /** Only views that do not move with the content hold it: near the whole window, or the scrolling view itself. */
+    FIXED_ONLY,
+}
+
+/** What [AnchorFinder] found for one box: a node, or why there is none, with the closest holder for the log. */
+internal class AnchorFound<N>(
+    val node: N?,
+    val bounds: BoundingBox?,
+    val miss: AnchorMiss?,
+    /** For a miss: the smallest view that held the box but was refused, as "class 62%" of the window. */
+    val detail: String = "",
+)
+
+/** One lookup for the controller: the view a cover follows, or why there is none (item 24). */
+internal class AnchorLookup(
+    val hit: AnchorHit?,
+    val miss: AnchorMiss? = if (hit == null) AnchorMiss.NO_HOLDER else null,
+    val detail: String = "",
+) {
+    companion object {
+        val NO_TREE = AnchorLookup(null, AnchorMiss.NO_TREE)
+    }
+}
+
 /**
- * Finds, for each person's box, the smallest visible image or video view, or list item, that holds
- * the box (item 16). Walks at most [maxNodes] nodes and skips every subtree away from the boxes, so
- * a feed costs a few dozen nodes. Off the main thread.
+ * Finds, for each person's box, the smallest visible view that holds the box and moves with the
+ * content (items 16, 24): any view inside a scrolling view, whatever its class, or a photo or video.
+ * [scrollers] are the bounds of views that sent scroll events; a view at one of them counts as
+ * scrolling even when the app does not mark it so. Walks at most [maxNodes] nodes and skips every
+ * subtree away from the boxes, so a feed costs a few dozen nodes. Off the main thread.
  */
 internal object AnchorFinder {
     const val MAX_NODES = 400
-    const val MAX_DEPTH = 40
+    const val MAX_DEPTH = 64
 
     fun <N : Any> find(
         root: N,
         tree: AnchorTree<N>,
         boxes: List<BoundingBox>,
         window: BoundingBox,
+        scrollers: List<BoundingBox> = emptyList(),
         maxNodes: Int = MAX_NODES,
-    ): List<Pair<N, BoundingBox>?> {
+    ): List<AnchorFound<N>> {
         val best = arrayOfNulls<Any>(boxes.size)
         val bestBounds = arrayOfNulls<BoundingBox>(boxes.size)
+        val refused = arrayOfNulls<String>(boxes.size)
+        val refusedArea = FloatArray(boxes.size) { Float.MAX_VALUE }
         var visited = 0
         val stack = ArrayDeque<Entry<N>>()
-        stack.addLast(Entry(root, 0, parentScrollable = false))
+        stack.addLast(Entry(root, 0, underScroller = false))
         while (stack.isNotEmpty() && visited < maxNodes) {
-            val (node, depth, parentScrollable) = stack.removeLast()
+            val (node, depth, underScroller) = stack.removeLast()
             visited++
             val bounds = tree.bounds(node)
             if (boxes.none { it.intersection(bounds) > 0f } || !tree.isVisible(node)) continue
-            if (parentScrollable || AnchorRules.isMedia(tree.className(node))) {
-                for (i in boxes.indices) {
-                    val current = bestBounds[i]
-                    if (AnchorRules.canHold(bounds, boxes[i], window) && (current == null || bounds.area < current.area)) {
+            val className = tree.className(node)
+            val scroller = tree.isScrollable(node) || scrollers.any { FrameMotion.sameRegion(it, bounds) && sameSize(it, bounds) }
+            val moves = AnchorRules.movesWithContent(underScroller, scroller, className)
+            for (i in boxes.indices) {
+                if (!holds(bounds, boxes[i])) continue
+                val current = bestBounds[i]
+                if (moves && AnchorRules.canHold(bounds, boxes[i], window)) {
+                    if (current == null || bounds.area < current.area) {
                         best[i] = node
                         bestBounds[i] = bounds
                     }
+                } else if (bounds.area < refusedArea[i] && bounds.area < window.area * AnchorRules.MAX_WINDOW_SHARE) {
+                    refusedArea[i] = bounds.area
+                    val share = if (window.area > 0f) (bounds.area * 100f / window.area).toInt() else 0
+                    refused[i] = "${className ?: "?"} $share%${if (scroller) " scrolls" else ""}"
                 }
             }
             if (depth >= MAX_DEPTH) continue
-            val scrollable = tree.isScrollable(node)
             for (i in tree.childCount(node) - 1 downTo 0) {
                 val child = tree.child(node, i) ?: continue
-                stack.addLast(Entry(child, depth + 1, scrollable))
+                stack.addLast(Entry(child, depth + 1, underScroller || scroller))
             }
         }
+        val cut = stack.isNotEmpty()
         @Suppress("UNCHECKED_CAST")
-        return boxes.indices.map { i -> (best[i] as N?)?.let { it to bestBounds[i]!! } }
+        return boxes.indices.map { i ->
+            val node = best[i] as N?
+            when {
+                node != null -> AnchorFound(node, bestBounds[i], null)
+                cut -> AnchorFound(null, null, AnchorMiss.BUDGET, refused[i].orEmpty())
+                refused[i] != null -> AnchorFound(null, null, AnchorMiss.FIXED_ONLY, refused[i]!!)
+                else -> AnchorFound(null, null, AnchorMiss.NO_HOLDER)
+            }
+        }
     }
+
+    /** The view holds at least [AnchorRules.MIN_CONTAINED] of the box, whatever its size. */
+    private fun holds(
+        node: BoundingBox,
+        box: BoundingBox,
+    ): Boolean = box.area > 0f && node.area > 0f && node.intersection(box) / box.area >= AnchorRules.MIN_CONTAINED
+
+    /** A scroll event's bounds name this view when the sizes match too, not just the place. */
+    private fun sameSize(
+        a: BoundingBox,
+        b: BoundingBox,
+    ): Boolean = minOf(a.area, b.area) / maxOf(a.area, b.area) >= SAME_SIZE
+
+    private const val SAME_SIZE = 0.9f
 
     private data class Entry<N>(
         val node: N,
         val depth: Int,
-        val parentScrollable: Boolean,
+        val underScroller: Boolean,
     )
 }
 

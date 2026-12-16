@@ -120,20 +120,23 @@ class ViewAnchorsTest {
 
         Tree.reads = 0
         val found = AnchorFinder.find(root, Tree, listOf(person, inPost), window)
-        assertSame(photo, found[0]!!.first)
-        assertEquals(photo.bounds, found[0]!!.second)
-        assertSame("a list item holds what no photo holds", post, found[1]!!.first)
+        assertSame(photo, found[0].node)
+        assertEquals(photo.bounds, found[0].bounds)
+        assertSame("a list item holds what no photo holds", post, found[1].node)
         // The top bar's and the far post's children are never read.
         assertEquals(6, Tree.reads)
     }
 
     @Test
-    fun `nothing is found in a custom-drawn screen or when the views are hidden`() {
+    fun `nothing is found in a custom-drawn screen or when the views are hidden, and the log says why`() {
         val canvas = View(window, "android.view.View", children = listOf(View(BoundingBox(0f, 0f, 1080f, 2000f), "android.view.View")))
         val person = BoundingBox(200f, 600f, 700f, 1450f)
-        assertNull(AnchorFinder.find(canvas, Tree, listOf(person), window).single())
+        val drawn = AnchorFinder.find(canvas, Tree, listOf(person), window).single()
+        assertNull(drawn.node)
+        assertEquals("a view holds it, but nothing scrolls it", AnchorMiss.FIXED_ONLY, drawn.miss)
+        assertEquals("android.view.View 83%", drawn.detail)
         val hidden = View(window, children = listOf(View(BoundingBox(0f, 500f, 1080f, 1500f), "android.widget.ImageView", visible = false)))
-        assertNull(AnchorFinder.find(hidden, Tree, listOf(person), window).single())
+        assertEquals(AnchorMiss.NO_HOLDER, AnchorFinder.find(hidden, Tree, listOf(person), window).single().miss)
     }
 
     @Test
@@ -142,7 +145,44 @@ class ViewAnchorsTest {
             (0 until 50).fold(View(BoundingBox(0f, 500f, 1080f, 1500f), "android.widget.ImageView")) { inner, _ ->
                 View(window, children = listOf(inner))
             }
-        assertNull(AnchorFinder.find(deep, Tree, listOf(BoundingBox(200f, 600f, 700f, 1450f)), window, maxNodes = 20).single())
+        val found = AnchorFinder.find(deep, Tree, listOf(BoundingBox(200f, 600f, 700f, 1450f)), window, maxNodes = 20).single()
+        assertNull(found.node)
+        assertEquals(AnchorMiss.BUDGET, found.miss)
+    }
+
+    /** Item 24: Facebook-like posts are nested views with no image class; any of them moves with the feed. */
+    @Test
+    fun `the smallest view inside the scrolling list holds the cover, whatever its class`() {
+        val media = View(BoundingBox(0f, 700f, 1080f, 1700f), "com.facebook.litho.ComponentHost")
+        val body = View(BoundingBox(0f, 600f, 1080f, 1900f), "android.view.ViewGroup", children = listOf(media))
+        val post = View(BoundingBox(0f, 500f, 1080f, 2000f), "android.widget.FrameLayout", children = listOf(body))
+        val list = View(BoundingBox(0f, 200f, 1080f, 2300f), "androidx.recyclerview.widget.RecyclerView", true, children = listOf(post))
+        val root = View(window, children = listOf(list))
+        val found = AnchorFinder.find(root, Tree, listOf(BoundingBox(200f, 800f, 700f, 1600f)), window).single()
+        assertSame("deep inside the list, not only its direct child", media, found.node)
+    }
+
+    /** Item 24: a list that sends scroll events but is not marked scrollable still moves its content. */
+    @Test
+    fun `a view that sent scroll events counts as scrolling`() {
+        val row = View(BoundingBox(0f, 500f, 1080f, 1700f), "android.view.ViewGroup")
+        val feed = View(BoundingBox(0f, 200f, 1080f, 2300f), "android.view.ViewGroup", scrollable = false, children = listOf(row))
+        val root = View(window, children = listOf(feed))
+        val person = BoundingBox(200f, 800f, 700f, 1600f)
+        assertEquals(AnchorMiss.FIXED_ONLY, AnchorFinder.find(root, Tree, listOf(person), window).single().miss)
+        val found = AnchorFinder.find(root, Tree, listOf(person), window, scrollers = listOf(BoundingBox(0f, 200f, 1080f, 2300f))).single()
+        assertSame(row, found.node)
+    }
+
+    /** Item 24: the scrolling view's bounds stay while its content moves, so it never carries a cover. */
+    @Test
+    fun `the scrolling view itself is never the anchor`() {
+        val web = View(BoundingBox(0f, 136f, 1080f, 1986f), "android.webkit.WebView", scrollable = true)
+        val root = View(window, children = listOf(web))
+        val found = AnchorFinder.find(root, Tree, listOf(BoundingBox(200f, 600f, 700f, 1450f)), window).single()
+        assertNull(found.node)
+        assertEquals(AnchorMiss.FIXED_ONLY, found.miss)
+        assertEquals("android.webkit.WebView 77% scrolls", found.detail)
     }
 
     @Test

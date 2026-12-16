@@ -153,10 +153,47 @@ class ShieldMetrics(
     }
 }
 
+/** Item 24: what moved a cover between two checks while its list scrolled. */
+enum class MoveSource {
+    /** The view it follows (layer 1), read each frame (layer 2), or the other views of its list. */
+    ANCHOR,
+
+    /** The scroll distance the app reported. */
+    DISTANCE,
+
+    /** The velocity from the shift between two captures (layer 3). */
+    SHIFT,
+
+    /** Nothing: the cover stayed where the last check put it. */
+    NONE,
+}
+
+/** Item 24: [MotionStats] for the Diagnostics screen. Pixels and microseconds; null before any sample. */
+data class MotionSummary(
+    val coversBy: Map<MoveSource, Long>,
+    /** How far covers jumped when a check put them on their photo, while the list scrolled. */
+    val jumpSamples: Long,
+    val jumpMeanPx: Long?,
+    val jumpP50Px: Long?,
+    val jumpP95Px: Long?,
+    /** Cost of one frame's view reads and cover update (layer 2). */
+    val roundP50Micros: Long?,
+    val roundP95Micros: Long?,
+    /** Frame updates per second while lists scrolled. */
+    val roundsPerSecond: Long?,
+    /** Shifts measured between captures (layer 3), and how many were clear enough to use. */
+    val shifts: Long,
+    val confidentShifts: Long,
+    val shiftP50Micros: Long?,
+    val anchorsFound: Long,
+    val anchorMisses: Long,
+)
+
 /**
- * How covers followed scrolling (phone review item 16): covers moved by the view they follow,
- * covers dropped because their view was gone or scrolled off, and how long veils showed. Totals
- * since the shield started. In memory only: never stored, never sent.
+ * How covers followed scrolling (phone review items 16, 24): covers moved by the view they follow,
+ * covers dropped because their view was gone or scrolled off, how long veils showed, and per check
+ * what had moved each cover and how far it jumped. Also the frame updates' cost and the frame
+ * shifts. Totals since the shield started. In memory only: never stored, never sent.
  */
 class MotionStats {
     var coversMoved: Long = 0
@@ -167,6 +204,18 @@ class MotionStats {
         private set
     var veilMillis: Long = 0
         private set
+
+    private val coversBy = LongArray(MoveSource.entries.size)
+    private val jumps = RollingPercentiles(WINDOW)
+    private var jumpTotal = 0L
+    private val rounds = RollingPercentiles(WINDOW)
+    private var roundCount = 0L
+    private var loopMillis = 0L
+    private val shiftTimes = RollingPercentiles(WINDOW)
+    private var shifts = 0L
+    private var confidentShifts = 0L
+    private var anchorsFound = 0L
+    private val misses = LongArray(MISS_KINDS)
 
     /** One round of view reads: [moved] covers moved with their views, [dropped] lost them. */
     @Synchronized
@@ -185,8 +234,82 @@ class MotionStats {
         veilMillis += millis.coerceAtLeast(0)
     }
 
+    /** A check put a cover that [source] had moved on its photo, [jumpPx] away from where it was drawn. */
     @Synchronized
-    fun summary(): String = "covers moved by anchor $coversMoved, covers dropped $coversDropped, veils $veils for $veilMillis ms"
+    fun onChecked(
+        source: MoveSource,
+        jumpPx: Long,
+    ) {
+        coversBy[source.ordinal]++
+        jumps.add(jumpPx.coerceAtLeast(0))
+        jumpTotal += jumpPx.coerceAtLeast(0)
+    }
+
+    /** One frame's view reads and cover update took [micros]. */
+    @Synchronized
+    fun onRound(micros: Long) {
+        rounds.add(micros.coerceAtLeast(0))
+        roundCount++
+    }
+
+    /** The frame updates ran for [millis] while a list scrolled. */
+    @Synchronized
+    fun onLoop(millis: Long) {
+        loopMillis += millis.coerceAtLeast(0)
+    }
+
+    /** The frames measured a shift in [micros]; [confident] when it was clear enough to use. */
+    @Synchronized
+    fun onShift(
+        confident: Boolean,
+        micros: Long,
+    ) {
+        shifts++
+        if (confident) confidentShifts++
+        shiftTimes.add(micros.coerceAtLeast(0))
+    }
+
+    /** A view was found for a cover. */
+    @Synchronized
+    fun onAnchorFound() {
+        anchorsFound++
+    }
+
+    /** No view was found for a cover; [kind] is the [AnchorMiss] ordinal. */
+    @Synchronized
+    internal fun onAnchorMiss(kind: AnchorMiss) {
+        misses[kind.ordinal]++
+    }
+
+    @Synchronized
+    fun snapshot(): MotionSummary =
+        MotionSummary(
+            coversBy = MoveSource.entries.associateWith { coversBy[it.ordinal] },
+            jumpSamples = jumps.total,
+            jumpMeanPx = if (jumps.total > 0) jumpTotal / jumps.total else null,
+            jumpP50Px = jumps.percentile(ShieldMetrics.P50),
+            jumpP95Px = jumps.percentile(ShieldMetrics.P95),
+            roundP50Micros = rounds.percentile(ShieldMetrics.P50),
+            roundP95Micros = rounds.percentile(ShieldMetrics.P95),
+            roundsPerSecond = if (loopMillis >= MIN_LOOP_MILLIS) roundCount * 1_000 / loopMillis else null,
+            shifts = shifts,
+            confidentShifts = confidentShifts,
+            shiftP50Micros = shiftTimes.percentile(ShieldMetrics.P50),
+            anchorsFound = anchorsFound,
+            anchorMisses = misses.sum(),
+        )
+
+    @Synchronized
+    fun summary(): String {
+        val s = snapshot()
+        val by = MoveSource.entries.joinToString(", ") { "${it.name.lowercase()} ${s.coversBy[it]}" }
+        val missText = AnchorMiss.entries.joinToString(", ") { "${it.name.lowercase()} ${misses[it.ordinal]}" }
+        return "covers moved by anchor $coversMoved, covers dropped $coversDropped, veils $veils for $veilMillis ms; " +
+            "at checks: $by; jump px mean ${s.jumpMeanPx} p50 ${s.jumpP50Px} p95 ${s.jumpP95Px} (n ${s.jumpSamples}); " +
+            "frame updates ${s.roundsPerSecond}/s, cost us p50 ${s.roundP50Micros} p95 ${s.roundP95Micros}; " +
+            "shifts ${s.confidentShifts}/${s.shifts} clear, us p50 ${s.shiftP50Micros}; " +
+            "anchors found ${s.anchorsFound}, missed ($missText)"
+    }
 
     @Synchronized
     fun clear() {
@@ -194,6 +317,25 @@ class MotionStats {
         coversDropped = 0
         veils = 0
         veilMillis = 0
+        coversBy.fill(0)
+        jumps.clear()
+        jumpTotal = 0
+        rounds.clear()
+        roundCount = 0
+        loopMillis = 0
+        shiftTimes.clear()
+        shifts = 0
+        confidentShifts = 0
+        anchorsFound = 0
+        misses.fill(0)
+    }
+
+    private companion object {
+        const val WINDOW = 200
+        val MISS_KINDS = AnchorMiss.entries.size
+
+        /** Frame rates over less loop time than this are noise. */
+        const val MIN_LOOP_MILLIS = 200L
     }
 }
 
@@ -201,6 +343,6 @@ class MotionStats {
 object ShieldDiagnostics {
     val metrics: ShieldMetrics = ShieldMetrics { Log.w("GhaddShield", it) }
 
-    /** Item 16. Logged with the metric summary; the Diagnostics screen does not show it yet. */
+    /** Items 16, 24. Logged with the metric summary and shown on the Diagnostics screen. */
     val motion: MotionStats = MotionStats()
 }

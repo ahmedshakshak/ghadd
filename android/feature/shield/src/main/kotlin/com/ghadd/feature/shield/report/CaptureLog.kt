@@ -51,6 +51,8 @@ internal class CaptureEntry(
     val anchoredCovers: Int = 0,
     /** Item 16: veils over scrolled content no check has seen, after this check. */
     val veils: Int = 0,
+    /** Item 24: how covers follow the scroll: the frame shift, the velocity, views not found. Empty when nothing to say. */
+    val follow: String = "",
 )
 
 /** Builds the log line of one capture: JSON for the report, a short line for logcat. Pure. */
@@ -88,6 +90,7 @@ internal object CaptureLog {
             put("motion", entry.motion)
             put("anchoredCovers", entry.anchoredCovers)
             put("veils", entry.veils)
+            put("follow", entry.follow)
             putJsonArray("detections") {
                 for (d in entry.analysis.detections) {
                     add(
@@ -121,6 +124,7 @@ internal object CaptureLog {
             (if (people.isEmpty()) "" else ": $people") +
             " | risk $risk shroud ${shroudText(entry)}" +
             (if (entry.anchoredCovers > 0 || entry.veils > 0) " | anchored ${entry.anchoredCovers} veils ${entry.veils}" else "") +
+            (if (entry.follow.isNotEmpty()) " | follow ${entry.follow}" else "") +
             " | ${entry.captureToResultMillis} ms"
     }
 

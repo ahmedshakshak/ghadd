@@ -103,12 +103,15 @@ class ShieldControllerTest {
         override fun findAnchors(
             windowId: Int,
             boxes: List<BoundingBox>,
-        ): List<AnchorHit?> =
+            scrollers: List<BoundingBox>,
+        ): List<AnchorLookup> =
             boxes.map { box ->
-                views.entries
-                    .filter { (view, bounds) -> view != probeView && bounds != null && AnchorRules.canHold(bounds, box, screenBounds) }
-                    .minByOrNull { it.value!!.area }
-                    ?.let { AnchorHit(it.key, it.value!!) }
+                AnchorLookup(
+                    views.entries
+                        .filter { (view, bounds) -> view != probeView && bounds != null && AnchorRules.canHold(bounds, box, screenBounds) }
+                        .minByOrNull { it.value!!.area }
+                        ?.let { AnchorHit(it.key, it.value!!) },
+                )
             }
 
         override fun scrollProbe(region: BoundingBox): AnchorHit? = probeView?.let { v -> views[v]?.let { AnchorHit(v, it) } }
@@ -1277,13 +1280,15 @@ class ShieldControllerTest {
         }
 
     /**
-     * Item 16 fallback: a scroll of unknown distance that no view can measure (a custom-drawn list).
-     * Covers and blur patches stay, under a veil over the whole list, until the check after the scroll.
+     * Items 16, 22, 24 fallback: a scroll of unknown distance that no view and no velocity can
+     * measure (a custom-drawn list). Covers and blur patches stay until the check after the scroll.
+     * In Strict everywhere a veil hides the whole list; in Blur and Smart Strict there is no veil,
+     * and the covers grow along the list instead (lean toward hiding).
      */
     @Test
-    fun `an unmeasured scroll keeps the covers under a veil over the list until the next check`() =
+    fun `an unmeasured scroll keeps the covers, grown along the list, and veils it only in strict everywhere`() =
         runTest {
-            for (mode in listOf(ShieldMode.BLUR, ShieldMode.SMART_STRICT)) {
+            for (mode in listOf(ShieldMode.BLUR, ShieldMode.SMART_STRICT, ShieldMode.STRICT_EVERYWHERE)) {
                 val h = harness()
                 h.start(settings(mode = mode))
                 h.controller.onWindowChanged(app, "MainActivity", 7, true)
@@ -1291,8 +1296,18 @@ class ShieldControllerTest {
                 h.platform.gate = CompletableDeferred()
                 h.controller.onScrolled(app, dx = null, dy = null, container = screen)
                 advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
-                assertEquals(mode.name, 1, h.platform.scene.patches.size)
-                assertEquals(mode.name, listOf(screen), h.platform.scene.veils)
+                val box =
+                    h.platform.scene.patches
+                        .single()
+                        .box
+                if (mode == ShieldMode.STRICT_EVERYWHERE) {
+                    assertEquals(mode.name, listOf(screen), h.platform.scene.veils)
+                    assertEquals(mode.name, expanded(person), box)
+                } else {
+                    assertTrue(mode.name, h.platform.scene.veils.isEmpty())
+                    val grow = person.height * ShieldController.UNSURE_GROW_SHARE
+                    assertEquals(mode.name, expanded(BoundingBox(person.left, person.top - grow, person.right, person.bottom + grow)), box)
+                }
                 // The detector finds nobody after the scroll: the check leaves no cover and no veil.
                 h.detector.detections = emptyList()
                 h.platform.gate!!.complete(Unit)
@@ -1509,11 +1524,11 @@ class ShieldControllerTest {
     private val photo = BoundingBox(0f, 300f, 1080f, 1300f)
     private val inPhoto = BoundingBox(200f, 400f, 600f, 1200f)
 
-    private fun TestScope.feedHarness(): Harness {
+    private fun TestScope.feedHarness(mode: ShieldMode = ShieldMode.SMART_STRICT): Harness {
         val h = harness()
         h.platform.views[FakeView("photo")] = photo
         h.detector.detections = listOf(Detection(inPhoto, 0.9f))
-        h.start(settings(mode = ShieldMode.SMART_STRICT))
+        h.start(settings(mode = mode))
         h.controller.onWindowChanged(app, "MainActivity", 7, true)
         advanceUntilIdle()
         // Checks wait, so only the views move the covers.
@@ -1554,10 +1569,11 @@ class ShieldControllerTest {
             advanceUntilIdle()
         }
 
+    /** Item 22: the entering strip is veiled in Strict everywhere only. */
     @Test
-    fun `new content entering the feed is veiled until a check has seen it`() =
+    fun `new content entering the feed is veiled until a check has seen it, in strict everywhere`() =
         runTest {
-            val h = feedHarness()
+            val h = feedHarness(ShieldMode.STRICT_EVERYWHERE)
             h.platform.scrollViews(-300f)
             h.controller.onScrolled(app, dx = 0, dy = 0, container = feed)
             advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
@@ -1577,7 +1593,7 @@ class ShieldControllerTest {
     @Test
     fun `with nobody hidden, a list child measures the scroll for the veil`() =
         runTest {
-            val h = feedHarness()
+            val h = feedHarness(ShieldMode.STRICT_EVERYWHERE)
             h.platform.views.clear()
             val post = FakeView("post")
             h.platform.views[post] = BoundingBox(0f, 1400f, 1080f, 2000f)
@@ -1640,8 +1656,9 @@ class ShieldControllerTest {
             advanceUntilIdle()
         }
 
+    /** Item 24, layer 2: one read per frame while the list scrolls, however many events come; none after it stops. */
     @Test
-    fun `views are read at most 20 times a second, however many events come`() =
+    fun `views are read once a frame while the list scrolls, and not after it stops`() =
         runTest {
             val h = feedHarness()
             val before = h.platform.anchorReads
@@ -1650,27 +1667,36 @@ class ShieldControllerTest {
                 advanceTimeBy(10)
             }
             val reads = h.platform.anchorReads - before
-            assertTrue("$reads reads in 1 s", reads in 15..21)
+            assertTrue("$reads reads in 1 s", reads in 50..63)
+            advanceTimeBy(1_000)
+            val after = h.platform.anchorReads
+            advanceTimeBy(1_000)
+            assertEquals("the frame loop stopped with the scroll", after, h.platform.anchorReads)
+            assertTrue(h.motionStats.snapshot().roundP50Micros != null)
             h.platform.gate!!.complete(Unit)
             advanceUntilIdle()
         }
 
     @Test
-    fun `a known scroll moves covers by its distance, even when the views report late, and veils the strip`() =
+    fun `a known scroll moves covers by its distance, even when the views report late, and veils the strip only in strict everywhere`() =
         runTest {
-            val h = feedHarness()
-            // Chrome reports distances, but its views' bounds lag (emulator, 2026-12-16): they stay put.
-            h.controller.onScrolled(app, dx = 0, dy = 120, container = feed)
-            advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
-            assertEquals(
-                expanded(OverlayLayout.shifted(inPhoto, 0f, -120f)),
-                h.platform.scene.patches
-                    .single()
-                    .box,
-            )
-            assertEquals(listOf(BoundingBox(0f, 2280f, 1080f, 2400f)), h.platform.scene.veils)
-            assertEquals(0L, h.motionStats.coversDropped)
-            h.platform.gate!!.complete(Unit)
-            advanceUntilIdle()
+            for (mode in listOf(ShieldMode.SMART_STRICT, ShieldMode.STRICT_EVERYWHERE)) {
+                val h = feedHarness(mode)
+                // Chrome reports distances, but its views' bounds lag (emulator, 2026-12-16): they stay put.
+                h.controller.onScrolled(app, dx = 0, dy = 120, container = feed)
+                advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+                assertEquals(
+                    mode.name,
+                    expanded(OverlayLayout.shifted(inPhoto, 0f, -120f)),
+                    h.platform.scene.patches
+                        .single()
+                        .box,
+                )
+                val strip = if (mode == ShieldMode.STRICT_EVERYWHERE) listOf(BoundingBox(0f, 2280f, 1080f, 2400f)) else emptyList()
+                assertEquals(mode.name, strip, h.platform.scene.veils)
+                assertEquals(0L, h.motionStats.coversDropped)
+                h.platform.gate!!.complete(Unit)
+                advanceUntilIdle()
+            }
         }
 }

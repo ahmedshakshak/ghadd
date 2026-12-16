@@ -162,6 +162,53 @@ internal class FrameMemory {
         unchanged = false
     }
 
+    private var rowsBefore = FloatArray(0)
+    private var rowsNow = FloatArray(0)
+    private var columnsBefore = FloatArray(0)
+    private var columnsNow = FloatArray(0)
+
+    /**
+     * Item 24, layer 3: how the content inside [region] (screen pixels) moved from the frame before
+     * the last one to the last one ([ShiftEstimator]). [ImageShift.NONE] when the last frame repeated
+     * the one before. Null when the two frames cannot be compared: another size or place, our own
+     * covers in them (Android 11 to 13), or a view too small to measure.
+     */
+    fun shift(region: BoundingBox): ImageShift? {
+        if (unchanged) return ImageShift.NONE
+        if (!last.sameGeometry(prior) || last.overlay || prior.overlay) return null
+        val start = System.nanoTime()
+        val l = ((region.left - last.left) / last.scale).toInt().coerceIn(0, last.width)
+        val r = ((region.right - last.left) / last.scale).toInt().coerceIn(0, last.width)
+        val t = ((region.top - last.top) / last.scale).toInt().coerceIn(0, last.height)
+        val b = ((region.bottom - last.top) / last.scale).toInt().coerceIn(0, last.height)
+        val h = b - t
+        val w = r - l
+        if (h < MIN_SHIFT_CELLS || w < MIN_SHIFT_CELLS) return null
+        if (rowsNow.size < h) {
+            rowsBefore = FloatArray(h)
+            rowsNow = FloatArray(h)
+        }
+        ShiftEstimator.rows(prior.pixels, prior.width, l, t, r, b, rowsBefore)
+        ShiftEstimator.rows(last.pixels, last.width, l, t, r, b, rowsNow)
+        val vertical = ShiftEstimator.align(rowsBefore, rowsNow, h, (h * MAX_SHIFT_SHARE).toInt()) ?: return null
+        // Columns over the rows both frames show after the vertical move: a carousel moves sideways.
+        val dy = kotlin.math.round(vertical.shift).toInt()
+        val top = t + maxOf(0, dy)
+        val bottom = b + minOf(0, dy)
+        var dx = 0f
+        if (bottom - top >= MIN_SHIFT_CELLS) {
+            if (columnsNow.size < w) {
+                columnsBefore = FloatArray(w)
+                columnsNow = FloatArray(w)
+            }
+            ShiftEstimator.columns(prior.pixels, prior.width, l, top - dy, r, bottom - dy, columnsBefore)
+            ShiftEstimator.columns(last.pixels, last.width, l, top, r, bottom, columnsNow)
+            val horizontal = ShiftEstimator.align(columnsBefore, columnsNow, w, (w * MAX_SHIFT_SHARE).toInt())
+            if (horizontal != null && horizontal.confident) dx = horizontal.shift
+        }
+        return ImageShift(dx * last.scale, vertical.shift * last.scale, vertical.confident, vertical.cost, System.nanoTime() - start)
+    }
+
     private fun samePixels(
         stored: IntArray,
         other: IntArray,
@@ -180,5 +227,11 @@ internal class FrameMemory {
 
         /** Mean gray difference, 0 to 255, below which a box counts as unchanged. */
         const val STILL_DIFF = 10
+
+        /** Item 24: a view under this many frame pixels on a side is too small to measure a shift in. */
+        const val MIN_SHIFT_CELLS = 48
+
+        /** Item 24: shifts of up to this share of the view are looked for. */
+        const val MAX_SHIFT_SHARE = 0.75f
     }
 }

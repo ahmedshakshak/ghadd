@@ -547,16 +547,18 @@ internal class ShieldRuntime(
     override fun findAnchors(
         windowId: Int,
         boxes: List<BoundingBox>,
-    ): List<AnchorHit?> {
+        scrollers: List<BoundingBox>,
+    ): List<AnchorLookup> {
         val (root, window) =
             withWindows { windows ->
                 val info = windows.firstOrNull { it.id == windowId } ?: return@withWindows null
                 val rect = Rect()
                 info.getBoundsInScreen(rect)
                 info.root?.let { it to AccessibilityNodeReader.boxOf(rect) }
-            } ?: return boxes.map { null }
-        return AnchorFinder.find(root, AccessibilityAnchorTree, boxes, window).map { found ->
-            found?.let { (node, bounds) -> AnchorHit(NodeAnchor(node), bounds) }
+            } ?: return boxes.map { AnchorLookup.NO_TREE }
+        return AnchorFinder.find(root, AccessibilityAnchorTree, boxes, window, scrollers).map { found ->
+            val node = found.node
+            if (node != null) AnchorLookup(AnchorHit(NodeAnchor(node), found.bounds!!)) else AnchorLookup(null, found.miss, found.detail)
         }
     }
 

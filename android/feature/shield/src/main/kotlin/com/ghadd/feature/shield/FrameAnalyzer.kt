@@ -40,6 +40,12 @@ internal data class AnalysisRequest(
     val marks: Boolean = false,
     /** Debug reports (decision 0046): also return the detections and a [TrackLog] per person. */
     val record: Boolean = false,
+    /**
+     * Item 24: measure how the content in this view (screen pixels) moved since the last analyzed
+     * frame ([FrameAnalysis.shift]). Null: do not. A scroll whose distance is unknown then counts as
+     * known when the frames say it clearly.
+     */
+    val shiftRegion: BoundingBox? = null,
 )
 
 /** Debug reports (decision 0046): one tracked person in one frame, hidden or shown. Screen pixels. */
@@ -109,6 +115,8 @@ internal data class FrameAnalysis(
     val detections: List<Detection> = emptyList(),
     /** Debug reports: every person hidden or shown this frame. Empty unless [AnalysisRequest.record]. */
     val tracks: List<TrackLog> = emptyList(),
+    /** Item 24: the content's move since the last analyzed frame, from the frames. Null unless asked and measurable. */
+    val shift: ImageShift? = null,
 )
 
 /** Stage times of one analysis, in nanoseconds. [finishedAtNanos] is `System.nanoTime()` at the end. */
@@ -146,10 +154,19 @@ internal class FrameAnalyzer(
             epoch = request.epoch
             sameFrames.forget()
         }
+        // A frame identical to the last one gives the same detections and crops: skip the models.
+        val unchanged = sameFrames.matchesLast(frame)
+        // Item 24: the frames measure a scroll the app reported without a distance.
+        val shift = request.shiftRegion?.let(sameFrames::shift)
         // Follow the content (decision 0039): known scrolls move the tracks; a box that can no
         // longer be placed is dropped instead of being kept where the person used to be.
         val visible = frame.screenBounds
-        val motion = request.motion
+        val motion =
+            if (!request.motion.known && shift != null && shift.confident) {
+                FrameMotion(shift.dx, shift.dy, request.motion.region)
+            } else {
+                request.motion
+            }
         val placeable = motion.placeable(visible)
         if (!motion.isNone) {
             tracker.shift(if (motion.known) motion.dx else 0f, if (motion.known) motion.dy else 0f, motion.region, visible)
@@ -157,8 +174,6 @@ internal class FrameAnalyzer(
         }
         boxes.clear()
         boxes.addAll(request.held)
-        // A frame identical to the last one gives the same detections and crops: skip the models.
-        val unchanged = sameFrames.matchesLast(frame)
         val detectStart = System.nanoTime()
         val detections = if (unchanged) lastDetections else detector.detect(frame)
         val detectNanos = if (unchanged) 0L else System.nanoTime() - detectStart
@@ -245,6 +260,7 @@ internal class FrameAnalyzer(
             marks,
             if (request.record) detections else emptyList(),
             logs,
+            shift,
         )
     }
 
