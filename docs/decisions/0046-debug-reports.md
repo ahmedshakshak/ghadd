@@ -44,7 +44,8 @@ Ahmed wants to report a missed or wrong cover with enough detail to fix it (phon
 - A report shows what the model saw, what it answered, from face or body, and why the shield hid or showed each person. Misses can now be sorted into detector, classifier and policy errors.
 - Reports can hold private content: messages, names and faces on screen. Only the user's own Share sends one. Password fields are left out, but other secrets on screen are not.
 - Play: the Data safety form declares three optional rows. Users can ask by email to delete a report they sent. The Play demo video must show the new disclosure points and end card (`docs/store/play-console.md`, section 3).
-- Test builds write about 50 KB per capture to private storage while the shield runs. That is up to 16 MB, plus reports.
+- Test builds write about 80 KB per capture to private storage while the shield runs (emulator: two JPEGs, the log line, sometimes the text). That is up to 16 MB, plus reports. A 23-capture report zipped to 1.2 MB.
+- Emulator check (API 36, apk debug test build, CI models run 49810677916): Curie covered as "F 0.99 face" (body F 0.97); Obama shown after two sure body answers, "M 0.97 body"; Report a miss from the notification saved a report; Share opened the share sheet with the zip; switching off removed `files/debug` and `cache/reports`.
 - Battery: one JPEG pair per capture on a background thread, and a tree read once a second. Not measured on a phone.
 - The notification needs the notification permission. Without it, Diagnostics and the Reports screen still work.
 
