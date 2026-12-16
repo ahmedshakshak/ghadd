@@ -22,6 +22,22 @@ class OverlayLayoutTest {
         assertNull(OverlayLayout.patchRect(BoundingBox(2000f, 0f, 2100f, 100f), screen))
     }
 
+    /** Item 14: the app area is the screen minus the status bar and the navigation bar. */
+    @Test
+    fun `the app area leaves out the status bar and the navigation bar`() {
+        // Galaxy S942B-like, portrait, 3-button navigation: status bar 0 to 110, buttons from 2214.
+        val galaxy = BoundingBox(0f, 0f, 1080f, 2340f)
+        assertEquals(BoundingBox(0f, 110f, 1080f, 2214f), OverlayLayout.appArea(galaxy, 0f, 110f, 0f, 126f))
+        // Landscape: the 3 buttons move to the right edge.
+        val landscape = BoundingBox(0f, 0f, 2340f, 1080f)
+        assertEquals(BoundingBox(0f, 110f, 2214f, 1080f), OverlayLayout.appArea(landscape, 0f, 110f, 126f, 0f))
+        // Pixel 7 emulator: status bar 136; gesture navigation keeps a 63 px handle area clear.
+        assertEquals(BoundingBox(0f, 136f, 1080f, 2337f), OverlayLayout.appArea(screen, 0f, 136f, 0f, 63f))
+        // No bars, or insets that leave nothing: the whole screen.
+        assertEquals(screen, OverlayLayout.appArea(screen, 0f, 0f, 0f, 0f))
+        assertEquals(screen, OverlayLayout.appArea(screen, 0f, 1500f, 0f, 1500f))
+    }
+
     @Test
     fun `small patches still grow by the minimum margin`() {
         assertEquals(BoundingBox(492f, 492f, 548f, 568f), OverlayLayout.patchRect(BoundingBox(500f, 500f, 540f, 560f), screen))

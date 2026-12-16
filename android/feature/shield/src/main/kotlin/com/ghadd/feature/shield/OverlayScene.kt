@@ -133,6 +133,25 @@ object OverlayLayout {
         return BoundingBox(bounds.left + band, bounds.top + band, bounds.right - band, bounds.bottom - band)
     }
 
+    /**
+     * [screen] minus the system bars (item 14): [left], [top], [right] and [bottom] are the status
+     * bar and navigation bar insets in pixels, as `WindowInsets` gives them for the current rotation.
+     * Insets that leave nothing give the whole screen.
+     */
+    fun appArea(
+        screen: BoundingBox,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+    ): BoundingBox {
+        val l = screen.left + left.coerceAtLeast(0f)
+        val t = screen.top + top.coerceAtLeast(0f)
+        val r = screen.right - right.coerceAtLeast(0f)
+        val b = screen.bottom - bottom.coerceAtLeast(0f)
+        return if (r <= l || b <= t) screen else BoundingBox(l, t, r, b)
+    }
+
     fun shifted(
         box: BoundingBox,
         dx: Float,

@@ -49,6 +49,12 @@ internal interface ShieldPlatform {
     /** The whole display, in screen pixels. */
     val screenBounds: BoundingBox
 
+    /**
+     * The display minus the status bar and the navigation bar (3 buttons, or the gesture handle
+     * area), in the current rotation, whether the bars show or not. Nothing is drawn outside it (item 14).
+     */
+    val appArea: BoundingBox get() = screenBounds
+
     /** Bounds of [windowId] in screen pixels, or null if unknown. */
     fun windowBounds(windowId: Int): BoundingBox?
 
@@ -873,8 +879,21 @@ internal class ShieldController(
             else -> null
         }
 
-    private fun currentShroud(): Shroud? {
-        val bounds = windowId?.let(platform::windowBounds) ?: platform.screenBounds
+    /**
+     * Where covers may be drawn: the front window inside the app area, never over the status bar or
+     * the navigation bar (decision 0039, item 14). The app area when the window's bounds are unknown.
+     */
+    private fun drawArea(area: BoundingBox): BoundingBox {
+        val window = windowId?.let(platform::windowBounds) ?: return area
+        return OverlayLayout.intersect(window, area) ?: area
+    }
+
+    /**
+     * A shroud covers the whole app area [bounds], not the window's bounds: during an opening
+     * animation Android can report a smaller window (decision 0039, bug E), and the shroud goes up
+     * on the window event, in that animation (item 14).
+     */
+    private fun currentShroud(bounds: BoundingBox): Shroud? {
         if (protectedScreen) return Shroud(bounds, ShroudReason.PROTECTED_SCREEN)
         val ad = adCover
         if (ad != null) {
@@ -925,8 +944,10 @@ internal class ShieldController(
             show(OverlayScene.EMPTY)
             return
         }
-        // Patches stay inside the captured window: never over the status bar (decision 0039).
-        val clip = contentBounds()
+        // Everything is clipped here, in one place: patches stay inside the captured window and off
+        // the status and navigation bars (decision 0039, item 14); the shroud covers the app area.
+        val area = platform.appArea
+        val clip = drawArea(area)
         val visible = patches.mapNotNull { p -> OverlayLayout.patchRect(p.box, clip)?.let { p.copy(box = it) } }
         val debug =
             if (settings?.showDetections == true) {
@@ -934,7 +955,7 @@ internal class ShieldController(
             } else {
                 emptyList()
             }
-        show(OverlayScene(HideStyle.forMode(mode), visible, currentShroud(), debug))
+        show(OverlayScene(HideStyle.forMode(mode), visible, currentShroud(area), debug))
         scheduleRedraw()
     }
 

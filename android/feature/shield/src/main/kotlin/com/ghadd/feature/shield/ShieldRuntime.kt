@@ -15,6 +15,7 @@ import android.provider.Settings
 import android.provider.Settings.Secure.DEFAULT_INPUT_METHOD
 import android.util.Log
 import android.view.Display
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -94,6 +95,8 @@ internal class ShieldRuntime(
     private var windowsReadAt = 0L
     private var screenshots = 0
     private var cachedScreen: BoundingBox? = null
+    private var cachedGeometry: ScreenGeometry? = null
+    private var geometryReadAt = 0L
 
     /** Debug reports (decision 0046): null when the app offers none. */
     private val recorder: DebugRecorder? =
@@ -190,7 +193,9 @@ internal class ShieldRuntime(
     fun onEvent(event: AccessibilityEvent) {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             // The shade, quick settings or the lock screen came or went (bug A). Such events carry no package.
+            // A rotation or a new navigation mode also comes as a windows change.
             cachedWindow = null
+            cachedGeometry = null
             updateSystemUiInFront()
             endClosedAd()
             return
@@ -204,6 +209,7 @@ internal class ShieldRuntime(
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 cachedWindow = null
+                cachedGeometry = null
                 val windowId = resolveWindowId(event.windowId)
                 controller.onWindowChanged(
                     pkg,
@@ -270,16 +276,38 @@ internal class ShieldRuntime(
         }
     }
 
-    override val screenBounds: BoundingBox
-        get() {
-            val bounds = windowManager.maximumWindowMetrics.bounds
-            val box = BoundingBox(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat())
-            if (box != cachedScreen) {
-                cachedScreen = box
-                cachedWindow = null
-            }
-            return box
+    override val screenBounds: BoundingBox get() = geometry().screen
+
+    override val appArea: BoundingBox get() = geometry().appArea
+
+    /**
+     * The display and its app area, from one call to Android. Kept while windows do not change, at
+     * most [GEOMETRY_MAX_AGE_MILLIS]: covers follow scrolls up to 20 times a second (item 16).
+     */
+    private fun geometry(): ScreenGeometry {
+        val now = SystemClock.uptimeMillis()
+        cachedGeometry?.let { if (now - geometryReadAt < GEOMETRY_MAX_AGE_MILLIS) return it }
+        val metrics = windowManager.maximumWindowMetrics
+        val bounds = metrics.bounds
+        val screen = BoundingBox(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat())
+        // Item 14: covers stop at the status bar and the navigation bar, shown or hidden.
+        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
+        val area = OverlayLayout.appArea(screen, bars.left.toFloat(), bars.top.toFloat(), bars.right.toFloat(), bars.bottom.toFloat())
+        if (screen != cachedScreen) {
+            cachedScreen = screen
+            cachedWindow = null
         }
+        val geometry = ScreenGeometry(screen, area)
+        if (debug && geometry != cachedGeometry) Log.d(TAG, "screen $screen app area $area")
+        cachedGeometry = geometry
+        geometryReadAt = now
+        return geometry
+    }
+
+    private data class ScreenGeometry(
+        val screen: BoundingBox,
+        val appArea: BoundingBox,
+    )
 
     override fun windowBounds(windowId: Int): BoundingBox? {
         cachedWindow?.let { (id, box) -> if (id == windowId) return box }
@@ -307,6 +335,7 @@ internal class ShieldRuntime(
             // Fresh bounds for every capture: bounds read during an opening animation are wrong
             // for the rest of the window's life (bug E, decision 0039).
             cachedWindow = null
+            cachedGeometry = null
             val bounds = windowBounds(windowId)
             if (debug) Log.d(TAG, "capture window $windowId bounds $bounds screen $screenBounds")
             if (bounds != null) {
@@ -506,6 +535,9 @@ internal class ShieldRuntime(
 
     private companion object {
         const val TAG = "GhaddShield"
+
+        /** The display and app area are read again after this long, even with no window change. */
+        const val GEOMETRY_MAX_AGE_MILLIS = 1_000L
 
         /** While system UI is in front, other events read the window list at most this often. */
         const val RECHECK_MILLIS = 250L

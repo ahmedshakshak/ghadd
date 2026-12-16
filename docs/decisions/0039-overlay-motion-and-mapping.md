@@ -1,6 +1,6 @@
 # 0039. Shield overlays after motion, screenshot mapping and stage timings
 
-- **Status:** Accepted (amended 2026-12-16 after the final emulator run: system UI in front, patch margin)
+- **Status:** Accepted (amended 2026-12-16 after the final emulator run: system UI in front, patch margin; amended by phone review items 14 and 16: system bars, covers that follow scrolling)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:shield` (`ShieldController`, `CaptureScheduler`, `FrameAnalyzer`, `FrameMotion`, `FrameMemory`, `CaptureGeometry`, `FrameReader`, `ShieldRuntime`, `ShieldMetrics`, `ShieldWindows`, `OverlayLayout`, `accessibility_service_config.xml`), `core:policy` (`Tracker`), `core:detection` (`TensorRunner`, `Preprocessor`, `PersonDetector`), `app` (Diagnostics). Amends 0029.
@@ -67,3 +67,13 @@ The emulator report (`docs/testing/2026-12-16-emulator-shield.md`) found five bu
 - Another app's full-screen overlay does not count. It must not switch the shield off.
 - **Margin.** Every hide box grows by 10% of its size on each side, and by at least 8 px, inside the captured window. This holds for blur and cover. It replaces the 6% of decision 0029. Detector boxes often start below the top of the head.
 - Consequences: while the user pulls the shade, the part of the app below it shows uncovered for a moment, because Android lists the shade window as full screen. A cover can still overlap a keyboard under half the screen, a heads-up notification or another small system window. Covers hide a little more of the page around a person.
+
+## Amended (2026-12-16, phone review item 14): never over the system bars
+
+On the phone, a full-screen cover also hid the status bar and the 3 navigation buttons. Ahmed confirmed twice: by default no cover goes over them.
+
+- The **app area** is the screen minus the status bar and the navigation bar: the 3 buttons, or the gesture handle area. It comes from `WindowMetrics` insets for the system bars, ignoring whether they show (`getInsetsIgnoringVisibility`). So it holds in portrait and landscape, and when an ad hides the bars.
+- `ShieldController.render` clips everything in one place. Patches and developer marks stay inside the front window and the app area. A shroud (cover-first, ad, protected screen) covers the app area. The edges an ad uncovers after the delay are measured from the app area.
+- A shroud no longer uses the window's bounds: Android can report a smaller window during an opening animation (bug E above), and a shroud goes up on the window event, in that animation. In split screen a shroud now also covers the other app until the check.
+- The runtime reads the screen and the app area together, once per capture, window change or windows change, at most once a second otherwise.
+- Tests use a Galaxy S942B-like screen (1080 x 2340, status bar 0 to 110, 3 buttons 126 px, also in landscape) and the Pixel 7 emulator (1080 x 2400, status bar 136).

@@ -49,6 +49,9 @@ class ShieldControllerTest {
     private class FakePlatform(
         override val screenBounds: BoundingBox,
     ) : ShieldPlatform {
+        /** The screen minus the system bars; the whole screen unless a test sets the bars. */
+        override var appArea: BoundingBox = screenBounds
+
         val scenes = ArrayList<OverlayScene>()
         val captures = ArrayList<Int?>()
         var result = CaptureResult.CAPTURED
@@ -111,9 +114,10 @@ class ShieldControllerTest {
     private inner class Harness(
         val scope: TestScope,
         api: Int,
+        screenBox: BoundingBox = screen,
     ) {
         val sink = FakeSink()
-        val platform = FakePlatform(screen)
+        val platform = FakePlatform(screenBox)
         val detector = FakePersonDetector(listOf(Detection(person, 0.9f)))
         val classifier = FakeGenderClassifier()
         val states = ArrayList<ShieldState>()
@@ -154,7 +158,10 @@ class ShieldControllerTest {
         allowlist: Set<String> = emptySet(),
     ) = FilterSettings(genderTarget = target, shieldMode = mode, shieldAllowlist = allowlist)
 
-    private fun TestScope.harness(api: Int = 34) = Harness(this, api)
+    private fun TestScope.harness(
+        api: Int = 34,
+        screenBox: BoundingBox = screen,
+    ) = Harness(this, api, screenBox)
 
     private fun expanded(box: BoundingBox) = OverlayLayout.patchRect(box, screen)
 
@@ -1166,6 +1173,73 @@ class ShieldControllerTest {
                     .box
             assertEquals(136f, box.top)
             assertEquals(OverlayLayout.patchRect(atTop, screen)!!.bottom, box.bottom)
+        }
+
+    /**
+     * Item 14: covers never hide Android's buttons. Pixel 7 emulator, 3-button navigation: status bar
+     * 0 to 136, buttons from 2274. The ad window is edge to edge, so its bounds are the whole screen.
+     */
+    @Test
+    fun `an ad shroud and patches stop at the status bar and the 3-button navigation bar`() =
+        runTest {
+            val h = harness()
+            val area = BoundingBox(0f, 136f, 1080f, 2274f)
+            h.platform.appArea = area
+            val top = BoundingBox(100f, 20f, 400f, 700f)
+            val bottom = BoundingBox(600f, 1900f, 900f, 2390f)
+            h.detector.detections = listOf(Detection(top, 0.9f), Detection(bottom, 0.9f))
+            h.start(settings(mode = ShieldMode.SMART_STRICT).copy(closeButtonDelay = CloseButtonDelay.TEN))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            assertEquals(
+                area,
+                h.platform.scene.shroud!!
+                    .bounds,
+            )
+            advanceTimeBy(1_000)
+            val boxes =
+                h.platform.scene.patches
+                    .map { it.box }
+            assertEquals(136f, boxes.minOf { it.top })
+            assertEquals(2274f, boxes.maxOf { it.bottom })
+            // After the user's delay the edges uncover inside the app area, not at the screen's edges.
+            advanceTimeBy(10_000)
+            assertEquals(
+                OverlayLayout.edgesUncovered(area),
+                h.platform.scene.shroud!!
+                    .bounds,
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    /** Item 14: Strict everywhere's cover-first shroud too, on a Galaxy S942B-like phone in landscape. */
+    @Test
+    fun `a cover-first shroud in landscape stops at the side navigation bar`() =
+        runTest {
+            val landscape = BoundingBox(0f, 0f, 2340f, 1080f)
+            val h = harness(screenBox = landscape)
+            // Status bar 0 to 110; the 3 buttons sit at the right edge from x 2214.
+            val area = BoundingBox(0f, 110f, 2214f, 1080f)
+            h.platform.appArea = area
+            h.detector.detections = listOf(Detection(BoundingBox(2000f, 300f, 2300f, 900f), 0.9f))
+            h.start(settings(mode = ShieldMode.STRICT_EVERYWHERE))
+            h.platform.gate = CompletableDeferred()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            runCurrent()
+            assertEquals(
+                area,
+                h.platform.scene.shroud!!
+                    .bounds,
+            )
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+            assertNull(h.platform.scene.shroud)
+            assertEquals(
+                2214f,
+                h.platform.scene.patches
+                    .single()
+                    .box.right,
+            )
         }
 
     @Test
