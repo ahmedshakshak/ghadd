@@ -60,7 +60,7 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 ## 4. Next steps, in order
 
 1. **Ahmed only**: create the signing key and the four GitHub secrets (`docs/store/signing.md`), then push tag `v1.0.0` (versionName is already 1.0.0). The release workflow signs APKs and builds the AAB.
-2. **Real-phone test** (step 11): install the arm64 APK, use it for a few days. Check time to cover (Diagnostics, budgets in 0035), battery, OEM battery killers, banking apps, and collect wrong covers and misses as the evaluation set (no images leave the phone: note them by hand).
+2. **Real-phone test** (step 11): follow `docs/testing/real-phone-test-guide.md` with `dist/ghadd-1.0.0-arm64-v8a-test.apk`, for a few days. Check time to cover (Diagnostics, budgets in 0035), battery, OEM battery killers, banking apps, and collect wrong covers and misses as the evaluation set (no images leave the phone: note them by hand).
 3. **Ahmed's review items**: curated drafts (`blocklists/curated/*`: per-app lists, marriage allowlist, never-block, ad-sdk hints), Arabic wording (native review), the Data safety answer (`docs/store/play-console.md`), unverified `ad_rules.json` entries (`docs/architecture/ad-rules-format.md`).
 4. **Release**: APK on GitHub first, then Play (`docs/store/release-checklist.md`), then F-Droid (`docs/store/fdroid.md`). Host the privacy policy.
 5. **Model upgrade** after real-phone data: TinyCLIP 39M/16 (94.5% vs 89.6%, +31 MB) is the measured option (0025); wrong-reveal/over-hide rates per threshold are in each models release `report.md` (0042).

@@ -29,6 +29,7 @@ Start here. Agents: read this, then `AGENTS.md`, then the decisions that affect 
 
 ## Testing
 
+- [Real-phone test guide](testing/real-phone-test-guide.md): install, checklist, measurements, release gate, report template.
 - [Emulator: domain filter](testing/2026-12-16-emulator-domain-filter.md), [emulator: regression](testing/2026-12-16-emulator-regression.md), [emulator: v1](testing/2026-12-16-emulator-v1.md), [emulator: shield](testing/2026-12-16-emulator-shield.md), [emulator: final regression](testing/2026-12-16-emulator-final.md), [accessibility pass](testing/2026-12-16-accessibility-pass.md).
 - Reviews: [security, privacy, Play policy](testing/2026-12-16-review-security.md), [correctness](testing/2026-12-16-review-correctness.md).
 

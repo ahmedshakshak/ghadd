@@ -1,0 +1,190 @@
+# Real-phone test guide (v1.0.0)
+
+Use Ghadd on your own phone for 3 to 5 days before the release. Find crashes, broken network features, wrong covers, misses, battery cost and speed. Then send back the report at the end of this page.
+
+## 1. Before you start
+
+- You need Android 11 or later. Cover-first (Smart Strict) needs Android 14 or later.
+- Write down the phone model, the Android version and the maker's skin (for example One UI, HyperOS).
+- Install the test APK: `dist/ghadd-1.0.0-arm64-v8a-test.apk`.
+  - It is the release build (minified, pinned models), signed with a local test key.
+  - sha256: `e51b35da0eb1c928cd518b4b9289326583bb8f0e3db28db35f1a8511464156fd`.
+  - Use `ghadd-1.0.0-universal-test.apk` only if the phone is not 64-bit ARM.
+  - Smoke-tested on an Android 16 emulator on 2026-12-16: onboarding, filter, safe search, every screen, shield cover, pauses. No crash and no R8 breakage.
+  - `dist/` is not in git. Rebuild with `cd android && ./gradlew :app:assembleApkRelease`, then sign a test copy with the debug key (`apksigner sign --ks ~/.android/debug.keystore`).
+- **Important:** the real release uses a different signing key. Before you install the real release, uninstall the test app. Its settings are then lost.
+- Turn off other filter apps and VPN apps for the test. Note which ones you normally use.
+
+## 2. Install
+
+**Option A, from the phone:** open the APK file. Allow your file app or browser to install unknown apps when Android asks.
+
+**Option B, with adb:** turn on USB debugging in Developer options. Then run:
+
+```bash
+adb install -r dist/ghadd-1.0.0-arm64-v8a-test.apk
+```
+
+**Restricted setting (Android 13 and later):** Android blocks the accessibility switch for apps installed from a file. If the switch is grey:
+
+1. Open Android Settings, then Apps, then Ghadd (App info).
+2. Tap the three-dot menu.
+3. Choose "Allow restricted settings".
+4. Try the switch again.
+
+An app installed with adb does not get this block.
+
+## 3. Set up
+
+1. Open Ghadd. Read each disclosure screen.
+2. Choose whom to hide.
+3. Tap "Start the filter". Accept the VPN dialog and the notification permission.
+4. Turn on the shield in Accessibility settings.
+5. Make Ghadd the always-on VPN: Android Settings, then Network, then VPN, then the gear next to Ghadd, then "Always-on VPN". Leave "Block connections without VPN" off for this test.
+6. In Ghadd, open Settings, then "Keep the shield running". Do the steps for your phone maker.
+7. Set Android's Private DNS to Automatic or Off.
+
+## 4. Checklist
+
+Use the phone as normal. Also do each check below at least once. Mark each one as OK or write what happened.
+
+### Domain filter
+
+| # | Do this | Expected |
+| --- | --- | --- |
+| F1 | Open a known adult site in Chrome | It does not load |
+| F2 | Search Google for anything | SafeSearch is on and locked |
+| F3 | Open YouTube (app and website) | Restricted Mode is on (Moderate) |
+| F4 | Open Recent activity in Settings | Blocked sites show, with the list that blocked them |
+| F5 | On a blocked row, tap "Always allow this site", then open it | It loads within about a minute |
+| F6 | Switch between Wi-Fi and mobile data | Filtering works on both |
+| F7 | Join a Wi-Fi with a login page (café, hotel) | The login page opens |
+| F8 | Make a Wi-Fi call or a normal call | It works |
+| F9 | Use banking apps, Play Store updates, Maps, WhatsApp calls, Android Auto | They work |
+
+### Screen shield
+
+| # | Do this | Expected |
+| --- | --- | --- |
+| S1 | Browse image pages in Chrome | Target people are hidden; others may also be hidden |
+| S2 | Scroll the Instagram feed and Reels | Covers follow the photos; nothing stays over text after you stop |
+| S3 | Scroll YouTube Shorts and a TikTok-style feed | The start of each video is covered first (Android 14+) |
+| S4 | Find a Sponsored post on Instagram or Facebook | It is covered first, then shown if safe |
+| S5 | Play a free game with full-screen ads | The ad is covered first; the close button stays reachable; edges uncover after your delay (default 30 s) |
+| S6 | Pull down the notification shade over a covered picture | The shade has no cover on it |
+| S7 | Type with the keyboard over a page with people | Covers still work |
+| S8 | Open a banking app with the shield on | It opens. If not, try "Pause shield" on Home, and note the app name |
+| S9 | Tap "Let the shield ignore <app>" on Home, then Undo | The app is ignored, then filtered again |
+
+### Robustness
+
+| # | Do this | Expected |
+| --- | --- | --- |
+| R1 | Restart the phone | The filter comes back on by itself |
+| R2 | Leave the phone idle overnight, with battery saver on | The filter and the shield are still on in the morning |
+| R3 | Pause the filter for 15 minutes, then tap Resume | Sites are filtered again at once |
+| R4 | Start another VPN app (for example a work VPN) | Ghadd shows "Another VPN is on". It does not stop the other VPN |
+| R5 | Stop the other VPN, then tap "Start protection" | The filter comes back |
+
+## 5. Measure
+
+- **Speed:** open About and long-press the version. Diagnostics opens. At the end of each day, write down the three "Time to cover" rows (p50, p95, samples) and the "Where the time goes" rows. The budgets are 100, 400 and 250 ms (decision 0035).
+- **Battery:** Android Settings, then Battery, then Battery usage. Write down Ghadd's share of the day and that day's screen-on time.
+- **Data:** Android Settings, then Network, then Data usage. Write down Ghadd's use. Expect a few MB per week for list updates.
+- **Feel:** note any lag, choppy scrolling or heat.
+
+## 6. Record wrong covers and misses
+
+Do not take screenshots of people. The shield never saves pictures, and this test should not either. Write one line per case instead.
+
+- **Wrong cover** (a person you did not choose to hide is hidden): tap "A cover in <app> was wrong" on Home. Also write a line.
+- **Miss** (a person you chose to hide is visible): write the app, whether it was a flash or stayed visible, and any of these tags: veiled, back view, small, partly visible, drawing or cartoon, video, ad.
+
+These lines become the evaluation set for the next model (handover step 11).
+
+## 7. If something breaks
+
+- **No internet:** tap "Stop protection" on Home, or switch off the VPN in Android settings. Write down what stopped working.
+- **Covers stuck on screen:** tap "Pause shield" on Home. If that does not help, switch Ghadd off in Accessibility settings.
+- **Crash:** write down the time. With adb, save the logs:
+
+```bash
+adb logcat -d -b crash > ghadd-crash.txt
+```
+
+```bash
+adb logcat -d > ghadd-full.txt
+```
+
+## 8. Release gate
+
+Release v1.0.0 when all of these are true:
+
+- No crash.
+- No broken phone feature (F7 to F9, S8).
+- The filter works on Wi-Fi and mobile data (F1 to F6).
+- On a still screen, no person you chose to hide stays visible. Short flashes while scrolling are known (Android allows about 3 screenshots per second).
+- On Android 14+: "Cover first" p95 is 100 ms or less, and "Screenshot to detection result" p95 is 250 ms or less.
+
+Battery and data have no gate yet. We measure first, then set a budget from the numbers.
+
+## 9. Report template
+
+Copy this, fill it in, and send it back (or save it as `docs/testing/<date>-phone-<model>.md`).
+
+```markdown
+# Phone test: <model>, Android <version>, <skin>
+
+- Days tested:
+- Whom to hide: Women / Men / Both / All people
+- Shield mode: Blur / Smart Strict / Strict everywhere
+- Always-on VPN: yes / no
+
+## Checklist
+| # | OK? | Notes |
+| --- | --- | --- |
+| F1 | | |
+| F2 | | |
+| F3 | | |
+| F4 | | |
+| F5 | | |
+| F6 | | |
+| F7 | | |
+| F8 | | |
+| F9 | | |
+| S1 | | |
+| S2 | | |
+| S3 | | |
+| S4 | | |
+| S5 | | |
+| S6 | | |
+| S7 | | |
+| S8 | | |
+| S9 | | |
+| R1 | | |
+| R2 | | |
+| R3 | | |
+| R4 | | |
+| R5 | | |
+
+## Diagnostics (end of each day)
+| Day | Cover first p50/p95 (n) | Cover after a check p50/p95 (n) | Screenshot to result p50/p95 (n) | Slowest stage |
+| --- | --- | --- | --- | --- |
+| 1 | | | | |
+
+## Battery and data
+| Day | Ghadd battery % | Screen-on time | Ghadd data |
+| --- | --- | --- | --- |
+| 1 | | | |
+
+## Wrong covers
+| App | What was covered | How often |
+| --- | --- | --- |
+
+## Misses
+| App | Flash or stayed | Tags (veiled, back view, small, partial, drawing, video, ad) |
+| --- | --- | --- |
+
+## Crashes and broken features
+- 
+```
