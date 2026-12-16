@@ -21,6 +21,7 @@ import com.ghadd.app.ui.filter.ActivityScreen
 import com.ghadd.app.ui.filter.ActivityViewModel
 import com.ghadd.app.ui.filter.FilterBypassScreen
 import com.ghadd.app.ui.filter.FilterBypassViewModel
+import com.ghadd.app.ui.home.HomeNavigation
 import com.ghadd.app.ui.home.HomeScreen
 import com.ghadd.app.ui.home.HomeViewModel
 import com.ghadd.app.ui.keeprunning.KeepRunningScreen
@@ -29,10 +30,15 @@ import com.ghadd.app.ui.onboarding.OnboardingScreen
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
 import com.ghadd.app.ui.settings.AllowlistScreen
 import com.ghadd.app.ui.settings.AllowlistViewModel
+import com.ghadd.app.ui.settings.ListSourcesScreen
 import com.ghadd.app.ui.settings.ListsScreen
 import com.ghadd.app.ui.settings.ListsViewModel
+import com.ghadd.app.ui.settings.ProtectedScreensScreen
+import com.ghadd.app.ui.settings.SettingsNavigation
 import com.ghadd.app.ui.settings.SettingsScreen
 import com.ghadd.app.ui.settings.SettingsViewModel
+import com.ghadd.app.ui.settings.ShieldModeScreen
+import com.ghadd.app.ui.settings.YouTubeScreen
 
 object Routes {
     const val ONBOARDING = "onboarding"
@@ -46,6 +52,10 @@ object Routes {
     const val DIAGNOSTICS = "about/diagnostics"
     const val LICENSES = "about/licenses"
     const val KEEP_RUNNING = "settings/keep-running"
+    const val SHIELD_MODE = "settings/shield-mode"
+    const val PROTECTED_SCREENS = "settings/protected-screens"
+    const val YOUTUBE = "settings/youtube"
+    const val LIST_SOURCES = "settings/lists/sources"
 }
 
 @Composable
@@ -70,24 +80,48 @@ fun GhaddNavHost(
                     container.listRefreshScheduler.refreshNow()
                     nav.navigate(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
                 },
+                onOpenKeepRunning = { nav.navigate(Routes.KEEP_RUNNING) },
             )
         }
         composable(Routes.HOME) {
-            HomeScreen(viewModel<HomeViewModel>(factory = factory), onOpenSettings = { nav.navigate(Routes.SETTINGS) })
+            HomeScreen(
+                viewModel<HomeViewModel>(factory = factory),
+                HomeNavigation(
+                    openSettings = { nav.navigate(Routes.SETTINGS) },
+                    openShieldIgnored = { nav.navigate(Routes.ALLOWLIST) },
+                    openFilterIgnored = { nav.navigate(Routes.FILTER_BYPASS) },
+                    openKeepRunning = { nav.navigate(Routes.KEEP_RUNNING) },
+                ),
+            )
         }
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 viewModel<SettingsViewModel>(factory = factory),
-                onBack = { nav.popBackStack() },
-                onOpenLists = { nav.navigate(Routes.LISTS) },
-                onOpenAllowlist = { nav.navigate(Routes.ALLOWLIST) },
-                onOpenAbout = { nav.navigate(Routes.ABOUT) },
-                onOpenActivity = { nav.navigate(Routes.ACTIVITY) },
-                onOpenFilterBypass = { nav.navigate(Routes.FILTER_BYPASS) },
-                onOpenKeepRunning = { nav.navigate(Routes.KEEP_RUNNING) },
+                SettingsNavigation(
+                    back = { nav.popBackStack() },
+                    lists = { nav.navigate(Routes.LISTS) },
+                    shieldIgnored = { nav.navigate(Routes.ALLOWLIST) },
+                    filterIgnored = { nav.navigate(Routes.FILTER_BYPASS) },
+                    shieldMode = { nav.navigate(Routes.SHIELD_MODE) },
+                    protectedScreens = { nav.navigate(Routes.PROTECTED_SCREENS) },
+                    youTube = { nav.navigate(Routes.YOUTUBE) },
+                    keepRunning = { nav.navigate(Routes.KEEP_RUNNING) },
+                    about = { nav.navigate(Routes.ABOUT) },
+                    activity = { nav.navigate(Routes.ACTIVITY) },
+                ),
             )
         }
-        composable(Routes.LISTS) { ListsScreen(viewModel<ListsViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.SHIELD_MODE) { ShieldModeScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(
+            Routes.PROTECTED_SCREENS,
+        ) { ProtectedScreensScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.YOUTUBE) { YouTubeScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.LISTS) {
+            ListsScreen(viewModel<ListsViewModel>(factory = factory), onBack = {
+                nav.popBackStack()
+            }, onOpenSources = { nav.navigate(Routes.LIST_SOURCES) })
+        }
+        composable(Routes.LIST_SOURCES) { ListSourcesScreen(viewModel<ListsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.ALLOWLIST) { AllowlistScreen(viewModel<AllowlistViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.ACTIVITY) { ActivityScreen(viewModel<ActivityViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.FILTER_BYPASS) { FilterBypassScreen(viewModel<FilterBypassViewModel>(factory = factory)) { nav.popBackStack() } }

@@ -22,12 +22,27 @@ class AllowlistAndAboutViewModelTest {
     private val store = FakeSettingsStore(FilterSettings(GenderTarget.WOMEN, shieldAllowlist = setOf("com.example.bank")))
 
     @Test
-    fun `allowlist shows installed apps and marks allowed ones`() {
+    fun `ignored apps come first, the rest below`() {
         val vm = AllowlistViewModel(store, FakeInstalledApps(SampleData.apps))
         val state = vm.state.value
         assertFalse(state.loading)
-        assertEquals(listOf("Bank", "Quran Reader"), state.items.map { it.app.label })
-        assertEquals(listOf(true, false), state.items.map { it.allowed })
+        assertEquals(listOf("Bank"), state.ignored.map { it.label })
+        assertEquals(listOf("Quran Reader"), state.others.map { it.label })
+    }
+
+    @Test
+    fun `stop ignoring moves the app down`() {
+        val vm = AllowlistViewModel(store, FakeInstalledApps(SampleData.apps))
+        vm.setAllowed("com.example.bank", false)
+        assertTrue(
+            vm.state.value.ignored
+                .isEmpty(),
+        )
+        assertEquals(
+            listOf("Bank", "Quran Reader"),
+            vm.state.value.others
+                .map { it.label },
+        )
     }
 
     @Test
@@ -40,18 +55,24 @@ class AllowlistAndAboutViewModelTest {
     }
 
     @Test
-    fun `allowlist search filters by label ignoring case`() {
+    fun `search filters the other apps by label, ignoring case, and keeps the ignored ones`() {
         val vm = AllowlistViewModel(store, FakeInstalledApps(SampleData.apps))
         vm.setQuery("quran")
         assertEquals(
             listOf("Quran Reader"),
-            vm.state.value.items
-                .map { it.app.label },
+            vm.state.value.others
+                .map { it.label },
         )
         vm.setQuery("zzz")
         assertTrue(
-            vm.state.value.items
+            vm.state.value.others
                 .isEmpty(),
+        )
+        assertEquals(
+            "the search never hides what is ignored",
+            listOf("Bank"),
+            vm.state.value.ignored
+                .map { it.label },
         )
     }
 

@@ -1,81 +1,132 @@
 # Google Play declarations: Ghadd: Gaze Guard
 
-Texts for the Play Console forms. The in-app disclosure screens use the same words (`android/app/src/main/res/values*/strings.xml`, keys `disc_vpn_*` and `disc_shield_*`). Change both together. Decision: `docs/decisions/0026-app-onboarding-and-settings.md`.
+Texts for the Play Console forms. The in-app disclosure screens use the same words (`android/app/src/main/res/values*/strings.xml`, keys `disc_*`, `onb_shield_step_*`, `onb_shield_next`, `onb_shield_warning` and the Agree labels `onb_vpn_agree`, `onb_shield_agree`). Change both together. Decisions: `docs/decisions/0026-app-onboarding-and-settings.md`, `docs/decisions/0045-ux-redesign.md`.
+
+Sections 1 to 3 are generated from the string files, so they match the app word for word. The screens group every fact under three headings: what it does, what it never does, how to turn it off (decision 0045). Rewording them needs a new Play demo video.
 
 Rules we keep:
 
 - The app never sets `android:isAccessibilityTool`. It is not an accessibility tool.
-- The disclosure screens come before the system prompts, each with an **Agree** button and a **Not now** button.
-- No permission is requested without an agreement on the matching screen.
+- The disclosure screens come just before their system steps, each with an **Agree** button ("Agree and turn on", "Agree and open settings") and a **Not now** button. Agree opens the step at once.
+- No permission is requested without an agreement on the matching screen. Home's "Turn on" shows the same screen first when the user has not agreed (decision 0040).
 - The `play` build ships no ad-network lists (decision 0007).
 
 ## 1. In-app prominent disclosure: VPN (English)
 
-Domain filter: how Ghadd uses the VPN
+Block harmful sites
 
-Before Android asks for VPN access, here is what Ghadd does with it.
+Ghadd checks website names on your phone. It blocks adult, gambling and similar sites. It turns on safe search.
 
-- Ghadd sets up a local VPN on your phone. Android shows a VPN icon while it runs.
-- Only DNS lookups enter this VPN. A DNS lookup is the question your phone asks to turn a website name into an address. The rest of your traffic does not pass through Ghadd.
-- Ghadd compares each website name with block lists stored on your phone. It blocks adult, gambling, dating, malware and filter-bypass sites, and turns on safe search.
-- Ghadd does not read pages, messages or passwords.
-- Ghadd has no server and no account. It does not keep or share the sites you visit. Allowed lookups go, encrypted, to Cloudflare's public DNS (1.1.1.1) instead of your network's usual DNS. If Cloudflare cannot be reached, Ghadd uses Quad9 (9.9.9.10). The resolver can see the website names and your IP address, as your network's DNS could before. Blocked names never leave your phone.
-- Ghadd downloads updated block lists from GitHub. GitHub sees your IP address, as any website would. No setting or identifier is sent.
-- To turn it off, tap Stop on the home screen, or switch off the VPN in Android settings. There is no PIN.
+**What it does**
 
-Buttons: "Agree" and "Not now".
+- Sets up a local VPN on your phone. Android shows a key icon.
+- Only DNS lookups enter it: the website names your phone asks for. Other traffic does not.
+- Checks each name against block lists stored on your phone. It blocks adult, gambling, dating, malware and filter-bypass sites.
+- Sends allowed lookups, encrypted, to Cloudflare (1.1.1.1), or Quad9 (9.9.9.10) if Cloudflare is down. They see the names and your IP address. Blocked names never leave your phone.
+- Downloads new block lists from GitHub. GitHub sees your IP address. No setting or identifier is sent.
+
+**What it never does**
+
+- Read pages, messages or passwords.
+- Keep or share the sites you visit. Ghadd has no server and no account.
+
+**How to turn it off**
+
+- On Home, tap Pause next to Site filter. Or switch off the VPN in Android settings. There is no PIN.
+
+Buttons: "Agree and turn on" and "Not now".
 
 ## 2. In-app prominent disclosure: Accessibility (English)
 
-Screen shield: how Ghadd uses Accessibility
+Hide people on your screen
 
-Before you turn on the Accessibility service, here is what Ghadd does with it.
+Next, Android settings open. Do this:
 
-- The shield uses Android's Accessibility Service. You turn it on yourself in Android settings.
-- While it runs, Ghadd takes screenshots of your screen, up to three per second and only when the screen changes. It also reads labels and class names in the screen, such as Close, Skip and Sponsored.
-- Ghadd uses them to find people in the picture, on your phone only. It then blurs or covers them as you chose. Each screenshot is checked in memory and discarded. It is never saved or sent.
-- Ghadd does not record or store what you type, and it does not collect passwords or messages.
-- Nothing leaves your device. Ghadd sends no screenshots, screen text or app usage anywhere.
-- The shield never taps, types or acts for you. It only draws a cover over people. Your taps always pass through to the app below.
-- The shield is not perfect. It can hide too much or miss someone.
-- To turn it off, open Android Settings, then Accessibility, then Ghadd, and switch it off. The home screen has a shortcut.
+1. Tap Ghadd
+2. Switch it on
+3. Tap Allow
 
-Buttons: "Agree" and "Not now".
+Android warns that Ghadd can see your screen. That is normal for this kind of app.
+
+**What it does**
+
+- Uses Android's Accessibility Service. You turn it on yourself.
+- Takes screenshots, up to three a second, only when the screen changes. Each one is checked in memory, then thrown away.
+- Reads screen labels and class names, such as Close, Skip and Sponsored.
+- Finds people on your phone only, then blurs or covers them. Your taps pass through to the app below.
+- It is not perfect. It can hide too much or miss someone.
+
+**What it never does**
+
+- Save or send screenshots, screen text or app use.
+- Record what you type, or collect passwords or messages.
+- Tap, type or act for you.
+
+**How to turn it off**
+
+- On Home, tap Pause next to Screen shield. To switch it off, open Android Settings, then Accessibility, then Ghadd. There is no PIN.
+
+Buttons: "Agree and open settings" and "Not now".
 
 ## 3. Arabic versions (same screens, `values-ar`)
 
 ### VPN
 
-مرشّح المواقع: كيف يستخدم غضّ خدمة VPN
+احجب المواقع الضارة
 
-قبل أن يطلب أندرويد إذن VPN، هذا ما يفعله التطبيق به.
+يفحص غضّ أسماء المواقع على هاتفك. يحجب المواقع الإباحية ومواقع القمار وما شابهها. ويفعّل البحث الآمن.
 
-- ينشئ التطبيق شبكة VPN محلية على هاتفك. يعرض أندرويد أيقونة VPN أثناء عملها.
-- لا يدخل هذه الشبكة إلا استعلامات DNS. استعلام DNS هو السؤال الذي يرسله هاتفك ليحوّل اسم الموقع إلى عنوان. أما بقية بياناتك فلا تمرّ عبر التطبيق.
-- يقارن التطبيق كل اسم موقع بقوائم حجب محفوظة على هاتفك. يحجب مواقع المحتوى الإباحي والقمار والمواعدة والبرمجيات الخبيثة وتجاوز المرشّح، ويفعّل البحث الآمن.
-- لا يقرأ التطبيق الصفحات ولا الرسائل ولا كلمات المرور.
-- ليس للتطبيق خادم ولا حساب، ولا يحتفظ بالمواقع التي تزورها ولا يشاركها. تُرسَل الاستعلامات المسموح بها مشفّرة إلى خادم DNS العام من Cloudflare (‏1.1.1.1) بدل خادم DNS المعتاد في شبكتك. وإذا تعذّر الوصول إلى Cloudflare يستخدم التطبيق Quad9 (‏9.9.9.10). يستطيع الخادم رؤية أسماء المواقع وعنوان IP الخاص بك، كما كان يراها خادم شبكتك من قبل. أما الأسماء المحجوبة فلا تغادر هاتفك أبدًا.
-- ينزّل التطبيق قوائم الحجب المحدّثة من GitHub. يرى GitHub عنوان IP الخاص بك، كأي موقع آخر. ولا يُرسَل أي إعداد أو معرّف.
-- لإيقافه، اضغط «إيقاف» في الشاشة الرئيسية، أو أوقف VPN من إعدادات أندرويد. لا يوجد رمز PIN.
+**ما الذي يفعله**
 
-الأزرار: «أوافق» و«ليس الآن».
+- ينشئ شبكة VPN محلية على هاتفك. ويعرض أندرويد أيقونة مفتاح.
+- لا يدخلها إلا استعلامات DNS: أسماء المواقع التي يسأل عنها هاتفك. أما بقية البيانات فلا تدخلها.
+- يقارن كل اسم بقوائم حجب محفوظة على هاتفك. يحجب مواقع المحتوى الإباحي والقمار والمواعدة والبرمجيات الخبيثة وتجاوز المرشّح.
+- يرسل الاستعلامات المسموح بها مشفّرة إلى Cloudflare (‏1.1.1.1)، أو إلى Quad9 (‏9.9.9.10) إذا تعطّل Cloudflare. يرى الخادم الأسماء وعنوان IP الخاص بك. أما الأسماء المحجوبة فلا تغادر هاتفك أبدًا.
+- ينزّل قوائم الحجب الجديدة من GitHub. يرى GitHub عنوان IP الخاص بك. ولا يُرسَل أي إعداد أو معرّف.
+
+**ما الذي لا يفعله أبدًا**
+
+- قراءة الصفحات أو الرسائل أو كلمات المرور.
+- الاحتفاظ بالمواقع التي تزورها أو مشاركتها. ليس لغضّ خادم ولا حساب.
+
+**كيف توقفه**
+
+- في الشاشة الرئيسية، اضغط «إيقاف مؤقت» بجانب مرشّح المواقع. أو أوقف VPN من إعدادات أندرويد. لا يوجد رمز PIN.
+
+الأزرار: «أوافق، شغّله» و«ليس الآن».
 
 ### Accessibility
 
-درع الشاشة: كيف يستخدم غضّ خدمة إمكانية الوصول
+أخفِ الأشخاص على شاشتك
 
-قبل أن تفعّل خدمة إمكانية الوصول، هذا ما يفعله التطبيق بها.
+ستُفتح إعدادات أندرويد الآن. افعل ما يلي:
 
-- يستخدم الدرع خدمة إمكانية الوصول في أندرويد. أنت من يفعّلها بنفسك من إعدادات أندرويد.
-- أثناء عمل الدرع يلتقط التطبيق صورًا لشاشتك، حتى ثلاث صور في الثانية، وفقط عندما تتغيّر الشاشة. ويقرأ كذلك تسميات وأسماء عناصر الشاشة، مثل «إغلاق» و«تخطّي» و«ممول».
-- يستخدمها التطبيق للعثور على الأشخاص في الصورة، على هاتفك فقط. ثم يموّههم أو يغطّيهم بحسب اختيارك. تُفحص كل صورة في الذاكرة ثم تُتلف. لا تُحفظ ولا تُرسَل أبدًا.
-- لا يسجّل التطبيق ما تكتبه ولا يخزّنه، ولا يجمع كلمات المرور ولا الرسائل.
-- لا يخرج شيء من جهازك. لا يرسل التطبيق صور الشاشة ولا نصوصها ولا بيانات استخدام التطبيقات إلى أي جهة.
-- لا ينقر الدرع ولا يكتب ولا يتصرف نيابةً عنك. يرسم غطاءً فوق الأشخاص فقط. وتمرّ لمساتك دائمًا إلى التطبيق الذي تحته.
-- الدرع ليس كاملًا. قد يخفي أكثر من اللازم، وقد يفوّت شخصًا.
-- لإيقافه، افتح إعدادات أندرويد، ثم إمكانية الوصول، ثم غضّ، وأوقفه. وفي الشاشة الرئيسية اختصار إلى ذلك.
+1. اضغط غضّ
+2. شغّل المفتاح
+3. اضغط «سماح»
 
-الأزرار: «أوافق» و«ليس الآن».
+سينبّهك أندرويد إلى أن غضّ يستطيع رؤية شاشتك. هذا أمر عادي في هذا النوع من التطبيقات.
+
+**ما الذي يفعله**
+
+- يستخدم خدمة إمكانية الوصول في أندرويد. أنت من يفعّلها بنفسك.
+- يلتقط صورًا للشاشة، حتى ثلاث صور في الثانية، وفقط عندما تتغيّر الشاشة. تُفحص كل صورة في الذاكرة ثم تُتلف.
+- يقرأ تسميات عناصر الشاشة وأسماءها، مثل «إغلاق» و«تخطّي» و«ممول».
+- يجد الأشخاص على هاتفك فقط، ثم يموّههم أو يغطّيهم. وتمرّ لمساتك إلى التطبيق الذي تحته.
+- ليس كاملًا. قد يخفي أكثر من اللازم، وقد يفوّت شخصًا.
+
+**ما الذي لا يفعله أبدًا**
+
+- حفظ صور الشاشة أو نصوصها أو بيانات استخدام التطبيقات، أو إرسالها.
+- تسجيل ما تكتبه، أو جمع كلمات المرور أو الرسائل.
+- النقر أو الكتابة أو التصرّف نيابةً عنك.
+
+**كيف توقفه**
+
+- في الشاشة الرئيسية، اضغط «إيقاف مؤقت» بجانب درع الشاشة. ولإيقافه تمامًا، افتح إعدادات أندرويد، ثم إمكانية الوصول، ثم غضّ. لا يوجد رمز PIN.
+
+الأزرار: «أوافق، افتح الإعدادات» و«ليس الآن».
+
 
 ## 4. Accessibility API declaration form
 
@@ -94,7 +145,7 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 
 **Data handling:** No data leaves the device through this service. The app has no account and no analytics.
 
-**User control:** The user turns the service on in Android settings and off there. The home screen has a shortcut.
+**User control:** The user turns the service on in Android settings and off there. Home has a Pause button for the screen shield (15 minutes, 1 hour, a custom time, or until the user turns it back on). Its pause sheet links to Android's accessibility settings.
 
 **Declared as an accessibility tool?** No. The service is declared with `isAccessibilityTool` unset (false). It is not designed to help people with disabilities.
 
@@ -118,7 +169,7 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 
 **Foreground service and notification:** the filter runs as a foreground service of type `systemExempted` (decision 0028), with a notification. On Android 13 and later the app asks for the notification permission just before the VPN prompt. If the user refuses, the filter still runs.
 
-**User control:** Stop on the home screen, or the VPN switch in Android settings. No PIN.
+**User control:** Pause next to Site filter on Home (15 minutes, 1 hour, a custom time, or until the user turns it back on), or the VPN switch in Android settings. No PIN.
 
 ## 6. Data safety form
 
@@ -131,7 +182,7 @@ Superseded for submission by `docs/store/play-console.md`, section 5 (decision 0
 | Can users ask for data deletion? | Not applicable: no data is collected |
 | Account required? | No |
 
-Settings (whom to hide, mode, allowlist) stay on the device. Note on lookups: allowed DNS lookups reach Cloudflare, or Quad9 if Cloudflare is down, as DNS lookups reach the network's resolver without the app (decision 0028). Check whether the "No" in the first row still fits Play's definition of sharing before submitting.
+Settings (who to hide, how the shield hides, the apps each part ignores) stay on the device. Note on lookups: allowed DNS lookups reach Cloudflare, or Quad9 if Cloudflare is down, as DNS lookups reach the network's resolver without the app (decision 0028). Check whether the "No" in the first row still fits Play's definition of sharing before submitting.
 
 ## 7. Permissions and queries
 
@@ -143,7 +194,7 @@ Settings (whom to hide, mode, allowlist) stay on the device. Note on lookups: al
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` (VPN feature) | Keep the filter alive with a notification (decision 0028). |
 | `POST_NOTIFICATIONS` (VPN feature) | Show that notification on Android 13 and later. Optional: the filter runs without it. |
 | `BIND_ACCESSIBILITY_SERVICE` (shield feature) | Screen shield. |
-| `<queries>` launcher intent | Show launcher apps in the shield allowlist. The app does not request `QUERY_ALL_PACKAGES`. |
+| `<queries>` launcher intent | Show launcher apps in "Apps the shield ignores". The app does not request `QUERY_ALL_PACKAGES`. |
 
 ## 8. Store listing notes
 

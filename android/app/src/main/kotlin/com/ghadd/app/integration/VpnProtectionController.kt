@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlin.time.Duration
 import com.ghadd.feature.vpn.VpnState as FeatureVpnState
 
 /** The app's view of one `feature:vpn` state. */
@@ -52,6 +53,8 @@ class VpnProtectionController(
     }
 
     override fun stopVpn() = VpnController.stop()
+
+    override fun pauseVpn(duration: Duration?) = VpnController.pause(duration)
 
     override fun resumeVpn() = VpnController.resume()
 

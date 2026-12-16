@@ -39,7 +39,7 @@ Order: GitHub APK first, then F-Droid (optional, slow), then Play (decisions 001
   - [ ] Onboarding, both disclosures, Agree and Not now.
   - [ ] Android 13+ "Restricted setting" step for a sideloaded accessibility service.
   - [ ] VPN start, a blocked name, safe search, Stop, Pause and Resume.
-  - [ ] Shield: Blur, Smart Strict, Close-button gap, pause, allowlist.
+  - [ ] Shield: Blur after it shows, Cover risky moments first, close-button gap, pause (15 min, 1 h, custom, until turned back on), apps the shield ignores.
   - [ ] Arabic and RTL.
 - [ ] Edit the release notes. Mark it a pre-release if you want a soft launch.
 

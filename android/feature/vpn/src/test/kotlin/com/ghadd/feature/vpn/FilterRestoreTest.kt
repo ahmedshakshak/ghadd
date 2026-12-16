@@ -49,6 +49,13 @@ class FilterRestoreTest {
     }
 
     @Test
+    fun `a restore keeps a pause with no end, the user's own start ends it`() {
+        val paused = on.copy(pausedUntil = FilterIntent.UNTIL_RESUMED)
+        assertEquals(FilterIntent.UNTIL_RESUMED, FilterRestore.pauseToKeep(paused, userStart = false, nowMillis = 1_000L))
+        assertNull(FilterRestore.pauseToKeep(paused, userStart = true, nowMillis = 1_000L))
+    }
+
+    @Test
     fun `an ended pause or the user's own start keeps no pause`() {
         val paused = on.copy(pausedUntil = 2_000L)
         assertNull(FilterRestore.pauseToKeep(paused, userStart = false, nowMillis = 2_000L))

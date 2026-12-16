@@ -42,7 +42,15 @@ class DisclosureGate(
 
     /** The user pressed Agree on the disclosure on screen. */
     fun agree() {
-        val step = shown.value ?: return
+        agree(shown.value ?: return)
+    }
+
+    /**
+     * The user pressed Agree on the disclosure for [step], shown as a first-run screen: stores the
+     * flag, then passes the step on. The only way, besides [request] after an earlier Agree, that
+     * a system step starts.
+     */
+    fun agree(step: Disclosure) {
         prefs.update {
             when (step) {
                 Disclosure.VPN -> it.copy(vpnDisclosureAccepted = true)

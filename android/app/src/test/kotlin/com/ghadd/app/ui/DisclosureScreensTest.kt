@@ -2,6 +2,9 @@ package com.ghadd.app.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -11,7 +14,6 @@ import com.ghadd.app.MainDispatcherRule
 import com.ghadd.app.data.AppPrefsState
 import com.ghadd.app.fakes.FakeAppPrefs
 import com.ghadd.app.fakes.FakeInstalledApps
-import com.ghadd.app.fakes.FakeListCatalog
 import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.fakes.FakeShieldStatus
 import com.ghadd.app.fakes.FakeSystemEnvironment
@@ -21,8 +23,11 @@ import com.ghadd.app.integration.VpnState
 import com.ghadd.app.shield.OemBrand
 import com.ghadd.app.ui.common.Disclosure
 import com.ghadd.app.ui.common.disclosureTag
+import com.ghadd.app.ui.home.FILTER_ROW_TAG
+import com.ghadd.app.ui.home.HomeNavigation
 import com.ghadd.app.ui.home.HomeScreen
 import com.ghadd.app.ui.home.HomeViewModel
+import com.ghadd.app.ui.home.SHIELD_ROW_TAG
 import com.ghadd.app.ui.keeprunning.KeepRunningScreen
 import com.ghadd.app.ui.keeprunning.KeepRunningViewModel
 import com.ghadd.app.ui.theme.GhaddTheme
@@ -50,9 +55,19 @@ class DisclosureScreensTest {
     private var vpnPrompts = 0
     private var accessibilityOpens = 0
 
-    private fun show(content: @Composable () -> Unit) = compose.setContent { GhaddTheme(dynamicColor = false) { content() } }
+    private fun show(content: @Composable () -> Unit) = compose.setContent { GhaddTheme { content() } }
 
-    private fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+    private fun click(text: String) {
+        val node = compose.onNodeWithText(text)
+        runCatching { node.performScrollTo() }
+        node.performClick()
+    }
+
+    /** The button with [text] inside the row with [tag]. */
+    private fun clickIn(
+        tag: String,
+        text: String,
+    ) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(tag))).performScrollTo().performClick()
 
     private fun disclosure(d: Disclosure) = compose.onNodeWithTag(disclosureTag(d))
 
@@ -62,7 +77,6 @@ class DisclosureScreensTest {
                 FakeSettingsStore(FilterSettings(GenderTarget.WOMEN)),
                 InMemoryProtectionController(VpnState.STOPPED),
                 FakeShieldStatus(false),
-                FakeListCatalog(SampleData.manifest()),
                 FakeSystemEnvironment(),
                 FakeInstalledApps(SampleData.apps),
                 prefs,
@@ -70,7 +84,7 @@ class DisclosureScreensTest {
         show {
             HomeScreen(
                 vm,
-                onOpenSettings = {},
+                HomeNavigation(),
                 askVpnPermission = { vpnPrompts++ },
                 openAccessibilitySettings = { accessibilityOpens++ },
             )
@@ -78,29 +92,29 @@ class DisclosureScreensTest {
     }
 
     @Test
-    fun `home start shows the vpn disclosure first and not now asks nothing`() {
+    fun `home turn on shows the vpn disclosure first and not now asks nothing`() {
         val prefs = FakeAppPrefs()
         showHome(prefs)
-        click("Start protection")
+        clickIn(FILTER_ROW_TAG, "Turn on")
         disclosure(Disclosure.VPN).assertIsDisplayed()
-        compose.onNodeWithText("Domain filter: how Ghadd uses the VPN").assertIsDisplayed()
+        compose.onNodeWithText("Block harmful sites").assertIsDisplayed()
         assertEquals(0, vpnPrompts)
         click("Not now")
-        compose.onNodeWithText("Start protection").assertIsDisplayed()
+        compose.onNodeWithText("Something needs attention").assertIsDisplayed()
         assertEquals(0, vpnPrompts)
         assertFalse(prefs.state.value.vpnDisclosureAccepted)
     }
 
     @Test
-    fun `home start asks for the vpn only after agree, then directly`() {
+    fun `home turn on asks for the vpn only after agree, then directly`() {
         val prefs = FakeAppPrefs()
         showHome(prefs)
-        click("Start protection")
-        click("Agree")
+        clickIn(FILTER_ROW_TAG, "Turn on")
+        click("Agree and turn on")
         compose.waitForIdle()
         assertEquals(1, vpnPrompts)
         assertTrue(prefs.state.value.vpnDisclosureAccepted)
-        click("Start protection")
+        clickIn(FILTER_ROW_TAG, "Turn on")
         compose.waitForIdle()
         disclosure(Disclosure.VPN).assertDoesNotExist()
         assertEquals(2, vpnPrompts)
@@ -108,13 +122,14 @@ class DisclosureScreensTest {
     }
 
     @Test
-    fun `home accessibility settings show the shield disclosure first`() {
+    fun `home shield turn on shows the shield disclosure first`() {
         val prefs = FakeAppPrefs(AppPrefsState(vpnDisclosureAccepted = true))
         showHome(prefs)
-        click("Accessibility settings")
+        clickIn(SHIELD_ROW_TAG, "Turn on")
         disclosure(Disclosure.SHIELD).assertIsDisplayed()
+        compose.onNodeWithText("Tap Allow").assertIsDisplayed()
         assertEquals(0, accessibilityOpens)
-        click("Agree")
+        click("Agree and open settings")
         compose.waitForIdle()
         assertEquals(1, accessibilityOpens)
         assertTrue(prefs.state.value.shieldDisclosureAccepted)
@@ -131,7 +146,7 @@ class DisclosureScreensTest {
         click("Not now")
         assertEquals(0, accessibilityOpens)
         click("Accessibility settings")
-        click("Agree")
+        click("Agree and open settings")
         compose.waitForIdle()
         assertEquals(1, accessibilityOpens)
     }

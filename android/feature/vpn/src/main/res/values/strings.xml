@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ghadd_vpn_session">Ghadd filter</string>
-    <string name="ghadd_vpn_channel_name">Domain filter</string>
+    <string name="ghadd_vpn_channel_name">Site filter</string>
     <string name="ghadd_vpn_running_title">Filter is on</string>
     <string name="ghadd_vpn_running_text">Harmful sites are blocked and safe search is on.</string>
     <string name="ghadd_vpn_running_first_run">Safe search is on. Lists are downloading.</string>
     <string name="ghadd_vpn_private_dns_warning">Private DNS skips the filter. Set Private DNS to Automatic or Off.</string>
     <string name="ghadd_vpn_paused_title">Filter is paused</string>
     <string name="ghadd_vpn_paused_text">It turns back on at %1$s.</string>
+    <!-- A pause with no end (decision 0045). -->
+    <string name="ghadd_vpn_paused_manual_text">Paused until you turn it back on.</string>
     <string name="ghadd_vpn_action_pause">Pause 15 min</string>
-    <string name="ghadd_vpn_action_resume">Resume</string>
+    <string name="ghadd_vpn_action_resume">Turn back on</string>
     <!-- The filter stopped without the user (decision 0038). -->
     <string name="ghadd_vpn_status_channel_name">Filter status</string>
     <string name="ghadd_vpn_stopped_title">Filter stopped</string>

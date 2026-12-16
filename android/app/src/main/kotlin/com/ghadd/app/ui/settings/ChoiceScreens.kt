@@ -1,0 +1,109 @@
+package com.ghadd.app.ui.settings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.ghadd.app.R
+import com.ghadd.app.integration.COVER_FIRST_MIN_SDK
+import com.ghadd.app.ui.common.GroupCard
+import com.ghadd.app.ui.common.Hint
+import com.ghadd.app.ui.common.InfoCard
+import com.ghadd.app.ui.common.RadioRow
+import com.ghadd.app.ui.common.RowDivider
+import com.ghadd.app.ui.common.ScreenScaffold
+import com.ghadd.app.ui.common.choiceLabel
+import com.ghadd.app.ui.common.description
+import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.model.YouTubeRestriction
+
+/** "How the shield hides" (decision 0045, was "Shield mode"). */
+@Composable
+fun ShieldModeScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.state.collectAsState()
+    val current = state.settings?.shieldMode
+    ScreenScaffold(stringResource(R.string.settings_mode), stringResource(R.string.navigate_up), onBack) {
+        GroupCard {
+            Column(Modifier.selectableGroup()) {
+                ShieldMode.entries.forEachIndexed { index, mode ->
+                    if (index > 0) RowDivider()
+                    RadioRow(
+                        selected = current == mode,
+                        onSelect = { viewModel.setShieldMode(mode) },
+                        title = stringResource(mode.choiceLabel()),
+                        description = stringResource(mode.description()),
+                    )
+                }
+            }
+        }
+        // Cover-first needs Android 14 (decisions 0005, 0009). A note here, not a warning on Home.
+        if (viewModel.sdkInt < COVER_FIRST_MIN_SDK) {
+            InfoCard(stringResource(R.string.warn_old_android_title), stringResource(R.string.warn_old_android_body))
+        }
+    }
+}
+
+/** "Apps that block screenshots": cover them, or leave them alone (decisions 0005, 0029). */
+@Composable
+fun ProtectedScreensScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.state.collectAsState()
+    val cover = state.settings?.coverProtectedScreens
+    ScreenScaffold(stringResource(R.string.settings_protected), stringResource(R.string.navigate_up), onBack) {
+        Hint(stringResource(R.string.settings_protected_body))
+        GroupCard {
+            Column(Modifier.selectableGroup()) {
+                RadioRow(
+                    selected = cover == false,
+                    onSelect = { viewModel.setCoverProtectedScreens(false) },
+                    title = stringResource(R.string.settings_protected_leave),
+                    description = stringResource(R.string.settings_protected_leave_desc),
+                )
+                RowDivider()
+                RadioRow(
+                    selected = cover == true,
+                    onSelect = { viewModel.setCoverProtectedScreens(true) },
+                    title = stringResource(R.string.settings_protected_cover),
+                    description = stringResource(R.string.settings_protected_cover_desc),
+                )
+            }
+        }
+    }
+}
+
+/** YouTube Restricted Mode: Moderate or Strict (decision 0008). */
+@Composable
+fun YouTubeScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.state.collectAsState()
+    val level = state.settings?.youTubeRestriction
+    ScreenScaffold(stringResource(R.string.settings_youtube), stringResource(R.string.navigate_up), onBack) {
+        GroupCard {
+            Column(Modifier.selectableGroup()) {
+                RadioRow(
+                    selected = level == YouTubeRestriction.MODERATE,
+                    onSelect = { viewModel.setYouTube(YouTubeRestriction.MODERATE) },
+                    title = stringResource(R.string.settings_youtube_moderate),
+                    description = stringResource(R.string.settings_youtube_moderate_desc),
+                )
+                RowDivider()
+                RadioRow(
+                    selected = level == YouTubeRestriction.STRICT,
+                    onSelect = { viewModel.setYouTube(YouTubeRestriction.STRICT) },
+                    title = stringResource(R.string.settings_youtube_strict),
+                    description = stringResource(R.string.settings_youtube_strict_desc),
+                )
+            }
+        }
+    }
+}

@@ -165,11 +165,12 @@ object VpnController {
     fun stop() = onService { it.stopVpn() }
 
     /**
-     * Turns filtering off for [duration], then on again. The tunnel closes during the pause, so
-     * Android forgets the answers it cached on it. Under always-on lockdown it stays up and forwards
-     * unfiltered with short TTLs.
+     * Turns filtering off for [duration], then on again; a null [duration] pauses until [resume]
+     * (decision 0045). The tunnel closes during the pause, so Android forgets the answers it cached
+     * on it. Under always-on lockdown it stays up and forwards unfiltered with short TTLs. Not Stop:
+     * under lockdown, Stop would cut the phone's internet (decision 0031).
      */
-    fun pause(duration: Duration) = onService { it.pause(duration) }
+    fun pause(duration: Duration?) = onService { it.pause(duration) }
 
     fun resume() = onService { it.resume() }
 

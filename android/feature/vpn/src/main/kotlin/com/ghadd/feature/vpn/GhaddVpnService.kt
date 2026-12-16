@@ -225,8 +225,8 @@ class GhaddVpnService : VpnService() {
         stopSelf()
     }
 
-    /** Turns filtering off for [duration]. The tunnel closes, except under always-on lockdown. */
-    internal fun pause(duration: Duration) {
+    /** Turns filtering off for [duration], or until [resume] when null. The tunnel closes, except under always-on lockdown. */
+    internal fun pause(duration: Duration?) {
         session?.pause?.pause(duration)
     }
 
@@ -241,10 +241,11 @@ class GhaddVpnService : VpnService() {
 
     internal fun onPauseChanged(ok: Boolean) {
         if (ok) {
-            val current = session
-            // Kept on disk, so a restore after a kill keeps the pause until its end.
-            intentStore.update { it.copy(pausedUntil = current?.pause?.until) }
-            current?.holder?.pausedUntil = current?.pause?.until ?: Long.MAX_VALUE
+            val pause = session?.pause
+            val paused = pause?.paused == true
+            // Kept on disk, so a restore after a kill keeps the pause until its end, or until the user resumes.
+            intentStore.update { it.copy(pausedUntil = if (paused) pause?.until ?: FilterIntent.UNTIL_RESUMED else null) }
+            session?.holder?.pausedUntil = pause?.until ?: Long.MAX_VALUE
             return publish()
         }
         tunnelLost()
@@ -425,13 +426,13 @@ class GhaddVpnService : VpnService() {
     private fun publish() {
         val current = session ?: return
         val loaded = latest
-        val until = current.pause.until
+        val pause = current.pause
         val alwaysOn = isAlwaysOn
         // The user can make Ghadd always-on while it runs; Android then starts it once more.
         intentStore.update { it.copy(alwaysOn = alwaysOn) }
         val state =
             when {
-                until != null -> VpnState.Paused(until)
+                pause.paused -> VpnState.Paused(pause.until)
                 loaded == null -> VpnState.Starting
                 else -> VpnState.Running(loaded.listsLoaded, current.privateDns.hostname, alwaysOn)
             }

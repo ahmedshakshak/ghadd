@@ -3,6 +3,7 @@ package com.ghadd.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.ghadd.app.AppContainer
+import com.ghadd.app.MainActivity
 import com.ghadd.app.data.PackageManagerBypassCandidates
 import com.ghadd.app.data.VpnActivitySource
 import com.ghadd.app.ui.about.AboutViewModel
@@ -25,19 +26,34 @@ class ViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
         when (modelClass) {
             OnboardingViewModel::class.java ->
-                OnboardingViewModel(container.settingsStore, container.appPrefs, container.protectionController, container.shieldStatus)
+                OnboardingViewModel(
+                    container.settingsStore,
+                    container.appPrefs,
+                    container.protectionController,
+                    container.shieldStatus,
+                    container.languageSetting,
+                    container.shieldV1.oemBrand,
+                    returnToApp = { MainActivity.bringToFront(container.appContext) },
+                )
             HomeViewModel::class.java ->
                 HomeViewModel(
                     container.settingsStore,
                     container.protectionController,
                     container.shieldStatus,
-                    container.listCatalog,
                     container.systemEnvironment,
                     container.installedApps,
                     container.appPrefs,
                     container.shieldV1.wrongCoverLog,
                 )
-            SettingsViewModel::class.java -> SettingsViewModel(container.settingsStore)
+            SettingsViewModel::class.java ->
+                SettingsViewModel(
+                    container.settingsStore,
+                    container.listCatalog,
+                    container.distribution,
+                    container.adListsAllowed,
+                    container.languageSetting,
+                    container.systemEnvironment.sdkInt,
+                )
             ListsViewModel::class.java ->
                 ListsViewModel(container.settingsStore, container.listCatalog, container.distribution, container.adListsAllowed)
             AllowlistViewModel::class.java -> AllowlistViewModel(container.settingsStore, container.installedApps)

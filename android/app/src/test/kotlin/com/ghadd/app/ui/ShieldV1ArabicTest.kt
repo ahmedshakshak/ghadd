@@ -3,6 +3,7 @@ package com.ghadd.app.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import com.ghadd.app.fakes.FakeAppPrefs
 import com.ghadd.app.shield.OemBrand
 import com.ghadd.app.ui.keeprunning.KeepRunningScreen
@@ -22,10 +23,11 @@ class ShieldV1ArabicTest {
     @Test
     fun `keep running reads in Arabic`() {
         val vm = KeepRunningViewModel({ false }, OemBrand.XIAOMI, FakeAppPrefs())
-        compose.setContent { GhaddTheme(dynamicColor = false) { KeepRunningScreen(vm, onBack = {}) } }
-        compose.onNodeWithText("إبقاء الدرع يعمل").assertIsDisplayed()
-        compose.onNodeWithText("خطوات لهواتف شاومي وريدمي وبوكو").assertIsDisplayed()
-        compose.onNodeWithText("فعّل «التشغيل التلقائي».").assertIsDisplayed()
-        compose.onNodeWithText("فتح تحسين البطارية").assertIsDisplayed()
+        compose.setContent { GhaddTheme { KeepRunningScreen(vm, onBack = {}) } }
+        compose.onNodeWithText("إبقاء غضّ يعمل").assertIsDisplayed()
+        compose.onNodeWithText("مرشّح المواقع: شبكة VPN التي تعمل دائمًا").assertIsDisplayed()
+        compose.onNodeWithText("خطوات لهواتف شاومي وريدمي وبوكو").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("فعّل «التشغيل التلقائي».").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("فتح تحسين البطارية").performScrollTo().assertIsDisplayed()
     }
 }

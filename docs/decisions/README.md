@@ -15,7 +15,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0009](0009-shield-modes.md) | Shield modes: Blur, Smart Strict (default), Strict everywhere (beta) | Business | Accepted |
 | [0010](0010-default-lists.md) | Default blocklists per build | Business | Accepted |
 | [0011](0011-cover-first-ads-on-play.md) | Cover-first for ads on Play too | Policy | Accepted |
-| [0012](0012-gender-setting.md) | Gender setting: women, men or both | Business | Accepted |
+| [0012](0012-gender-setting.md) | Gender setting: women, men or both | Business | Accepted (amended by 0045) |
 | [0013](0013-no-pin-on-by-default.md) | No PIN or lock; on by default | Business | Accepted |
 | [0014](0014-close-button-reveal.md) | Close button on covered ads | Technical | Accepted |
 | [0015](0015-release-plan.md) | Release plan: Prototype, v1, v2 | Business | Accepted |
@@ -29,12 +29,12 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted (refined by 0034) |
 | [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted |
 | [0025](0025-detection-models.md) | Detection models: YOLO11n + TinyCLIP linear head | Technical | Accepted |
-| [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted |
+| [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted (amended by 0045) |
 | [0027](0027-observe-only-ad-hints.md) | Observe-only ad hints for the Play build | Policy | Accepted |
 | [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Accepted (pause: see 0031) |
 | [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Accepted (amended by 0036, 0039) |
 | [0030](0030-apk-abi-splits.md) | APK ABI splits; Play uses App Bundles | Technical | Accepted |
-| [0031](0031-pause-behaviour.md) | Pausing the filter and the shield | Technical | Accepted (amended by 0044) |
+| [0031](0031-pause-behaviour.md) | Pausing the filter and the shield | Technical | Accepted (amended by 0044, 0045) |
 | [0032](0032-never-block-and-app-bypass.md) | Never-block list and per-app VPN bypass | Technical | Accepted |
 | [0033](0033-dns-activity-log.md) | In-memory DNS activity log with one-tap allow | Technical | Accepted |
 | [0034](0034-ota-rules-and-selective-downloads.md) | Over-the-air ad rules and selective list downloads | Technical | Accepted (amended by 0044) |
@@ -47,3 +47,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0041](0041-review-fixes-vpn-dns-shield.md) | Correctness review fixes: VPN, DNS, shield | Technical | Accepted |
 | [0042](0042-reveal-needs-agreeing-votes.md) | Reveal only on agreeing votes; sticky hide | Technical | Accepted (amended by 0044) |
 | [0044](0044-phone-review-logic-fixes.md) | Phone review fixes: instant app blocks, launcher, sensitivity, debug view | Technical | Accepted |
+| [0045](0045-ux-redesign.md) | UX redesign: first run, Home with per-feature pause, settings by feature | Business | Accepted |

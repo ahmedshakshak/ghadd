@@ -44,7 +44,7 @@ enum class ActivityEmpty { FILTER_OFF, FILTER_PAUSED, NOTHING_YET, NOTHING_BLOCK
 
 data class ActivityUiState(
     val rows: List<ActivityRow> = emptyList(),
-    val blockedOnly: Boolean = false,
+    val blockedOnly: Boolean = true,
     /** The user's always-allowed sites, sorted. */
     val allowedDomains: List<String> = emptyList(),
     /** Why [rows] is empty. Null while there are rows. */
@@ -62,7 +62,9 @@ class ActivityViewModel(
     private val throttleMillis: Long = THROTTLE_MILLIS,
 ) : ViewModel() {
     private val manifest = MutableStateFlow<Manifest?>(null)
-    private val blockedOnly = MutableStateFlow(false)
+
+    // Opens on blocked sites only (item 7, decision 0045).
+    private val blockedOnly = MutableStateFlow(true)
 
     /** The user cleared the log on this screen. */
     private val cleared = MutableStateFlow(false)

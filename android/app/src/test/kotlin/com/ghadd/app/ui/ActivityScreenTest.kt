@@ -35,7 +35,7 @@ class ActivityScreenTest {
     @Test
     fun `an empty list says the filter is off`() {
         compose.setContent {
-            GhaddTheme(dynamicColor = false) {
+            GhaddTheme {
                 ActivityContent(
                     ActivityUiState(empty = ActivityEmpty.FILTER_OFF),
                     onBack = {},
@@ -46,7 +46,7 @@ class ActivityScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("The filter is off. Start it on Home to see its decisions here.").assertIsDisplayed()
+        compose.onNodeWithText("The site filter is off. Turn it on from Home to see what it blocks here.").assertIsDisplayed()
     }
 
     @Test
@@ -54,7 +54,7 @@ class ActivityScreenTest {
         val allowed = mutableListOf<String>()
         val removed = mutableListOf<String>()
         compose.setContent {
-            GhaddTheme(dynamicColor = false) {
+            GhaddTheme {
                 ActivityContent(state, onBack = {}, onBlockedOnly = {}, onClear = {}, onAllow = { allowed += it }, onRemoveAllowed = {
                     removed +=
                         it

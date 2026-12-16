@@ -21,6 +21,8 @@ import com.ghadd.app.integration.VpnProtectionController
 import com.ghadd.app.integration.shieldNotificationAction
 import com.ghadd.app.shield.ShieldV1Container
 import com.ghadd.app.ui.ViewModelFactory
+import com.ghadd.app.ui.language.AppCompatLanguageSetting
+import com.ghadd.app.ui.language.LanguageSetting
 import com.ghadd.app.work.ListRefreshRunner
 import com.ghadd.app.work.ListRefreshScheduler
 import com.ghadd.app.work.WorkManagerListRefreshScheduler
@@ -87,6 +89,9 @@ class AppContainer(
 
     // Integration seam (decision 0026). Previews and tests use InMemoryProtectionController.
     val protectionController: ProtectionController = VpnProtectionController(appContext)
+
+    /** The in-app language (decision 0045). Read after the first screen exists, so AppCompat has loaded it. */
+    val languageSetting: LanguageSetting by lazy { AppCompatLanguageSetting() }
 
     /** Shield v1: wrong-cover counts, diagnostics, battery help, the stop watchdog (decisions 0035, 0036). */
     val shieldV1 = ShieldV1Container(appContext, shieldStatus, appPrefs)
