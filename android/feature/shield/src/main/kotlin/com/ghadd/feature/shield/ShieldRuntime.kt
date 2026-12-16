@@ -81,6 +81,10 @@ internal class ShieldRuntime(
     private var models: DetectionModels? = null
 
     private var cachedWindow: Pair<Int, BoundingBox>? = null
+
+    /** The last [ShieldWindows.systemUiInFront] answer sent to the controller, and when it was read. */
+    private var systemUiInFront = false
+    private var windowsReadAt = 0L
     private var screenshots = 0
     private var cachedScreen: BoundingBox? = null
 
@@ -122,6 +126,7 @@ internal class ShieldRuntime(
         controller.onScreenOn(service.getSystemService(PowerManager::class.java).isInteractive)
         // After a rebind the user is already in some app; no window change will name it (review 2026-12-16).
         activeAppWindow()?.let { (pkg, windowId) -> controller.onWindowChanged(pkg, "", windowId, isAppWindow = true) }
+        updateSystemUiInFront()
         val filter =
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
@@ -171,7 +176,18 @@ internal class ShieldRuntime(
     }
 
     fun onEvent(event: AccessibilityEvent) {
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            // The shade, quick settings or the lock screen came or went (bug A). Such events carry no package.
+            cachedWindow = null
+            updateSystemUiInFront()
+            return
+        }
         val pkg = event.packageName?.toString() ?: return
+        // While system UI is said to be in front, other events check again, so a missed windows
+        // event cannot keep the covers off.
+        if (systemUiInFront && pkg != ShieldWindows.SYSTEM_UI && SystemClock.uptimeMillis() - windowsReadAt >= RECHECK_MILLIS) {
+            updateSystemUiInFront()
+        }
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 cachedWindow = null
@@ -183,6 +199,7 @@ internal class ShieldRuntime(
                     isAppWindow(pkg, windowId),
                     event.eventTime,
                 )
+                updateSystemUiInFront()
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
                 val types = event.contentChangeTypes
@@ -380,6 +397,34 @@ internal class ShieldRuntime(
     private fun keyboardPackage(): String? =
         ShieldWindows.imePackage(Settings.Secure.getString(service.contentResolver, DEFAULT_INPUT_METHOD))
 
+    /** Tells the controller whether system UI or the keyboard covers the app ([ShieldWindows.systemUiInFront]). */
+    private fun updateSystemUiInFront() {
+        val screen = screenBounds
+        val inFront =
+            withWindows { windows ->
+                val layers =
+                    windows.map { window ->
+                        val rect = Rect()
+                        window.getBoundsInScreen(rect)
+                        WindowLayer(window.type, window.layer, AccessibilityNodeReader.boxOf(rect)) { rootPackage(window) }
+                    }
+                ShieldWindows.systemUiInFront(layers, screen)
+            }
+        if (inFront != systemUiInFront && debug) Log.d(TAG, "system UI in front: $inFront")
+        systemUiInFront = inFront
+        windowsReadAt = SystemClock.uptimeMillis()
+        controller.setSystemUiInFront(inFront)
+    }
+
+    private fun rootPackage(window: AccessibilityWindowInfo): String? {
+        val root = window.root ?: return null
+        return try {
+            root.packageName?.toString()
+        } finally {
+            AccessibilityNodeReader.release(root)
+        }
+    }
+
     /** The app window the user is in: the active one, else the top one. Null when none is listed. */
     private fun activeAppWindow(): Pair<String, Int>? =
         withWindows { windows ->
@@ -419,6 +464,9 @@ internal class ShieldRuntime(
 
     private companion object {
         const val TAG = "GhaddShield"
+
+        /** While system UI is in front, other events read the window list at most this often. */
+        const val RECHECK_MILLIS = 250L
 
         /** Debug logs print the metric summary every this many captures. */
         const val SUMMARY_EVERY = 20

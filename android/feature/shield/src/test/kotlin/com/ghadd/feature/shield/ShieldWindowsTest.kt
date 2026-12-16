@@ -1,6 +1,7 @@
 package com.ghadd.feature.shield
 
 import android.view.accessibility.AccessibilityWindowInfo
+import com.ghadd.core.model.BoundingBox
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,6 +31,67 @@ class ShieldWindowsTest {
         assertFalse(isApp(own, null))
         assertFalse(isApp(ime, null))
         assertFalse(isApp("com.android.systemui", null))
+    }
+
+    private val screen = BoundingBox(0f, 0f, 1080f, 2400f)
+    private val statusBar = window(AccessibilityWindowInfo.TYPE_SYSTEM, 2, BoundingBox(0f, 0f, 1080f, 74f))
+    private val chrome = window(AccessibilityWindowInfo.TYPE_APPLICATION, 0, BoundingBox(0f, 136f, 1080f, 2400f), "com.android.chrome")
+
+    private fun window(
+        type: Int,
+        layer: Int,
+        bounds: BoundingBox = screen,
+        pkg: String? = ShieldWindows.SYSTEM_UI,
+    ) = WindowLayer(type, layer, bounds) { pkg }
+
+    private fun systemUiInFront(vararg windows: WindowLayer) = ShieldWindows.systemUiInFront(windows.toList(), screen)
+
+    @Test
+    fun `the notification shade, quick settings and the lock screen cover the app`() {
+        // Emulator 2026-12-16 (bug A): with the shade down, Android lists only System UI's
+        // full-screen window. The Chrome cover stayed on top of it and hid its buttons.
+        assertTrue(systemUiInFront(window(AccessibilityWindowInfo.TYPE_SYSTEM, 0)))
+        assertFalse(systemUiInFront(statusBar, chrome))
+    }
+
+    @Test
+    fun `a keyboard covers the app only over most of the screen`() {
+        // Emulator: Gboard under Chrome's address bar is 0,1517 to 1080,2400, 37% of the screen.
+        val keyboard = window(AccessibilityWindowInfo.TYPE_INPUT_METHOD, 1, BoundingBox(0f, 1517f, 1080f, 2400f), "ime")
+        assertFalse(systemUiInFront(statusBar, keyboard, chrome))
+        val fullKeyboard = window(AccessibilityWindowInfo.TYPE_INPUT_METHOD, 1, BoundingBox(0f, 600f, 1080f, 2400f), "ime")
+        assertTrue(systemUiInFront(statusBar, fullKeyboard, chrome))
+    }
+
+    @Test
+    fun `only the windows above the top app window count`() {
+        // An app shown over the lock screen, such as the camera.
+        val keyguard = window(AccessibilityWindowInfo.TYPE_SYSTEM, 0)
+        val camera = window(AccessibilityWindowInfo.TYPE_APPLICATION, 1, pkg = "com.example.camera")
+        assertFalse(systemUiInFront(keyguard, camera))
+        // Android sorts by layer, but the rule does not rely on the order.
+        assertTrue(systemUiInFront(chrome, window(AccessibilityWindowInfo.TYPE_SYSTEM, 3)))
+    }
+
+    @Test
+    fun `another app's full-screen overlay and accessibility overlays do not switch the shield off`() {
+        val dimmer = window(AccessibilityWindowInfo.TYPE_SYSTEM, 3, pkg = "com.example.dimmer")
+        assertFalse(systemUiInFront(dimmer, chrome))
+        val overlay = window(AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY, 4, pkg = "com.ghadd.app")
+        assertFalse(systemUiInFront(overlay, chrome))
+        assertTrue(systemUiInFront(overlay, window(AccessibilityWindowInfo.TYPE_SYSTEM, 0)))
+        assertFalse(systemUiInFront())
+    }
+
+    @Test
+    fun `a window's package is read only for a large system window`() {
+        var reads = 0
+        val counted = { type: Int, bounds: BoundingBox -> WindowLayer(type, 1, bounds) { reads++.let { "com.example" } } }
+        systemUiInFront(counted(AccessibilityWindowInfo.TYPE_SYSTEM, BoundingBox(0f, 0f, 1080f, 74f)), chrome)
+        systemUiInFront(counted(AccessibilityWindowInfo.TYPE_INPUT_METHOD, screen), chrome)
+        assertEquals(0, reads)
+        systemUiInFront(counted(AccessibilityWindowInfo.TYPE_SYSTEM, screen), chrome)
+        assertEquals(1, reads)
     }
 
     @Test

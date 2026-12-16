@@ -112,6 +112,9 @@ internal class ShieldController(
     private var userPause: ShieldPause? = null
     private var stopped = false
 
+    /** System UI or the keyboard covers the front app ([ShieldWindows.systemUiInFront]). Nothing is drawn. */
+    private var systemUiInFront = false
+
     private var foregroundPackage: String? = null
     private var windowId: Int? = null
     private var epoch = 0
@@ -216,6 +219,32 @@ internal class ShieldController(
         requestCapture()
     }
 
+    /**
+     * System UI or the keyboard came in front of the app, or went away (emulator 2026-12-16, bug A).
+     * In front: our overlay would sit on top of it, so it draws nothing at once, and nothing is
+     * checked. Boxes and tracks stay. Gone: the app's covers come back at once, and a capture
+     * confirms them like after any change (decisions 0006, 0039).
+     */
+    fun setSystemUiInFront(
+        inFront: Boolean,
+        atMillis: Long = uptime(),
+    ) {
+        if (stopped || inFront == systemUiInFront) return
+        systemUiInFront = inFront
+        if (inFront) {
+            // Changes from before are checked when the app is back, not under system UI.
+            scheduler.stop()
+            staleJob?.cancel()
+            uncheckedSince = null
+            changesUnderShroud = false
+            show(OverlayScene.EMPTY)
+            return
+        }
+        if (!running) return
+        render()
+        onScreenChange(structural = false, atMillis)
+    }
+
     fun setCoverProtectedScreens(cover: Boolean) {
         coverProtectedScreens = cover
         if (!cover && protectedScreen) {
@@ -283,7 +312,8 @@ internal class ShieldController(
             onWindowChanged(packageName, "", windowId, isAppWindow(), atMillis)
             return
         }
-        if (packageName != foregroundPackage || !running) return
+        // Under system UI the app cannot be checked; it is checked when it is back.
+        if (packageName != foregroundPackage || !running || systemUiInFront) return
         this.windowId = windowId
         if (onScreenChange(structural, atMillis)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
         requestTree(atMillis)
@@ -300,7 +330,7 @@ internal class ShieldController(
         container: BoundingBox?,
         atMillis: Long = uptime(),
     ) {
-        if (packageName != foregroundPackage || !running) return
+        if (packageName != foregroundPackage || !running || systemUiInFront) return
         risk?.onEvent(RiskEvent.Scrolled(clock.nowMillis(), packageName))
         if (dx != null && dy != null) onKnownScroll(dx, dy, container) else onUnknownScroll(container)
         if (onScreenChange(structural = true, atMillis, motion = true)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
@@ -534,7 +564,8 @@ internal class ShieldController(
 
     private suspend fun captureAndAnalyze(): CaptureOutcome {
         val analyzer = analyzer ?: return CaptureOutcome.DONE
-        if (!running) return CaptureOutcome.DONE
+        // Android 11 to 13 would capture system UI itself. The app is checked when it is back.
+        if (!running || systemUiInFront) return CaptureOutcome.DONE
         val startGeneration = generation
         val startEpoch = epoch
         resolveUnknownScroll()
@@ -805,6 +836,11 @@ internal class ShieldController(
 
     private fun render() {
         if (!running) return
+        if (systemUiInFront) {
+            // Never draw over system UI: our overlay would hide its buttons (bug A).
+            show(OverlayScene.EMPTY)
+            return
+        }
         // Patches stay inside the captured window: never over the status bar (decision 0039).
         val clip = contentBounds()
         val visible = patches.mapNotNull { p -> OverlayLayout.patchRect(p.box, clip)?.let { p.copy(box = it) } }

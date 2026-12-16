@@ -303,6 +303,79 @@ class ShieldControllerTest {
         }
 
     @Test
+    fun `system UI in front hides the covers at once and keeps them for the app's return`() =
+        runTest {
+            // Emulator 2026-12-16 (bug A): the Chrome cover stayed on top of the notification
+            // shade for 9 s and more, and hid its buttons.
+            val h = harness(api = 33)
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            val cover =
+                h.platform.scene.patches
+                    .single()
+            val captures = h.platform.captures.size
+
+            h.controller.setSystemUiInFront(true)
+            assertTrue("hidden at once", h.platform.scene.isEmpty)
+            // Android 11 to 13 capture the whole display, shade included: nothing is checked under it.
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            h.controller.onScrolled(app, 0, 300, screen)
+            advanceTimeBy(10_000)
+            assertTrue(h.platform.scene.isEmpty)
+            assertEquals(captures, h.platform.captures.size)
+
+            // Our own cover hides the person again, so the detector finds nobody: the box is held.
+            h.detector.detections = emptyList()
+            h.controller.setSystemUiInFront(false)
+            assertEquals(
+                "back at once",
+                cover,
+                h.platform.scene.patches
+                    .single(),
+            )
+            advanceUntilIdle()
+            assertEquals("and confirmed", captures + 1, h.platform.captures.size)
+            assertEquals(
+                cover,
+                h.platform.scene.patches
+                    .single(),
+            )
+        }
+
+    @Test
+    fun `nothing is drawn over system UI, not even a cover-first shroud`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.STRICT_EVERYWHERE))
+            h.controller.setSystemUiInFront(true)
+            // A notification opens another app while the shade is still listed.
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertTrue(h.platform.scene.isEmpty)
+            assertTrue(h.platform.captures.isEmpty())
+            h.controller.setSystemUiInFront(false)
+            advanceUntilIdle()
+            assertEquals(1, h.platform.captures.size)
+            assertEquals(1, h.platform.scene.patches.size)
+        }
+
+    @Test
+    fun `boxes left unchecked under system UI still expire after the app returns`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.controller.setSystemUiInFront(true)
+            h.platform.result = CaptureResult.FAILED
+            h.controller.setSystemUiInFront(false)
+            assertEquals(1, h.platform.scene.patches.size)
+            advanceTimeBy(ShieldController.STALE_MILLIS + 100)
+            assertTrue(h.platform.scene.isEmpty)
+        }
+
+    @Test
     fun `known scroll deltas move covers with the content`() =
         runTest {
             val h = harness()
