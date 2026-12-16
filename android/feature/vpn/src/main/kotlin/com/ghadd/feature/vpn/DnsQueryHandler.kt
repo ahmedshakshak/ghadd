@@ -132,8 +132,11 @@ internal class DnsQueryHandler(
         return PacketCodec.build(step.packet.reply(answer))
     }
 
-    /** Reply for a query we have no capacity for. The client may retry. */
-    fun overloaded(step: Step.Pending): ByteArray = PacketCodec.build(step.packet.reply(DnsResponses.servfail(step.query).toByteArray()))
+    /** Reply for a query we have no capacity for. The client may retry. A forward still logs its decision. */
+    fun overloaded(step: Step.Pending): ByteArray {
+        step.forwarded?.let { events(it.event(null)) }
+        return PacketCodec.build(step.packet.reply(DnsResponses.servfail(step.query).toByteArray()))
+    }
 
     private fun forward(
         packet: UdpPacket,

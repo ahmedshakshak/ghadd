@@ -151,8 +151,22 @@ class DnsMessageTest {
 
     @Test
     fun `rewrites record TTLs in place and leaves OPT alone`() {
-        val a = DnsRecord("www.example.org", DnsType.A, DnsClass.IN, 300, RecordData.A(InetAddress.getByName("192.0.2.1") as java.net.Inet4Address))
-        val bytes = DnsMessage(7, DnsFlags.QR, listOf(DnsQuestion("www.example.org", DnsType.A)), answers = listOf(a), additionals = listOf(opt)).toByteArray()
+        val a =
+            DnsRecord(
+                "www.example.org",
+                DnsType.A,
+                DnsClass.IN,
+                300,
+                RecordData.A(InetAddress.getByName("192.0.2.1") as java.net.Inet4Address),
+            )
+        val bytes =
+            DnsMessage(
+                7,
+                DnsFlags.QR,
+                listOf(DnsQuestion("www.example.org", DnsType.A)),
+                answers = listOf(a),
+                additionals = listOf(opt),
+            ).toByteArray()
         val out = requireNotNull(DnsMessage.withTtls(bytes) { it - 100 })
         val parsed = requireNotNull(DnsMessage.parse(out))
         assertEquals(200L, parsed.answers.single().ttl)

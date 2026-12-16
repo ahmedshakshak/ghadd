@@ -305,6 +305,7 @@ class DnsQueryHandlerTest {
     fun overloadedQueryGetsServfail() {
         val pending = step(TestDns.query("example.org")) as Step.Pending
         assertEquals(DnsRcode.SERVFAIL, TestDns.reply(handler.overloaded(pending)).rcode)
+        assertEquals(DecisionKind.FORWARD, events.single().kind)
         assertEquals(0, DnsFlags.TC and TestDns.reply(handler.overloaded(pending)).flags)
     }
 
@@ -370,7 +371,12 @@ class DnsQueryHandlerTest {
     fun aCachedAnswerTooBigToReencodeStillHasAgedTtls() {
         // 30 A records: about 500 bytes compressed, about 800 as our encoder writes them, so the
         // 512-byte client gets upstream's own bytes. Review 2026-12-16: those kept the original TTLs.
-        upstream.respondRaw = { q -> CompressedAnswer(q).run { repeat(30) { a(CompressedAnswer.QUESTION, 300, "10.0.0.$it") }; bytes() } }
+        upstream.respondRaw = { q ->
+            CompressedAnswer(q).run {
+                repeat(30) { a(CompressedAnswer.QUESTION, 300, "10.0.0.$it") }
+                bytes()
+            }
+        }
         assertEquals(30, ask(TestDns.query("big.example")).answers.size)
         now += 100_000
         val cached = TestDns.reply((step(TestDns.query("big.example", id = 2)) as Step.Reply).packet)
@@ -381,7 +387,13 @@ class DnsQueryHandlerTest {
 
     @Test
     fun cachedTtlsAreCappedLikeTheCache() {
-        upstream.respondRaw = { q -> CompressedAnswer(q).run { repeat(30) { a(CompressedAnswer.QUESTION, 86_400, "10.0.0.$it") }; bytes() } }
+        upstream.respondRaw =
+            { q ->
+                CompressedAnswer(q).run {
+                    repeat(30) { a(CompressedAnswer.QUESTION, 86_400, "10.0.0.$it") }
+                    bytes()
+                }
+            }
         ask(TestDns.query("big.example"))
         now += 100_000
         val cached = TestDns.reply((step(TestDns.query("big.example")) as Step.Reply).packet)

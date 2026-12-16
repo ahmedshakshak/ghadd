@@ -372,10 +372,13 @@ internal class ShieldRuntime(
         windowId: Int,
     ): Boolean {
         val type = withWindows { windows -> windows.firstOrNull { it.id == windowId }?.type }
-        // Only an unlisted window needs the keyboard's package: a settings read, not an IPC per event.
-        val ime = if (type == null) ShieldWindows.imePackage(Settings.Secure.getString(service.contentResolver, DEFAULT_INPUT_METHOD)) else null
-        return ShieldWindows.isAppWindow(pkg, type, service.packageName, ime)
+        // Only an unlisted window needs the keyboard's package, so the setting is read only then.
+        val keyboard = if (type == null) keyboardPackage() else null
+        return ShieldWindows.isAppWindow(pkg, type, service.packageName, keyboard)
     }
+
+    private fun keyboardPackage(): String? =
+        ShieldWindows.imePackage(Settings.Secure.getString(service.contentResolver, DEFAULT_INPUT_METHOD))
 
     /** The app window the user is in: the active one, else the top one. Null when none is listed. */
     private fun activeAppWindow(): Pair<String, Int>? =

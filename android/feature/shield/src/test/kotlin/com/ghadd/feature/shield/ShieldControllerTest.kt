@@ -1014,8 +1014,16 @@ class ShieldControllerTest {
             h.controller.setUserPause(ShieldPause(untilMillis = null))
             h.detector.detections = emptyList()
             h.controller.setUserPause(null)
-            assertTrue("nothing old is redrawn", h.platform.scene.patches.isEmpty())
+            assertTrue(
+                "nothing old is redrawn",
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
             advanceUntilIdle()
-            assertTrue("nor held as our own cover", h.platform.scene.patches.isEmpty())
+            assertTrue(
+                "nor held as our own cover",
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
         }
 }

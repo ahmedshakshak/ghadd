@@ -71,7 +71,14 @@ class VpnControllerRestoreTest {
     private fun otherVpnIsUp() {
         val cm = app.getSystemService(ConnectivityManager::class.java)
         val network = ShadowNetwork.newInstance(77)
-        val info = ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED, ConnectivityManager.TYPE_VPN, 0, true, NetworkInfo.State.CONNECTED)
+        val info =
+            ShadowNetworkInfo.newInstance(
+                NetworkInfo.DetailedState.CONNECTED,
+                ConnectivityManager.TYPE_VPN,
+                0,
+                true,
+                NetworkInfo.State.CONNECTED,
+            )
         shadowOf(cm).addNetwork(network, info)
         val caps = ShadowNetworkCapabilities.newInstance()
         shadowOf(caps).addTransportType(NetworkCapabilities.TRANSPORT_VPN)
