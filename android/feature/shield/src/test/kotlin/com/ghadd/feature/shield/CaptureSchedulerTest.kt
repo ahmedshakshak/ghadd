@@ -48,6 +48,26 @@ class CaptureSchedulerTest {
             assertTrue(scheduler.isIdle)
         }
 
+    /** Item 25: debug logs say when an event waits for a running capture or for the rate limit. */
+    @Test
+    fun `it tells when a capture runs and when the next one must wait`() =
+        runTest {
+            val recorder = Recorder(this, workMillis = 100)
+            val scheduler = scheduler(recorder)
+            assertTrue(!scheduler.capturing && !scheduler.rateLimited)
+            scheduler.onScreenChanged()
+            advanceTimeBy(CaptureScheduler.DEBOUNCE_MILLIS + 50)
+            assertTrue(scheduler.capturing)
+            advanceTimeBy(100)
+            assertTrue(!scheduler.capturing && scheduler.rateLimited)
+            advanceTimeBy(CaptureScheduler.MIN_INTERVAL_MILLIS)
+            assertTrue(!scheduler.rateLimited)
+            scheduler.onScreenChanged()
+            advanceTimeBy(CaptureScheduler.DEBOUNCE_MILLIS + 50)
+            scheduler.stop()
+            assertTrue("a stopped capture is not running", !scheduler.capturing)
+        }
+
     /** Item 15c: while a DNS ad hint is fresh, a change is captured at once, still within the rate limit. */
     @Test
     fun `an urgent change skips the debounce but not the rate limit`() =

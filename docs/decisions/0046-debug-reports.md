@@ -1,6 +1,6 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
@@ -56,3 +56,8 @@ Ahmed wants to report a missed or wrong cover with enough detail to fix it (phon
 - **Upload to a server:** Ghadd has no server (0006), and an automatic upload breaks the disclosure.
 - **Freeze from a notification with an inline note (RemoteInput):** the note box can wait, the minute cannot. The notification freezes first; the note comes after.
 - **Keep the whole frame:** 1,024 px frames cost about four times the storage and add nothing a reviewer needs.
+
+## Amended (2026-12-16, phone review item 25): why no capture
+
+- While the switch is on, events that start no capture also log one logcat line with tag `GhaddDebug`: `skip <reason> <package>`, at most every 2 s per reason and app. Self-heals log `heal …`. The reasons are in decision 0036 (amended).
+- These lines name packages only, like the capture lines. They are not written into the buffer or reports.

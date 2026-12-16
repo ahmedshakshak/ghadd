@@ -28,6 +28,9 @@ internal interface DebugSink {
         entry: CaptureEntry,
         thumbnail: DebugThumbnail?,
     )
+
+    /** Item 25: one short line for logcat, such as why an event started no capture. */
+    fun note(line: String) = Unit
 }
 
 /**
@@ -93,6 +96,10 @@ internal class DebugRecorder(
         } catch (e: RejectedExecutionException) {
             thumbnail?.let { buffers.offer(it.pixels) }
         }
+    }
+
+    override fun note(line: String) {
+        if (store.enabled.value) Log.i(TAG, line)
     }
 
     fun close() {
