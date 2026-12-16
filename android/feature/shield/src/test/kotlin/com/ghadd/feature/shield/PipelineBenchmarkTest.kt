@@ -47,9 +47,16 @@ class PipelineBenchmarkTest {
         val classifier = FakeGenderClassifier { GenderResult(Gender.FEMALE, 0.6f) }
         val analyzer = FrameAnalyzer(detector, classifier)
         val request = AnalysisRequest(GenderTarget.WOMEN, hideAllPeople = false, style = HideStyle.BLUR, epoch = 1)
-        repeat(WARMUP) { analyzer.analyze(frame, request) }
+        // Each frame differs by one pixel, so every frame runs the models: the worst case.
+        repeat(WARMUP) {
+            frame.pixels[0] = it
+            analyzer.analyze(frame, request)
+        }
         val start = System.nanoTime()
-        repeat(FRAMES) { analyzer.analyze(frame, request) }
+        repeat(FRAMES) {
+            frame.pixels[0] = WARMUP + it
+            analyzer.analyze(frame, request)
+        }
         val perFrameMicros = (System.nanoTime() - start) / FRAMES / 1_000
         println("FrameAnalyzer: $perFrameMicros µs per frame with $PEOPLE people, blur on")
         assertTrue("FrameAnalyzer took $perFrameMicros µs per frame", perFrameMicros < MAX_ANALYZE_MICROS)
@@ -97,6 +104,7 @@ class PipelineBenchmarkTest {
     private class BenchPlatform : ShieldPlatform {
         override val screenBounds = BoundingBox(0f, 0f, 1080f, 2400f)
         var renders = 0
+        private var captures = 0
 
         override fun windowBounds(windowId: Int): BoundingBox = screenBounds
 
@@ -106,6 +114,7 @@ class PipelineBenchmarkTest {
             frame: PixelFrame,
         ): CaptureResult {
             frame.reset(540, 1200, screenScale = 2f)
+            frame.pixels[0] = ++captures
             return CaptureResult.CAPTURED
         }
 

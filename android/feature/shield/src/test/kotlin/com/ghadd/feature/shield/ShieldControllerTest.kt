@@ -69,6 +69,8 @@ class ShieldControllerTest {
             gate?.await()
             if (captureMillis > 0) delay(captureMillis)
             frame.reset(540, 1200, screenScale = 2f, includesOverlay = windowId == null)
+            // Each capture shows a changed screen, so the analyzer runs the models every time.
+            frame.pixels[0] = captures.size
             return result
         }
 

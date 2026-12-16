@@ -1,5 +1,6 @@
 package com.ghadd.feature.shield
 
+import com.ghadd.core.detection.Detection
 import com.ghadd.core.detection.GenderClassifier
 import com.ghadd.core.detection.PersonDetector
 import com.ghadd.core.detection.PixelFrame
@@ -24,11 +25,15 @@ internal data class AnalysisRequest(
     val held: List<BoundingBox> = emptyList(),
     /** Look for an unlabeled X close glyph in the frame's corners (decision 0014). */
     val findCloseGlyph: Boolean = false,
+    /** How the content moved since the last analyzed frame (decision 0039). */
+    val motion: FrameMotion = FrameMotion.NONE,
 )
 
 /**
  * One hidden person. [held] is true when the box came from [AnalysisRequest.held], not from the
  * detector. [settled] is true once the hide policy could have revealed them (seen in two frames).
+ * [confirmed] is false for a person the detector missed in this frame: their box is where the last
+ * frame saw them, moved by a known scroll. Kept for one frame, so a detector flicker shows nothing.
  */
 internal data class HiddenPerson(
     val trackId: Int,
@@ -36,6 +41,7 @@ internal data class HiddenPerson(
     val held: Boolean,
     val blur: BlurPatch?,
     val settled: Boolean,
+    val confirmed: Boolean = true,
 )
 
 internal data class FrameAnalysis(
@@ -70,6 +76,8 @@ internal class FrameAnalyzer(
     private val boxes = ArrayList<BoundingBox>()
     private var gray = IntArray(0)
     private var classifierNanos = LongArray(4)
+    private val sameFrames = FrameMemory()
+    private var lastDetections: List<Detection> = emptyList()
 
     fun analyze(
         frame: PixelFrame,
@@ -78,13 +86,26 @@ internal class FrameAnalyzer(
         if (request.epoch != epoch) {
             tracker.reset()
             epoch = request.epoch
+            sameFrames.forget()
+        }
+        // Follow the content (decision 0039): known scrolls move the tracks; a box that can no
+        // longer be placed is dropped instead of being kept where the person used to be.
+        val visible = frame.screenBounds
+        val motion = request.motion
+        val placeable = motion.placeable(visible)
+        if (!motion.isNone) {
+            tracker.shift(if (motion.known) motion.dx else 0f, if (motion.known) motion.dy else 0f, motion.region, visible)
+            if (!placeable) tracker.dropMissed()
         }
         boxes.clear()
         boxes.addAll(request.held)
+        // A frame identical to the last one gives the same detections and crops: skip the models.
+        val unchanged = sameFrames.matchesLast(frame)
         val detectStart = System.nanoTime()
-        val detections = detector.detect(frame)
-        val detectNanos = System.nanoTime() - detectStart
-        val preprocessNanos = detector.lastPreprocessNanos.coerceIn(0L, detectNanos)
+        val detections = if (unchanged) lastDetections else detector.detect(frame)
+        val detectNanos = if (unchanged) 0L else System.nanoTime() - detectStart
+        val preprocessNanos = if (unchanged) 0L else detector.lastPreprocessNanos.coerceIn(0L, detectNanos)
+        lastDetections = detections
         for (detection in detections) {
             // A person half-visible beside our own patch is the same person; the held box covers them.
             if (request.held.none { mostlyInside(detection.box, it) }) boxes.add(detection.box)
@@ -97,16 +118,24 @@ internal class FrameAnalyzer(
             val held = request.held.any { it === track.box }
             // A held crop shows our own patch, not the person: never classify it.
             if (!skipClassifier && !held && track.needsClassification) {
-                val classifyStart = System.nanoTime()
-                val result = classifier.classify(frame, track.box)
-                if (classified == classifierNanos.size) classifierNanos = classifierNanos.copyOf(classified * 2 + 4)
-                classifierNanos[classified++] = System.nanoTime() - classifyStart
-                tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f))
+                if (unchanged && track.classifiedAtFrame >= 0) {
+                    // Same pixels, same answer.
+                    tracker.classify(track.id, track.gender, track.confidence)
+                } else {
+                    val classifyStart = System.nanoTime()
+                    val result = classifier.classify(frame, track.box)
+                    if (classified == classifierNanos.size) classifierNanos = classifierNanos.copyOf(classified * 2 + 4)
+                    classifierNanos[classified++] = System.nanoTime() - classifyStart
+                    tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f))
+                }
             }
+            // A person missed in this frame keeps their cover once, if their box can still be placed.
+            val confirmed = track.isVisible
+            if (!confirmed && !(placeable && track.missedFrames == 1)) continue
             if (track.decide(request.target, request.hideAllPeople) == HideDecision.HIDE) {
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null
                 val settled = track.framesSeen >= HidePolicy.MIN_FRAMES_TO_REVEAL
-                hidden.add(HiddenPerson(track.id, track.box, held, blur, settled))
+                hidden.add(HiddenPerson(track.id, track.box, held, blur, settled, confirmed))
             }
         }
         val glyph = if (request.findCloseGlyph) findCloseGlyph(frame) else null

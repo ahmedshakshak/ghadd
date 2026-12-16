@@ -30,7 +30,11 @@ class FrameAnalyzerTest {
         epoch: Int = 1,
         held: List<BoundingBox> = emptyList(),
         glyph: Boolean = false,
-    ) = AnalysisRequest(target, hideAll, style, epoch, held, glyph)
+        motion: FrameMotion = FrameMotion.NONE,
+    ) = AnalysisRequest(target, hideAll, style, epoch, held, glyph, motion)
+
+    /** The screen changed: one pixel differs, so the analyzer runs the models again. */
+    private fun changed(): PixelFrame = frame.also { it.pixels[0] = it.pixels[0] + 1 }
 
     @Test
     fun `a confident non-target person is hidden on the first frame and shown on the second`() {
@@ -52,8 +56,64 @@ class FrameAnalyzerTest {
     @Test
     fun `an uncertain person stays hidden and is classified again every frame`() {
         classifier.answer = { GenderResult(Gender.MALE, 0.6f) }
-        repeat(3) { assertEquals(1, analyzer.analyze(frame, request()).hidden.size) }
+        repeat(3) { assertEquals(1, analyzer.analyze(changed(), request()).hidden.size) }
         assertEquals(3, classifier.classified.size)
+    }
+
+    @Test
+    fun `an unchanged frame skips the detector and the classifier`() {
+        classifier.answer = { GenderResult(Gender.MALE, 0.6f) }
+        val first = analyzer.analyze(frame, request())
+        val second = analyzer.analyze(frame, request())
+        assertEquals(1, detector.calls)
+        assertEquals(1, classifier.classified.size)
+        assertEquals(first.hidden.map { it.trackId }, second.hidden.map { it.trackId })
+        assertEquals(0L, second.times.detectorNanos)
+        analyzer.analyze(changed(), request())
+        assertEquals(2, detector.calls)
+        assertEquals(2, classifier.classified.size)
+    }
+
+    @Test
+    fun `a person missed after a known scroll keeps the cover once, moved with the content`() {
+        classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+        val first = analyzer.analyze(frame, request()).hidden.single()
+        detector.detections = emptyList()
+        val scrolled = FrameMotion(0f, -150f, region = null)
+        val second = analyzer.analyze(changed(), request(motion = scrolled)).hidden.single()
+        assertEquals(first.trackId, second.trackId)
+        assertFalse(second.confirmed)
+        assertEquals(BoundingBox(100f, 50f, 400f, 750f), second.box)
+        // Missed again: the cover goes.
+        assertTrue(analyzer.analyze(changed(), request()).hidden.isEmpty())
+    }
+
+    @Test
+    fun `after a scroll of unknown distance a missed person is not kept`() {
+        analyzer.analyze(frame, request())
+        detector.detections = emptyList()
+        val result = analyzer.analyze(changed(), request(motion = FrameMotion.unknown(null)))
+        assertTrue(result.hidden.isEmpty())
+    }
+
+    @Test
+    fun `after a large scroll a missed person is not kept`() {
+        analyzer.analyze(frame, request())
+        detector.detections = emptyList()
+        // A third of the 2400 px frame or more is large.
+        val result = analyzer.analyze(changed(), request(motion = FrameMotion(0f, -820f)))
+        assertTrue(result.hidden.isEmpty())
+    }
+
+    @Test
+    fun `a scroll keeps the person's track and answer`() {
+        classifier.answer = { GenderResult(Gender.MALE, 0.95f) }
+        analyzer.analyze(frame, request())
+        // The page moved 500 px: without the shift the boxes would not overlap at all.
+        detector.detections = listOf(Detection(BoundingBox(100f, 700f, 400f, 1400f), 0.9f))
+        val result = analyzer.analyze(changed(), request(motion = FrameMotion(0f, 500f)))
+        assertTrue("seen twice, confidently not a woman: shown", result.hidden.isEmpty())
+        assertEquals(1, classifier.classified.size)
     }
 
     @Test
@@ -89,7 +149,7 @@ class FrameAnalyzerTest {
         val held = first.box
         // The person is under our patch; the detector only sees a sliver beside it.
         detector.detections = listOf(Detection(BoundingBox(120f, 220f, 380f, 880f), 0.5f))
-        val second = analyzer.analyze(frame, request(held = listOf(held))).hidden.single()
+        val second = analyzer.analyze(changed(), request(held = listOf(held))).hidden.single()
         assertEquals(first.trackId, second.trackId)
         assertTrue(second.held)
         assertEquals(1, classifier.classified.size)
