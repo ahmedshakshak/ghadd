@@ -208,8 +208,11 @@ FACE_PROMPTS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# How face and body answers combine (ghadd_ml/faces.py: usable, combine). Shipped in models.json.
-FACE_FUSION = {"minFaceScore": 0.5, "minFaceSize": 16.0, "faceSure": 0.9, "bodySure": 0.8}
+# How face and body answers combine (ghadd_ml/faces.py: usable, combine). Shipped in models.json. Chosen from the
+# report's fusion grid: the safest row for TinyCLIP 8M (no more wrong reveals than body only on either set).
+FACE_FUSION = {"minFaceScore": 0.5, "minFaceSize": 48.0, "faceSure": 0.95, "bodySure": 0.8}
+# Faces from Open Images person train crops join the head's training data from this size, in pixels.
+FACE_TRAIN_MIN_SIZE = 16.0
 # report.md also shows these settings, so the shipped values can be chosen from data.
 FACE_FUSION_GRID = {"minFaceSize": (16.0, 32.0, 48.0), "faceSure": (0.9, 0.95), "bodySure": (0.8, 0.9)}
 FACE_SIZE_BUCKETS = (16, 24, 32, 48, 64)  # report face accuracy on person crops by face size, in pixels

@@ -33,7 +33,7 @@ app
 | `core:blocklist` | JVM | `DomainHash` (FNV-1a), `HashedDomainSet` (reads `.ghbl`), `DomainMatcher` (suffix matching, allowlists), `Manifest` |
 | `core:dns` | JVM | IPv4/IPv6/UDP packet codec, DNS message codec, `FilterEngine` (block / rewrite / forward), `SafeSearchRules`, `DnsEvent` |
 | `core:policy` | JVM | Shield decisions: `HidePolicy` (lean toward hiding), `RiskEvaluator` (Smart Strict triggers), `AdRules` (parses `ad_rules.json`), `CloseButtonFinder` logic over a node abstraction, `Tracker` (IoU) |
-| `core:detection` | Android | `Detector` and `GenderClassifier` interfaces, TFLite implementations, model asset loading |
+| `core:detection` | Android | `Detector` and `GenderClassifier` interfaces, the face path (`FaceDetector`, `FaceGenderClassifier`, `FaceAwareGenderClassifier`, decision 0043), LiteRT implementations, model asset loading |
 | `core:data` | Android | `SettingsRepository` (DataStore), list download/update store (`BlocklistStore`, which also serves the over-the-air `ad_rules.json`) |
 | `feature:vpn` | Android | `GhaddVpnService`, tunnel I/O loop, DoH upstream (OkHttp), `DnsEventBus` for the shield, `DnsActivityLog` (last 500 decisions, memory only) |
 | `feature:shield` | Android | `GhaddAccessibilityService`, `CaptureScheduler`, `OverlayRenderer`, `ShieldController` |

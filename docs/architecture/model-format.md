@@ -212,7 +212,7 @@ The face path judges gender from a face when one is visible inside a detected pe
   "...": "the same fields as genderClassifier",
   "crop": {"expand": 0.25},
   "output": {"format": "logits", "labels": ["female", "male"]},
-  "fusion": {"minFaceScore": 0.5, "minFaceSize": 16, "faceSure": 0.9, "bodySure": 0.8}
+  "fusion": {"minFaceScore": 0.5, "minFaceSize": 48, "faceSure": 0.95, "bodySure": 0.8}
 }
 ```
 

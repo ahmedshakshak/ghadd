@@ -73,7 +73,8 @@ def test_face_answers_must_match_the_body_answers():
         fusion.fused(body, faces, FUSION)
 
 
-def test_face_report_sections_render(tmp_path):
+def test_face_report_sections_render(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "FACE_FUSION", FUSION)
     body, faces = _answers()
     (tmp_path / "answers.json").write_text(json.dumps(reveal.document(body.gender, list(body.female.T), body.views)))
     folder = tmp_path / "face" / config.SHIP_FACE_GENDER

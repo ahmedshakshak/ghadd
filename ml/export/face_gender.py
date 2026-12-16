@@ -63,7 +63,7 @@ def face_scores(female: np.ndarray, entries: list[dict]) -> dict[str, float]:
 
 def person_faces(directory: Path, detector: FaceDetector, spec: dict) -> tuple[list[np.ndarray], list[dict]]:
     """Input tensors (NCHW) of the usable faces found in person crops, and their crop entries."""
-    fusion = config.FACE_FUSION
+    min_score, min_size = config.FACE_FUSION["minFaceScore"], config.FACE_TRAIN_MIN_SIZE
     found, entries = [], []
     for entry in load_crops(directory):
         with Image.open(directory / entry["file"]) as opened:
@@ -72,7 +72,7 @@ def person_faces(directory: Path, detector: FaceDetector, spec: dict) -> tuple[l
         if best is None:
             continue
         box, score = best
-        if score < fusion["minFaceScore"] or min(box[2] - box[0], box[3] - box[1]) < fusion["minFaceSize"]:
+        if score < min_score or min(box[2] - box[0], box[3] - box[1]) < min_size:
             continue
         face = crop(person, box, config.FACE_CROP_EXPAND)
         square, _ = letterbox(face, spec["inputSize"], tuple(spec["resize"]["padColor"]))
