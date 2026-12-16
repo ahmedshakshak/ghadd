@@ -63,7 +63,8 @@ internal class ScrollPredictor {
         scroller: BoundingBox?,
         at: Long,
     ) {
-        if (lastEventAt != NEVER && !FrameMotion.sameRegion(region, scroller)) clearVelocity()
+        val current = region
+        if (current != null && scroller != null && current.iou(scroller) < SAME_VIEW_IOU) clearVelocity()
         if (lastEventAt == NEVER || at - lastEventAt > QUIET_MILLIS) clearVelocity()
         region = scroller ?: region
         lastEventAt = maxOf(lastEventAt, at)
@@ -125,7 +126,7 @@ internal class ScrollPredictor {
     fun usable(now: Long): Boolean =
         hasVelocity &&
             lastEventAt != NEVER &&
-            now - velocityAt <= MAX_VELOCITY_AGE_MILLIS &&
+            lastEventAt - velocityAt <= MAX_VELOCITY_AGE_MILLIS &&
             now - anchoredAt > ANCHOR_FRESH_MILLIS &&
             (vx != 0f || vy != 0f)
 
@@ -229,8 +230,11 @@ internal class ScrollPredictor {
         const val MIN_INTERVAL_MILLIS = 8L
         const val MAX_GAP_MILLIS = 250L
 
-        /** A velocity older than this is not used: the scroll may have changed speed. */
+        /** A velocity measured this long before the last scroll event is not used: the scroll may have changed speed. */
         const val MAX_VELOCITY_AGE_MILLIS = 1_000L
+
+        /** Scroll events from views that overlap less than this come from another view (a carousel in a feed). */
+        const val SAME_VIEW_IOU = 0.5f
 
         /** Views read within this long measure the move themselves (layer 1); no prediction on top. */
         const val ANCHOR_FRESH_MILLIS = 50L

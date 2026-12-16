@@ -38,11 +38,20 @@ internal object ShiftEstimator {
     /** The coarse search works on profiles this many times shorter. */
     const val COARSE = 4
 
+    /** Coarse minima looked at closely. */
+    const val CANDIDATES = 4
+
+    /** Under this many coarse cells, every shift is tried at full length. */
+    private const val MIN_COARSE_CELLS = 8
+
     /** A match must overlap at least this share of the profile. */
     const val MIN_OVERLAP_SHARE = 0.25f
 
     /** The best match must cost at most this share of the best one elsewhere: else the view repeats. */
     const val DISTINCT_RATIO = 0.6f
+
+    /** Two matches closer in cost than this, in gray levels, are equally good. */
+    const val MIN_COST_GAP = 0.05f
 
     /** Mean gray step between neighbouring rows below which a view is too plain to measure. */
     const val MIN_TEXTURE = 0.5f
@@ -118,33 +127,52 @@ internal object ShiftEstimator {
         val limit = minOf(maxShift, n - minOverlap)
         if (limit < 0) return null
         val texture = texture(cur, n)
-        // Coarse: both profiles averaged over COARSE cells, every shift.
+        // Coarse: both profiles averaged over COARSE cells, every shift. Its best few minima are
+        // looked at closely: a shift between two coarse cells can rank second there.
         val cn = n / COARSE
         val coarseLimit = limit / COARSE
-        var bestCoarse = 0
-        var bestCoarseCost = Float.MAX_VALUE
-        val coarseCosts = FloatArray(2 * coarseLimit + 1)
-        if (cn >= 2 * 8) {
-            val cp = shrink(prev, n)
-            val cc = shrink(cur, n)
-            for (s in -coarseLimit..coarseLimit) {
-                val c = cost(cp, cc, cn, s, maxOf(minOverlap / COARSE, 2))
-                coarseCosts[s + coarseLimit] = c
-                if (c < bestCoarseCost) {
-                    bestCoarseCost = c
-                    bestCoarse = s
-                }
+        val centers =
+            if (cn >= 2 * MIN_COARSE_CELLS && coarseLimit > 0) {
+                val cp = shrink(prev, n)
+                val cc = shrink(cur, n)
+                val costs = FloatArray(2 * coarseLimit + 1) { cost(cp, cc, cn, it - coarseLimit, maxOf(minOverlap / COARSE, 2)) }
+                costs.indices
+                    .filter { i -> costs[i] < Float.MAX_VALUE && (i == 0 || costs[i] <= costs[i - 1]) && (i == costs.lastIndex || costs[i] <= costs[i + 1]) }
+                    .sortedBy { costs[it] }
+                    .take(CANDIDATES)
+                    .map { (it - coarseLimit) * COARSE }
+            } else {
+                null
             }
+        // Fine: every shift near each candidate, at full length; or every shift when the profile is short.
+        val results = ArrayList<Pair<Int, Float>>(CANDIDATES)
+        if (centers == null) {
+            fine(prev, cur, n, -limit, limit, minOverlap)?.let(results::add)
+        } else {
+            for (c in centers) fine(prev, cur, n, maxOf(-limit, c - COARSE - 1), minOf(limit, c + COARSE + 1), minOverlap)?.let(results::add)
         }
-        // The best coarse match elsewhere: a list of equal rows matches at many shifts.
-        var other = Float.MAX_VALUE
-        for (s in -coarseLimit..coarseLimit) {
-            if (abs(s - bestCoarse) > 2) other = minOf(other, coarseCosts[s + coarseLimit])
-        }
-        // Fine: every shift near the coarse best, at full length.
-        val center = bestCoarse * COARSE
-        val from = if (bestCoarseCost == Float.MAX_VALUE) -limit else maxOf(-limit, center - COARSE - 1)
-        val to = if (bestCoarseCost == Float.MAX_VALUE) limit else minOf(limit, center + COARSE + 1)
+        val (best, bestCost) = results.minByOrNull { it.second } ?: return null
+        // The best match elsewhere: a list of equal rows matches at many shifts.
+        val other = results.filter { abs(it.first - best) > 2 * COARSE }.minOfOrNull { it.second } ?: Float.MAX_VALUE
+        val sub = subCell(prev, cur, n, best, minOverlap, bestCost, limit)
+        val distinct = other == Float.MAX_VALUE || bestCost + MIN_COST_GAP <= other * DISTINCT_RATIO
+        val confident =
+            texture >= MIN_TEXTURE &&
+                distinct &&
+                bestCost <= MAX_COST &&
+                bestCost <= texture * MAX_COST_TEXTURE
+        return Alignment(best + sub, bestCost, confident)
+    }
+
+    /** The cheapest shift in [from]..[to] with its cost, or null when none overlaps enough. */
+    private fun fine(
+        prev: FloatArray,
+        cur: FloatArray,
+        n: Int,
+        from: Int,
+        to: Int,
+        minOverlap: Int,
+    ): Pair<Int, Float>? {
         var best = 0
         var bestCost = Float.MAX_VALUE
         for (s in from..to) {
@@ -154,15 +182,7 @@ internal object ShiftEstimator {
                 best = s
             }
         }
-        if (bestCost == Float.MAX_VALUE) return null
-        val sub = subCell(prev, cur, n, best, minOverlap, bestCost, limit)
-        val distinct = other == Float.MAX_VALUE || bestCoarseCost <= other * DISTINCT_RATIO
-        val confident =
-            texture >= MIN_TEXTURE &&
-                distinct &&
-                bestCost <= MAX_COST &&
-                bestCost <= texture * MAX_COST_TEXTURE
-        return Alignment(best + sub, bestCost, confident)
+        return if (bestCost == Float.MAX_VALUE) null else best to bestCost
     }
 
     /** Mean absolute difference of cur[i] and prev[i - s] where both exist; MAX_VALUE when they overlap too little. */
