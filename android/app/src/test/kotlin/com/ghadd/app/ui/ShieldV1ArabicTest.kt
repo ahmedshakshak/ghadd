@@ -3,6 +3,7 @@ package com.ghadd.app.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import com.ghadd.app.fakes.FakeAppPrefs
 import com.ghadd.app.shield.OemBrand
 import com.ghadd.app.ui.keeprunning.KeepRunningScreen
 import com.ghadd.app.ui.keeprunning.KeepRunningViewModel
@@ -20,7 +21,7 @@ class ShieldV1ArabicTest {
 
     @Test
     fun `keep running reads in Arabic`() {
-        val vm = KeepRunningViewModel({ false }, OemBrand.XIAOMI)
+        val vm = KeepRunningViewModel({ false }, OemBrand.XIAOMI, FakeAppPrefs())
         compose.setContent { GhaddTheme(dynamicColor = false) { KeepRunningScreen(vm, onBack = {}) } }
         compose.onNodeWithText("إبقاء الدرع يعمل").assertIsDisplayed()
         compose.onNodeWithText("خطوات لهواتف شاومي وريدمي وبوكو").assertIsDisplayed()

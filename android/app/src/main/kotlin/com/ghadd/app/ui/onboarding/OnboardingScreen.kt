@@ -30,10 +30,13 @@ import com.ghadd.app.R
 import com.ghadd.app.integration.VpnState
 import com.ghadd.app.ui.common.Body
 import com.ghadd.app.ui.common.BulletList
+import com.ghadd.app.ui.common.Disclosure
+import com.ghadd.app.ui.common.DisclosureBody
 import com.ghadd.app.ui.common.HideChoice
 import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.RadioRow
 import com.ghadd.app.ui.common.label
+import com.ghadd.app.ui.common.titleRes
 
 fun stepTag(step: OnboardingStep) = "onboarding_${step.name.lowercase()}"
 
@@ -101,35 +104,12 @@ private fun StepContent(
             )
         }
         OnboardingStep.VPN_DISCLOSURE -> {
-            StepTitle(R.string.disc_vpn_title)
-            Body(stringResource(R.string.disc_vpn_intro))
-            BulletList(
-                listOf(
-                    R.string.disc_vpn_1,
-                    R.string.disc_vpn_2,
-                    R.string.disc_vpn_3,
-                    R.string.disc_vpn_4,
-                    R.string.disc_vpn_5,
-                    R.string.disc_vpn_6,
-                    R.string.disc_vpn_7,
-                ).map { stringResource(it) },
-            )
+            StepTitle(Disclosure.VPN.titleRes())
+            DisclosureBody(Disclosure.VPN)
         }
         OnboardingStep.SHIELD_DISCLOSURE -> {
-            StepTitle(R.string.disc_shield_title)
-            Body(stringResource(R.string.disc_shield_intro))
-            BulletList(
-                listOf(
-                    R.string.disc_shield_1,
-                    R.string.disc_shield_2,
-                    R.string.disc_shield_3,
-                    R.string.disc_shield_4,
-                    R.string.disc_shield_5,
-                    R.string.disc_shield_6,
-                    R.string.disc_shield_7,
-                    R.string.disc_shield_8,
-                ).map { stringResource(it) },
-            )
+            StepTitle(Disclosure.SHIELD.titleRes())
+            DisclosureBody(Disclosure.SHIELD)
         }
         OnboardingStep.TARGET -> {
             StepTitle(R.string.onb_target_title)

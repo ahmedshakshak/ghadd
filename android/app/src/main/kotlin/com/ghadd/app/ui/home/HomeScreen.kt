@@ -30,6 +30,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.ghadd.app.R
 import com.ghadd.app.integration.VpnState
 import com.ghadd.app.ui.common.Body
+import com.ghadd.app.ui.common.Disclosure
+import com.ghadd.app.ui.common.DisclosureGateHost
 import com.ghadd.app.ui.common.HideChoice
 import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.InfoCard
@@ -47,33 +49,48 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
+/**
+ * Home. Start and "Accessibility settings" pass through the disclosures first (decision 0040).
+ * [askVpnPermission] and [openAccessibilitySettings] run the system steps; tests replace them.
+ */
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
     onOpenSettings: () -> Unit,
+    askVpnPermission: () -> Unit = rememberVpnPermissionRequester { granted -> if (granted) viewModel.startProtection() },
+    openAccessibilitySettings: () -> Unit = LocalContext.current.let { context -> { context.openAccessibilitySettings() } },
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
-    val requestVpn = rememberVpnPermissionRequester { granted -> if (granted) viewModel.startProtection() }
-    HomeContent(
-        state = state,
-        onStop = viewModel::stopProtection,
-        onResume = viewModel::resumeProtection,
-        onStart = requestVpn,
-        onUpdateLists = viewModel::updateListsNow,
-        onOpenSettings = onOpenSettings,
-        onOpenAccessibility = { context.openAccessibilitySettings() },
-        onOpenNetwork = { context.openNetworkSettings() },
-        onOpenVpnSettings = { context.openVpnSettings() },
-        shieldActions =
-            ShieldActions(
-                pause = viewModel::pauseShield,
-                resume = viewModel::resumeShield,
-                allowLastApp = viewModel::setLastAppAllowed,
-                reportWrongCover = viewModel::reportWrongCover,
-            ),
-    )
+    DisclosureGateHost(
+        viewModel.disclosures,
+        onStep = { step ->
+            when (step) {
+                Disclosure.VPN -> askVpnPermission()
+                Disclosure.SHIELD -> openAccessibilitySettings()
+            }
+        },
+    ) {
+        HomeContent(
+            state = state,
+            onStop = viewModel::stopProtection,
+            onResume = viewModel::resumeProtection,
+            onStart = viewModel::requestStart,
+            onUpdateLists = viewModel::updateListsNow,
+            onOpenSettings = onOpenSettings,
+            onOpenAccessibility = viewModel::requestShieldSettings,
+            onOpenNetwork = { context.openNetworkSettings() },
+            onOpenVpnSettings = { context.openVpnSettings() },
+            shieldActions =
+                ShieldActions(
+                    pause = viewModel::pauseShield,
+                    resume = viewModel::resumeShield,
+                    allowLastApp = viewModel::setLastAppAllowed,
+                    reportWrongCover = viewModel::reportWrongCover,
+                ),
+        )
+    }
 }
 
 /** What the shield part of Home can do. */

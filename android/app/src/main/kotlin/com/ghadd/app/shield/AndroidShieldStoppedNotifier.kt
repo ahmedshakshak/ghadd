@@ -17,10 +17,12 @@ import com.ghadd.app.R
 /**
  * A calm, blame-free notice that the shield stopped (decision 0036). Tapping it opens Android's
  * accessibility settings, the one place the shield can be switched back on. Its button opens the
- * "Keep the shield running" screen.
+ * "Keep the shield running" screen. Before the user agreed to the shield disclosure, a tap opens
+ * that screen instead, which shows the disclosure first (decision 0040).
  */
 class AndroidShieldStoppedNotifier(
     private val context: Context,
+    private val shieldDisclosureAccepted: () -> Boolean,
 ) : ShieldStoppedNotifier {
     private val manager = NotificationManagerCompat.from(context)
 
@@ -33,12 +35,21 @@ class AndroidShieldStoppedNotifier(
                 .build()
         manager.createNotificationChannel(channel)
         val settings =
-            PendingIntent.getActivity(
-                context,
-                REQUEST_SETTINGS,
-                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_IMMUTABLE,
-            )
+            if (shieldDisclosureAccepted()) {
+                PendingIntent.getActivity(
+                    context,
+                    REQUEST_SETTINGS,
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_IMMUTABLE,
+                )
+            } else {
+                PendingIntent.getActivity(
+                    context,
+                    REQUEST_KEEP_RUNNING,
+                    MainActivity.keepRunningIntent(context),
+                    PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
         val keepRunning =
             PendingIntent.getActivity(
                 context,

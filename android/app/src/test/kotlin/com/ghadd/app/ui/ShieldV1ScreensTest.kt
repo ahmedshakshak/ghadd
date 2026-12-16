@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.ghadd.app.MainDispatcherRule
+import com.ghadd.app.fakes.FakeAppPrefs
 import com.ghadd.app.fakes.FakeInstalledApps
 import com.ghadd.app.fakes.FakeListCatalog
 import com.ghadd.app.fakes.FakeSettingsStore
@@ -74,6 +75,7 @@ class ShieldV1ScreensTest {
                 FakeListCatalog(SampleData.manifest()),
                 FakeSystemEnvironment(),
                 FakeInstalledApps(SampleData.apps),
+                FakeAppPrefs(),
                 wrongCovers,
             )
         show { HomeScreen(vm, onOpenSettings = {}) }
@@ -133,7 +135,7 @@ class ShieldV1ScreensTest {
 
     @Test
     fun `keep running shows the battery step and the maker's steps`() {
-        val vm = KeepRunningViewModel({ false }, OemBrand.SAMSUNG)
+        val vm = KeepRunningViewModel({ false }, OemBrand.SAMSUNG, FakeAppPrefs())
         show { KeepRunningScreen(vm, onBack = {}) }
         text("Android may stop Ghadd to save battery.").assertIsDisplayed()
         text("Open battery optimization").assertIsDisplayed()
@@ -144,7 +146,7 @@ class ShieldV1ScreensTest {
 
     @Test
     fun `keep running on an unknown phone with no battery limit`() {
-        val vm = KeepRunningViewModel({ true }, OemBrand.OTHER)
+        val vm = KeepRunningViewModel({ true }, OemBrand.OTHER, FakeAppPrefs())
         show { KeepRunningScreen(vm, onBack = {}) }
         text("Android does not limit Ghadd's battery use.").assertIsDisplayed()
         text("Open battery optimization").assertDoesNotExist()

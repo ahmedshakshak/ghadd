@@ -33,6 +33,7 @@ class ViewModelFactory(
                     container.listCatalog,
                     container.systemEnvironment,
                     container.installedApps,
+                    container.appPrefs,
                     container.shieldV1.wrongCoverLog,
                 )
             SettingsViewModel::class.java -> SettingsViewModel(container.settingsStore)
@@ -54,7 +55,12 @@ class ViewModelFactory(
                 )
             DiagnosticsViewModel::class.java ->
                 DiagnosticsViewModel(container.shieldV1.diagnostics, container.shieldV1.wrongCoverLog, container.installedApps)
-            KeepRunningViewModel::class.java -> KeepRunningViewModel(container.shieldV1.batteryStatus, container.shieldV1.oemBrand)
+            KeepRunningViewModel::class.java ->
+                KeepRunningViewModel(
+                    container.shieldV1.batteryStatus,
+                    container.shieldV1.oemBrand,
+                    container.appPrefs,
+                )
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         } as T
 }

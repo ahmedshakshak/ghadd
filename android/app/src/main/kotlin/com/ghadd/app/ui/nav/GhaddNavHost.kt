@@ -92,7 +92,9 @@ fun GhaddNavHost(
             AboutScreen(viewModel<AboutViewModel>(factory = factory), { nav.popBackStack() }, { nav.navigate(Routes.DIAGNOSTICS) })
         }
         composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(viewModel<DiagnosticsViewModel>(factory = factory)) { nav.popBackStack() } }
-        composable(Routes.KEEP_RUNNING) { KeepRunningScreen(viewModel<KeepRunningViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.KEEP_RUNNING) {
+            KeepRunningScreen(viewModel<KeepRunningViewModel>(factory = factory), onBack = { nav.popBackStack() })
+        }
     }
     LaunchedEffect(openRoute) { if (openRoute != null && start == Routes.HOME) nav.navigate(openRoute) }
 }

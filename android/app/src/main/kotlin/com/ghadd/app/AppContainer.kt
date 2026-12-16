@@ -78,7 +78,7 @@ class AppContainer(
     val protectionController: ProtectionController = VpnProtectionController(appContext)
 
     /** Shield v1: wrong-cover counts, diagnostics, battery help, the stop watchdog (decisions 0035, 0036). */
-    val shieldV1 = ShieldV1Container(appContext, shieldStatus)
+    val shieldV1 = ShieldV1Container(appContext, shieldStatus, appPrefs)
 
     val viewModelFactory = ViewModelFactory(this)
 }

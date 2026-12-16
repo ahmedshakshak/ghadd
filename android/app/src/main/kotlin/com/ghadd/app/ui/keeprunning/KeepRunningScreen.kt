@@ -19,27 +19,33 @@ import com.ghadd.app.R
 import com.ghadd.app.shield.OemBrand
 import com.ghadd.app.ui.common.Body
 import com.ghadd.app.ui.common.BulletList
+import com.ghadd.app.ui.common.Disclosure
+import com.ghadd.app.ui.common.DisclosureGateHost
 import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.openUrl
 
+/** [openAccessibilitySettings] runs after the shield disclosure (decision 0040); tests replace it. */
 @Composable
 fun KeepRunningScreen(
     viewModel: KeepRunningViewModel,
     onBack: () -> Unit,
+    openAccessibilitySettings: () -> Unit = LocalContext.current.let { context -> { context.openAccessibilitySettings() } },
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
-    KeepRunningContent(
-        state = state,
-        onBack = onBack,
-        onOpenBattery = { context.openBatteryOptimizationSettings() },
-        onOpenHelp = { context.openUrl(state.brand.helpUrl) },
-        onOpenAccessibility = { context.openAccessibilitySettings() },
-    )
+    DisclosureGateHost(viewModel.disclosures, onStep = { if (it == Disclosure.SHIELD) openAccessibilitySettings() }) {
+        KeepRunningContent(
+            state = state,
+            onBack = onBack,
+            onOpenBattery = { context.openBatteryOptimizationSettings() },
+            onOpenHelp = { context.openUrl(state.brand.helpUrl) },
+            onOpenAccessibility = viewModel::requestShieldSettings,
+        )
+    }
 }
 
 @Composable

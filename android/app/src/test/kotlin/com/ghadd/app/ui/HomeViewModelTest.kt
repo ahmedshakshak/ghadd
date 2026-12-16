@@ -1,6 +1,7 @@
 package com.ghadd.app.ui
 
 import com.ghadd.app.MainDispatcherRule
+import com.ghadd.app.fakes.FakeAppPrefs
 import com.ghadd.app.fakes.FakeInstalledApps
 import com.ghadd.app.fakes.FakeListCatalog
 import com.ghadd.app.fakes.FakeSettingsStore
@@ -36,7 +37,9 @@ class HomeViewModelTest {
 
     private val apps = FakeInstalledApps(SampleData.apps)
 
-    private fun vm() = HomeViewModel(settings, protection, shield, catalog, env, apps)
+    private val prefs = FakeAppPrefs()
+
+    private fun vm() = HomeViewModel(settings, protection, shield, catalog, env, apps, prefs)
 
     @Test
     fun `reports status and the list date`() {

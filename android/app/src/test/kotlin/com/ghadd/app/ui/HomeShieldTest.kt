@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.ghadd.app.MainDispatcherRule
+import com.ghadd.app.fakes.FakeAppPrefs
 import com.ghadd.app.fakes.FakeInstalledApps
 import com.ghadd.app.fakes.FakeListCatalog
 import com.ghadd.app.fakes.FakeSettingsStore
@@ -47,6 +48,7 @@ class HomeShieldTest {
                 FakeListCatalog(SampleData.manifest()),
                 FakeSystemEnvironment(),
                 FakeInstalledApps(SampleData.apps),
+                FakeAppPrefs(),
             )
         compose.setContent { GhaddTheme(dynamicColor = false) { HomeScreen(vm, onOpenSettings = {}) } }
     }

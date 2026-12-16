@@ -3,6 +3,7 @@ package com.ghadd.app.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghadd.app.data.AppEntry
+import com.ghadd.app.data.AppPrefs
 import com.ghadd.app.data.InstalledApps
 import com.ghadd.app.data.ListCatalog
 import com.ghadd.app.data.SettingsStore
@@ -15,6 +16,8 @@ import com.ghadd.app.integration.VpnDetails
 import com.ghadd.app.integration.VpnState
 import com.ghadd.app.shield.InMemoryWrongCoverLog
 import com.ghadd.app.shield.WrongCoverLog
+import com.ghadd.app.ui.common.Disclosure
+import com.ghadd.app.ui.common.DisclosureGate
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.feature.shield.ShieldState
@@ -62,8 +65,12 @@ class HomeViewModel(
     private val catalog: ListCatalog,
     private val environment: SystemEnvironment,
     private val apps: InstalledApps,
+    prefs: AppPrefs,
     private val wrongCovers: WrongCoverLog = InMemoryWrongCoverLog(),
 ) : ViewModel() {
+    /** Start and "Accessibility settings" go through the disclosures first (decisions 0026, 0040). */
+    val disclosures = DisclosureGate(prefs)
+
     private data class Env(
         val privateDns: PrivateDnsMode,
         val otherVpn: Boolean,
@@ -124,6 +131,12 @@ class HomeViewModel(
     fun stopProtection() = protection.stopVpn()
 
     fun resumeProtection() = protection.resumeVpn()
+
+    /** Start: the VPN disclosure if not agreed yet, then the system VPN prompt. */
+    fun requestStart() = disclosures.request(Disclosure.VPN)
+
+    /** "Accessibility settings": the shield disclosure if not agreed yet, then the settings. */
+    fun requestShieldSettings() = disclosures.request(Disclosure.SHIELD)
 
     /** Call after the system VPN prompt returned OK. */
     fun startProtection() = protection.startVpn()
