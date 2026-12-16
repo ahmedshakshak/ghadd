@@ -24,7 +24,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0018](0018-filtered-browser.md) | Filtered browser (v2) | Technical | Accepted |
 | [0019](0019-android-toolchain-baseline.md) | Android toolchain baseline | Technical | Accepted |
 | [0020](0020-blocklist-compiler-go.md) | Blocklist compiler in Go | Technical | Accepted |
-| [0021](0021-shield-policy-and-ad-rules.md) | Shield policy thresholds and ad rules format | Technical | Accepted |
+| [0021](0021-shield-policy-and-ad-rules.md) | Shield policy thresholds and ad rules format | Technical | Accepted (reveal rule amended by 0042) |
 | [0022](0022-dns-filter-answers.md) | DNS filter answers and bypass protection | Technical | Accepted |
 | [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted (refined by 0034) |
 | [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted |
@@ -45,3 +45,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0039](0039-overlay-motion-and-mapping.md) | Overlay motion, coordinate mapping and backend choice | Technical | Accepted |
 | [0040](0040-security-review-fixes.md) | Security review fixes | Technical | Accepted |
 | [0041](0041-review-fixes-vpn-dns-shield.md) | Correctness review fixes: VPN, DNS, shield | Technical | Accepted |
+| [0042](0042-reveal-needs-agreeing-votes.md) | Reveal only on agreeing votes; sticky hide | Technical | Accepted |
