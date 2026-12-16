@@ -18,10 +18,11 @@ import numpy as np
 import torch
 from PIL import Image
 
+from eval import reveal
 from export import backbones, config
 from export.datasets import load_crops
 from export.litert import convert, latency_ms
-from ghadd_ml.boxes import letterbox
+from ghadd_ml.boxes import crop, letterbox
 from ghadd_ml.gender import ensemble, female_probability, l2_normalize, softmax, zero_shot_logits
 from ghadd_ml.linear import LinearHead, fit_with_validation
 from ghadd_ml.metrics import accuracy, balanced_accuracy
@@ -49,10 +50,15 @@ class Exported(torch.nn.Module):
         return embedding @ self.weight + self.bias if self.head else embedding
 
 
-def tensors(directory: Path, entries: list[dict], spec: dict, layout: str | None = None) -> Iterator[np.ndarray]:
+def tensors(
+    directory: Path, entries: list[dict], spec: dict, layout: str | None = None, expand: float = 0.0
+) -> Iterator[np.ndarray]:
     for entry in entries:
         with Image.open(directory / entry["file"]) as image:
-            square, _ = letterbox(image.convert("RGB"), spec["inputSize"], tuple(spec["resize"]["padColor"]))
+            rgb = image.convert("RGB")
+        if expand:
+            rgb = crop(rgb, [0, 0, rgb.width, rgb.height], expand)
+        square, _ = letterbox(rgb, spec["inputSize"], tuple(spec["resize"]["padColor"]))
         yield to_input(square, spec["normalize"]["mean"], spec["normalize"]["std"], layout or spec["layout"])
 
 
@@ -172,6 +178,13 @@ def main() -> None:
     }
     shipped = embed(tflite_runner(ship), tensors(test_dir, test, spec))
     metrics["ship"] = scores(female_probability(shipped, fragment), test)
+    # Per-crop answers of the shipped file, for the reveal-rule rates in report.md (decision 0042).
+    views = {"crop": female_probability(shipped, fragment)}
+    for name, expand in config.REVEAL_VIEWS:
+        view = embed(tflite_runner(ship), tensors(test_dir, test, spec, expand=expand))
+        views[name] = female_probability(view, fragment)
+    answers = reveal.document([e["gender"] for e in test], list(views.values()), list(views))
+    (out / "answers.json").write_text(json.dumps(answers) + "\n")
     report = {
         "candidate": args.candidate,
         "license": candidate.license,

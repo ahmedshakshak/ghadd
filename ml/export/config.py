@@ -122,6 +122,12 @@ CLASSIFIER_PRECISION = "w8a32"
 CLASSIFIER_PRECISIONS = ("fp32", "fp16", "w8a32")  # measured; CLASSIFIER_PRECISION is shipped
 CROP_EXPAND = 0.0
 
+# Reveal-rule check (decision 0042, eval/reveal.py): more views of each test crop, as (name, crop expand). A
+# negative expand trims each side, like a detector box that differs a little on the next capture.
+REVEAL_VIEWS = (("inset", -0.05),)
+REVEAL_OLD_THRESHOLD = 0.85
+REVEAL_VOTE_THRESHOLDS = (0.9, 0.92, 0.95)
+
 PROMPTS: dict[str, tuple[str, ...]] = {
     "female": (
         "a photo of a woman.",
