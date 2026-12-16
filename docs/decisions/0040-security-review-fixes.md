@@ -47,7 +47,7 @@ The security review of 2026-12-16 (`docs/testing/2026-12-16-review-security.md`)
 
 ### 6. Pinned models for release builds (amends 0029)
 
-- `android/core/detection/models.lock.json` names a dated release (`models-YYYYMMDD`) and the sha256 of `models.json`, `detector.tflite`, `gender.tflite` and `NOTICE.txt`. It pins `models-20261216`, the only dated release, which has the 384 px int8 detector.
+- `android/core/detection/models.lock.json` names a dated release (`models-YYYYMMDD`) and the sha256 of `models.json`, `detector.tflite`, `gender.tflite` and `NOTICE.txt`. It first pinned `models-20261216`. Dated tags are now `models-YYYYMMDD-<sha7>` and never change; the lock pins `models-20261216-7337392` (384 px int8 detector, full MIT notice).
 - Release variants use `fetchPinnedModels`: they download exactly that tag and check every file against the lock. A wrong hash or a failed download fails the build.
 - `-Pghadd.modelsDir=<path>` takes the files from a local folder instead, with the same checks. That is the path for an offline build such as F-Droid's (`fdroid.md`, section 3).
 - `-Pghadd.fetchModels=false` (or Gradle offline mode) still skips the fetch. A release build then bundles no model file the lock does not vouch for, and warns.
