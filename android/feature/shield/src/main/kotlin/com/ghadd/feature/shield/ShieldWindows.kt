@@ -24,6 +24,29 @@ internal object ShieldWindows {
         return packageName != ownPackage && packageName != imePackage && packageName != SYSTEM_UI
     }
 
+    /** Android's own package. HOME resolves to its chooser when no default launcher is set. */
+    const val ANDROID = "android"
+
+    /**
+     * Packages that draw the home screen: the default launcher [defaultHome] (resolved for
+     * `CATEGORY_HOME`). With none chosen, every app in [homeApps] that handles `CATEGORY_HOME`.
+     */
+    fun homePackages(
+        defaultHome: String?,
+        homeApps: Collection<String>,
+    ): Set<String> =
+        if (defaultHome != null && defaultHome != ANDROID) setOf(defaultHome) else homeApps.filterTo(HashSet()) { it != ANDROID }
+
+    /**
+     * True when [packageName] in front means no app is in front: the launcher, recents (drawn by
+     * the launcher on most phones, by system UI on some) or system UI. The shield then captures
+     * nothing and draws nothing (phone review 2026-12-16, item 3; decision 0044).
+     */
+    fun isNoAppInFront(
+        packageName: String,
+        homePackages: Set<String>,
+    ): Boolean = packageName == SYSTEM_UI || packageName in homePackages
+
     /** The package of `Settings.Secure.DEFAULT_INPUT_METHOD` ("package/class"), or null. */
     fun imePackage(defaultInputMethod: String?): String? = defaultInputMethod?.substringBefore('/')?.takeIf { it.isNotEmpty() }
 

@@ -96,6 +96,8 @@ internal class ShieldController(
     private val warn: (String, Throwable?) -> Unit = { _, _ -> },
     /** Debug log of each analysis. The message is built only when the log is on. */
     private val trace: (() -> String) -> Unit = {},
+    /** True for the launcher, recents and system UI ([ShieldWindows.isNoAppInFront]). Asked when the front app changes. */
+    private val homeScreen: (String) -> Boolean = { false },
 ) {
     private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel) }
     private val closeFinder: CloseButtonFinder? = rules?.let(::CloseButtonFinder)
@@ -116,6 +118,9 @@ internal class ShieldController(
     private var systemUiInFront = false
 
     private var foregroundPackage: String? = null
+
+    /** The home screen is in front: no app to check, so nothing is captured or drawn (decision 0044). */
+    private var onHomeScreen = false
     private var windowId: Int? = null
     private var epoch = 0
 
@@ -178,6 +183,7 @@ internal class ShieldController(
                 screenOn &&
                 settings != null &&
                 !isAllowlisted(foregroundPackage) &&
+                !onHomeScreen &&
                 (!modelsMissing || (mode != ShieldMode.BLUR && apiLevel >= MIN_WINDOW_CAPTURE_API))
 
     init {
@@ -264,7 +270,8 @@ internal class ShieldController(
         if (stopped || !isAppWindow) return
         if (packageName != foregroundPackage) {
             foregroundPackage = packageName
-            if (packageName != ownPackage) appInFront(packageName)
+            onHomeScreen = homeScreen(packageName)
+            if (packageName != ownPackage && !onHomeScreen) appInFront(packageName)
             epoch++
             setPatches(emptyList())
             heldFrames = emptyMap()
@@ -878,7 +885,7 @@ internal class ShieldController(
                 stopped -> ShieldState.Disabled
                 userPause != null -> ShieldState.PausedByUser(userPause?.untilMillis)
                 modelsMissing -> ShieldState.ModelsMissing
-                settings == null || !screenOn || isAllowlisted(foregroundPackage) -> ShieldState.Paused
+                settings == null || !screenOn || onHomeScreen || isAllowlisted(foregroundPackage) -> ShieldState.Paused
                 else -> ShieldState.Running(mode, analyzer != null)
             }
         if (state != lastState) {

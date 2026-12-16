@@ -35,6 +35,7 @@ import java.io.File
 
 class ShieldControllerTest {
     private val app = "com.example.feed"
+    private val launcher = "com.sec.android.app.launcher"
     private val adActivity = "com.google.android.gms.ads.AdActivity"
     private val screen = BoundingBox(0f, 0f, 1080f, 2400f)
     private val person = BoundingBox(100f, 200f, 400f, 900f)
@@ -110,6 +111,7 @@ class ShieldControllerTest {
                 publish = { states.add(it) },
                 appInFront = { appsInFront.add(it) },
                 metrics = metrics,
+                homeScreen = { it == launcher },
             )
 
         fun start(settings: FilterSettings? = settings()) {
@@ -194,6 +196,33 @@ class ShieldControllerTest {
             advanceUntilIdle()
             assertEquals(ShieldState.Paused, h.state)
             assertTrue(h.platform.captures.isEmpty())
+        }
+
+    @Test
+    fun `the home screen is no app in front, so covers go at once and nothing is captured`() =
+        runTest {
+            // Phone review 2026-12-16, item 3: on the launcher the shield sometimes blurred.
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(1, h.platform.scene.patches.size)
+            val captures = h.platform.captures.size
+
+            h.controller.onWindowChanged(launcher, "Launcher", 3, true)
+            assertTrue("covers go on the event, before any timer", h.platform.scene.isEmpty)
+            h.controller.onContentChanged(launcher, 3, structural = true) { true }
+            h.controller.onScrolled(launcher, 0, 400, null)
+            advanceUntilIdle()
+            assertEquals(captures, h.platform.captures.size)
+            assertTrue(h.platform.scene.isEmpty)
+            assertEquals(ShieldState.Paused, h.state)
+            assertEquals(listOf(app), h.appsInFront)
+
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(captures + 1, h.platform.captures.size)
+            assertEquals(1, h.platform.scene.patches.size)
         }
 
     @Test
