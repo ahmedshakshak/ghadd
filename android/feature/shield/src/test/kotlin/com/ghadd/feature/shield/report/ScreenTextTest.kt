@@ -77,3 +77,17 @@ class ScreenTextTest {
         assertEquals(3, Reader.released.size)
     }
 }
+
+/** The screen text is read at most once a second, from the first capture on. */
+class ThrottleTest {
+    @Test
+    fun `the first call is due, then once per interval`() {
+        val throttle = Throttle(1_000)
+        val now = 1_800_000_000_000L
+        assertTrue(throttle.due(now))
+        assertFalse(throttle.due(now + 999))
+        assertTrue(throttle.due(now + 1_000))
+        assertFalse(throttle.due(now + 1_500))
+        assertTrue(throttle.due(now + 2_100))
+    }
+}

@@ -78,7 +78,7 @@ class DebugReportStore(
     private var entries: ArrayDeque<Entry>? = null
     private var bufferBytes = 0L
     private var sequence = 0
-    private var lastPrune = Long.MIN_VALUE
+    private val prunes = Throttle(PRUNE_EVERY_MILLIS)
 
     private val mutableEnabled = MutableStateFlow(false)
     private val mutableReports = MutableStateFlow<List<DebugReport>>(emptyList())
@@ -264,8 +264,7 @@ class DebugReportStore(
     /** At most once a minute unless [force]: listing reports on every capture would cost too much. */
     private fun prune(force: Boolean) {
         val now = clock()
-        if (!force && now - lastPrune < PRUNE_EVERY_MILLIS) return
-        lastPrune = now
+        if (!prunes.due(now) && !force) return
         val all = readReports()
         val keep = all.filter { now - it.createdMillis < keepReportsMillis }.take(maxReports)
         val kept = keep.mapTo(HashSet()) { it.id }

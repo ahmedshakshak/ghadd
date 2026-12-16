@@ -49,7 +49,7 @@ internal class DebugRecorder(
 
     @Volatile
     private var allocated = 0
-    private var lastTextMillis = Long.MIN_VALUE
+    private val textReads = Throttle(TEXT_EVERY_MILLIS)
 
     private val boxPaint =
         Paint().apply {
@@ -108,8 +108,7 @@ internal class DebugRecorder(
             if (!store.enabled.value) return
             Log.i(TAG, CaptureLog.summary(entry))
             val text =
-                if (time - lastTextMillis >= TEXT_EVERY_MILLIS) {
-                    lastTextMillis = time
+                if (textReads.due(time)) {
                     readText()
                 } else {
                     null
@@ -207,5 +206,19 @@ internal class DebugRecorder(
         private const val SHOWN_COLOR = 0xFF26C6DA.toInt()
         private const val HELD_COLOR = 0xFF9E9E9E.toInt()
         private const val FACE_COLOR = 0xFFE040FB.toInt()
+    }
+}
+
+/** True at most once per [everyMillis]: the first call, then once the time has passed. */
+internal class Throttle(
+    private val everyMillis: Long,
+) {
+    private var next: Long? = null
+
+    fun due(nowMillis: Long): Boolean {
+        val n = next
+        if (n != null && nowMillis < n) return false
+        next = nowMillis + everyMillis
+        return true
     }
 }
