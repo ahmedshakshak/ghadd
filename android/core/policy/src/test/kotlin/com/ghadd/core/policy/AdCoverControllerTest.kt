@@ -37,11 +37,86 @@ class AdCoverControllerTest {
         clock.now = START + offsetMillis
     }
 
+    /** Item 23: what an ad needs before it shows: 3 safe checks in a row, the last 2 s or more after it opened. */
+    private fun settleSafe(ad: AdCoverController) {
+        repeat(AdCoverController.SETTLE_CHECKS - 1) { ad.onChecked(CheckResult.SAFE) }
+        clock.now += AdCoverController.SETTLE_MILLIS
+        ad.onChecked(CheckResult.SAFE)
+    }
+
     @Test
     fun `a new ad is covered`() {
         val ad = cover()
         assertEquals(Covered, ad.state)
         assertFalse(ad.isFlagged)
+    }
+
+    /**
+     * Item 23 (CapCut, Vungle, 20:12:46): the ad opened at 46.37 with the cover up. The check at
+     * 46.61 found nobody (its loading frame), and the ad was shown. The check at 47.18 found two
+     * women (F 0.96 and 0.97) and covered it again: about half a second of the ad showed.
+     */
+    @Test
+    fun `the logged Vungle ad is never shown`() {
+        val ad = cover()
+        at(240)
+        ad.onChecked(CheckResult.SAFE)
+        assertEquals(Covered, ad.state)
+        at(810)
+        ad.onChecked(CheckResult.FLAGGED)
+        assertEquals(Covered, ad.state)
+        for (t in 1_150L..5_000L step 340L) {
+            at(t)
+            ad.onChecked(CheckResult.SAFE)
+            assertEquals(Covered, ad.state)
+        }
+    }
+
+    /** Item 23: an ad shows only after its first 2 s and 3 checks in a row found nobody to hide. */
+    @Test
+    fun `an ad settles for two seconds and three safe checks before it shows`() {
+        val fast = cover()
+        for (t in listOf(300L, 640L, 980L, 1_320L, 1_660L)) {
+            at(t)
+            fast.onChecked(CheckResult.SAFE)
+            assertEquals(Covered, fast.state, "still in its first 2 s")
+        }
+        at(AdCoverController.SETTLE_MILLIS)
+        fast.onChecked(CheckResult.SAFE)
+        assertEquals(Revealed, fast.state)
+
+        at(0)
+        val slow = cover()
+        at(2_500)
+        slow.onChecked(CheckResult.SAFE)
+        at(3_000)
+        slow.onChecked(CheckResult.SAFE)
+        assertEquals(Covered, slow.state, "only two checks so far")
+        at(3_500)
+        slow.onChecked(CheckResult.SAFE)
+        assertEquals(Revealed, slow.state)
+    }
+
+    /** Item 23: a blank (loading) frame or a person seen once is no proof; the safe checks start again. */
+    @Test
+    fun `an unsure check starts the safe checks again`() {
+        val ad = cover()
+        at(1_000)
+        ad.onChecked(CheckResult.SAFE)
+        at(1_500)
+        ad.onChecked(CheckResult.SAFE)
+        at(2_000)
+        ad.onChecked(CheckResult.UNSURE)
+        at(2_500)
+        ad.onChecked(CheckResult.SAFE)
+        at(3_000)
+        ad.onChecked(CheckResult.SAFE)
+        assertEquals(Covered, ad.state)
+        assertTrue(ad.isSettling)
+        at(3_500)
+        ad.onChecked(CheckResult.SAFE)
+        assertEquals(Revealed, ad.state)
+        assertFalse(ad.isSettling)
     }
 
     @Test
@@ -73,19 +148,21 @@ class AdCoverControllerTest {
     }
 
     @Test
-    fun `a safe check reveals from every covered state`() {
+    fun `settled safe checks reveal from every covered state`() {
         val fromCovered = cover()
-        fromCovered.onChecked(CheckResult.SAFE)
+        settleSafe(fromCovered)
         assertEquals(Revealed, fromCovered.state)
 
+        at(0)
         val fromCutout = cover()
         fromCutout.onCloseButton(button)
-        fromCutout.onChecked(CheckResult.SAFE)
+        settleSafe(fromCutout)
         assertEquals(Revealed, fromCutout.state)
 
+        at(0)
         val fromEdges = cover(CloseButtonDelay.TEN)
         at(10_000)
-        fromEdges.onChecked(CheckResult.SAFE)
+        settleSafe(fromEdges)
         assertEquals(Revealed, fromEdges.state)
     }
 
@@ -108,7 +185,7 @@ class AdCoverControllerTest {
     @Test
     fun `a revealed ad is covered again when a later check flags it, and stays covered`() {
         val ad = cover()
-        ad.onChecked(CheckResult.SAFE)
+        settleSafe(ad)
         assertEquals(Revealed, ad.state)
         ad.onChecked(CheckResult.FLAGGED)
         assertEquals(Covered, ad.state)
@@ -160,9 +237,10 @@ class AdCoverControllerTest {
     @Test
     fun `safe and flagged checks apply to rewarded ads too`() {
         val safe = cover(rewarded = true)
-        safe.onChecked(CheckResult.SAFE)
+        settleSafe(safe)
         assertEquals(Revealed, safe.state)
 
+        at(0)
         val flagged = cover(rewarded = true)
         flagged.onChecked(CheckResult.FLAGGED)
         at(1_000)

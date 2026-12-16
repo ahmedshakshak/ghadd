@@ -166,6 +166,9 @@ internal class ShieldController(
     private var adCover: AdCoverController? = null
     private var adScreen: AdScreenMatch? = null
     private var adWindow: Int? = null
+
+    /** Item 23: the last checked frame was blank (an ad loading). Read only while an ad settles. */
+    private var frameBlank = false
     private var treeCloseButton: BoundingBox? = null
     private var glyphCloseButton: BoundingBox? = null
     private var generation = 0L
@@ -913,12 +916,14 @@ internal class ShieldController(
                 record = recorder != null,
             )
         var thumbnail: DebugThumbnail? = null
+        val adSettling = adCover?.isSettling == true
         val analysis =
             try {
                 withContext(inference) {
                     analyzer.analyze(frame, request).also {
                         // Before the next capture reuses the frame.
                         if (recorder != null) thumbnail = recorder.thumbnail(frame)
+                        frameBlank = adSettling && BlankFrame.isBlank(frame)
                     }
                 }
             } catch (e: CancellationException) {
@@ -1075,10 +1080,11 @@ internal class ShieldController(
 
     /**
      * Item 15, option B (decisions 0011, 0014): a full-screen ad is covered when its screen opens,
-     * then checked. With nobody to hide (no one, or only people shown after two sure answers) it is
-     * revealed. A person who needs hiding (a target answer, or still unsure after two frames, or
-     * anyone under All people) flags it: covered until the ad screen closes, also after a reveal,
-     * where any hidden person flags it at once. A check also looks for an unlabeled close button.
+     * then checked. It settles first (item 23): it is revealed only after its first 2 s and 3 checks
+     * in a row with nobody to hide (no one, or only people shown after two sure answers) on frames
+     * with content. A person who needs hiding (a target answer, or still unsure after two frames,
+     * or anyone under All people) flags it: covered until the ad screen closes, also after a
+     * reveal, where any hidden person flags it at once. A check also looks for an unlabeled close button.
      */
     private fun checkAd(
         ad: AdCoverController,
@@ -1088,15 +1094,16 @@ internal class ShieldController(
         val revealed = ad.state == CoverState.Revealed
         val hideAll = settings.hideAllPeople || settings.genderTarget == GenderTarget.BOTH
         when {
-            analysis.hidden.isEmpty() -> ad.onChecked(CheckResult.SAFE)
+            // Item 23: a blank or black frame is the ad loading; it proves nothing.
+            analysis.hidden.isEmpty() -> ad.onChecked(if (frameBlank && !revealed) CheckResult.UNSURE else CheckResult.SAFE)
             // Once shown, anyone who needs hiding covers the ad again, for good (item 15, option B).
             revealed || hideAll -> ad.onChecked(CheckResult.FLAGGED)
             analysis.hidden.any { it.rule == HideRule.TARGET_VOTE || it.settled } -> ad.onChecked(CheckResult.FLAGGED)
             // A person seen once may still be revealed: one more frame decides.
-            else -> requestCapture()
+            else -> ad.onChecked(CheckResult.UNSURE)
         }
-        // While the ad shows, check it as often as Android allows, so a cover comes back fast.
-        if (ad.state == CoverState.Revealed) requestCapture(urgent = true)
+        // While the ad settles and while it shows, check it as often as Android allows (items 15, 23).
+        if (!ad.isFlagged) requestCapture(urgent = true)
         if (treeCloseButton != null) return
         analysis.closeGlyph?.let {
             glyphCloseButton = it

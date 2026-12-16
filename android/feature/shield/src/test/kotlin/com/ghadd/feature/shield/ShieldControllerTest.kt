@@ -61,6 +61,9 @@ class ShieldControllerTest {
         /** Virtual time one capture takes. */
         var captureMillis = 0L
 
+        /** Item 23: frames show content, not a blank (loading) screen. Off: every frame is black. */
+        var textured = false
+
         /** "capture" and "render" calls in order, with a shroud's reason, to check what comes first. */
         val log = ArrayList<String>()
 
@@ -81,6 +84,7 @@ class ShieldControllerTest {
             gate?.await()
             if (captureMillis > 0) delay(captureMillis)
             frame.reset(540, 1200, screenScale = 2f, includesOverlay = windowId == null)
+            if (textured) System.arraycopy(TEXTURE, 0, frame.pixels, 0, TEXTURE.size)
             // Each capture shows a changed screen, so the analyzer runs the models every time.
             frame.pixels[0] = captures.size
             return result
@@ -122,6 +126,15 @@ class ShieldControllerTest {
         fun scrollViews(dy: Float) {
             for (entry in views.entries) entry.setValue(entry.value?.let { OverlayLayout.shifted(it, 0f, dy) })
         }
+    }
+
+    private companion object {
+        /** Item 23: a frame with content: bands of gray, as a photo gives. */
+        val TEXTURE =
+            IntArray(540 * 1200) { i ->
+                val level = (i % 540 / 30 * 37 + i / 540 / 40 * 53) % 256
+                (0xFF shl 24) or (level shl 16) or (level shl 8) or level
+            }
     }
 
     private class FakeView(
@@ -640,20 +653,105 @@ class ShieldControllerTest {
             )
         }
 
-    /** Item 15, option B: an ad with nobody to hide is shown, and checked as often as Android allows. */
+    /**
+     * Items 15 and 23: an ad with nobody to hide settles for 2 s and 3 checks, then is shown. It is
+     * checked as often as Android allows while it settles and while it shows.
+     */
     @Test
-    fun `an ad with nobody in it is revealed and checked at the fastest rate`() =
+    fun `an ad with nobody in it is revealed after it settles and checked at the fastest rate`() =
+        runTest {
+            val h = harness()
+            h.platform.textured = true
+            h.detector.detections = emptyList()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            // No screen events, yet checks go on about three times a second.
+            advanceTimeBy(1_200)
+            assertEquals(4, h.platform.captures.size)
+            assertEquals(
+                "still settling",
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            advanceTimeBy(1_300)
+            assertNull(h.platform.scene.shroud)
+            val before = h.platform.captures.size
+            advanceTimeBy(1_020)
+            assertEquals(before + 3, h.platform.captures.size)
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    /**
+     * Item 23 (CapCut, Vungle, 20:12:46): the ad opened at 46.37 with the cover up. Its check at
+     * 46.61 found nobody (the loading frame) and option B showed it. The check at 47.18 found two
+     * women (F 0.96 and 0.97) and covered it again: about half a second of the ad showed. Replayed
+     * here with the logged times: the ad is never shown.
+     */
+    @Test
+    fun `the logged Vungle ad is never shown`() =
+        runTest {
+            val h = harness()
+            val capCut = "com.lemon.lvoverseas"
+            val women = listOf(Detection(BoundingBox(60f, 500f, 520f, 2000f), 0.9f), Detection(BoundingBox(560f, 480f, 1020f, 2000f), 0.9f))
+            h.platform.textured = true
+            h.platform.captureMillis = 160
+            h.detector.detections = women
+            h.classifier.answer = { box -> GenderResult(Gender.FEMALE, if (box.left < 540f) 0.97f else 0.96f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(capCut, "com.vega.edit.editpage.activity.EditActivity", 7, true)
+            advanceTimeBy(5_000)
+            // The ad's first frame (its loading frame) shows nobody; from the next one on, two women.
+            h.detector.enqueue(emptyList())
+            val captures = h.platform.captures.size
+            val scenes = h.platform.scenes.size
+            // 46.37: the ad opens.
+            h.controller.onWindowChanged(capCut, "com.vungle.ads.internal.ui.VungleActivity", 8, true)
+            advanceTimeBy(240)
+            assertEquals("46.61: the first check ran and found nobody", captures + 1, h.platform.captures.size)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            advanceTimeBy(570)
+            assertEquals("47.18: two women", captures + 2, h.platform.captures.size)
+            advanceTimeBy(5_000)
+            val shown =
+                h.platform.scenes
+                    .drop(scenes)
+                    .filter { it.shroud?.reason != ShroudReason.AD }
+            assertTrue("the ad was shown ${shown.size} times", shown.isEmpty())
+            assertEquals(
+                LabelText.AD_STAYS_COVERED,
+                h.platform.scene.shroud!!
+                    .label!!
+                    .text,
+            )
+            h.controller.onWindowChanged(capCut, "com.vega.edit.editpage.activity.EditActivity", 9, true)
+            advanceUntilIdle()
+        }
+
+    /** Item 23: a blank or black frame is the ad loading. Nobody in it does not make the ad safe. */
+    @Test
+    fun `an ad whose frames stay blank is not shown`() =
         runTest {
             val h = harness()
             h.detector.detections = emptyList()
             h.start(settings(mode = ShieldMode.SMART_STRICT))
             h.controller.onWindowChanged(app, adActivity, 7, true)
-            advanceTimeBy(1_000)
+            advanceTimeBy(6_000)
+            assertTrue(h.platform.captures.size >= 10)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            // The ad's content arrives: nobody in it, so it shows after 3 checks in a row.
+            h.platform.textured = true
+            advanceTimeBy(1_100)
             assertNull(h.platform.scene.shroud)
-            // No screen events, yet checks go on about three times a second.
-            val before = h.platform.captures.size
-            advanceTimeBy(1_020)
-            assertEquals(before + 3, h.platform.captures.size)
             h.controller.onWindowChanged(app, "MainActivity", 8, true)
             advanceUntilIdle()
         }
@@ -667,11 +765,12 @@ class ShieldControllerTest {
     fun `a woman appearing mid-ad covers it again until its screen closes`() =
         runTest {
             val h = harness()
+            h.platform.textured = true
             h.detector.detections = emptyList()
             h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
             h.start(settings(mode = ShieldMode.SMART_STRICT))
             h.controller.onWindowChanged(app, adActivity, 7, true)
-            advanceTimeBy(1_000)
+            advanceTimeBy(2_500)
             assertNull(h.platform.scene.shroud)
             h.platform.log.clear()
             h.controller.onContentChanged(app, 7, structural = true) { true }
@@ -762,6 +861,7 @@ class ShieldControllerTest {
     fun `a confidently revealed man does not flag the ad`() =
         runTest {
             val h = harness()
+            h.platform.textured = true
             h.classifier.answer = { GenderResult(Gender.MALE, 0.97f) }
             h.start(settings(mode = ShieldMode.SMART_STRICT))
             h.controller.onWindowChanged(app, adActivity, 7, true)
@@ -771,8 +871,9 @@ class ShieldControllerTest {
                 h.platform.scene.shroud
                     ?.reason,
             )
-            // First frame: one sure answer, not shown yet. Second frame: shown, and the ad with him.
-            advanceTimeBy(1_000)
+            // First frame: one sure answer, not shown yet. Second frame: he is shown. The ad shows
+            // once it has settled (item 23).
+            advanceTimeBy(2_500)
             assertTrue(h.platform.captures.size >= 2)
             assertNull(h.platform.scene.shroud)
             assertTrue(
@@ -988,7 +1089,7 @@ class ShieldControllerTest {
             assertEquals("capture", h.platform.log[1])
             val entry = h.sink.entries.first()
             assertEquals(ShroudReason.AD, entry.shroudAtCapture)
-            assertNull("nobody in it: shown (option B)", entry.shroud)
+            assertEquals("nobody in it, yet it settles first (item 23)", ShroudReason.AD, entry.shroud)
             h.controller.onWindowChanged(app, "MainActivity", 8, true)
             advanceUntilIdle()
         }
@@ -1026,8 +1127,9 @@ class ShieldControllerTest {
                 h.platform.scene.shroud
                     ?.reason,
             )
-            // A capture of the ad itself follows; nobody in it, so it is shown (option B).
-            advanceTimeBy(1_000)
+            // Captures of the ad itself follow; nobody in it, so it is shown once it settled (items 15, 23).
+            h.platform.textured = true
+            advanceTimeBy(2_500)
             assertNull(h.platform.scene.shroud)
             h.controller.onWindowChanged(app, "MainActivity", 9, true)
             advanceUntilIdle()
