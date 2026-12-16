@@ -205,7 +205,7 @@
     <string name="warn_old_android_title">Android 11 to 13</string>
     <string name="warn_old_android_body">Cover-first needs Android 14. On this phone the shield works like Blur after it shows: content may show for a moment before it is hidden.</string>
     <string name="settings_delay">Show an ad\'s close button after</string>
-    <string name="settings_delay_body">A covered ad shows its edges again, so you can close it. Ghadd never taps for you.</string>
+    <string name="settings_delay_body">A covered ad shows its edges again, so you can close it. Ghadd never taps on its own; it presses Back only when you tap Close ad.</string>
     <string name="settings_delay_seconds">%1$d s</string>
     <string name="settings_protected">Apps that block screenshots</string>
     <string name="settings_protected_body">Some apps block screenshots, such as banking apps and paid video. The shield cannot check them.</string>

@@ -2,7 +2,7 @@
 <resources>
     <string name="shield_service_label">Ghadd screen shield</string>
     <string name="shield_service_summary">Blurs or covers people on screen</string>
-    <string name="shield_service_description">Ghadd looks at the screen to find people, and blurs or covers the ones you chose to hide. It also covers full-screen ads until it has checked them. Screenshots are checked on your phone. They leave it only in a report you share yourself. Ghadd never taps, types or acts in other apps for you.</string>
+    <string name="shield_service_description">Ghadd looks at the screen to find people, and blurs or covers the ones you chose to hide. It also covers full-screen ads until it has checked them. Screenshots are checked on your phone. They leave it only in a report you share yourself. Ghadd never taps, types or acts in other apps on its own. It presses Back or Home only when you tap its Close ad button.</string>
     <!-- Item 18: why the screen is covered. Fixed texts; never what is under the cover. -->
     <string name="shield_label_ad_checking">Checking this ad…</string>
     <string name="shield_label_ad_stays_covered">An ad is playing. It stays covered until it ends.</string>

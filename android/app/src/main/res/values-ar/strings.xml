@@ -202,7 +202,7 @@
     <string name="warn_old_android_title">أندرويد 11 إلى 13</string>
     <string name="warn_old_android_body">التغطية المسبقة تحتاج أندرويد 14. على هذا الهاتف يعمل الدرع مثل «تمويه بعد الظهور»: قد يظهر المحتوى لحظة قبل إخفائه.</string>
     <string name="settings_delay">إظهار زر إغلاق الإعلان بعد</string>
-    <string name="settings_delay_body">يُظهر الإعلان المغطّى أطرافه من جديد لتتمكن من إغلاقه. غضّ لا ينقر نيابةً عنك أبدًا.</string>
+    <string name="settings_delay_body">يُظهر الإعلان المغطّى أطرافه من جديد لتتمكن من إغلاقه. غضّ لا ينقر من تلقاء نفسه، ولا يضغط «رجوع» إلا عندما تنقر «إغلاق الإعلان».</string>
     <string name="settings_delay_seconds">%1$d ث</string>
     <string name="settings_protected">تطبيقات تمنع لقطات الشاشة</string>
     <string name="settings_protected_body">بعض التطبيقات تمنع لقطات الشاشة، مثل تطبيقات البنوك والفيديو المدفوع، فلا يستطيع الدرع فحصها.</string>
