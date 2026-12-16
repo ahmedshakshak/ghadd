@@ -32,28 +32,83 @@ internal interface TensorRunner : Closeable {
         private const val TAG = "GhaddLiteRt"
 
         /**
-         * Opens [model] on the GPU when the device has one LiteRT can use and the model takes
-         * float input, else on the CPU with XNNPACK. Throws if the model cannot run at all.
+         * Opens [model] on the GPU and the CPU, times both on a blank input, and keeps the faster
+         * one (decision 0039). An emulated or weak GPU can be several times slower than XNNPACK.
          */
-        fun open(
+        fun openFastest(
             model: File,
             inputType: ModelSpec.InputType,
             inputSize: Int,
             preferGpu: Boolean,
             cpuThreads: Int,
         ): TensorRunner {
-            if (preferGpu && inputType == ModelSpec.InputType.FLOAT32) {
+            val cpu = CpuTensorRunner(model, inputType, inputSize, cpuThreads)
+            if (!preferGpu || inputType != ModelSpec.InputType.FLOAT32) return cpu
+            val gpu =
                 try {
-                    return GpuTensorRunner(model)
+                    GpuTensorRunner(model)
                 } catch (e: Exception) {
                     Log.i(TAG, "GPU unavailable for ${model.name}, using CPU: ${e.message}")
+                    return cpu
                 } catch (e: UnsatisfiedLinkError) {
                     Log.i(TAG, "GPU library missing for ${model.name}, using CPU: ${e.message}")
+                    return cpu
                 }
+            val input = TensorInput(inputType, inputSize)
+            val gpuNanos =
+                try {
+                    medianRunNanos(gpu, input)
+                } catch (e: RuntimeException) {
+                    Log.i(TAG, "GPU run failed for ${model.name}, using CPU: ${e.message}")
+                    gpu.close()
+                    return cpu
+                }
+            val cpuNanos = medianRunNanos(cpu, input)
+            val useGpu = AcceleratorChoice.useGpu(gpuNanos, cpuNanos)
+            Log.i(
+                TAG,
+                "${model.name}: gpu ${gpuNanos / 1_000_000} ms, cpu ${cpuNanos / 1_000_000} ms; using ${if (useGpu) "gpu" else "cpu"}",
+            )
+            return if (useGpu) {
+                cpu.close()
+                gpu
+            } else {
+                gpu.close()
+                cpu
             }
-            return CpuTensorRunner(model, inputType, inputSize, cpuThreads)
+        }
+
+        private fun medianRunNanos(
+            runner: TensorRunner,
+            input: TensorInput,
+        ): Long {
+            val output = FloatArray(runner.outputSize)
+            runner.run(input, output)
+            val times = LongArray(AcceleratorChoice.TIMED_RUNS)
+            for (i in times.indices) {
+                val start = System.nanoTime()
+                runner.run(input, output)
+                times[i] = System.nanoTime() - start
+            }
+            return AcceleratorChoice.median(times)
         }
     }
+}
+
+/** Picks the model accelerator from measured run times (decision 0039). Pure. */
+internal object AcceleratorChoice {
+    /** Timed runs per accelerator, after one warm-up run. */
+    const val TIMED_RUNS = 3
+
+    /** The GPU wins ties up to this factor: it leaves the CPU to the app in front. */
+    const val GPU_ALLOWANCE = 1.2f
+
+    fun useGpu(
+        gpuNanos: Long,
+        cpuNanos: Long,
+    ): Boolean = gpuNanos <= cpuNanos * GPU_ALLOWANCE
+
+    fun median(times: LongArray): Long = times.sortedArray()[times.size / 2]
 }
 
 /**

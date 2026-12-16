@@ -106,8 +106,9 @@ class DetectionModels internal constructor(
 
     companion object {
         /**
-         * Opens both models from [ready]. Call it on the thread that will run them: GPU contexts
-         * are bound to their thread. Throws if a model does not match its `models.json` entry.
+         * Opens both models from [ready], each on the faster of GPU and CPU. Call it on the thread
+         * that will run them: GPU contexts are bound to their thread. Throws if a model does not
+         * match its `models.json` entry.
          */
         fun open(
             ready: ModelAvailability.Ready,
@@ -116,7 +117,7 @@ class DetectionModels internal constructor(
         ): DetectionModels {
             val spec = ready.spec
             val detectorRunner =
-                TensorRunner.open(ready.detectorFile, spec.detector.inputType, spec.detector.inputSize, preferGpu, cpuThreads)
+                TensorRunner.openFastest(ready.detectorFile, spec.detector.inputType, spec.detector.inputSize, preferGpu, cpuThreads)
             val detector =
                 try {
                     LiteRtPersonDetector(spec.detector, detectorRunner)
@@ -127,7 +128,7 @@ class DetectionModels internal constructor(
             val classifier =
                 try {
                     val c = spec.genderClassifier
-                    val runner = TensorRunner.open(ready.classifierFile, c.inputType, c.inputSize, preferGpu, cpuThreads)
+                    val runner = TensorRunner.openFastest(ready.classifierFile, c.inputType, c.inputSize, preferGpu, cpuThreads)
                     try {
                         LiteRtGenderClassifier(c, runner)
                     } catch (e: RuntimeException) {
