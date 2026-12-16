@@ -31,7 +31,8 @@ class DnsQueryHandlerTest {
     private val events = mutableListOf<DnsEvent>()
     private val holder = FilterHolder(TestDns.snapshot())
     private val cache = AnswerCache(clock = { now })
-    private val handler = DnsQueryHandler(holder, upstream, cache, { events += it }, { now })
+    private var pauseOver = 0
+    private val handler = DnsQueryHandler(holder, upstream, cache, { events += it }, { now }, { pauseOver++ })
 
     private fun step(packet: ByteArray) = handler.handle(packet, packet.size)
 
@@ -391,5 +392,17 @@ class DnsQueryHandlerTest {
         now += 100_000
         val small = TestDns.reply((step(TestDns.query("small.example")) as Step.Reply).packet)
         assertEquals(AnswerCache.MAX_TTL_SECONDS - 100, small.answers.single().ttl)
+    }
+
+    @Test
+    fun aQueryAfterThePauseEndAsksForTheResume() {
+        // Under lockdown the tunnel stays up while paused; its queries show the pause is over (review 2026-12-16).
+        holder.paused = true
+        holder.pausedUntil = now + 1_000
+        step(TestDns.query("example.org"))
+        assertEquals(0, pauseOver)
+        now += 1_000
+        assertTrue(step(TestDns.query("example.org")) is Step.Pending)
+        assertEquals(1, pauseOver)
     }
 }

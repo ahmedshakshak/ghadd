@@ -31,8 +31,8 @@ internal interface PausableTunnel {
  * Bug B). So a pause closes the tunnel, and a resume sets up a new one: a new network with an
  * empty cache.
  *
- * Main thread only. The timer is a plain delay, with no alarm or wake lock, so in deep sleep the
- * resume may come late (decision 0028).
+ * Main thread only. The timer is a plain delay, with no alarm or wake lock, so in deep sleep it
+ * fires late (decision 0028). [checkEnd] catches up when the phone wakes (decision 0041).
  */
 internal class FilterPause(
     private val scope: CoroutineScope,
@@ -76,6 +76,16 @@ internal class FilterPause(
 
     /** Pauses until [untilMillis] (wall clock). For a pause that outlived the process (decision 0038). */
     fun pauseUntil(untilMillis: Long) = pause((untilMillis - clock()).coerceAtLeast(0L).milliseconds)
+
+    /**
+     * Ends the pause if its wall-clock end has passed. The timer counts uptime only, so after deep
+     * sleep it fires late (review 2026-12-16). Call it on screen on, on user present, and on any
+     * tunnel or network event. Does nothing while filtering or before the end.
+     */
+    fun checkEnd() {
+        val end = until ?: return
+        if (clock() >= end) resume()
+    }
 
     /** Ends the pause at once. Does nothing while filtering. */
     fun resume() {

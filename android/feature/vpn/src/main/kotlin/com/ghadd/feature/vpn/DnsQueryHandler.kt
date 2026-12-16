@@ -70,6 +70,8 @@ internal class DnsQueryHandler(
     private val cache: AnswerCache,
     private val events: (DnsEvent) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Called from the reader thread for a query asked after [FilterHolder.pausedUntil]. */
+    private val onPauseOver: () -> Unit = {},
 ) {
     fun handle(
         buffer: ByteArray,
@@ -84,7 +86,11 @@ internal class DnsQueryHandler(
         if (query.questions.size != 1) return reply(packet, DnsResponses.formErr(query))
         val question = query.questions.single()
 
-        if (filter.paused) return Step.Pending(packet, query, null, passThrough = true)
+        if (filter.paused) {
+            // Under lockdown the tunnel stays up during a pause; a late timer must not keep it unfiltered.
+            if (clock() >= filter.pausedUntil) onPauseOver()
+            return Step.Pending(packet, query, null, passThrough = true)
+        }
         val snapshot = filter.snapshot
         val decision = snapshot.engine.decide(question, snapshot.settings)
         val now = clock()

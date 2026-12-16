@@ -15,8 +15,11 @@ enum class RestoreTrigger {
 enum class RestoreAction {
     NOTHING,
 
-    /** Another VPN runs now. The user chose it, so the intent is cleared, as after a revoke. */
-    FORGET,
+    /**
+     * Another VPN runs now. Ghadd leaves it alone. The user chose it, so the intent is cleared, as
+     * after a revoke, and the user is told the filter is off (decision 0041).
+     */
+    OTHER_VPN,
 
     /** Start the service. It keeps a pause that has not ended yet. */
     START,
@@ -28,8 +31,9 @@ enum class RestoreAction {
 /** The pure rules of decision 0038. */
 object FilterRestore {
     /**
-     * [consentHeld] calls `VpnService.prepare`, which takes the VPN from another app when the user
-     * once consented to Ghadd. So it runs only when the filter is wanted and no other VPN runs.
+     * [consentHeld] runs only when the filter is wanted and no other VPN runs: at boot it calls
+     * `VpnService.prepare` ([preparesAt]), which takes the VPN from another app when the user once
+     * consented to Ghadd.
      *
      * Always-on does not change the answer: Android may start the service too, and the service
      * ignores a second start.
@@ -42,7 +46,7 @@ object FilterRestore {
     ): RestoreAction =
         when {
             !intent.wanted -> RestoreAction.NOTHING
-            otherVpnActive -> RestoreAction.FORGET
+            otherVpnActive -> RestoreAction.OTHER_VPN
             consentHeld() -> RestoreAction.START
             // Without consent only the user can bring it back, from Home.
             trigger == RestoreTrigger.APP_OPENED || intent.told -> RestoreAction.NOTHING
@@ -58,6 +62,14 @@ object FilterRestore {
         userStart: Boolean,
         nowMillis: Long,
     ): Long? = intent.pausedUntil?.takeIf { !userStart && it > nowMillis }
+
+    /**
+     * True when the restore calls `VpnService.prepare` (decision 0041). Only at boot: Android
+     * forgets the prepared VPN app when it restarts, and the tunnel needs it. After a kill or an
+     * update Ghadd is still the prepared app. Elsewhere prepare could take the VPN from an app that
+     * is just starting its own.
+     */
+    fun preparesAt(trigger: RestoreTrigger): Boolean = trigger == RestoreTrigger.BOOT
 
     /** Under always-on Android shows its own "VPN disconnected" notice, so Ghadd adds none. */
     fun postsStoppedNotice(intent: FilterIntent): Boolean = !intent.alwaysOn

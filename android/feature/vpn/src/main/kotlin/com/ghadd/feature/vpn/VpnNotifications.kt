@@ -32,13 +32,18 @@ internal class VpnNotifications(
      * "Filter stopped. Tap to turn it back on." Calm and blame-free, like the shield's notice
      * (decision 0036). Tapping opens Ghadd; Home turns the filter back on when it can.
      */
-    fun buildStopped(): Notification {
-        val text = context.getString(R.string.ghadd_vpn_stopped_text)
+    fun buildStopped(): Notification = buildStatus(R.string.ghadd_vpn_stopped_title, R.string.ghadd_vpn_stopped_text)
+
+    private fun buildStatus(
+        title: Int,
+        body: Int,
+    ): Notification {
+        val text = context.getString(body)
         val builder =
             NotificationCompat
                 .Builder(context, STATUS_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_ghadd_vpn)
-                .setContentTitle(context.getString(R.string.ghadd_vpn_stopped_title))
+                .setContentTitle(context.getString(title))
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setAutoCancel(true)
@@ -48,8 +53,19 @@ internal class VpnNotifications(
         return builder.build()
     }
 
+    /**
+     * "Another VPN is on": the filter stays off and leaves that VPN alone (decision 0041). Tapping
+     * opens Ghadd, where Start switches back.
+     */
+    fun buildOtherVpn(): Notification = buildStatus(R.string.ghadd_vpn_other_title, R.string.ghadd_vpn_other_text)
+
     /** Shows [buildStopped]. Without notification permission nothing is shown; Home still tells the truth. */
-    fun showStopped() {
+    fun showStopped() = showStatus(buildStopped())
+
+    /** Shows [buildOtherVpn] in place of any "Filter stopped" notice: only one of them is true. */
+    fun showOtherVpn() = showStatus(buildOtherVpn())
+
+    private fun showStatus(notification: Notification) {
         if (!canNotify()) return
         val channel =
             NotificationChannelCompat
@@ -59,7 +75,7 @@ internal class VpnNotifications(
         val manager = NotificationManagerCompat.from(context)
         manager.createNotificationChannel(channel)
         try {
-            manager.notify(STOPPED_NOTIFICATION_ID, buildStopped())
+            manager.notify(STOPPED_NOTIFICATION_ID, notification)
         } catch (_: SecurityException) {
             // The permission was revoked between the check and the call.
         }
@@ -140,7 +156,10 @@ internal class VpnNotifications(
         /** Default importance: the user believes the filter is on, so this one alerts once. */
         const val STATUS_CHANNEL_ID = "ghadd_vpn_status"
 
-        /** Not [NOTIFICATION_ID]: Android cancels that one when the service record goes, which could race the notice. */
+        /**
+         * The "Filter stopped" and "Another VPN is on" notices. Not [NOTIFICATION_ID]: Android
+         * cancels that one when the service record goes, which could race the notice.
+         */
         const val STOPPED_NOTIFICATION_ID = 0x676A
     }
 }

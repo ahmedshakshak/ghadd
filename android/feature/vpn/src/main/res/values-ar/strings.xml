@@ -13,4 +13,6 @@
     <string name="ghadd_vpn_status_channel_name">حالة المرشّح</string>
     <string name="ghadd_vpn_stopped_title">توقف المرشّح</string>
     <string name="ghadd_vpn_stopped_text">المواقع غير مرشَّحة الآن. اضغط لإعادة تشغيل المرشّح.</string>
+    <string name="ghadd_vpn_other_title">شبكة VPN أخرى تعمل</string>
+    <string name="ghadd_vpn_other_text">المواقع غير مرشَّحة ما دامت تعمل. يسمح أندرويد بشبكة VPN واحدة فقط. اضغط للعودة إلى المرشّح.</string>
 </resources>
