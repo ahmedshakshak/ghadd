@@ -12,11 +12,13 @@ import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.policy.AdExitStage
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.AnswerSource
 import com.ghadd.core.policy.Clock
 import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.UiNode
+import com.ghadd.core.policy.UserAction
 import com.ghadd.feature.shield.report.CaptureEntry
 import com.ghadd.feature.shield.report.DebugSink
 import com.ghadd.feature.shield.report.DebugThumbnail
@@ -64,6 +66,19 @@ class ShieldControllerTest {
         /** Item 23: frames show content, not a blank (loading) screen. Off: every frame is black. */
         var textured = false
 
+        /** Item 27: draws on each captured frame, for example an X close button. */
+        var paint: ((PixelFrame) -> Unit)? = null
+
+        override var density = 1f
+
+        /** Item 27: every Back and Home the controller sent. */
+        val actions = ArrayList<UserAction>()
+
+        override fun performAction(action: UserAction): Boolean {
+            actions.add(action)
+            return true
+        }
+
         /** "capture" and "render" calls in order, with a shroud's reason, to check what comes first. */
         val log = ArrayList<String>()
 
@@ -85,6 +100,7 @@ class ShieldControllerTest {
             if (captureMillis > 0) delay(captureMillis)
             frame.reset(540, 1200, screenScale = 2f, includesOverlay = windowId == null)
             if (textured) System.arraycopy(TEXTURE, 0, frame.pixels, 0, TEXTURE.size)
+            paint?.invoke(frame)
             // Each capture shows a changed screen, so the analyzer runs the models every time.
             frame.pixels[0] = captures.size
             return result
@@ -895,6 +911,238 @@ class ShieldControllerTest {
                 h.platform.scene.shroud!!
                     .label,
             )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    // Item 27: ways out of a covered full-screen ad.
+
+    /** A white X on a dark circle, centred at frame point ([cx], [cy]), as Vungle-like ads draw it. */
+    private fun drawCloseButton(
+        frame: PixelFrame,
+        cx: Int,
+        cy: Int,
+    ) {
+        for (y in cy - 22..cy + 22) {
+            for (x in cx - 22..cx + 22) {
+                val dx = x - cx
+                val dy = y - cy
+                if (dx * dx + dy * dy > 22 * 22) continue
+                val stroke =
+                    kotlin.math.abs(dx) <= 10 &&
+                        kotlin.math.abs(dy) <= 10 &&
+                        (kotlin.math.abs(dx - dy) <= 2 || kotlin.math.abs(dx + dy) <= 2)
+                frame.pixels[y * frame.width + x] = if (stroke) 0xFFFAFAFA.toInt() else 0xFF282828.toInt()
+            }
+        }
+    }
+
+    @Test
+    fun `an X found in a corner of a covered ad gets a cut-out, and every check logs each corner`() =
+        runTest {
+            val h = harness()
+            h.sink.recording = true
+            h.platform.density = 2.625f
+            h.platform.textured = true
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(1_000)
+            assertEquals(
+                LabelText.AD_STAYS_COVERED,
+                h.platform.scene.shroud!!
+                    .label!!
+                    .text,
+            )
+            assertTrue(
+                h.platform.scene.shroud!!
+                    .cutouts
+                    .isEmpty(),
+            )
+            val misses = h.sink.notes.filter { it.startsWith("ad x ") }
+            assertTrue("${h.sink.notes}", misses.isNotEmpty())
+            assertTrue(misses.last(), misses.last().matches(Regex("ad x tl none \\S+ tr none \\S+ bl none \\S+ br none \\S+ \\| tree .*")))
+            // The countdown ends and the ad's X shows in the top-right corner (frame 540 x 1200, screen x2).
+            h.platform.paint = { drawCloseButton(it, cx = 500, cy = 60) }
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceTimeBy(700)
+            val cutout =
+                h.platform.scene.shroud!!
+                    .cutouts
+                    .single()
+            assertTrue("$cutout", cutout.left < 1000f && 1000f < cutout.right && cutout.top < 120f && 120f < cutout.bottom)
+            assertEquals(
+                LabelNote.CLOSE_BUTTON,
+                h.platform.scene.shroud!!
+                    .label!!
+                    .note,
+            )
+            assertTrue(
+                h.sink.notes
+                    .last { it.startsWith("ad x ") }
+                    .contains("tr found"),
+            )
+            // The X goes away: after 3 checks that miss it, the hole closes.
+            h.platform.paint = null
+            repeat(3) {
+                h.controller.onContentChanged(app, 7, structural = true) { true }
+                advanceTimeBy(400)
+            }
+            assertTrue(
+                h.platform.scene.shroud!!
+                    .cutouts
+                    .isEmpty(),
+            )
+            assertTrue("no action without a tap", h.platform.actions.isEmpty())
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a flagged ad with no close button is checked again each second without screen events`() =
+        runTest {
+            val h = harness()
+            h.platform.textured = true
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(1_000)
+            val before = h.platform.captures.size
+            advanceTimeBy(5_000)
+            assertTrue("${h.platform.captures.size - before} captures", h.platform.captures.size - before in 4..6)
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    /** Item 27: the corners open 5 s after the ad opened, off the system bars, except where a hidden person is. */
+    @Test
+    fun `the corners of a covered ad open after 5 s, but not where a person is`() =
+        runTest {
+            val galaxy = BoundingBox(0f, 0f, 1080f, 2340f)
+            val h = harness(screenBox = galaxy)
+            h.platform.appArea = BoundingBox(0f, 110f, 1080f, 2214f)
+            h.platform.density = 2.625f
+            h.platform.textured = true
+            // A woman reaching into the bottom-left corner.
+            h.detector.detections = listOf(Detection(BoundingBox(20f, 1500f, 500f, 2300f), 0.9f))
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(4_900)
+            assertTrue(
+                h.platform.scene.shroud!!
+                    .cutouts
+                    .isEmpty(),
+            )
+            advanceTimeBy(200)
+            val side = 56f * 2.625f
+            assertEquals(
+                listOf(
+                    BoundingBox(0f, 110f, side, 110f + side),
+                    BoundingBox(1080f - side, 110f, 1080f, 110f + side),
+                    BoundingBox(1080f - side, 2214f - side, 1080f, 2214f),
+                ),
+                h.platform.scene.shroud!!
+                    .cutouts,
+            )
+            // The buttons never sit on an open corner.
+            val exit = h.platform.scene.exit!!
+            assertEquals(
+                h.platform.scene.shroud!!
+                    .cutouts,
+                exit.avoid,
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `Close ad sends Back only on a tap, and offers Home when the ad stays`() =
+        runTest {
+            val h = harness()
+            h.sink.recording = true
+            h.platform.textured = true
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(1_000)
+            assertEquals(
+                AdExitStage.OFFER_CLOSE,
+                h.platform.scene.exit!!
+                    .stage,
+            )
+            // Home is not offered yet: a tap on it does nothing.
+            h.controller.onExitTapped(ExitButton.GO_HOME)
+            assertTrue(h.platform.actions.isEmpty())
+            h.controller.onExitTapped(ExitButton.CLOSE_AD)
+            assertEquals(listOf(UserAction.BACK), h.platform.actions)
+            assertEquals(
+                AdExitStage.CLOSING,
+                h.platform.scene.exit!!
+                    .stage,
+            )
+            // A second tap while the ad may still be closing sends nothing.
+            h.controller.onExitTapped(ExitButton.CLOSE_AD)
+            assertEquals(listOf(UserAction.BACK), h.platform.actions)
+            advanceTimeBy(1_501)
+            assertEquals(
+                AdExitStage.OFFER_HOME,
+                h.platform.scene.exit!!
+                    .stage,
+            )
+            assertTrue(h.sink.notes.any { it.startsWith("ad exit: still in front") })
+            h.controller.onExitTapped(ExitButton.GO_HOME)
+            assertEquals(listOf(UserAction.BACK, UserAction.HOME), h.platform.actions)
+            h.controller.onWindowChanged(launcher, "", 9, true)
+            assertNull(h.platform.scene.exit)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `Back that closes the ad removes the cover and the button`() =
+        runTest {
+            val h = harness()
+            h.platform.textured = true
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(1_000)
+            h.controller.onExitTapped(ExitButton.CLOSE_AD)
+            advanceTimeBy(300)
+            // Android closed the ad: the app's own screen comes back.
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            assertNull(h.platform.scene.shroud)
+            assertNull(h.platform.scene.exit)
+            advanceTimeBy(2_000)
+            assertEquals(listOf(UserAction.BACK), h.platform.actions)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `no Back or Home is ever sent without a tap, and no button shows without an ad cover`() =
+        runTest {
+            val h = harness()
+            h.platform.textured = true
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onExitTapped(ExitButton.CLOSE_AD)
+            h.controller.onWindowChanged(app, "MainActivity", 6, true)
+            advanceTimeBy(1_000)
+            assertNull(h.platform.scene.exit)
+            h.controller.onExitTapped(ExitButton.CLOSE_AD)
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(60_000)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertEquals(
+                AdExitStage.OFFER_CLOSE,
+                h.platform.scene.exit!!
+                    .stage,
+            )
+            assertTrue(h.platform.actions.isEmpty())
             h.controller.onWindowChanged(app, "MainActivity", 8, true)
             advanceUntilIdle()
         }

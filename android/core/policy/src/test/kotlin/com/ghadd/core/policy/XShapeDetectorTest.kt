@@ -129,7 +129,14 @@ class XShapeDetectorTest {
             for (y in 0 until height) {
                 for (x in 0 until width) {
                     val depth = inside(x.toFloat(), y.toFloat())
-                    val cover = if (smooth) (depth + 0.5f).coerceIn(0f, 1f) else if (depth >= 0f) 1f else 0f
+                    val cover =
+                        if (smooth) {
+                            (depth + 0.5f).coerceIn(0f, 1f)
+                        } else if (depth >= 0f) {
+                            1f
+                        } else {
+                            0f
+                        }
                     val i = y * width + x
                     if (cover > 0f) pixels[i] = (pixels[i] + (value - pixels[i]) * cover).roundToInt()
                 }

@@ -4,6 +4,7 @@ import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.policy.AdExitStage
 import com.ghadd.core.policy.AnswerSource
 import com.ghadd.core.policy.CoverState
 import java.util.Locale
@@ -54,6 +55,26 @@ data class Shroud(
     val cutouts: List<BoundingBox> = emptyList(),
     /** Why the screen is covered (item 18). Null: no text. */
     val label: ShroudLabel? = null,
+)
+
+/** Item 27: a button on an ad cover. The user's tap is the only thing that makes the shield act. */
+enum class ExitButton {
+    /** "Close ad": Android's Back. */
+    CLOSE_AD,
+
+    /** "Go to home screen": Android's Home. Offered when Back did not close the ad. */
+    GO_HOME,
+}
+
+/**
+ * Item 27: the "Close ad" buttons on an ad cover, in their own small window that takes touches.
+ * [area] is where they may go (the cover, screen pixels); they never sit on [avoid]: the cut-out
+ * over a close button and the open corners.
+ */
+data class ExitButtons(
+    val stage: AdExitStage,
+    val area: BoundingBox,
+    val avoid: List<BoundingBox>,
 )
 
 /** Item 18: the main line on a large cover. Fixed texts: a label never names what is under the cover. */
@@ -135,6 +156,8 @@ data class OverlayScene(
     val shroud: Shroud? = null,
     val marks: List<DetectionMark> = emptyList(),
     val veils: List<BoundingBox> = emptyList(),
+    /** Item 27: the buttons on an ad cover; null when none show. */
+    val exit: ExitButtons? = null,
 ) {
     val isEmpty: Boolean get() = patches.isEmpty() && shroud == null && marks.isEmpty() && veils.isEmpty()
 
@@ -235,6 +258,52 @@ object OverlayLayout {
         dx: Float,
         dy: Float,
     ): BoundingBox = BoundingBox(box.left + dx, box.top + dy, box.right + dx, box.bottom + dy)
+
+    /**
+     * Item 27: squares of [side] at the four corners of [window] (the ad window inside the app area,
+     * so off the system bars), in the order of [Corner]. A corner that any of [people] reaches into
+     * stays closed (null): the shield leans toward hiding.
+     */
+    fun cornerPeeks(
+        window: BoundingBox,
+        side: Float,
+        people: List<BoundingBox>,
+    ): List<BoundingBox?> {
+        val w = minOf(side, window.width / 2)
+        val h = minOf(side, window.height / 2)
+        return Corner.entries.map { corner ->
+            val left = if (corner == Corner.TOP_LEFT || corner == Corner.BOTTOM_LEFT) window.left else window.right - w
+            val top = if (corner == Corner.TOP_LEFT || corner == Corner.TOP_RIGHT) window.top else window.bottom - h
+            val square = BoundingBox(left, top, left + w, top + h)
+            square.takeIf { people.none { it.intersection(square) > 0f } }
+        }
+    }
+
+    /**
+     * Item 27: where a [width] x [height] button block goes on an ad cover [area]: centred at the
+     * bottom, [margin] above the cover's lower edge (so above the navigation bar, item 14). It moves
+     * up past any of [avoid] it would sit on (a close-button cut-out, an open corner). Null when no
+     * place inside the cover fits.
+     */
+    fun exitButtonRect(
+        area: BoundingBox,
+        avoid: List<BoundingBox>,
+        width: Float,
+        height: Float,
+        margin: Float,
+    ): BoundingBox? {
+        if (width + 2 * margin > area.width || height + 2 * margin > area.height) return null
+        val left = area.left + (area.width - width) / 2
+        val tops = ArrayList<Float>(1 + avoid.size)
+        tops.add(area.bottom - margin - height)
+        for (a in avoid.sortedByDescending { it.top }) tops.add(a.top - margin - height)
+        for (top in tops.sortedDescending()) {
+            if (top < area.top + margin || top + height > area.bottom - margin) continue
+            val rect = BoundingBox(left, top, left + width, top + height)
+            if (avoid.none { it.intersection(rect) > 0f }) return rect
+        }
+        return null
+    }
 
     fun countdownSeconds(remainingMillis: Long): Int = ceil(remainingMillis / 1000.0).toInt().coerceAtLeast(0)
 

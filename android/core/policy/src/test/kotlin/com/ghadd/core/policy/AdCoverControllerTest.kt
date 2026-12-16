@@ -283,6 +283,51 @@ class AdCoverControllerTest {
         assertEquals(EdgesUncovered, ad.state)
     }
 
+    /** Item 27: the corners open 5 s after the ad opened, while it is covered, and stay open until it ends. */
+    @Test
+    fun `the corners open after 5 s while the ad is covered`() {
+        val ad = cover()
+        assertFalse(ad.cornersOpen)
+        assertEquals(START + AdCoverController.PEEK_AFTER_MILLIS, ad.cornersOpenAtMillis)
+        at(4_999)
+        assertFalse(ad.cornersOpen)
+        at(5_000)
+        assertTrue(ad.cornersOpen)
+        assertNull(ad.cornersOpenAtMillis)
+        // A close button, open edges or a person found later do not close them.
+        ad.onCloseButton(button)
+        ad.onChecked(CheckResult.FLAGGED)
+        at(40_000)
+        ad.onCloseButton(null)
+        assertEquals(EdgesUncovered, ad.state)
+        assertTrue(ad.cornersOpen)
+        ad.onAdEnded()
+        assertFalse(ad.cornersOpen)
+        assertNull(ad.cornersOpenAtMillis)
+    }
+
+    @Test
+    fun `a sticky cover opens its corners 5 s after the ad opened, not after it was flagged`() {
+        val ad = cover()
+        settleSafe(ad)
+        assertEquals(Revealed, ad.state)
+        assertFalse(ad.cornersOpen, "a shown ad has no cover to open")
+        assertNull(ad.cornersOpenAtMillis)
+        at(4_000)
+        ad.onChecked(CheckResult.FLAGGED)
+        assertEquals(START + AdCoverController.PEEK_AFTER_MILLIS, ad.cornersOpenAtMillis)
+        at(5_000)
+        assertTrue(ad.cornersOpen)
+    }
+
+    @Test
+    fun `a rewarded ad opens its corners too`() {
+        val ad = cover(rewarded = true)
+        at(5_000)
+        assertTrue(ad.state is RewardedCountdown)
+        assertTrue(ad.cornersOpen)
+    }
+
     private companion object {
         const val START = 50_000L
     }

@@ -29,6 +29,7 @@ import com.ghadd.core.detection.litert.DetectionModels
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.Clock
+import com.ghadd.core.policy.UserAction
 import com.ghadd.feature.shield.report.AccessibilityTextReader
 import com.ghadd.feature.shield.report.DebugRecorder
 import com.ghadd.feature.shield.report.ScreenText
@@ -80,7 +81,9 @@ internal class ShieldRuntime(
         CoroutineScope(
             SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.e(TAG, "shield error", e) },
         )
-    private val renderer = OverlayRenderer(service)
+
+    // Item 27: the only caller of performAction is the user's tap on the shield's own button.
+    private val renderer = OverlayRenderer(service) { button -> controller.onExitTapped(button) }
     private val metrics = ShieldDiagnostics.metrics
 
     /** `adb shell setprop log.tag.GhaddShield DEBUG` turns on capture and scroll logs. */
@@ -306,6 +309,16 @@ internal class ShieldRuntime(
     override val screenBounds: BoundingBox get() = geometry().screen
 
     override val appArea: BoundingBox get() = geometry().appArea
+
+    override val density: Float get() = service.resources.displayMetrics.density
+
+    override fun performAction(action: UserAction): Boolean =
+        service.performGlobalAction(
+            when (action) {
+                UserAction.BACK -> AccessibilityService.GLOBAL_ACTION_BACK
+                UserAction.HOME -> AccessibilityService.GLOBAL_ACTION_HOME
+            },
+        )
 
     /**
      * The display and its app area, from one call to Android. Kept while windows do not change, at

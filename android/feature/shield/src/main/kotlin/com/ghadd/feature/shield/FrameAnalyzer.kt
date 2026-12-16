@@ -16,7 +16,6 @@ import com.ghadd.core.policy.HideDecision
 import com.ghadd.core.policy.HidePolicy
 import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.Tracker
-import com.ghadd.core.policy.XShapeDetector
 
 /** What the main thread asks of one frame. */
 internal data class AnalysisRequest(
@@ -30,7 +29,7 @@ internal data class AnalysisRequest(
      * people under it cannot be seen; their tracks are kept alive, not re-detected (decision 0029).
      */
     val held: List<BoundingBox> = emptyList(),
-    /** Look for an unlabeled X close glyph in the frame's corners (decision 0014). */
+    /** Look for an unlabeled X close glyph in the frame's corners (decision 0014, item 27). */
     val findCloseGlyph: Boolean = false,
     /** How the content moved since the last analyzed frame (decision 0039). */
     val motion: FrameMotion = FrameMotion.NONE,
@@ -46,6 +45,8 @@ internal data class AnalysisRequest(
      * known when the frames say it clearly.
      */
     val shiftRegion: BoundingBox? = null,
+    /** Item 27: screen pixels per dp. The corner X search measures in dp. */
+    val density: Float = 1f,
 )
 
 /** Debug reports (decision 0046): one tracked person in one frame, hidden or shown. Screen pixels. */
@@ -100,7 +101,8 @@ internal data class FrameAnalysis(
     val hidden: List<HiddenPerson>,
     /** People tracked in this frame, hidden or shown. */
     val people: Int,
-    val closeGlyph: BoundingBox?,
+    /** Item 27: the X search over the corners; null when it was not asked for or the frame shows our overlay. */
+    val glyphs: GlyphSearch?,
     /** Where the time went (decision 0039). Nanoseconds. */
     val times: AnalysisTimes = AnalysisTimes(),
     /** People the detector found in this frame, before tracking. */
@@ -117,7 +119,10 @@ internal data class FrameAnalysis(
     val tracks: List<TrackLog> = emptyList(),
     /** Item 24: the content's move since the last analyzed frame, from the frames. Null unless asked and measurable. */
     val shift: ImageShift? = null,
-)
+) {
+    /** The button area of the best X found in a corner, screen pixels. */
+    val closeGlyph: BoundingBox? get() = glyphs?.best
+}
 
 /** Stage times of one analysis, in nanoseconds. [finishedAtNanos] is `System.nanoTime()` at the end. */
 internal class AnalysisTimes(
@@ -140,7 +145,7 @@ internal class FrameAnalyzer(
 ) {
     private var epoch = Int.MIN_VALUE
     private val boxes = ArrayList<BoundingBox>()
-    private var gray = IntArray(0)
+    private val corners = CornerGlyphSearch()
     private var classifierNanos = LongArray(4)
     private val sameFrames = FrameMemory()
     private var lastDetections: List<Detection> = emptyList()
@@ -247,7 +252,8 @@ internal class FrameAnalyzer(
                 )
             }
         }
-        val glyph = if (request.findCloseGlyph) findCloseGlyph(frame) else null
+        // Android 11 to 13 frames show our own cover in the corners: nothing to find there.
+        val glyph = if (request.findCloseGlyph && !frame.includesOverlay) corners.search(frame, request.density) else null
         val times = AnalysisTimes(preprocessNanos, detectNanos - preprocessNanos, classifierNanos.copyOf(classified), System.nanoTime())
         return FrameAnalysis(
             hidden,
@@ -288,33 +294,6 @@ internal class FrameAnalyzer(
         return AnswerLog(result, source, detail?.body, detail?.face, detail?.faceGender, nanos)
     }
 
-    /** Checks squares at the four corners for an X glyph. Returns its screen box, or null. */
-    private fun findCloseGlyph(frame: PixelFrame): BoundingBox? {
-        val side = (minOf(frame.width, frame.height) * CORNER_SHARE).toInt()
-        if (side < XShapeDetector.MIN_SIDE) return null
-        val size = side.coerceAtMost(XShapeDetector.MAX_SIDE)
-        if (gray.size != size * size) gray = IntArray(size * size)
-        val step = size / 2
-        val lefts = intArrayOf(0, step, frame.width - size - step, frame.width - size)
-        val tops = intArrayOf(0, step, frame.height - size - step, frame.height - size)
-        // Top corners first: most close buttons sit there.
-        for (y in tops) {
-            for (x in lefts) {
-                if (x < 0 || y < 0 || x + size > frame.width || y + size > frame.height) continue
-                for (row in 0 until size) for (col in 0 until size) gray[row * size + col] = frame.gray(x + col, y + row)
-                if (XShapeDetector.isXShape(gray, size, size)) {
-                    return BoundingBox(
-                        frame.toScreenX(x.toFloat()),
-                        frame.toScreenY(y.toFloat()),
-                        frame.toScreenX((x + size).toFloat()),
-                        frame.toScreenY((y + size).toFloat()),
-                    )
-                }
-            }
-        }
-        return null
-    }
-
     private fun mostlyInside(
         inner: BoundingBox,
         outer: BoundingBox,
@@ -323,8 +302,5 @@ internal class FrameAnalyzer(
     companion object {
         /** A detection this much inside a held box belongs to it. */
         const val HELD_OVERLAP = 0.6f
-
-        /** Corner squares for the X glyph check, as a share of the frame's shorter side. */
-        const val CORNER_SHARE = 0.12f
     }
 }

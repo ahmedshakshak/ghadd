@@ -2,6 +2,7 @@ package com.ghadd.core.policy
 
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
@@ -62,8 +63,12 @@ object XShapeDetector {
     private const val MIN_DIAGONAL_COVERAGE = 0.8f
     private const val MAX_MIDLINE_COVERAGE = 0.3f
 
-    /** Midline samples closer than this share of the box to its centre are skipped: the strokes cross there. */
+    /**
+     * Midline samples closer than this share of the box to its centre are skipped: the strokes cross
+     * there. Thick strokes on a small glyph widen the gap, up to [MAX_CENTRE_GAP].
+     */
     private const val MIDLINE_CENTRE_GAP = 0.2f
+    private const val MAX_CENTRE_GAP = 0.3f
 
     /** A shape that fails is tried again inside these insets of its box: an X joined to a ring. */
     private val INNER_INSETS = floatArrayOf(0.15f, 0.25f)
@@ -298,12 +303,17 @@ object XShapeDetector {
             if (fill < MIN_FILL || fill > MAX_FILL) return null
             if (!contrasts(label, tight, glyphSum)) return null
             val radius = maxOf(1, (side * 0.08f).roundToInt())
-            val d1 = coverage(label, tight, tight.left, tight.top, tight.right, tight.bottom, radius, skipCentre = false)
-            val d2 = coverage(label, tight, tight.right, tight.top, tight.left, tight.bottom, radius, skipCentre = false)
+            val d1 = coverage(label, tight, tight.left, tight.top, tight.right, tight.bottom, radius, centreGap = 0f)
+            val d2 = coverage(label, tight, tight.right, tight.top, tight.left, tight.bottom, radius, centreGap = 0f)
             val cx = (tight.left + tight.right) / 2
             val cy = (tight.top + tight.bottom) / 2
-            val vertical = coverage(label, tight, cx, tight.top, cx, tight.bottom, 1, skipCentre = true)
-            val horizontal = coverage(label, tight, tight.left, cy, tight.right, cy, 1, skipCentre = true)
+            // Two diagonal strokes of width w hold about 2 * w * diagonal pixels. Near the centre a
+            // 45 degree stroke reaches the midline within w / sqrt 2, plus the rounded centre.
+            // Midlines are sampled at the exact pixel: a plus or a letter's stem still sits on them.
+            val stroke = tight.count / (2f * hypot(boxWidth.toFloat(), boxHeight.toFloat()))
+            val gap = ((stroke / SQRT_2 + 1.5f) / maxOf(1, side - 1)).coerceIn(MIDLINE_CENTRE_GAP, MAX_CENTRE_GAP)
+            val vertical = coverage(label, tight, cx, tight.top, cx, tight.bottom, 0, gap)
+            val horizontal = coverage(label, tight, tight.left, cy, tight.right, cy, 0, gap)
             val found =
                 d1 >= MIN_DIAGONAL_COVERAGE &&
                     d2 >= MIN_DIAGONAL_COVERAGE &&
@@ -332,7 +342,10 @@ object XShapeDetector {
             return abs(glyphSum.toFloat() / box.count - otherSum.toFloat() / others) >= MIN_CONTRAST
         }
 
-        /** Share of [SAMPLES] points on the segment with glyph of [label] within [radius], inside [box]. */
+        /**
+         * Share of [SAMPLES] points on the segment with glyph of [label] within [radius], inside
+         * [box]. Points within [centreGap] (a share of the segment) of its middle are skipped.
+         */
         private fun coverage(
             label: Int,
             box: Box,
@@ -341,13 +354,13 @@ object XShapeDetector {
             x1: Int,
             y1: Int,
             radius: Int,
-            skipCentre: Boolean,
+            centreGap: Float,
         ): Float {
             var hits = 0
             var counted = 0
             for (i in 0 until SAMPLES) {
                 val t = i / (SAMPLES - 1f)
-                if (skipCentre && abs(t - 0.5f) < MIDLINE_CENTRE_GAP) continue
+                if (abs(t - 0.5f) < centreGap) continue
                 counted++
                 val x = (x0 + t * (x1 - x0)).roundToInt()
                 val y = (y0 + t * (y1 - y0)).roundToInt()
@@ -395,4 +408,6 @@ object XShapeDetector {
 
     /** Glyph pixel not labelled yet. Labels count up from 1. */
     private const val MASKED = -1
+
+    private const val SQRT_2 = 1.4142135f
 }
