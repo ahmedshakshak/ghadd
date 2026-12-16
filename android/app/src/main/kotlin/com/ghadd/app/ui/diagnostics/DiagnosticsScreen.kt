@@ -17,6 +17,7 @@ import com.ghadd.app.ui.common.Body
 import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
+import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.feature.shield.MetricSummary
 import com.ghadd.feature.shield.ShieldMetric
 
@@ -43,6 +44,13 @@ fun DiagnosticsScreen(
             state.wrongCovers.forEach { Body(stringResource(R.string.diag_wrong_count, it.label, it.count)) }
             TextButton(onClick = viewModel::clearWrongCovers) { Text(stringResource(R.string.diag_clear_wrong)) }
         }
+        SectionTitle(stringResource(R.string.diag_section_developer))
+        SwitchRow(
+            checked = state.showDetections,
+            onChange = viewModel::setShowDetections,
+            title = stringResource(R.string.diag_show_detections),
+            details = listOf(stringResource(R.string.diag_show_detections_hint)),
+        )
     }
 }
 

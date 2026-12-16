@@ -225,6 +225,41 @@ class ShieldControllerTest {
             assertEquals(1, h.platform.scene.patches.size)
         }
 
+    /** Phone review 2026-12-16, item 2a (decision 0044). */
+    @Test
+    fun `the developer view draws marks on top of covers only while it is on`() =
+        runTest {
+            val h = harness()
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.9f) }
+            h.start(settings().copy(showDetections = true))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            val scene = h.platform.scene
+            assertEquals(1, scene.patches.size)
+            assertEquals(listOf(DetectionMark(person, "F 0.90", shown = false)), scene.marks)
+
+            h.controller.updateSettings(settings())
+            assertTrue(
+                "marks go at once when the setting goes off",
+                h.platform.scene.marks
+                    .isEmpty(),
+            )
+            assertEquals(1, h.platform.scene.patches.size)
+        }
+
+    @Test
+    fun `the developer view is off by default`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertTrue(
+                h.platform.scene.marks
+                    .isEmpty(),
+            )
+        }
+
     @Test
     fun `a user pause removes covers and stops captures until resumed`() =
         runTest {

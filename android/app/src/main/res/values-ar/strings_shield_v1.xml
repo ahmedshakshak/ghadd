@@ -30,6 +30,9 @@
     <string name="diag_wrong_count">%1$s: %2$d</string>
     <string name="diag_refresh">تحديث</string>
     <string name="diag_clear_wrong">مسح الأعداد</string>
+    <string name="diag_section_developer">عرض المطوّر</string>
+    <string name="diag_show_detections">إظهار ما يكتشفه الدرع</string>
+    <string name="diag_show_detections_hint">يحيط كل شخص يجده الدرع بإطار، مع إجابة النموذج: F أو M ودرجة الثقة، أو ? قبل الإجابة. الكهرماني: مخفي. الأزرق: ظاهر. للاختبار فقط.</string>
 
     <!-- Keep the shield running -->
     <string name="settings_keep_running">إبقاء الدرع يعمل</string>

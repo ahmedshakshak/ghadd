@@ -56,7 +56,12 @@ class ViewModelFactory(
                     PackageManagerBypassCandidates(container.appContext, container.installedApps),
                 )
             DiagnosticsViewModel::class.java ->
-                DiagnosticsViewModel(container.shieldV1.diagnostics, container.shieldV1.wrongCoverLog, container.installedApps)
+                DiagnosticsViewModel(
+                    container.shieldV1.diagnostics,
+                    container.shieldV1.wrongCoverLog,
+                    container.installedApps,
+                    container.settingsStore,
+                )
             KeepRunningViewModel::class.java ->
                 KeepRunningViewModel(
                     container.shieldV1.batteryStatus,

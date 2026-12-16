@@ -99,7 +99,7 @@ class ShieldV1ScreensTest {
         wrongCovers.record("com.example.bank")
         wrongCovers.record("com.example.bank")
         wrongCovers.record("com.gone.app")
-        val vm = DiagnosticsViewModel(DiagnosticsSource { metrics }, wrongCovers, FakeInstalledApps(SampleData.apps))
+        val vm = DiagnosticsViewModel(DiagnosticsSource { metrics }, wrongCovers, FakeInstalledApps(SampleData.apps), settings)
         show { DiagnosticsScreen(vm, onBack = {}) }
         text("p50: 180 ms. p95: 450 ms. Samples: 12.").assertIsDisplayed()
         text("Budget: p95 up to 400 ms. Over budget.").assertIsDisplayed()
@@ -111,6 +111,20 @@ class ShieldV1ScreensTest {
         text("com.gone.app: 1").performScrollTo().assertIsDisplayed()
         text("Clear the counts").performScrollTo().performClick()
         text("None yet.").assertIsDisplayed()
+    }
+
+    /** Phone review 2026-12-16, item 2a (decision 0044). */
+    @Test
+    fun `diagnostics switch the shield's developer view on and off`() {
+        val vm = DiagnosticsViewModel(DiagnosticsSource { emptyList() }, wrongCovers, FakeInstalledApps(SampleData.apps), settings)
+        show { DiagnosticsScreen(vm, onBack = {}) }
+        assertEquals(false, settings.state.value?.showDetections)
+        text("Show detections").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(true, settings.state.value?.showDetections)
+        text("Show detections").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(false, settings.state.value?.showDetections)
     }
 
     @Test

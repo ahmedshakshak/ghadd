@@ -30,6 +30,8 @@ internal data class AnalysisRequest(
     val motion: FrameMotion = FrameMotion.NONE,
     /** The user's sticky-hide threshold, [com.ghadd.core.model.FilterSettings.hideThreshold] (decision 0044). */
     val hideThreshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
+    /** Developer view: also return a [DetectionMark] per person ([com.ghadd.core.model.FilterSettings.showDetections]). */
+    val marks: Boolean = false,
 )
 
 /**
@@ -61,6 +63,8 @@ internal data class FrameAnalysis(
     val shown: List<String> = emptyList(),
     /** Answers the classifier gave in this frame, for debug logs: "id gender confidence% votes". */
     val answers: List<String> = emptyList(),
+    /** Developer view: every person drawn this frame, hidden or shown. Empty unless [AnalysisRequest.marks]. */
+    val marks: List<DetectionMark> = emptyList(),
 )
 
 /** Stage times of one analysis, in nanoseconds. [finishedAtNanos] is `System.nanoTime()` at the end. */
@@ -125,6 +129,7 @@ internal class FrameAnalyzer(
         val hidden = ArrayList<HiddenPerson>()
         val shown = ArrayList<String>(0)
         val answers = ArrayList<String>(0)
+        val marks = ArrayList<DetectionMark>(0)
         var classified = 0
         for (track in tracks) {
             val held = request.held.any { it === track.box }
@@ -148,17 +153,19 @@ internal class FrameAnalyzer(
             // pixels), so it would cover the wrong place.
             val confirmed = track.isVisible
             if (!confirmed && !(motion.isNone && track.missedFrames == 1 && sameFrames.regionStill(track.box))) continue
-            if (track.decide(request.target, request.hideAllPeople, request.hideThreshold) == HideDecision.HIDE) {
+            val hide = track.decide(request.target, request.hideAllPeople, request.hideThreshold) == HideDecision.HIDE
+            if (hide) {
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null
                 val settled = track.framesSeen >= HidePolicy.REVEAL_VOTES
                 hidden.add(HiddenPerson(track.id, track.box, held, blur, settled, confirmed))
             } else {
                 shown.add("${track.id} ${track.votes}")
             }
+            if (request.marks) marks.add(DetectionMark(track.box, DetectionLabel.text(track.gender, track.confidence), shown = !hide))
         }
         val glyph = if (request.findCloseGlyph) findCloseGlyph(frame) else null
         val times = AnalysisTimes(preprocessNanos, detectNanos - preprocessNanos, classifierNanos.copyOf(classified), System.nanoTime())
-        return FrameAnalysis(hidden, tracks.size, glyph, times, detections.size, shown, answers)
+        return FrameAnalysis(hidden, tracks.size, glyph, times, detections.size, shown, answers, marks)
     }
 
     /** Checks squares at the four corners for an X glyph. Returns its screen box, or null. */

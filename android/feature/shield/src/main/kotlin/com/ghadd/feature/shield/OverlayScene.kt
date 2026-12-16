@@ -2,7 +2,9 @@ package com.ghadd.feature.shield
 
 import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.Gender
 import com.ghadd.core.model.ShieldMode
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -52,13 +54,41 @@ data class Shroud(
     val countdownSeconds: Int? = null,
 )
 
-/** Everything the overlay draws. */
+/**
+ * Developer view (decision 0044): one person the detector found, outlined, with the classifier's
+ * answer as [label]. [shown] is true when the shield decided to show the person. Drawn on top of
+ * the covers as a thin outline and text only, so it never reveals what a cover hides. Screen pixels.
+ */
+data class DetectionMark(
+    val box: BoundingBox,
+    val label: String,
+    val shown: Boolean,
+)
+
+/** Label text of a [DetectionMark]. */
+object DetectionLabel {
+    /** "F 0.83" or "M 0.97" for an answer, "?" before any. ASCII digits in every locale. */
+    fun text(
+        gender: Gender,
+        confidence: Float,
+    ): String =
+        when (gender) {
+            Gender.FEMALE -> "F ${twoDecimals(confidence)}"
+            Gender.MALE -> "M ${twoDecimals(confidence)}"
+            Gender.UNKNOWN -> "?"
+        }
+
+    private fun twoDecimals(value: Float): String = String.format(Locale.ROOT, "%.2f", value.coerceIn(0f, 1f))
+}
+
+/** Everything the overlay draws. [marks] are the developer view; empty unless it is on. */
 data class OverlayScene(
     val style: HideStyle,
     val patches: List<Patch>,
     val shroud: Shroud? = null,
+    val marks: List<DetectionMark> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = patches.isEmpty() && shroud == null
+    val isEmpty: Boolean get() = patches.isEmpty() && shroud == null && marks.isEmpty()
 
     companion object {
         val EMPTY = OverlayScene(HideStyle.BLUR, emptyList(), null)

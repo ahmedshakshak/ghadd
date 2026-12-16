@@ -2,11 +2,14 @@ package com.ghadd.feature.shield
 
 import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.Gender
 import com.ghadd.core.model.ShieldMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class OverlayLayoutTest {
     private val screen = BoundingBox(0f, 0f, 1080f, 2400f)
@@ -88,5 +91,25 @@ class OverlayLayoutTest {
         val frame = PixelFrame()
         frame.reset(10, 10)
         assertNull(Pixelator.pixelate(frame, BoundingBox(50f, 50f, 60f, 60f)))
+    }
+
+    @Test
+    fun `detection labels show the answer with two decimals in ASCII digits`() {
+        val before = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG"))
+            assertEquals("F 0.83", DetectionLabel.text(Gender.FEMALE, 0.834f))
+            assertEquals("M 0.97", DetectionLabel.text(Gender.MALE, 0.97f))
+            assertEquals("M 1.00", DetectionLabel.text(Gender.MALE, 1.2f))
+            assertEquals("?", DetectionLabel.text(Gender.UNKNOWN, 0f))
+        } finally {
+            Locale.setDefault(before)
+        }
+    }
+
+    @Test
+    fun `a scene with only developer marks still draws`() {
+        val mark = DetectionMark(BoundingBox(0f, 0f, 10f, 10f), "?", shown = true)
+        assertFalse(OverlayScene(HideStyle.COVER, emptyList(), marks = listOf(mark)).isEmpty)
     }
 }

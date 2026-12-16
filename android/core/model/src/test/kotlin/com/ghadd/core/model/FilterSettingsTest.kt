@@ -17,6 +17,7 @@ class FilterSettingsTest {
         assertEquals(emptySet<String>(), settings.filterBypassApps)
         assertEquals(emptySet<String>(), settings.allowedDomains)
         assertEquals(0.70f, settings.hideSensitivity)
+        assertEquals(false, settings.showDetections)
     }
 
     @Test
@@ -26,6 +27,7 @@ class FilterSettingsTest {
         val settings = Json.decodeFromString(FilterSettings.serializer(), old)
         assertEquals(FilterSettings.DEFAULT_HIDE_SENSITIVITY, settings.hideSensitivity)
         assertEquals(0.70f, settings.hideThreshold)
+        assertEquals(false, settings.showDetections)
     }
 
     @Test
@@ -73,6 +75,7 @@ class FilterSettingsTest {
                 filterBypassApps = setOf("com.example.bank"),
                 allowedDomains = setOf("example.org"),
                 hideSensitivity = 0.85f,
+                showDetections = true,
             )
         val json = Json.encodeToString(FilterSettings.serializer(), settings)
         assertEquals(settings, Json.decodeFromString(FilterSettings.serializer(), json))
