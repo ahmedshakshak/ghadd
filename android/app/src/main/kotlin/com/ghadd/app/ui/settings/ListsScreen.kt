@@ -155,7 +155,9 @@ fun ListsContent(
                             state.refreshing -> stringResource(R.string.lists_refreshing)
                             state.refreshFailed -> stringResource(R.string.lists_update_failed)
                             else ->
-                                state.generatedAt?.let { stringResource(R.string.lists_updated_short, isolate(formatListDate(it, uiLocale()))) }
+                                state.generatedAt?.let { date ->
+                                    stringResource(R.string.lists_updated_short, isolate(formatListDate(date, uiLocale())))
+                                }
                                     ?: stringResource(R.string.settings_lists_not_downloaded)
                         },
                     )

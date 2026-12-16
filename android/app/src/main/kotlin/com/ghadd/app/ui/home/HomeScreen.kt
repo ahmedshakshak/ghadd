@@ -443,7 +443,11 @@ private fun ShieldRow(
 
 @Composable
 private fun pausedText(until: Long?): String =
-    until?.let { stringResource(R.string.home_paused_until, isolate(formatClockTime(it, uiLocale()))) } ?: stringResource(R.string.home_paused_manual)
+    if (until == null) {
+        stringResource(R.string.home_paused_manual)
+    } else {
+        stringResource(R.string.home_paused_until, isolate(formatClockTime(until, uiLocale())))
+    }
 
 /**
  * One part on Home. Teal: a small Pause button at the top. Grey: "Turn back on" below. Amber: what

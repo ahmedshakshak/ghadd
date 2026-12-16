@@ -150,7 +150,12 @@ fun listOptionRes(id: String): Pair<Int, Int?>? =
 @ReadOnlyComposable
 fun uiLocale(): Locale {
     val locale = LocalConfiguration.current.locales[0]
-    return if (locale.language == "ar") Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("nu", "latn").build() else locale
+    if (locale.language != "ar") return locale
+    return Locale
+        .Builder()
+        .setLocale(locale)
+        .setUnicodeLocaleKeyword("nu", "latn")
+        .build()
 }
 
 /** Formats the manifest's ISO timestamp for the user's locale. Falls back to the raw text. */
