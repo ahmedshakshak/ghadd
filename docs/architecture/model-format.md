@@ -216,7 +216,7 @@ The face path judges gender from a face when one is visible inside a detected pe
   "crop": {"expand": 0.25},
   "output": {"format": "embedding", "dim": 512},
   "head": {"weights": [-0.402, 1.377, "..."], "bias": -0.051},
-  "fusion": {"minFaceScore": 0.5, "minFaceSize": 24, "faceSure": 0.95, "bodySure": 0.8}
+  "fusion": {"minFaceScore": 0.5, "minFaceSize": 24, "faceSure": 0.95, "bodySure": 0.9}
 }
 ```
 

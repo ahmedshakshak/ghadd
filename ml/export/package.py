@@ -149,9 +149,9 @@ def main() -> None:
 
     detector_report = json.loads((args.detector / "detector.json").read_text())
     detector = shutil.copyfile(args.detector / "detector.tflite", args.out / "detector.tflite")
-    found = {path.parent: json.loads(path.read_text()) for path in sorted(args.classifiers.glob("*/classifier.json"))}
+    found = {path.parent: json.loads(path.read_text()) for path in sorted(args.classifiers.rglob("classifier.json"))}
     reports = list(found.values())
-    faces = {path.parent: json.loads(path.read_text()) for path in sorted(args.faces.glob("*/face.json"))}
+    faces = {path.parent: json.loads(path.read_text()) for path in sorted(args.faces.rglob("face.json"))}
     face_detectors = {
         name: args.face_data / "models" / f"{name}.tflite"
         for name in config.FACE_DETECTORS
