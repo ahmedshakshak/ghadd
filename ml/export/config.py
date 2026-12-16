@@ -191,6 +191,8 @@ FACE_IOU_THRESHOLD = 0.3  # MediaPipe's face detection graphs
 FACE_GENDER_CANDIDATES = ("tinyclip-vit-8m-16", "pe-core-t16-224", "tinyclip-vit-39m-16")
 SHIP_FACE_GENDER = "tinyclip-vit-8m-16"
 FACE_CROP_EXPAND = 0.25  # grow the face box by a quarter of its size per side: hair, headscarf, chin
+# Also train the face head on faces found in the Open Images person train crops (the body head's crops).
+FACE_TRAIN_FROM_PERSON_CROPS = True
 FACE_PROMPTS: dict[str, tuple[str, ...]] = {
     "female": (
         "a photo of a woman's face.",
@@ -209,7 +211,8 @@ FACE_PROMPTS: dict[str, tuple[str, ...]] = {
 # How face and body answers combine (ghadd_ml/faces.py: usable, combine). Shipped in models.json.
 FACE_FUSION = {"minFaceScore": 0.5, "minFaceSize": 16.0, "faceSure": 0.9, "bodySure": 0.8}
 # report.md also shows these settings, so the shipped values can be chosen from data.
-FACE_FUSION_GRID = {"faceSure": (0.85, 0.9, 0.95), "bodySure": (0.7, 0.8, 0.9)}
+FACE_FUSION_GRID = {"minFaceSize": (16.0, 32.0, 48.0), "faceSure": (0.9, 0.95), "bodySure": (0.8, 0.9)}
+FACE_SIZE_BUCKETS = (16, 24, 32, 48, 64)  # report face accuracy on person crops by face size, in pixels
 
 
 def face_detector_fragment(name: str) -> dict:

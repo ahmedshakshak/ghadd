@@ -7,6 +7,10 @@ Writes <out>/<candidate>/:
 - face.json: metrics plus the models.json `faceGender` fragment.
 - face-answers-<detector>.json: for each Open Images person test crop and view (as in answers.json from
   export.classifier), the best face the detector finds in the top of the box, and its P(female).
+- face-answers-portraits.json: the same for the FairFace portraits (export/face_data.py), shipped detector.
+
+The head trains on FairFace face crops and, with config.FACE_TRAIN_FROM_PERSON_CROPS, also on the faces the shipped
+detector finds in the Open Images person train crops (labeled with the person's gender).
 
 Needs the `export` extra.
 """
@@ -26,12 +30,13 @@ from export import backbones, config
 from export.classifier import BATCH, Exported, batched, embed, tensors, torch_runner
 from export.datasets import load_crops
 from export.litert import convert, latency_ms
-from ghadd_ml.boxes import crop
+from ghadd_ml.boxes import crop, letterbox
 from ghadd_ml.faces import FaceDetector, FaceGender, search_region
 from ghadd_ml.gender import ensemble, female_probability, l2_normalize, softmax, zero_shot_logits
 from ghadd_ml.linear import fit_with_validation
 from ghadd_ml.metrics import accuracy
 from ghadd_ml.shield import tflite_outputs_runner, tflite_runner
+from ghadd_ml.tensors import to_input
 
 FACE_SETS = ("train", "test", "test-small")
 AGE_GROUPS = {"10-19": ("10-19",), "20-59": ("20-29", "30-39", "40-49", "50-59"), "60+": ("60-69", "70+")}
@@ -56,11 +61,30 @@ def face_scores(female: np.ndarray, entries: list[dict]) -> dict[str, float]:
     return result
 
 
+def person_faces(directory: Path, detector: FaceDetector, spec: dict) -> tuple[list[np.ndarray], list[dict]]:
+    """Input tensors (NCHW) of the usable faces found in person crops, and their crop entries."""
+    fusion = config.FACE_FUSION
+    found, entries = [], []
+    for entry in load_crops(directory):
+        with Image.open(directory / entry["file"]) as opened:
+            person = opened.convert("RGB")
+        best = detector.best(person, search_region([0, 0, person.width, person.height], config.FACE_REGION))
+        if best is None:
+            continue
+        box, score = best
+        if score < fusion["minFaceScore"] or min(box[2] - box[0], box[3] - box[1]) < fusion["minFaceSize"]:
+            continue
+        face = crop(person, box, config.FACE_CROP_EXPAND)
+        square, _ = letterbox(face, spec["inputSize"], tuple(spec["resize"]["padColor"]))
+        found.append(to_input(square, spec["normalize"]["mean"], spec["normalize"]["std"], "NCHW"))
+        entries.append(entry)
+    return found, entries
+
+
 def person_answers(
-    data: Path, detector: FaceDetector, gender: FaceGender, views: list[tuple[str, float]]
+    directory: Path, detector: FaceDetector, gender: FaceGender, views: list[tuple[str, float]]
 ) -> dict[str, object]:
-    """The face path on each Open Images person test crop: best face in the top of the box, and its P(female)."""
-    directory = data / "openimages" / "test"
+    """The face path on each person crop in a folder: best face in the top of the box, and its P(female)."""
     crops = load_crops(directory)
     answers = []
     for entry in crops:
@@ -110,8 +134,19 @@ def main() -> None:
     prompts = {
         label: [ensemble(backbone.encode_text(list(texts))).tolist()] for label, texts in config.FACE_PROMPTS.items()
     }
+    train_embeddings = embeddings["train"]
     labels = np.array([e["gender"] == "female" for e in sets["train"]])
-    head, l2 = fit_with_validation(l2_normalize(embeddings["train"]), labels)
+    ship_detector = FaceDetector(
+        config.face_detector_fragment(config.SHIP_FACE_DETECTOR),
+        tflite_outputs_runner(args.faces / "models" / f"{config.SHIP_FACE_DETECTOR}.tflite"),
+    )
+    person_train: list[dict] = []
+    if config.FACE_TRAIN_FROM_PERSON_CROPS:
+        faces, person_train = person_faces(args.data / "openimages" / "train", ship_detector, spec)
+        if faces:
+            train_embeddings = np.concatenate([train_embeddings, embed(run, batched(iter(faces), BATCH))])
+            labels = np.concatenate([labels, [e["gender"] == "female" for e in person_train]])
+    head, l2 = fit_with_validation(l2_normalize(train_embeddings), labels)
     metrics: dict[str, dict] = {}
     for name in ("test", "test-small"):
         zero_shot = softmax(zero_shot_logits(embeddings[name], prompts, backbone.logit_scale))[:, 0]
@@ -150,9 +185,11 @@ def main() -> None:
         detector = FaceDetector(
             config.face_detector_fragment(name), tflite_outputs_runner(args.faces / "models" / f"{name}.tflite")
         )
-        answers = person_answers(args.data, detector, gender, views)
+        answers = person_answers(args.data / "openimages" / "test", detector, gender, views)
         (out / f"face-answers-{name}.json").write_text(json.dumps(answers) + "\n")
         found[name] = float(np.mean([c["faces"][0] is not None for c in answers["crops"]]))
+    portraits = person_answers(args.faces / "portraits", ship_detector, gender, views)
+    (out / "face-answers-portraits.json").write_text(json.dumps(portraits) + "\n")
 
     report = {
         "candidate": args.candidate,
@@ -160,7 +197,7 @@ def main() -> None:
         "imageParameters": backbone.parameters(),
         "inputSize": backbone.input_size,
         "linearL2": l2,
-        "crops": {name: len(entries) for name, entries in sets.items()},
+        "crops": {**{name: len(entries) for name, entries in sets.items()}, "trainPersonFaces": len(person_train)},
         "metrics": metrics,
         "personCropsWithFace": found,
         "size": ship.stat().st_size,

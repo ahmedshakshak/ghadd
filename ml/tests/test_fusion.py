@@ -4,8 +4,7 @@ import numpy as np
 import pytest
 
 from eval import fusion, reveal
-from export import config
-from export.package import face_notice, face_sections
+from export import config, face_report
 
 FUSION = {"minFaceScore": 0.5, "minFaceSize": 16.0, "faceSure": 0.9, "bodySure": 0.8}
 
@@ -87,7 +86,7 @@ def test_face_report_sections_render(tmp_path):
         "license": "MIT",
         "imageParameters": 8_000_000,
         "inputSize": 224,
-        "crops": {"train": 10, "test": 5, "test-small": 4},
+        "crops": {"train": 10, "test": 5, "test-small": 4, "trainPersonFaces": 3},
         "metrics": {
             "torch/test": {"zeroShot": scores, "linear": scores},
             "ship/test": scores,
@@ -97,18 +96,22 @@ def test_face_report_sections_render(tmp_path):
         "size": 9_000_000,
         "latencyMs": 7.5,
     }
-    lines = face_sections({folder: report}, tmp_path, tmp_path / "parity.json", {}, tmp_path / "answers.json")
+    lines = face_report.sections(
+        {folder: report}, tmp_path, tmp_path / "parity.json", {}, tmp_path / "answers.json", tmp_path / "models"
+    )
     text = "\n".join(lines)
     assert "## Face path (decision 0043)" in text
     assert "| Middle Eastern | 88.0% | 88.0% |" in text
-    assert "### Person crops: 4 of 6 have a usable face" in text
-    assert "| body only | - |" in text
+    assert "### Open Images person test crops: 4 of 6 have a usable face" in text
+    assert "| body only | - | - |" in text
+    assert "| 16-24 |" not in text and "| 24-32 | 4 | 75.0% | 50.0% |" in text
+    assert "| tinyclip-vit-8m-16 | Open Images | 4 | 75.0% | 50.0% |" in text
     tables = [line for line in lines if line.startswith("|")]
     assert all(line.count("|") >= 3 for line in tables)
 
 
 def test_face_notice_carries_the_full_apache_license():
-    notice = face_notice()
+    notice = face_report.notice()
     assert "MediaPipe BlazeFace" in notice
     assert "FairFace" in notice and "CC BY 4.0" in notice
     assert "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION" in notice

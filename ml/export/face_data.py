@@ -14,6 +14,8 @@ Needs numpy, pillow, pyarrow and ai-edge-litert (no PyTorch).
   - `fairface/test-small`: the same validation images shrunk to a quarter (faces of about 30 px), like faces in
     a feed.
 - `fairface/detection.json`: how often each face detector finds a face in these images.
+- `portraits/`: other validation images, whole and shrunk to at most 384 px like the Open Images person crops,
+  labeled with the person's gender. They stand for close-ups and selfies in a feed: the person box is the image.
 - `parity/`: a few validation images for the check against MediaPipe's own decoder (export/face_parity.py).
 """
 
@@ -52,6 +54,8 @@ TEST_PER_CLASS = 1000
 SMALL_SCALE = 0.25
 TRAIN_SHRINK = (0.15, 0.6)
 PARITY_IMAGES = 40
+PORTRAITS_PER_CLASS = 500
+PORTRAIT_MAX_SIDE = 384
 CROP_MAX_SIDE = 224
 SEED = 20261216
 
@@ -93,6 +97,17 @@ def sample(path: Path, per_class: int, rng: np.random.Generator) -> list[dict]:
         picks = rng.permutation(len(pool[gender]))[: int(per_class * 1.1)]  # spare rows for missed faces
         chosen += [pool[gender][i] for i in sorted(picks)]
     return chosen
+
+
+def split_rows(rows: list[dict], first_per_class: int) -> tuple[list[dict], list[dict]]:
+    """Splits sampled rows into two image sets with no image in both: about 1.1 x first_per_class rows of
+    each gender go to the first (spares for missed faces), the rest to the second."""
+    first, second = [], []
+    seen: dict[int, int] = defaultdict(int)
+    for row in rows:
+        seen[row["gender"]] += 1
+        (first if seen[row["gender"]] <= int(first_per_class * 1.1) else second).append(row)
+    return first, second
 
 
 def shrink(image: Image.Image, scale: float) -> Image.Image:
@@ -155,6 +170,35 @@ def build_set(
     return detection
 
 
+def save_portraits(chosen: list[dict], out: Path) -> None:
+    """Whole images as person crops, in the Open Images crops.json format."""
+    folder = out / "portraits"
+    folder.mkdir(parents=True, exist_ok=True)
+    counts: dict[str, int] = defaultdict(int)
+    entries = []
+    for k, row in enumerate(chosen):
+        gender = GENDERS[row["gender"]]
+        if counts[gender] >= PORTRAITS_PER_CLASS:
+            continue
+        image = Image.open(io.BytesIO(row["image"]["bytes"])).convert("RGB")
+        image.thumbnail((PORTRAIT_MAX_SIDE, PORTRAIT_MAX_SIDE), Image.Resampling.BILINEAR)
+        file = f"portrait-{k:05d}.jpg"
+        image.save(folder / file, quality=92)
+        counts[gender] += 1
+        entries.append(
+            {
+                "file": file,
+                "gender": gender,
+                "race": RACES[row["race"]],
+                "age": AGES[row["age"]],
+                "tags": [],
+                "license": FAIRFACE_LICENSE,
+            }
+        )
+    (folder / "crops.json").write_text(json.dumps(entries, indent=1))
+    print(f"portraits: {dict(counts)}", flush=True)
+
+
 def save_parity(chosen: list[dict], out: Path, rng: np.random.Generator) -> None:
     folder = out / "parity"
     folder.mkdir(parents=True, exist_ok=True)
@@ -174,7 +218,9 @@ def main() -> None:
         for split, file in FAIRFACE_FILES.items()
     }
     train = sample(parquet["train"], TRAIN_PER_CLASS, rng)
-    test = sample(parquet["validation"], TEST_PER_CLASS, rng)
+    validation = sample(parquet["validation"], TEST_PER_CLASS + PORTRAITS_PER_CLASS, rng)
+    # Each gender's rows come in a block: the first rows of each block test faces, the rest are portraits.
+    test, portraits = split_rows(validation, TEST_PER_CLASS)
     detection = {
         "train": build_set("train", train, TRAIN_PER_CLASS, args.out, found, rng, TRAIN_SHRINK),
         "test": build_set("test", test, TEST_PER_CLASS, args.out, found, rng),
@@ -182,6 +228,7 @@ def main() -> None:
     }
     (args.out / "fairface" / "detection.json").write_text(json.dumps(detection, indent=1) + "\n")
     save_parity(test, args.out, rng)
+    save_portraits(portraits, args.out)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,303 @@
+"""The face path parts of report.md and NOTICE.txt (decision 0043). Used by export.package."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from eval import fusion, reveal
+from export import config
+from export.datasets import load_crops
+from ghadd_ml.boxes import crop
+
+LICENSES = Path(__file__).parent / "licenses"
+VOTE = 0.92
+
+NOTICE = """
+face_detector.tflite: MediaPipe BlazeFace ({detector_name}), unmodified.
+  License: Apache-2.0. Source: {detector_source}
+  Copyright Google LLC. Model card: {model_card}
+  The full text of the Apache License 2.0 is at the end of this file.
+
+face_gender.tflite: {face_name} image encoder with a linear head, exported to LiteRT.
+  License: {face_license}. Source: {face_source}
+{face_notice}
+Face head training and evaluation data:
+  FairFace by Kimmo Karkkainen and Jungseock Joo (WACV 2021), https://github.com/joojs/fairface.
+  License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changes: faces found and cropped with
+  BlazeFace, some images shrunk. Only the trained head ships; no images do.
+  Open Images V7 person crops (see above) also train the face head.
+"""
+
+
+def pct(value: float) -> str:
+    return "-" if value != value else f"{value:.1%}"
+
+
+def notice() -> str:
+    model = config.FACE_DETECTORS[config.SHIP_FACE_DETECTOR]
+    candidate = config.CANDIDATES[config.SHIP_FACE_GENDER]
+    text = NOTICE.format(
+        detector_name=config.SHIP_FACE_DETECTOR,
+        detector_source=model.url,
+        model_card=model.model_card,
+        face_name=config.SHIP_FACE_GENDER,
+        face_license=candidate.license,
+        face_source=candidate.source,
+        face_notice="\n".join("  " + line for line in candidate.notice.splitlines()) + "\n",
+    )
+    return text + "\n" + "=" * 78 + "\n" + (LICENSES / "Apache-2.0.txt").read_text()
+
+
+def retime(faces: dict[Path, dict], detectors: dict[str, Path]) -> dict[str, float]:
+    """Times the face models on this machine. Returns the face detectors' times."""
+    from export.litert import latency_ms
+
+    for folder, report in faces.items():
+        report["latencyMs"] = latency_ms(folder / "face_gender.tflite", runs=50)
+    return {name: latency_ms(path, runs=50) for name, path in detectors.items()}
+
+
+def detector_table(data: Path, parity_file: Path, latency: dict[str, float], ship: dict | None) -> list[str]:
+    detection_file = data / "fairface" / "detection.json"
+    detection = json.loads(detection_file.read_text()) if detection_file.is_file() else {}
+    parity = json.loads(parity_file.read_text()) if parity_file.is_file() else {}
+    lines = [
+        "| Detector | Input | MB | FairFace found | FairFace small found | Person crops with a face | "
+        "Median IoU with MediaPipe | CPU ms |",
+        "|" + " --- |" * 8,
+    ]
+    for name, model in config.FACE_DETECTORS.items():
+        found = []
+        for split in ("test", "test-small"):
+            counts = detection.get(split, {}).get(name)
+            found.append(pct(counts["found"] / counts["images"]) if counts and counts["images"] else "-")
+        crops = pct(ship["personCropsWithFace"].get(name, float("nan"))) if ship else "-"
+        iou = parity.get(name, {}).get("medianIou")
+        ms = latency.get(name)
+        lines.append(
+            f"| {name} | {model.input_size} | {model.size / 1e6:.2f} | {found[0]} | {found[1]} | {crops} | "
+            f"{'-' if iou is None else f'{iou:.2f}'} | {'-' if ms is None else f'{ms:.2f}'} |"
+        )
+    return lines
+
+
+def gender_table(faces: dict[Path, dict]) -> list[str]:
+    lines = [
+        "| Candidate | License | Params (M) | Input | Zero-shot | Linear | Shipped file | Small faces | "
+        "Women / men | Middle Eastern | Sure answers (share, accuracy) | MB | CPU ms |",
+        "|" + " --- |" * 13,
+    ]
+    for r in sorted(faces.values(), key=lambda r: r["imageParameters"]):
+        torch_metrics = r["metrics"]["torch/test"]
+        ship, small = r["metrics"]["ship/test"], r["metrics"]["ship/test-small"]
+        lines.append(
+            f"| {r['candidate']} | {r['license']} | {r['imageParameters'] / 1e6:.1f} | {r['inputSize']} | "
+            f"{pct(torch_metrics['zeroShot']['accuracy'])} | {pct(torch_metrics['linear']['accuracy'])} | "
+            f"{pct(ship['accuracy'])} | {pct(small['accuracy'])} | {pct(ship['female'])} / {pct(ship['male'])} | "
+            f"{pct(ship.get('race:Middle Eastern', float('nan')))} | "
+            f"{pct(ship['sureShare'])}, {pct(ship['sureAccuracy'])} | {r['size'] / 1e6:.1f} | {r['latencyMs']:.1f} |"
+        )
+    return lines
+
+
+def groups_table(report: dict) -> list[str]:
+    ship, small = report["metrics"]["ship/test"], report["metrics"]["ship/test-small"]
+    groups = [k for k in ship if k.startswith(("race:", "age:"))]
+    lines = ["| Group | Faces | Small faces |", "| --- | --- | --- |"]
+    for key in groups:
+        lines.append(f"| {key.split(':', 1)[1]} | {pct(ship[key])} | {pct(small.get(key, float('nan')))} |")
+    return lines
+
+
+def size_table(body: reveal.Answers, faces: dict) -> list[str]:
+    """Face and body accuracy on view 0 by face size, for faces at or above the minimum score."""
+    matrix = fusion.face_matrix(body, faces)
+    women = body.gender == "female"
+    edges = (*config.FACE_SIZE_BUCKETS, float("inf"))
+    lines = ["| Face side (px) | Crops | Face accuracy | Body accuracy |", "| --- | --- | --- | --- |"]
+    for low, high in zip((0, *edges[:-1]), edges, strict=True):
+        rows = [
+            i
+            for i, row in enumerate(matrix)
+            if row[0] is not None and row[0].score >= config.FACE_FUSION["minFaceScore"] and low <= row[0].size < high
+        ]
+        if not rows:
+            continue
+        face = np.mean([(matrix[i][0].female >= 0.5) == women[i] for i in rows])
+        body_right = np.mean([(body.female[i, 0] >= 0.5) == women[i] for i in rows])
+        label = f"{low}+" if high == float("inf") else f"{low}-{high}"
+        lines.append(f"| {label} | {len(rows)} | {pct(float(face))} | {pct(float(body_right))} |")
+    return lines
+
+
+def _rates(answers: reveal.Answers) -> list[str]:
+    rule = f"votes >= {VOTE}, views {' + '.join(answers.views)}"
+    table = {(target, r): rates for target, r, rates in reveal.rows(answers, votes=(VOTE,))}
+    cells = []
+    for target in reveal.TARGETS:
+        rates = table.get((target, rule))
+        cells += ["-", "-"] if rates is None else [pct(rates.wrong_reveal), pct(rates.over_hide)]
+    return cells
+
+
+def grid_table(body: reveal.Answers, faces: dict) -> list[str]:
+    grid = config.FACE_FUSION_GRID
+    lines = [
+        "| minFaceSize | faceSure | bodySure | Women: wrong reveal | Women: over-hide | Men: wrong reveal | "
+        "Men: over-hide |",
+        "|" + " --- |" * 7,
+        "| body only | - | - | " + " | ".join(_rates(body)) + " |",
+    ]
+    for size in grid["minFaceSize"]:
+        for face_sure in grid["faceSure"]:
+            for body_sure in grid["bodySure"]:
+                settings = {**config.FACE_FUSION, "minFaceSize": size, "faceSure": face_sure, "bodySure": body_sure}
+                cells = _rates(fusion.fused(body, faces, settings))
+                lines.append(f"| {size:.0f} | {face_sure} | {body_sure} | " + " | ".join(cells) + " |")
+    return lines
+
+
+def fusion_section(title: str, body: reveal.Answers, faces: dict) -> list[str]:
+    coverage = fusion.face_coverage(body, faces, config.FACE_FUSION)
+    combined = fusion.fused(body, faces, config.FACE_FUSION)
+    return [
+        "",
+        f"### {title}: {coverage['withFace']} of {coverage['crops']} have a usable face",
+        "",
+        f"Usable: face score at least {config.FACE_FUSION['minFaceScore']} and face side at least "
+        f"{config.FACE_FUSION['minFaceSize']:.0f} px.",
+        "",
+        "| Answer | Accuracy |",
+        "| --- | --- |",
+        f"| Face, on crops with a usable face | {pct(coverage['faceAccuracy'])} |",
+        f"| Body, on the same crops | {pct(coverage['bodyAccuracySameCrops'])} |",
+        f"| Body, on all crops | {pct(coverage['bodyAccuracyAll'])} |",
+        "",
+        *size_table(body, faces),
+        "",
+        f"Reveal rule with the face path, fusion {json.dumps(config.FACE_FUSION)}. Compare with body only. "
+        "No answer (face and body disagree) carries no vote.",
+        "",
+        *reveal.format_table(
+            reveal.rows(combined, config.REVEAL_OLD_THRESHOLD, config.REVEAL_VOTE_THRESHOLDS)
+        ).splitlines(),
+        "",
+        f"Fusion settings, votes >= {VOTE} over the views:",
+        "",
+        *grid_table(body, faces),
+    ]
+
+
+def candidate_table(faces: dict[Path, dict], sets: dict[str, reveal.Answers]) -> list[str]:
+    """Each face gender candidate with the shipped fusion settings, per person-crop set."""
+    lines = [
+        "| Candidate | Crops | Usable faces | Face accuracy | Body accuracy, same crops | Women: wrong reveal | "
+        "Women: over-hide | Men: wrong reveal | Men: over-hide |",
+        "|" + " --- |" * 9,
+    ]
+    for folder, report in sorted(faces.items(), key=lambda item: item[1]["imageParameters"]):
+        for name, body in sets.items():
+            path = folder / _answers_file(name)
+            if not path.is_file():
+                continue
+            doc = json.loads(path.read_text())
+            coverage = fusion.face_coverage(body, doc, config.FACE_FUSION)
+            cells = _rates(fusion.fused(body, doc, config.FACE_FUSION))
+            lines.append(
+                f"| {report['candidate']} | {name} | {coverage['withFace']} | {pct(coverage['faceAccuracy'])} | "
+                f"{pct(coverage['bodyAccuracySameCrops'])} | " + " | ".join(cells) + " |"
+            )
+    for name, body in sets.items():
+        lines.append(f"| body only | {name} | - | - | - | " + " | ".join(_rates(body)) + " |")
+    return lines
+
+
+def _answers_file(name: str) -> str:
+    return "face-answers-portraits.json" if name == "portraits" else f"face-answers-{config.SHIP_FACE_DETECTOR}.json"
+
+
+def portrait_body_answers(models_dir: Path, portraits: Path) -> reveal.Answers | None:
+    """The shipped body classifier's P(female) on the portraits, in the views of answers.json."""
+    from ghadd_ml.shield import Shield, tflite_runner
+
+    if not (portraits / "crops.json").is_file() or not (models_dir / "models.json").is_file():
+        return None
+    models = json.loads((models_dir / "models.json").read_text())
+    shield = Shield(models, detect=None, classify=tflite_runner(models_dir / models["genderClassifier"]["file"]))
+    views = [("crop", 0.0), *config.REVEAL_VIEWS]
+    entries = load_crops(portraits)
+    columns: list[list[float]] = [[] for _ in views]
+    for entry in entries:
+        with Image.open(portraits / entry["file"]) as opened:
+            image = opened.convert("RGB")
+        for k, (_, expand) in enumerate(views):
+            view = crop(image, [0, 0, image.width, image.height], expand) if expand else image
+            columns[k].append(shield.female(view))
+    document = reveal.document([e["gender"] for e in entries], [np.array(c) for c in columns], [n for n, _ in views])
+    return reveal.parse(document)
+
+
+def sections(
+    faces: dict[Path, dict],
+    data: Path,
+    parity: Path,
+    latency: dict[str, float],
+    body_answers: Path,
+    models_dir: Path,
+) -> list[str]:
+    if not faces:
+        return []
+    ship = next(((d, r) for d, r in faces.items() if r["candidate"] == config.SHIP_FACE_GENDER), None)
+    lines = [
+        "",
+        "## Face path (decision 0043)",
+        "",
+        f"Shipped: face detector `{config.SHIP_FACE_DETECTOR}`, face gender `{config.SHIP_FACE_GENDER}` "
+        f"(linear head, {config.CLASSIFIER_PRECISION}), face crop grown by {config.FACE_CROP_EXPAND:.0%} per side.",
+        "",
+        "### Face detectors",
+        "",
+        "FairFace: validation images, ages 10 and up; small: shrunk to a quarter. Person crops: the Open Images "
+        "test crops above, face searched in the top square of each crop.",
+        "",
+        *detector_table(data, parity, latency, ship[1] if ship else None),
+        "",
+        "### Face gender: FairFace validation faces (cut with the shipped face detector)",
+        "",
+        *gender_table(faces),
+    ]
+    if ship is None:
+        return lines
+    folder, report = ship
+    crops = report["crops"]
+    lines += [
+        "",
+        f"Train: {crops['train']} FairFace faces and {crops.get('trainPersonFaces', 0)} faces from Open Images "
+        f"person train crops. Test: {crops['test']} faces, small {crops['test-small']}. Sure answers: at least "
+        f"{config.FACE_FUSION['faceSure']} for one label.",
+        "",
+        f"### {config.SHIP_FACE_GENDER} by group",
+        "",
+        *groups_table(report),
+    ]
+    sets: dict[str, reveal.Answers] = {}
+    if body_answers.is_file():
+        sets["Open Images"] = reveal.parse(json.loads(body_answers.read_text()))
+    portraits = portrait_body_answers(models_dir, data / "portraits")
+    if portraits is not None:
+        sets["portraits"] = portraits
+    titles = {
+        "Open Images": "Open Images person test crops",
+        "portraits": "FairFace portraits (whole image as the person box)",
+    }
+    for name, body in sets.items():
+        path = folder / _answers_file(name)
+        if path.is_file():
+            lines += fusion_section(titles[name], body, json.loads(path.read_text()))
+    if sets:
+        lines += ["", "### Face gender candidates with the shipped fusion settings", "", *candidate_table(faces, sets)]
+    return lines
