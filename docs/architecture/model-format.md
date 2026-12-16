@@ -13,7 +13,7 @@ The models workflow publishes each build as GitHub release assets:
 - Dated release `models-YYYYMMDD-<sha7>`: one per commit, never changed after publishing; release builds pin one in `android/core/detection/models.lock.json`.
 - Rolling release `models-latest`: assets replaced on each build from `main`.
 
-Assets: `models.json`, `detector.tflite`, `gender.tflite`, `NOTICE.txt`, `report.md`, and for the face path (decision 0043) `face_detector.tflite` and `face_gender.tflite`.
+Assets: `models.json`, `detector.tflite`, `gender.tflite`, `NOTICE.txt`, `report.md`, and for the face path (decision 0043) `face_detector.tflite`. The face gender head runs on `gender.tflite` too; a separate `face_gender.tflite` ships only if the face path ever uses another encoder.
 
 Debug builds bundle `models-latest`. Release builds bundle the dated release named in `android/core/detection/models.lock.json` and check every file against the sha256 values there (decision 0040). The lock lists the two face files too when the release has them. `NOTICE.txt` ships next to the models and the app shows it on its licenses screen.
 
@@ -47,13 +47,13 @@ Values are shortened. The real file has the full prompt vectors when the classif
     "iouThreshold": 0.7
   },
   "genderClassifier": {
-    "name": "tinyclip-vit-8m-16",
+    "name": "tinyclip-vit-39m-16",
     "file": "gender.tflite",
     "sha256": "<64 hex>",
-    "size": 9197120,
+    "size": 40200000,
     "license": "MIT",
-    "source": "https://huggingface.co/wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M",
-    "weights": "wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M; linear head trained on Open Images V7 crops (CC BY 4.0 labels, CC BY 2.0 images)",
+    "source": "https://huggingface.co/wkcn/TinyCLIP-ViT-39M-16-Text-19M-YFCC15M",
+    "weights": "wkcn/TinyCLIP-ViT-39M-16-Text-19M-YFCC15M; linear head in models.json, trained on Open Images V7 crops (CC BY 4.0 labels, CC BY 2.0 images)",
     "precision": "w8a32",
     "inputSize": 224,
     "inputType": "float32",
@@ -61,19 +61,16 @@ Values are shortened. The real file has the full prompt vectors when the classif
     "resize": {"mode": "letterbox", "padColor": [114, 114, 114]},
     "normalize": {"mean": [0.48145466, 0.4578275, 0.40821073], "std": [0.26862954, 0.26130258, 0.27577711]},
     "crop": {"expand": 0.0},
-    "output": {"format": "logits", "labels": ["female", "male"]}
+    "output": {"format": "embedding", "dim": 512},
+    "head": {"weights": [0.731, -1.204, "..."], "bias": 0.118},
+    "prompts": {"female": [[0.012, -0.034, "..."]], "male": [[0.021, 0.005, "..."]]},
+    "promptTexts": {"female": ["a photo of a woman.", "..."], "male": ["a photo of a man.", "..."]},
+    "logitScale": 100.0
   }
 }
 ```
 
-With a zero-shot classifier, `output` and three more fields change:
-
-```json
-"output": {"format": "embedding", "dim": 512},
-"prompts": {"female": [[0.012, -0.034, "..."]], "male": [[0.021, 0.005, "..."]]},
-"promptTexts": {"female": ["a photo of a woman.", "..."], "male": ["a photo of a man.", "..."]},
-"logitScale": 100.0
-```
+The file is an image encoder: it outputs an L2-normalized embedding. The linear `head` turns it into P(female). The zero-shot `prompts` stay for readers that do not know `head` (apps before decision 0043); they give a usable but less calibrated answer. A classifier with the head inside the file instead has `"output": {"format": "logits", "labels": ["female", "male"]}` and no `head`.
 
 ## Top-level fields
 
@@ -158,10 +155,11 @@ Then:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `crop.expand` | number | Grow each person box by this share of its width (left and right) and height (top and bottom) before cropping. `0` uses the box as it is. |
-| `output.format` | string | `logits` (trained head) or `embedding` (zero-shot). |
+| `output.format` | string | `logits` (head inside the file) or `embedding` (an encoder; the head is `head` or `prompts`). |
 | `output.labels` | array | For `logits`: the class of each output value, `female` and `male`, in output order. |
 | `output.dim` | integer | For `embedding`: length of the output vector. |
-| `prompts` | object | For `embedding`: `{"female": [vectors], "male": [vectors]}`. Each vector has `dim` numbers. |
+| `head` | object | For `embedding`: a linear head, `{"weights": [dim numbers], "bias": number}`. It gives the logit of `female`. Used when present. |
+| `prompts` | object | For `embedding` without `head`: `{"female": [vectors], "male": [vectors]}`. Each vector has `dim` numbers. An `embedding` classifier needs `head` or `prompts` and `logitScale`. |
 | `promptTexts` | object | For `embedding`: the text prompts behind the vectors. Information only. |
 | `logitScale` | number | For `embedding`: multiplier for cosine similarity. |
 
@@ -171,7 +169,12 @@ Then:
 2. Prepare the crop as an input image with the classifier's own `inputSize`, `resize` and `normalize`.
 3. Run the model and read the output.
    - `logits`: output shape `[1, 2]`. `P = softmax(output)`. `P(female)` is the value at the index of `female` in `labels`.
-   - `embedding`: output shape `[1, dim]`. Divide the output by its L2 norm, giving `e`. For each class, `logit = logitScale × mean over its vectors p of (e · p / |p|)`. `P = softmax([logitFemale, logitMale])`.
+   - `embedding` with `head`: output shape `[1, dim]`. Divide the output by its L2 norm, giving `e`. `P(female) = 1 / (1 + exp(−(weights · e + bias)))`.
+   - `embedding` without `head`: divide the output by its L2 norm, giving `e`. For each class, `logit = logitScale × mean over its vectors p of (e · p / |p|)`. `P = softmax([logitFemale, logitMale])`.
+
+### One file, several heads
+
+Two sections may name the same `file`: the body classifier and the face gender classifier share one encoder (decision 0043). Then both must give the same `sha256`, `size`, `inputSize`, `inputType`, `layout`, `resize`, `normalize`, `quantization` and `output`; only `head`, `crop`, `fusion` and the information fields may differ. The app downloads, checks and loads the file once, and runs it once per crop: a person crop gets the body head, a face crop the face head.
 
 The app's `HidePolicy` turns each `P(female)` into a vote, one per capture, and decides from the votes. For women it reads `P(female)`; for men it uses `1 − P(female)`. Its thresholds lean toward hiding (decisions 0006, 0042) and are not part of this file.
 
@@ -207,12 +210,13 @@ The face path judges gender from a face when one is visible inside a detected pe
   "iouThreshold": 0.3
 },
 "faceGender": {
-  "name": "tinyclip-vit-8m-16-face",
-  "file": "face_gender.tflite",
-  "...": "the same fields as genderClassifier",
+  "name": "tinyclip-vit-39m-16-face",
+  "file": "gender.tflite",
+  "...": "the same file fields as genderClassifier",
   "crop": {"expand": 0.25},
-  "output": {"format": "logits", "labels": ["female", "male"]},
-  "fusion": {"minFaceScore": 0.5, "minFaceSize": 48, "faceSure": 0.95, "bodySure": 0.8}
+  "output": {"format": "embedding", "dim": 512},
+  "head": {"weights": [-0.402, 1.377, "..."], "bias": -0.051},
+  "fusion": {"minFaceScore": 0.5, "minFaceSize": 24, "faceSure": 0.9, "bodySure": 0.8}
 }
 ```
 
@@ -245,7 +249,7 @@ Short range (128 px) has 896 anchors: 16 × 16 cells × 2, then 8 × 8 cells × 
 
 ### Face gender classifier
 
-`faceGender` has the fields of `genderClassifier` and one more:
+`faceGender` has the fields of `genderClassifier`, usually with the same `file` and its own `head`, and one more:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -254,6 +258,8 @@ Short range (128 px) has 896 anchors: 16 × 16 cells × 2, then 8 × 8 cells × 
 | `fusion.minFaceSize` | number | A face is usable only if the shorter side of its box is at least this many pixels of the image the models see (the frame, not the screen). |
 | `fusion.faceSure` | number | When face and body disagree, the face wins only if it gives its label at least this. |
 | `fusion.bodySure` | number | ... and only if the body gives its label less than this. |
+
+The models workflow picks the `fusion` values from a grid: the row with the least over-hiding among those that add no wrong reveal against the body alone (`report.md`, decision 0043).
 
 Classify a face exactly like a person crop (see "Classifying a person"), with the face box and `faceGender`'s own fields.
 

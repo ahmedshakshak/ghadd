@@ -1,6 +1,6 @@
 # 0025. Detection models: YOLO11n and TinyCLIP 8M with a gender head
 
-- **Status:** Accepted
+- **Status:** Accepted (gender classifier amended by 0043: TinyCLIP ViT-39M/16, one encoder for the body and face heads, heads in `models.json`)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `ml/`, `.github/workflows/models.yml`, `android/core/detection`, `docs/architecture/model-format.md`, app licenses screen
@@ -10,6 +10,8 @@
 The shield needs a person detector and a gender classifier for person crops (0006). Both run on the phone with LiteRT (0024). Weights must have an AGPL-compatible license (0002). Gender from the body alone is hard, so the classifier must be small and still usable on veiled and back-view people.
 
 All exports and measurements run in the `Models` workflow (`.github/workflows/models.yml`). Nothing heavy runs on a developer machine. Each run writes `report.md` with the numbers below.
+
+> **Amended by 0043.** The body classifier is now TinyCLIP ViT-39M/16 (MIT, 40 MB, `w8a32`), the upgrade measured below. Its file is an image encoder; the linear body head is in `models.json` (`genderClassifier.head`), and the face path's head runs on the same file. The detector part of this record is unchanged.
 
 ## Decision
 
