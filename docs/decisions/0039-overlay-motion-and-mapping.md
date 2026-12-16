@@ -1,0 +1,59 @@
+# 0039. Shield overlays after motion, screenshot mapping and stage timings
+
+- **Status:** Accepted
+- **Date:** 2026-12-16
+- **Type:** Technical
+- **Affects:** `feature:shield` (`ShieldController`, `CaptureScheduler`, `FrameAnalyzer`, `FrameMotion`, `FrameMemory`, `CaptureGeometry`, `FrameReader`, `ShieldRuntime`, `ShieldMetrics`), `core:policy` (`Tracker`), `core:detection` (`TensorRunner`, `Preprocessor`, `PersonDetector`), `app` (Diagnostics). Amends 0029.
+
+## Context
+
+The emulator report (`docs/testing/2026-12-16-emulator-shield.md`) found five bugs. A and B: blur patches and covers stayed where a photo used to be after a scroll, for 17 s and more. C: time to cover was 2 to 3 times over the 0035 budgets. D: patches drew over the status bar. E: boxes were about 10 px off. Causes: the tracker kept missed people at their old place and no capture followed; window bounds were cached from Chrome's opening animation; patches were clipped to the screen, not the window; the detector ran on the emulator's slow GPU path.
+
+## Decision
+
+**Motion** (decision 0029 said known scrolls move patches; this extends it):
+
+- Known scroll deltas move patches at once, and the analyzer gets the content motion since the last analyzed frame. The tracker moves its tracks with it and drops tracks pushed off the screen.
+- A scroll with no distance waits 100 ms for a known scroll of the same view. Chrome sends both: the WebView without a distance, a content view with one. Such views are remembered per app.
+- Still unknown: blur patches in that view go at once (they show old pixels); covers stay until the next check.
+- A move of a third of the view or more, or an unknown move, drops tracks missed in the last frame and releases held boxes (Android 11 to 13).
+- A person the detector missed keeps the cover for one frame, unconfirmed, only when no move was reported and the pixels under the box changed by at most 10 gray levels on average. Scroll events lag the pixels, so "no move reported" alone is not enough.
+- An unconfirmed cover asks for a confirming capture. Without one, it goes after **1 s**.
+- After a change, boxes go when no capture starts for **1.5 s**. Failed captures are retried until then.
+
+**Captures** (amends 0029):
+
+- A scroll owes a settle capture at least **300 ms** after its last event. A fling keeps moving without events.
+- A burst of changes is captured at most **160 ms** after its first change (was 340 ms). A long scroll is then captured every 340 ms, the Android limit.
+
+**Mapping:**
+
+- Window bounds are read for every capture, never cached across captures.
+- `CaptureGeometry` places a window screenshot so that the window contains its visible bounds and lies on the screen. The buffer is the whole window surface; Android's bounds can be smaller or stale.
+- Patches are clipped to the front window's bounds, so they never cover the status bar.
+- The frame scale comes from the long side of the screenshot.
+
+**Latency:**
+
+- `ShieldMetrics` adds stages with no budget: screenshot, frame scaling, detector input, detector, classifier per crop, overlay update. Diagnostics shows them. Budgets stay as in 0035.
+- Each model runs on the faster of GPU and CPU, timed on a blank input when the models open. The GPU keeps ties up to 1.2 times the CPU time.
+- An identical frame reuses the last detections and answers.
+- A track classified at 0.95 or more is classified again only when its box grows or shrinks 1.5 times.
+- The float32 detector input is filled through per-channel lookup tables. A test pins it to the general path.
+
+## Consequences
+
+- On the emulator, capture to result went from p50 301 / p95 428 ms to p50 61 / p95 152 ms. The detector went from 234 ms (320 px, GPU path) to 12 ms (384 px, CPU).
+- Cover after check went from p50 731 / p95 827 ms to p50 452 / p95 544 ms. It stays over 400 ms while scrolling: the oldest unchecked event waits up to 340 ms for the next allowed screenshot. The 0035 budget assumes a free capture slot.
+- During a fast fling, covers can lag the photo by a few hundred pixels until the next result. Chrome's scroll events arrive in batches about 100 ms apart.
+- A person the detector misses after a scroll is uncovered until it finds them again. Before, a stale box often covered them by chance, and text by mistake.
+- Opening the models takes up to about one second longer on a slow GPU, once per service start.
+- Debug logs (`adb shell setprop log.tag.GhaddShield DEBUG`) print capture geometry, scroll deltas, each analysis and a metric summary every 20 captures.
+
+## Alternatives considered
+
+- **Draw no missed person at all:** a detector flicker on a still screen would show the person until the next change.
+- **Keep missed people while the motion is known:** on the emulator they drew a second cover over text during flings.
+- **Estimate motion from the frames:** more exact than events, but more code; left for later if real phones still show lag.
+- **Scale the screenshot straight to the detector input on the GPU:** one bilinear step from 2,264 to 384 px aliases without mipmaps, and the classifier still needs the 1,024 px frame. The CPU letterbox now costs 1 ms p50.
+- **Always prefer the GPU (0029):** on the emulator its path ran the int8 detector about 40 times slower than XNNPACK (221 ms against 5 ms at load).

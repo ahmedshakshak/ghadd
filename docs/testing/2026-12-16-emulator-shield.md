@@ -22,3 +22,29 @@ E. Blur box is ~10 px off the photo top (05-10b). Minor.
 Correct hides 6 of 6 clear portraits (Curie, Merkel, Obama in Men/Both/All). Wrong hide 1 (Einstein in Women mode; policy leans to hide, 0012). Wrong show 0 on clear portraits. Misses: 1 small seated woman in a photo list (Tsai image, both Smart and Strict); partly visible heads not hidden. A bug-A ghost counts as wrong hide of text.
 
 Final state: filter on, shield enabled, Women + Smart Strict, Chrome allowlist undone, shield resumed. Chrome first-run was skipped ("Use without an account").
+
+## Fixed (re-test 2026-12-16, decision 0039)
+Build: apk-flavor debug from this branch, 384 px detector (`models-latest`, sha256 f248863e...). Same emulator, Women. Shots: /private/tmp/claude-501/s/017191989520/scratchpad/emu-shots-5/
+
+- A. FIXED (Blur, 71-A-*). Curie photo, 1000 px fling past it: at 1 s, 5 s and 17 s the blur sits on the part of the photo still on screen, nothing over text. Mid-fling (300 ms) the blur trails the photo by about 500 px until the next result.
+- B. FIXED (Smart Strict, 52-B-*). Commons list: one cover per detected photo during the fling, no second cover over text; at 2 s and 14 s covers only on photos. Two Tsai photos are still not detected (model).
+- C. IMPROVED, still over one budget (29-diagnostics before, 42-diagnostics-after). Same scripted workload (Curie and Commons, 20 flings), Smart Strict:
+
+| Metric (ms) | Before p50 / p95 | After p50 / p95 | Budget p95 |
+| --- | --- | --- | --- |
+| Cover after check | 731 / 827 | 452 / 544 | 400 |
+| Capture to result | 301 / 428 | 61 / 152 | 250 |
+| Screenshot | 15 / 44 | 12 / 48 | - |
+| Frame scaling | 26 / 77 | 20 / 45 | - |
+| Detector input | 6 / 24 | 1 / 8 | - |
+| Detector | 234 / 280 | 11 / 24 | - |
+| Classifier, per crop | 35 / 63 | 25 / 37 | - |
+| Result to overlay | 1 / 13 | 0 / 5 | - |
+
+  "Before" is this branch's first commit (stage timings only, 320 px detector on the GPU path). "After" runs the 384 px detector on the CPU: the load-time check measured GPU 221 ms against CPU 5 ms. Cover after check stays over budget while scrolling: the oldest change waits 340 to 390 ms for the next screenshot Android allows. Cover first had no sample in either run.
+- D. FIXED (60-D-*). Merkel photo cut by the window top: cover starts at 154 px, below the status bar (136).
+- E. FIXED (60-D-merkel-2, 64-E-paused). Cause: window bounds cached from Chrome's opening animation (left 9 px). Detector box x 212 to 870, bottom 1097; photo x 213 to 868, bottom 1093.
+
+Still open: during fast flings covers lag by up to a few hundred pixels (scroll events arrive about 100 ms apart). Small people in photo lists are missed by the detector.
+
+Final state: filter on, shield enabled and resumed, Women + Smart Strict.
