@@ -17,3 +17,11 @@ A. Stale cover over the notification shade. Steps: Chrome showing a covered port
 B. (cosmetic) Cover top sits ~20 px below the photo top; a dark sliver of the photo shows above it (21, 31).
 
 Final state: apk flavor installed, filter on (VPN connected), shield on and resumed, Women + Smart Strict, Chrome open on Marie Curie.
+
+## Fixed (re-test 2026-12-16, apk debug build with the fixes, same emulator)
+Shots: /private/tmp/claude-501/s/017191989520/scratchpad/fix-ab/ (adb `exec-out screencap -p`; debug log `log.tag.GhaddShield DEBUG`).
+
+A. FIXED. Chrome with the Curie cover, then `cmd statusbar expand-notifications`: the log says "system UI in front: true" and draws nothing within about 50 ms of the shade's first event. The shade and its Pause buttons are clear at 0.5 s and 3 s (v02, v03). `cmd statusbar collapse`: the same cover is back at once, and a capture confirms it 0.2 s later (v04, v05). Quick settings: same (v06, v07). A normal keyboard (Find in page, 37% of the screen) keeps the cover (v10). Lock screen not exercised: this emulator has no lock set. Decision 0039, amended.
+B. FIXED. Every hide box now grows 10% per side, at least 8 px. The detector's box starts 72 px below the photo top; the cover now starts above it, and no sliver of the photo shows (v01, v11, v11-top).
+
+Seen during the re-test, not fixed (build before the fixes, same page): after the address-bar keyboard was closed, the detector found Curie again as a new track, and the classifier called her MALE 88%. That is over the 0.85 reveal threshold, so the portrait was shown uncovered (m02, m03). On the next app start she stayed covered. Classifier accuracy, not overlay logic.

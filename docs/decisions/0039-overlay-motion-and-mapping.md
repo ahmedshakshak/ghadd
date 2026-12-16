@@ -1,9 +1,9 @@
 # 0039. Shield overlays after motion, screenshot mapping and stage timings
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-16 after the final emulator run: system UI in front, patch margin)
 - **Date:** 2026-12-16
 - **Type:** Technical
-- **Affects:** `feature:shield` (`ShieldController`, `CaptureScheduler`, `FrameAnalyzer`, `FrameMotion`, `FrameMemory`, `CaptureGeometry`, `FrameReader`, `ShieldRuntime`, `ShieldMetrics`), `core:policy` (`Tracker`), `core:detection` (`TensorRunner`, `Preprocessor`, `PersonDetector`), `app` (Diagnostics). Amends 0029.
+- **Affects:** `feature:shield` (`ShieldController`, `CaptureScheduler`, `FrameAnalyzer`, `FrameMotion`, `FrameMemory`, `CaptureGeometry`, `FrameReader`, `ShieldRuntime`, `ShieldMetrics`, `ShieldWindows`, `OverlayLayout`, `accessibility_service_config.xml`), `core:policy` (`Tracker`), `core:detection` (`TensorRunner`, `Preprocessor`, `PersonDetector`), `app` (Diagnostics). Amends 0029.
 
 ## Context
 
@@ -57,3 +57,13 @@ The emulator report (`docs/testing/2026-12-16-emulator-shield.md`) found five bu
 - **Estimate motion from the frames:** more exact than events, but more code; left for later if real phones still show lag.
 - **Scale the screenshot straight to the detector input on the GPU:** one bilinear step from 2,264 to 384 px aliases without mipmaps, and the classifier still needs the 1,024 px frame. The CPU letterbox now costs 1 ms p50.
 - **Always prefer the GPU (0029):** on the emulator its path ran the int8 detector about 40 times slower than XNNPACK (221 ms against 5 ms at load).
+
+## Amended (2026-12-16, final emulator run)
+
+`docs/testing/2026-12-16-emulator-final.md` found two more bugs. A: with the notification shade down over Chrome, the cover stayed on top of the shade for 9 s and more and hid its buttons. B: a 23 px sliver of a portrait showed above its cover.
+
+- **Never draw over system UI.** The shield also listens for window list changes (`typeWindowsChanged`). When a System UI window over half the screen is the top window above every app window (the shade, quick settings, the lock screen, the power menu), or a keyboard over half the screen is, the overlay draws nothing at once. Nothing is captured or checked under it. Boxes and tracks stay.
+- When the app is in front again, its covers come back at once (decision 0006) and a capture confirms them. The return counts as a change, so the 1.5 s rule above still applies.
+- Another app's full-screen overlay does not count. It must not switch the shield off.
+- **Margin.** Every hide box grows by 10% of its size on each side, and by at least 8 px, inside the captured window. This holds for blur and cover. It replaces the 6% of decision 0029. Detector boxes often start below the top of the head.
+- Consequences: while the user pulls the shade, the part of the app below it shows uncovered for a moment, because Android lists the shade window as full screen. A cover can still overlap a keyboard under half the screen, a heads-up notification or another small system window. Covers hide a little more of the page around a person.
