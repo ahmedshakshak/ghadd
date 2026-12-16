@@ -246,7 +246,10 @@ internal class ShieldRuntime(
                 val dy = event.scrollDeltaY
                 val known = dx != UNDEFINED_DELTA && dy != UNDEFINED_DELTA && !MotionSwitches.framesOnly()
                 val source = sourceBounds(event)
-                if (debug) Log.d(TAG, "scrolled $pkg ${event.className} delta ($dx, $dy) y=${event.scrollY} source $source")
+                if (debug) {
+                    val age = SystemClock.uptimeMillis() - event.eventTime
+                    Log.d(TAG, "scrolled $pkg ${event.className} delta ($dx, $dy) y=${event.scrollY} age $age ms source $source")
+                }
                 controller.onScrolled(pkg, dx.takeIf { known }, dy.takeIf { known }, source, event.eventTime)
             }
             else -> Unit

@@ -97,7 +97,7 @@ private fun MotionRows(m: MotionSummary) {
             by[MoveSource.NONE] ?: 0L,
         ),
     )
-    Body(stringResource(R.string.diag_scroll_jump, pixels(m.jumpMeanPx), pixels(m.jumpP50Px), pixels(m.jumpP95Px), m.jumpSamples))
+    Body(stringResource(R.string.diag_scroll_lag, pixels(m.lagMeanPx), pixels(m.lagP50Px), pixels(m.lagP95Px), m.lagSamples))
     Body(
         stringResource(
             R.string.diag_scroll_frames,

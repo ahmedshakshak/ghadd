@@ -171,11 +171,11 @@ enum class MoveSource {
 /** Item 24: [MotionStats] for the Diagnostics screen. Pixels and microseconds; null before any sample. */
 data class MotionSummary(
     val coversBy: Map<MoveSource, Long>,
-    /** How far covers jumped when a check put them on their photo, while the list scrolled. */
-    val jumpSamples: Long,
-    val jumpMeanPx: Long?,
-    val jumpP50Px: Long?,
-    val jumpP95Px: Long?,
+    /** How far covers were from their photos when a screenshot was taken while the list scrolled. */
+    val lagSamples: Long,
+    val lagMeanPx: Long?,
+    val lagP50Px: Long?,
+    val lagP95Px: Long?,
     /** Cost of one frame's view reads and cover update (layer 2). */
     val roundP50Micros: Long?,
     val roundP95Micros: Long?,
@@ -192,8 +192,8 @@ data class MotionSummary(
 /**
  * How covers followed scrolling (phone review items 16, 24): covers moved by the view they follow,
  * covers dropped because their view was gone or scrolled off, how long veils showed, and per check
- * what had moved each cover and how far it jumped. Also the frame updates' cost and the frame
- * shifts. Totals since the shield started. In memory only: never stored, never sent.
+ * what had moved each cover and how far it was from its photo. Also the frame updates' cost and
+ * the frame shifts. Totals since the shield started. In memory only: never stored, never sent.
  */
 class MotionStats {
     var coversMoved: Long = 0
@@ -206,8 +206,8 @@ class MotionStats {
         private set
 
     private val coversBy = LongArray(MoveSource.entries.size)
-    private val jumps = RollingPercentiles(WINDOW)
-    private var jumpTotal = 0L
+    private val lags = RollingPercentiles(WINDOW)
+    private var lagTotal = 0L
     private val rounds = RollingPercentiles(WINDOW)
     private var roundCount = 0L
     private var loopMillis = 0L
@@ -234,15 +234,15 @@ class MotionStats {
         veilMillis += millis.coerceAtLeast(0)
     }
 
-    /** A check put a cover that [source] had moved on its photo, [jumpPx] away from where it was drawn. */
+    /** A check found a photo [lagPx] away from its cover as the screenshot was taken; [source] had moved the cover. */
     @Synchronized
     fun onChecked(
         source: MoveSource,
-        jumpPx: Long,
+        lagPx: Long,
     ) {
         coversBy[source.ordinal]++
-        jumps.add(jumpPx.coerceAtLeast(0))
-        jumpTotal += jumpPx.coerceAtLeast(0)
+        lags.add(lagPx.coerceAtLeast(0))
+        lagTotal += lagPx.coerceAtLeast(0)
     }
 
     /** One frame's view reads and cover update took [micros]. */
@@ -285,10 +285,10 @@ class MotionStats {
     fun snapshot(): MotionSummary =
         MotionSummary(
             coversBy = MoveSource.entries.associateWith { coversBy[it.ordinal] },
-            jumpSamples = jumps.total,
-            jumpMeanPx = if (jumps.total > 0) jumpTotal / jumps.total else null,
-            jumpP50Px = jumps.percentile(ShieldMetrics.P50),
-            jumpP95Px = jumps.percentile(ShieldMetrics.P95),
+            lagSamples = lags.total,
+            lagMeanPx = if (lags.total > 0) lagTotal / lags.total else null,
+            lagP50Px = lags.percentile(ShieldMetrics.P50),
+            lagP95Px = lags.percentile(ShieldMetrics.P95),
             roundP50Micros = rounds.percentile(ShieldMetrics.P50),
             roundP95Micros = rounds.percentile(ShieldMetrics.P95),
             roundsPerSecond = if (loopMillis >= MIN_LOOP_MILLIS) roundCount * 1_000 / loopMillis else null,
@@ -305,7 +305,7 @@ class MotionStats {
         val by = MoveSource.entries.joinToString(", ") { "${it.name.lowercase()} ${s.coversBy[it]}" }
         val missText = AnchorMiss.entries.joinToString(", ") { "${it.name.lowercase()} ${misses[it.ordinal]}" }
         return "covers moved by anchor $coversMoved, covers dropped $coversDropped, veils $veils for $veilMillis ms; " +
-            "at checks: $by; jump px mean ${s.jumpMeanPx} p50 ${s.jumpP50Px} p95 ${s.jumpP95Px} (n ${s.jumpSamples}); " +
+            "at checks: $by; lag px mean ${s.lagMeanPx} p50 ${s.lagP50Px} p95 ${s.lagP95Px} (n ${s.lagSamples}); " +
             "frame updates ${s.roundsPerSecond}/s, cost us p50 ${s.roundP50Micros} p95 ${s.roundP95Micros}; " +
             "shifts ${s.confidentShifts}/${s.shifts} clear, us p50 ${s.shiftP50Micros}; " +
             "anchors found ${s.anchorsFound}, missed ($missText)"
@@ -318,8 +318,8 @@ class MotionStats {
         veils = 0
         veilMillis = 0
         coversBy.fill(0)
-        jumps.clear()
-        jumpTotal = 0
+        lags.clear()
+        lagTotal = 0
         rounds.clear()
         roundCount = 0
         loopMillis = 0

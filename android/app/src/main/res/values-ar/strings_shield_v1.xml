@@ -30,9 +30,9 @@
     <string name="diag_refresh">تحديث</string>
     <string name="diag_clear_wrong">مسح الأعداد</string>
     <string name="diag_section_scroll">الأغطية أثناء التمرير</string>
-    <string name="diag_scroll_intro">كيف تحركت الأغطية مع صورها بين الفحوص. القفزة هي المسافة التي نقل بها الفحصُ الغطاءَ إلى صورته. الصغيرة أفضل.</string>
+    <string name="diag_scroll_intro">كيف تحركت الأغطية مع صورها بين الفحوص. التأخر هو بُعد الغطاء عن صورته لحظة التقاط الشاشة أثناء التمرير. الصغير أفضل.</string>
     <string name="diag_scroll_moved">الأغطية عند الفحوص: %1$d تحركت مع عنصرها، و%2$d بمسافة التمرير، و%3$d بالسرعة المقيسة، و%4$d لم تتحرك.</string>
-    <string name="diag_scroll_jump">القفزة عند الفحص: المتوسط %1$s، و p50 %2$s، و p95 %3$s. العينات: %4$d.</string>
+    <string name="diag_scroll_lag">التأخر: المتوسط %1$s، و p50 %2$s، و p95 %3$s. العينات: %4$d.</string>
     <string name="diag_scroll_frames">تحديثات الإطارات: %1$s في الثانية. الكلفة: p50 %2$s، و p95 %3$s.</string>
     <string name="diag_scroll_shifts">تمريرات قيست من لقطات الشاشة: %1$d من %2$d واضحة. الكلفة: p50 %3$s.</string>
     <string name="diag_scroll_views">عناصر وُجدت للأغطية: %1$d. لم توجد: %2$d.</string>

@@ -246,19 +246,25 @@ internal class ShieldController(
     /** Item 24: true when the screen changed in a way a frame shift cannot follow since the last analyzed frame. */
     private var shiftBroken = true
 
-    /** Item 24: what moved each cover since the last check ([MoveSource] bits), and where it was drawn then. */
+    /** Item 24: what moved each cover since the last check ([MoveSource] bits); where it was drawn when the screenshot was taken, and what had moved it. */
     private val movedBy = HashMap<Int, Int>()
-    private val drawnAtCheck = HashMap<Int, BoundingBox>()
+    private val drawnAtCapture = HashMap<Int, BoundingBox>()
+    private val movedAtCapture = HashMap<Int, Int>()
+
+    /** Item 24: views moved covers since the screenshot started (their moves count from when they were read). */
+    private var anchorMovesSinceCapture = false
 
     /** Item 24: a scroll nothing measured, outside Strict everywhere: covers in it grow along it until a check. */
     private var uncertainRegion: BoundingBox? = null
 
-    /** Item 24: views not found for covers since the last capture, for the debug log. */
+    /** Item 24: views not found for covers since the last capture, and each cover's lag at the last check, for the debug log. */
     private val missNotes = ArrayList<String>()
+    private val lagNotes = ArrayList<String>()
 
     /** Item 24: one view read is in flight, so a scroll's distance may still be measured. */
     private var reading = false
     private var lastPresenceAt = Long.MIN_VALUE / 2
+    private var probeMissAt = Long.MIN_VALUE / 2
 
     /** Item 24: smoothed cost of one frame's view reads, in microseconds; slow reads drop to 30 Hz. */
     private var roundMicros = 0L
@@ -581,7 +587,8 @@ internal class ShieldController(
         predictor.reset()
         scrollRegions.clear()
         movedBy.clear()
-        drawnAtCheck.clear()
+        drawnAtCapture.clear()
+        movedAtCapture.clear()
         uncertainRegion = null
         shiftBroken = true
         reading = false
@@ -727,7 +734,9 @@ internal class ShieldController(
         val readAnchors = picked.map { anchors.getValue(it).anchor }
         val needProbe = measuring != null && anchors.values.none { inside(it.bounds, measuring) }
         val probeNow = probe?.takeIf { needProbe && FrameMotion.sameRegion(probeRegion, measuring) }
-        if (readAnchors.isEmpty() && !needProbe) return false
+        // Item 24: a list with no child to probe is not asked again each frame.
+        val lookProbe = needProbe && probeNow == null && uptime() - probeMissAt >= PROBE_RETRY_MILLIS
+        if (readAnchors.isEmpty() && probeNow == null && !lookProbe) return false
         val startEpoch = epoch
         var newProbe: AnchorHit? = null
         reading = true
@@ -735,7 +744,7 @@ internal class ShieldController(
             try {
                 withContext(anchorDispatcher) {
                     val bounds = readAnchors.map(platform::anchorBounds)
-                    if (needProbe && probeNow == null) newProbe = platform.scrollProbe(measuring!!)
+                    if (lookProbe) newProbe = platform.scrollProbe(measuring!!)
                     bounds to probeNow?.let { platform.anchorBounds(it.anchor) }
                 }
             } finally {
@@ -783,6 +792,7 @@ internal class ShieldController(
             probe = Anchored(it.anchor, it.bounds)
             probeRegion = measuring
         }
+        if (lookProbe && newProbe == null) probeMissAt = uptime()
         val listDx = if (measured > 0) AnchorRules.median(xs, measured) else 0f
         val listDy = if (measured > 0) AnchorRules.median(ys, measured) else 0f
         val following = measured > 0 && (listDx != 0f || listDy != 0f)
@@ -814,6 +824,7 @@ internal class ShieldController(
             if (following) {
                 motion = motion.then(FrameMotion(listDx, listDy, measuring))
                 bands.add(measuring, listDx, listDy)
+                anchorMovesSinceCapture = true
             }
         }
         motionStats.onAnchorRound(movedCovers, gone.size)
@@ -1021,6 +1032,7 @@ internal class ShieldController(
         uncheckedSince = null
         changesUnderShroud = false
         val captureStart = uptime()
+        noteCapture()
         val window = if (apiLevel >= MIN_WINDOW_CAPTURE_API) windowId else null
         val shroudAtCapture = shroudReason()
         val result = platform.capture(window, allowFullScreen = shroudAtCapture == null, frame)
@@ -1163,7 +1175,7 @@ internal class ShieldController(
         val shownBefore = patches.mapTo(HashSet()) { it.trackId }
         heldValid = true
         // The content kept moving while the frame was checked: move the new boxes with it.
-        val inFlight = motion
+        val inFlight = inFlightMotion()
         setPatches(
             analysis.hidden.mapNotNull { person ->
                 val box =
@@ -1452,8 +1464,25 @@ internal class ShieldController(
     }
 
     /**
-     * Item 24, before a check moves the covers: the frame shift gives the velocity, and each cover's
-     * drawn place is kept, to measure how far the check moves it.
+     * Item 24, as the screenshot is taken: where each cover is drawn, and what moved it since the
+     * last check. Its check then says where the photo was at that moment: the lag. Only while the
+     * list scrolled since the last check.
+     */
+    private fun noteCapture() {
+        drawnAtCapture.clear()
+        movedAtCapture.clear()
+        anchorMovesSinceCapture = false
+        if (scrolls == scrollsAtCheck) return
+        val ahead = ahead()
+        for (p in patches) {
+            drawnAtCapture[p.trackId] = followed(p.box, ahead)
+            movedAtCapture[p.trackId] = movedBy[p.trackId] ?: 0
+        }
+    }
+
+    /**
+     * Item 24, before a check moves the covers: the frame shift gives the velocity, and each cover
+     * drawn at the screenshot is compared with where the check found its photo.
      */
     private fun onAnalyzed(
         analysis: FrameAnalysis,
@@ -1463,7 +1492,7 @@ internal class ShieldController(
             motionStats.onShift(shift.confident, shift.nanos / NANOS_PER_MICRO)
             if (shift.confident) {
                 // A scroll's first event comes up to 100 ms after it began (Android's event interval).
-                val from = maxOf(lastAnalyzedAt, scrollStartAt - ScrollPredictor.HOLD_MILLIS)
+                val from = maxOf(lastAnalyzedAt, scrollStartAt - ScrollPredictor.EVENT_INTERVAL_MILLIS)
                 predictor.onImageShift(shift.dx, shift.dy, from, captureStart)
             }
         }
@@ -1471,44 +1500,46 @@ internal class ShieldController(
         checkedCaptureAt = captureStart
         scrollsAtAnalysis = scrollsAtCapture
         shiftBroken = false
-        drawnAtCheck.clear()
-        if (scrolls == scrollsAtCheck) return
-        val ahead = ahead()
-        for (p in patches) drawnAtCheck[p.trackId] = followed(p.box, ahead)
+        lagNotes.clear()
+        for (person in analysis.hidden) {
+            if (!person.confirmed || person.held) continue
+            val drawn = drawnAtCapture[person.trackId] ?: continue
+            val b = person.box
+            val lag = hypot((drawn.left + drawn.right - b.left - b.right) / 2, (drawn.top + drawn.bottom - b.top - b.bottom) / 2)
+            val source = sourceOf(movedAtCapture[person.trackId] ?: 0)
+            motionStats.onChecked(source, lag.roundToLong())
+            if (lagNotes.size < MAX_MISS_NOTES) lagNotes.add("#${person.trackId} ${lag.roundToInt()} px ${source.name.lowercase()}")
+        }
+        drawnAtCapture.clear()
     }
 
     /**
      * Item 24, after a check placed the covers where its capture saw them: the prediction starts
-     * from there. While the list scrolled, each cover's jump to its new place is counted, with what
-     * had moved it.
+     * from there.
      */
     private fun followAfterCheck() {
         val inFlight = motion
         // Distances or views measured the move since the capture: the boxes are as of that measurement.
         predictor.onChecked(if (inFlight.known && !inFlight.isNone) maxOf(checkedCaptureAt, predictor.baseAt) else checkedCaptureAt)
-        if (drawnAtCheck.isNotEmpty()) {
-            val ahead = ahead()
-            for (p in patches) {
-                val before = drawnAtCheck[p.trackId] ?: continue
-                val after = followed(p.box, ahead)
-                val jump =
-                    hypot(
-                        (before.left + before.right - after.left - after.right) / 2,
-                        (before.top + before.bottom - after.top - after.bottom) / 2,
-                    )
-                motionStats.onChecked(sourceOf(p.trackId), jump.roundToLong())
-            }
-        }
-        drawnAtCheck.clear()
         movedBy.clear()
         scrollsAtCheck = scrolls
     }
 
-    /** Item 24: the strongest of what moved a cover since the last check: its view, a distance, the prediction. */
-    private fun sourceOf(trackId: Int): MoveSource {
-        val bits = movedBy[trackId] ?: 0
-        return MoveSource.entries.firstOrNull { it != MoveSource.NONE && bits and (1 shl it.ordinal) != 0 } ?: MoveSource.NONE
+    /**
+     * Item 24: the content's move since the screenshot. A distance reports the move since the event
+     * before it, and arrives late: it counts from its event time, so the part the screenshot already
+     * shows is not added twice. Views' moves count from when they were read.
+     */
+    private fun inFlightMotion(): FrameMotion {
+        val m = motion
+        if (!m.known || m.isNone || anchorMovesSinceCapture) return m
+        val (dx, dy) = predictor.measuredSince(checkedCaptureAt) ?: return m
+        return FrameMotion(dx, dy, m.region)
     }
+
+    /** Item 24: the strongest of what moved a cover ([MoveSource] bits): its view, a distance, the prediction. */
+    private fun sourceOf(bits: Int): MoveSource =
+        MoveSource.entries.firstOrNull { it != MoveSource.NONE && bits and (1 shl it.ordinal) != 0 } ?: MoveSource.NONE
 
     /** Item 24, layer 3: the predicted move of covers in the scrolled view now, or null when there is none. */
     private fun ahead(): Pair<Float, Float>? {
@@ -1561,6 +1592,7 @@ internal class ShieldController(
             )
         }
         if (scrolling()) parts.add("v ${predictor.velocityText()}")
+        if (lagNotes.isNotEmpty()) parts.add("lag ${lagNotes.joinToString(", ")}")
         if (missNotes.isNotEmpty()) {
             parts.add("no view ${missNotes.joinToString(", ")}")
             missNotes.clear()
@@ -1670,6 +1702,9 @@ internal class ShieldController(
 
         /** Item 24: view reads over half a frame on average are slow. */
         const val SLOW_ROUND_MICROS = 8_000L
+
+        /** Item 24: after a list had no child to probe, it is asked again after this long. */
+        const val PROBE_RETRY_MILLIS = 500L
 
         /** Item 24: scroll events from views this alike name one scrolling view. */
         const val SAME_SCROLLER_IOU = 0.8f

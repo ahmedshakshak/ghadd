@@ -114,7 +114,7 @@ class ScrollFollowTest {
     fun `with no view and no distance, covers move at the velocity the frames measure`() =
         runTest {
             val worst = HashMap<Boolean, Float>()
-            val jumps = HashMap<Boolean, Long?>()
+            val lags = HashMap<Boolean, Long?>()
             for (predicting in listOf(false, true)) {
                 val h = Harness(this, screen, predicting)
                 val page = SyntheticFeed(540, 5_000, seed = 3)
@@ -142,13 +142,13 @@ class ScrollFollowTest {
                     h.controller.onScrolled(app, dx = 0, dy = 0, container = feed)
                 }
                 worst[predicting] = error
-                jumps[predicting] = h.stats.snapshot().jumpP50Px
+                lags[predicting] = h.stats.snapshot().lagP50Px
                 if (predicting) assertTrue("the frames measured the scroll", h.stats.snapshot().confidentShifts > 0)
                 advanceUntilIdle()
             }
             assertTrue("predicted: worst ${worst[true]} px", worst[true]!! < 40f)
             assertTrue("unmoved: worst ${worst[false]} px", worst[false]!! > 200f)
-            assertTrue("jumps at checks: $jumps", jumps[true]!! < jumps[false]!!)
+            assertTrue("lag at screenshots: $lags", lags[true]!! < lags[false]!!)
         }
 
     /**

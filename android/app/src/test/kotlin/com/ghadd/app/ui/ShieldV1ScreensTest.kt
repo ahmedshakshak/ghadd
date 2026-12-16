@@ -127,10 +127,10 @@ class ShieldV1ScreensTest {
                 override fun motion() =
                     MotionSummary(
                         coversBy = mapOf(MoveSource.ANCHOR to 5L, MoveSource.DISTANCE to 2L, MoveSource.SHIFT to 7L, MoveSource.NONE to 1L),
-                        jumpSamples = 15,
-                        jumpMeanPx = 22,
-                        jumpP50Px = 12,
-                        jumpP95Px = 60,
+                        lagSamples = 15,
+                        lagMeanPx = 22,
+                        lagP50Px = 12,
+                        lagP95Px = 60,
                         roundP50Micros = 400,
                         roundP95Micros = 1_500,
                         roundsPerSecond = 58,
@@ -146,7 +146,7 @@ class ShieldV1ScreensTest {
         text("Covers at checks: 5 moved with their view, 2 by the scroll distance, 7 by the measured speed, 1 did not move.")
             .performScrollTo()
             .assertIsDisplayed()
-        text("Jump at a check: average 22 px, p50 12 px, p95 60 px. Samples: 15.").performScrollTo().assertIsDisplayed()
+        text("Lag: average 22 px, p50 12 px, p95 60 px. Samples: 15.").performScrollTo().assertIsDisplayed()
         text("Frame updates: 58 a second. Cost: p50 0.4 ms, p95 1.5 ms.").performScrollTo().assertIsDisplayed()
         text("Scrolls measured on screenshots: 8 of 9 clear. Cost: p50 2.1 ms.").performScrollTo().assertIsDisplayed()
         text("Views found for covers: 5. Not found: 3.").performScrollTo().assertIsDisplayed()

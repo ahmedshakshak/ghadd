@@ -102,6 +102,28 @@ class ScrollPredictorTest {
         assertFalse(q.usable(end + ScrollPredictor.QUIET_MILLIS + 10))
     }
 
+    /** A distance reports the move since the event before it; a screenshot taken meanwhile already shows part of it. */
+    @Test
+    fun `distances after a screenshot count from their event times`() {
+        val p = ScrollPredictor()
+        assertEquals(null, p.measuredSince(0))
+        p.events(0, 3)
+        assertEquals("half of the event at 200", -75f, p.measuredSince(150)!!.second, 0.01f)
+        assertEquals(0f, p.measuredSince(250)!!.second)
+        assertEquals("before the first event: its later half, then two more", -375f, p.measuredSince(-50)!!.second, 0.01f)
+    }
+
+    /** Chrome reports distances: a frame shift between two captures there never sets the velocity. */
+    @Test
+    fun `a view that reports distances ignores the frame shift`() {
+        val p = ScrollPredictor()
+        p.events(0, 1)
+        p.onScrollEvent(list, 1_000)
+        p.onImageShift(0f, -500f, 900, 1_200)
+        assertFalse(p.fromImage)
+        assertFalse(p.usable(1_250))
+    }
+
     @Test
     fun `a predicted cover grows by a share of its move, at most half its size`() {
         val p = ScrollPredictor()
