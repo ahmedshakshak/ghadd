@@ -30,7 +30,7 @@ Values are shortened. The real file has the full prompt vectors when the classif
     "name": "yolo11n",
     "file": "detector.tflite",
     "sha256": "<64 hex>",
-    "size": 3199012,
+    "size": 3210098,
     "license": "AGPL-3.0",
     "source": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt",
     "weights": "yolo11n.pt sha256 0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
