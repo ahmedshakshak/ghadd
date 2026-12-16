@@ -57,7 +57,9 @@ fun ModuleDependency.excludeGooglePlay() {
  * `models.json`. Offline, or with no release yet, they log a warning and the app reports "models
  * missing". Release builds use the dated tag in `models.lock.json` and check every file, including
  * `models.json` and `NOTICE.txt`, against the lock. There a failed download or a wrong hash fails
- * the build (decision 0040). Skip the fetch with `-Pghadd.fetchModels=false`.
+ * the build (decision 0040). Skip the fetch with `-Pghadd.fetchModels=false`. Take the files from
+ * a local folder instead with `-Pghadd.modelsDir=<path>`, for example in an offline F-Droid build;
+ * the same checks apply.
  */
 abstract class FetchModelsTask : DefaultTask() {
     @get:Input
@@ -70,6 +72,11 @@ abstract class FetchModelsTask : DefaultTask() {
     @get:Input
     abstract val pinned: MapProperty<String, String>
 
+    /** A local folder with the files, used instead of [baseUrl]. */
+    @get:Optional
+    @get:InputDirectory
+    abstract val localDir: DirectoryProperty
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
@@ -77,9 +84,14 @@ abstract class FetchModelsTask : DefaultTask() {
     fun run() {
         val dir = outputDir.get().asFile.resolve("models")
         dir.mkdirs()
-        if (!fetch.get()) {
-            val message = "ghadd: model fetch disabled; the build bundles only the files already in $dir"
-            if (pinned.get().isEmpty()) logger.info(message) else logger.warn(message)
+        if (!fetch.get() && !localDir.isPresent) {
+            if (pinned.get().isEmpty()) {
+                logger.info("ghadd: model fetch disabled; the build bundles only the files already in $dir")
+            } else if (!complete(dir)) {
+                // A release never bundles files the lock does not vouch for.
+                dir.listFiles()?.forEach { it.delete() }
+                logger.warn("ghadd: model fetch disabled; this release build has no models")
+            }
             return
         }
         if (complete(dir)) {
@@ -91,7 +103,7 @@ abstract class FetchModelsTask : DefaultTask() {
         } catch (e: Exception) {
             dir.listFiles()?.forEach { it.delete() }
             if (pinned.get().isNotEmpty()) {
-                throw GradleException("ghadd: pinned models not downloaded from ${baseUrl.get()}: ${e.message}", e)
+                throw GradleException("ghadd: pinned models not taken from ${source()}: ${e.message}", e)
             }
             logger.warn("ghadd: models not downloaded (${e.javaClass.simpleName}: ${e.message}). The app will report models missing.")
         }
@@ -118,25 +130,29 @@ abstract class FetchModelsTask : DefaultTask() {
                 .connectTimeout(Duration.ofSeconds(10))
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build()
+        val local = localDir.orNull?.asFile
         val base = baseUrl.get().trimEnd('/')
+        val read = { name: String -> if (local != null) local.resolve(name).readBytes() else get(client, "$base/$name") }
         val lock = pinned.get()
-        val manifestBytes = get(client, "$base/models.json")
+        val manifestBytes = read("models.json")
         checkPinned("models.json", manifestBytes)
         val files = modelFiles(manifestBytes.decodeToString())
         for ((name, sha256) in files) {
             check(lock.isEmpty() || lock[name].equals(sha256, ignoreCase = true)) { "$name: models.json and models.lock.json disagree" }
-            val bytes = get(client, "$base/$name")
+            val bytes = read(name)
             val actual = sha256(bytes)
             check(actual.equals(sha256, ignoreCase = true)) { "$name: sha256 $actual does not match models.json" }
             writeAtomically(dir.resolve(name), bytes)
         }
-        val notice = get(client, "$base/$NOTICE")
+        val notice = read(NOTICE)
         checkPinned(NOTICE, notice)
         writeAtomically(dir.resolve(NOTICE), notice)
         // models.json last: its presence marks a complete download.
         writeAtomically(dir.resolve("models.json"), manifestBytes)
-        logger.lifecycle("ghadd: downloaded ${files.size} model files and $NOTICE from $base into $dir")
+        logger.lifecycle("ghadd: copied ${files.size} model files and $NOTICE from ${source()} into $dir")
     }
+
+    private fun source(): String = localDir.orNull?.asFile?.path ?: baseUrl.get()
 
     /** In release builds, every file must match `models.lock.json`. */
     private fun checkPinned(
@@ -211,6 +227,8 @@ val fetchModelsEnabled =
         .map { it.toBoolean() }
         .orElse(!gradle.startParameter.isOffline)
 
+val localModelsDir = providers.gradleProperty("ghadd.modelsDir").map { rootProject.layout.projectDirectory.dir(it) }
+
 val fetchModels =
     tasks.register<FetchModelsTask>("fetchModels") {
         description = "Debug builds: models from the rolling models-latest release."
@@ -221,6 +239,7 @@ val fetchModels =
         )
         fetch.set(fetchModelsEnabled)
         pinned.set(emptyMap())
+        localDir.set(localModelsDir)
         outputDir.set(layout.buildDirectory.dir("generated/ghadd/modelAssets"))
         // Runs every build, but only downloads when files are absent.
         outputs.upToDateWhen { false }
@@ -232,6 +251,7 @@ val fetchPinnedModels =
         baseUrl.set("https://github.com/ahmedshakshak/ghadd/releases/download/${modelsLock.first}")
         fetch.set(fetchModelsEnabled)
         pinned.set(modelsLock.second)
+        localDir.set(localModelsDir)
         outputDir.set(layout.buildDirectory.dir("generated/ghadd/modelAssetsPinned"))
         outputs.upToDateWhen { false }
     }
