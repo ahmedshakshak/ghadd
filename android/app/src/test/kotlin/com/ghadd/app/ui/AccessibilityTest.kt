@@ -11,7 +11,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.ghadd.app.MainDispatcherRule
@@ -28,12 +30,15 @@ import com.ghadd.app.ui.filter.ActivityContent
 import com.ghadd.app.ui.filter.ActivityRow
 import com.ghadd.app.ui.filter.ActivityStatus
 import com.ghadd.app.ui.filter.ActivityUiState
+import com.ghadd.app.ui.home.HomeNavigation
 import com.ghadd.app.ui.home.HomeScreen
 import com.ghadd.app.ui.home.HomeViewModel
 import com.ghadd.app.ui.onboarding.OnboardingScreen
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
 import com.ghadd.app.ui.settings.ListsScreen
 import com.ghadd.app.ui.settings.ListsViewModel
+import com.ghadd.app.ui.settings.SENSITIVITY_TAG
+import com.ghadd.app.ui.settings.SettingsNavigation
 import com.ghadd.app.ui.settings.SettingsScreen
 import com.ghadd.app.ui.settings.SettingsViewModel
 import com.ghadd.app.ui.theme.GhaddTheme
@@ -64,43 +69,49 @@ class AccessibilityTest {
         compose.onAllNodesWithText(text).fetchSemanticsNodes().any { SemanticsProperties.Heading in it.config }
 
     @Test
-    fun `home marks its card title and section titles as headings`() {
+    fun `home marks its headline and part names as headings, and names each pause`() {
         val vm =
             HomeViewModel(
                 settings,
                 InMemoryProtectionController(VpnState.RUNNING),
                 FakeShieldStatus(true),
-                FakeListCatalog(SampleData.manifest()),
                 FakeSystemEnvironment(),
                 FakeInstalledApps(SampleData.apps),
                 FakeAppPrefs(),
             )
-        compose.setContent { GhaddTheme(dynamicColor = false) { HomeScreen(vm, onOpenSettings = {}) } }
+        compose.setContent { GhaddTheme { HomeScreen(vm, HomeNavigation()) } }
         assertTrue(heading("Ghadd"))
-        assertTrue(heading("Protection"))
-        assertTrue(heading("Block lists"))
-        // The shield heading and the status line share a name; one of them is the heading.
+        assertTrue(heading("You are protected"))
+        assertTrue(heading("Site filter"))
         assertTrue(heading("Screen shield"))
+        compose.onNodeWithContentDescription("Pause the site filter").assertHasClickAction().assertHeightIsAtLeast(40.dp)
+        compose.onNodeWithContentDescription("Pause the screen shield").assertHasClickAction()
+        compose.onNodeWithContentDescription("Settings").assertDoesNotExist()
+        compose.onNodeWithText("Settings").assertHasClickAction()
     }
 
     @Test
-    fun `settings headings, switch state and row sizes`() {
+    fun `settings headings, slider, radio and row sizes`() {
         val vm = SettingsViewModel(settings)
-        compose.setContent { GhaddTheme(dynamicColor = false) { SettingsScreen(vm, {}, {}, {}, {}) } }
+        compose.setContent { GhaddTheme { SettingsScreen(vm, SettingsNavigation()) } }
         assertTrue(heading("Settings"))
-        assertTrue(heading("Whom to hide"))
-        assertTrue(heading("Shield mode"))
-        compose.onNodeWithText("Cover protected screens").performScrollTo()
-        compose.onNodeWithText("Cover protected screens").assertHeightIsAtLeast(48.dp)
+        assertTrue(heading("SCREEN SHIELD"))
+        assertTrue(heading("Who to hide"))
+        assertTrue(heading("Sensitivity"))
+        compose.onNodeWithContentDescription("Back").assertHasClickAction()
         compose.onNodeWithText("Women").assertHeightIsAtLeast(48.dp)
-        val moreRow = compose.onNodeWithText("Block lists and apps").performScrollTo()
-        moreRow.assertHasClickAction().assertHeightIsAtLeast(48.dp)
-        val role = moreRow.fetchSemanticsNode().config[SemanticsProperties.Role]
+        val slider = compose.onNodeWithTag(SENSITIVITY_TAG).fetchSemanticsNode().config
+        assertEquals("Balanced", slider[SemanticsProperties.StateDescription])
+        assertEquals(listOf("Sensitivity"), slider[SemanticsProperties.ContentDescription])
+        val listsRow = compose.onNodeWithText("Block lists and apps").performScrollTo()
+        listsRow.assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        val role = listsRow.fetchSemanticsNode().config[SemanticsProperties.Role]
         assertEquals(androidx.compose.ui.semantics.Role.Button, role)
+        compose.onNodeWithText("10 s").performScrollTo().assertHeightIsAtLeast(48.dp)
     }
 
     @Test
-    fun `a switch row announces on or off`() {
+    fun `a list row announces on or off`() {
         val vm =
             ListsViewModel(
                 FakeSettingsStore(FilterSettings(GenderTarget.BOTH)),
@@ -108,30 +119,53 @@ class AccessibilityTest {
                 Distribution.APK,
                 true,
             )
-        compose.setContent { GhaddTheme(dynamicColor = false) { ListsScreen(vm, onBack = {}) } }
-        val switches =
+        compose.setContent { GhaddTheme { ListsScreen(vm, onBack = {}) } }
+        val roles =
             compose
-                .onAllNodesWithText("Adult sites (HaGeZi NSFW)")
+                .onAllNodesWithText("Adult content")
                 .fetchSemanticsNodes()
                 .map { it.config[SemanticsProperties.Role] }
-        assertEquals(listOf(androidx.compose.ui.semantics.Role.Switch), switches)
-        compose.onNodeWithText("Adult sites (HaGeZi NSFW)").assertIsOn()
+        assertEquals(listOf(androidx.compose.ui.semantics.Role.Switch), roles)
+        compose.onNodeWithText("Adult content").assertIsOn()
         compose.onNodeWithText("TikTok").performScrollTo().assertIsOff()
-        assertTrue(heading("Block lists"))
+        assertTrue(heading("Block lists and apps"))
+        assertTrue(heading("BLOCK SINGLE APPS"))
     }
 
     @Test
-    fun `onboarding titles are headings and the progress bar is hidden`() {
+    fun `first run titles are headings and the page dots are hidden`() {
         val vm = OnboardingViewModel(FakeSettingsStore(), FakeAppPrefs(), InMemoryProtectionController(), FakeShieldStatus())
         compose.setContent {
-            GhaddTheme(dynamicColor = false) {
+            GhaddTheme {
                 OnboardingScreen(vm, requestVpnPermission = {}, openAccessibilitySettings = {}, onFinished = {})
             }
         }
         assertTrue(heading("Lower your gaze, with help"))
-        val progress = compose.onAllNodesWithText("Step 1 of 7")
-        assertEquals(1, progress.fetchSemanticsNodes().size)
+        assertTrue(heading("Who should Ghadd hide?"))
+        compose.onNodeWithContentDescription("Language").assertExists()
+        compose.onNodeWithText("Women").assertHeightIsAtLeast(48.dp)
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the custom pause wheels are sliders for TalkBack`() {
+        compose.setContent {
+            GhaddTheme {
+                com.ghadd.app.ui.home.PauseSheet(
+                    com.ghadd.app.ui.home.Feature.SHIELD,
+                    onPause = {},
+                    onDismiss = {},
+                    onBankingHelp = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Custom…").performClick()
+        val hours = compose.onNodeWithContentDescription("Hours").fetchSemanticsNode().config
+        assertEquals("1", hours[SemanticsProperties.StateDescription])
+        assertTrue(SemanticsProperties.ProgressBarRangeInfo in hours)
+        assertTrue(androidx.compose.ui.semantics.SemanticsActions.SetProgress in hours)
+        val minutes = compose.onNodeWithContentDescription("Minutes").fetchSemanticsNode().config
+        assertEquals("30", minutes[SemanticsProperties.StateDescription])
     }
 
     @Test
@@ -142,7 +176,7 @@ class AccessibilityTest {
                 allowedDomains = listOf("mine.example"),
             )
         compose.setContent {
-            GhaddTheme(dynamicColor = false) {
+            GhaddTheme {
                 ActivityContent(state, onBack = {}, onBlockedOnly = {}, onClear = {}, onAllow = {}, onRemoveAllowed = {})
             }
         }

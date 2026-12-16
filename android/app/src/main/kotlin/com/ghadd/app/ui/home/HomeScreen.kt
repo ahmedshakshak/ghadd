@@ -1,71 +1,116 @@
 package com.ghadd.app.ui.home
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.ghadd.app.R
-import com.ghadd.app.integration.VpnState
-import com.ghadd.app.ui.common.Body
+import com.ghadd.app.data.AppEntry
 import com.ghadd.app.ui.common.Disclosure
 import com.ghadd.app.ui.common.DisclosureGateHost
-import com.ghadd.app.ui.common.HideChoice
+import com.ghadd.app.ui.common.Emblem
+import com.ghadd.app.ui.common.EmblemTone
+import com.ghadd.app.ui.common.GhaddIcons
 import com.ghadd.app.ui.common.Hint
-import com.ghadd.app.ui.common.InfoCard
-import com.ghadd.app.ui.common.ScreenScaffold
-import com.ghadd.app.ui.common.SectionTitle
+import com.ghadd.app.ui.common.Logo
+import com.ghadd.app.ui.common.MinTouchTarget
+import com.ghadd.app.ui.common.ScreenTitle
 import com.ghadd.app.ui.common.formatClockTime
-import com.ghadd.app.ui.common.formatListDate
 import com.ghadd.app.ui.common.isolate
-import com.ghadd.app.ui.common.label
+import com.ghadd.app.ui.common.onLabel
 import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.openNetworkSettings
-import com.ghadd.app.ui.common.openVpnSettings
+import com.ghadd.app.ui.common.openUrl
 import com.ghadd.app.ui.common.rememberVpnPermissionRequester
-import com.ghadd.feature.shield.ShieldState
+import com.ghadd.app.ui.theme.statusColors
+import kotlinx.coroutines.delay
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
+
+const val FILTER_ROW_TAG = "home_filter_row"
+const val SHIELD_ROW_TAG = "home_shield_row"
+const val IGNORED_BAR_TAG = "home_ignored_bar"
+
+/** Where Home's links lead. Navigation lives in the nav host. */
+class HomeNavigation(
+    val openSettings: () -> Unit = {},
+    val openShieldIgnored: () -> Unit = {},
+    val openFilterIgnored: () -> Unit = {},
+    val openKeepRunning: () -> Unit = {},
+)
 
 /**
- * Home. Start and "Accessibility settings" pass through the disclosures first (decision 0040).
- * [askVpnPermission] and [openAccessibilitySettings] run the system steps; tests replace them.
+ * Home (decision 0045): one headline, then one row per part, each with its own button. Turn on
+ * and the fixes pass through the disclosures first (decision 0040). [askVpnPermission] and
+ * [openAccessibilitySettings] run the system steps; tests replace them.
  */
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    onOpenSettings: () -> Unit,
+    navigation: HomeNavigation,
     askVpnPermission: () -> Unit = rememberVpnPermissionRequester { granted -> if (granted) viewModel.startProtection() },
     openAccessibilitySettings: () -> Unit = LocalContext.current.let { context -> { context.openAccessibilitySettings() } },
 ) {
     val state by viewModel.state.collectAsState()
+    val ignored by viewModel.ignoredBar.collectAsState()
     val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    val latestVersionUrl = stringResource(R.string.home_releases_url)
     DisclosureGateHost(
         viewModel.disclosures,
         onStep = { step ->
@@ -77,228 +122,573 @@ fun HomeScreen(
     ) {
         HomeContent(
             state = state,
-            onStop = viewModel::stopProtection,
-            onResume = viewModel::resumeProtection,
-            onStart = viewModel::requestStart,
-            onUpdateLists = viewModel::updateListsNow,
-            onOpenSettings = onOpenSettings,
-            onOpenAccessibility = viewModel::requestShieldSettings,
-            onOpenNetwork = { context.openNetworkSettings() },
-            onOpenVpnSettings = { context.openVpnSettings() },
-            shieldActions =
-                ShieldActions(
-                    pause = viewModel::pauseShield,
-                    resume = viewModel::resumeShield,
-                    allowLastApp = viewModel::setLastAppAllowed,
+            ignoredBar = ignored,
+            actions =
+                HomeActions(
+                    pause = viewModel::pause,
+                    resumeFilter = viewModel::resumeFilter,
+                    resumeShield = viewModel::resumeShield,
+                    turnOnFilter = viewModel::turnOnFilter,
+                    turnOnShield = viewModel::turnOnShield,
+                    openPrivateDns = { context.openNetworkSettings() },
+                    getLatestVersion = { context.openUrl(latestVersionUrl) },
+                    openAccessibility = openAccessibilitySettings,
+                    ignoreLastApp = viewModel::ignoreLastApp,
+                    undoIgnore = viewModel::undoIgnore,
+                    dismissIgnoredBar = viewModel::dismissIgnoredBar,
                     reportWrongCover = viewModel::reportWrongCover,
                 ),
+            navigation = navigation,
         )
     }
 }
 
-/** What the shield part of Home can do. */
-class ShieldActions(
-    val pause: (Duration?) -> Unit = {},
-    val resume: () -> Unit = {},
-    /** True adds the last app to the allowlist; false takes it off again. */
-    val allowLastApp: (Boolean) -> Unit = {},
-    /** "This was wrong" for the last app (decision 0036). */
+/** What Home's buttons do. */
+class HomeActions(
+    val pause: (Feature, Duration?) -> Unit = { _, _ -> },
+    val resumeFilter: () -> Unit = {},
+    val resumeShield: () -> Unit = {},
+    val turnOnFilter: () -> Unit = {},
+    val turnOnShield: () -> Unit = {},
+    val openPrivateDns: () -> Unit = {},
+    val getLatestVersion: () -> Unit = {},
+    /** "A banking app will not open?": the shield is on, so its disclosure was agreed. */
+    val openAccessibility: () -> Unit = {},
+    val ignoreLastApp: () -> Unit = {},
+    val undoIgnore: () -> Unit = {},
+    val dismissIgnoredBar: () -> Unit = {},
     val reportWrongCover: () -> Unit = {},
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeContent(
     state: HomeUiState,
-    onStop: () -> Unit,
-    onResume: () -> Unit,
-    onStart: () -> Unit,
-    onUpdateLists: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenAccessibility: () -> Unit,
-    onOpenNetwork: () -> Unit,
-    shieldActions: ShieldActions = ShieldActions(),
-    onOpenVpnSettings: () -> Unit = {},
+    actions: HomeActions = HomeActions(),
+    navigation: HomeNavigation = HomeNavigation(),
+    ignoredBar: AppEntry? = null,
 ) {
-    ScreenScaffold(
-        title = stringResource(R.string.home_title),
-        backLabel = stringResource(R.string.action_back),
-        onBack = null,
-        actions = { TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.home_open_settings)) } },
-    ) {
-        if (HomeWarning.FILTER_STOPPED in state.warnings) {
-            InfoCard(
-                stringResource(R.string.warn_filter_stopped_title),
-                stringResource(R.string.warn_filter_stopped_body),
-                action = { TextButton(onClick = onOpenVpnSettings) { Text(stringResource(R.string.action_vpn_settings)) } },
+    var sheetFor by rememberSaveable { mutableStateOf<Feature?>(null) }
+    var bankingHelp by rememberSaveable { mutableStateOf(false) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Logo()
+                        Spacer(Modifier.width(10.dp))
+                        ScreenTitle(stringResource(R.string.home_title))
+                    }
+                },
+                actions = {
+                    TextButton(onClick = navigation.openSettings) {
+                        Icon(GhaddIcons.Gear, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.home_open_settings), fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
-        }
-        if (HomeWarning.OTHER_VPN in state.warnings) {
-            InfoCard(stringResource(R.string.warn_other_vpn_title), stringResource(R.string.warn_other_vpn_body))
-        }
-        if (HomeWarning.NO_LISTS in state.warnings) {
-            InfoCard(stringResource(R.string.warn_no_lists_title), stringResource(R.string.warn_no_lists_body))
-        }
-        if (HomeWarning.PRIVATE_DNS in state.warnings) {
-            InfoCard(
-                stringResource(R.string.warn_private_dns_title),
-                state.vpnDetails.privateDnsHostname
-                    ?.let { stringResource(R.string.warn_private_dns_body_host, isolate(it)) }
-                    ?: stringResource(R.string.warn_private_dns_body),
-                action = { TextButton(onClick = onOpenNetwork) { Text(stringResource(R.string.warn_private_dns_action)) } },
-            )
-        }
-        if (HomeWarning.OLD_ANDROID in state.warnings) {
-            InfoCard(stringResource(R.string.warn_old_android_title), stringResource(R.string.warn_old_android_body))
-        }
-        if (state.shield == ShieldState.ModelsMissing) {
-            InfoCard(stringResource(R.string.warn_models_missing_title), stringResource(R.string.warn_models_missing_body))
-        }
-        StatusCard(state)
-        val running = state.vpnState == VpnState.RUNNING || state.vpnState == VpnState.STARTING
-        if (state.vpnState == VpnState.PAUSED) {
-            Button(onClick = onResume, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_resume)) }
-            OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_stop)) }
-        } else if (running) {
-            Button(onClick = onStop, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_stop)) }
-        } else {
-            Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_start)) }
-        }
-        if (state.suggestAlwaysOn) {
-            Hint(stringResource(R.string.home_always_on_hint))
-            TextButton(onClick = onOpenVpnSettings) { Text(stringResource(R.string.action_vpn_settings)) }
-        }
-        SectionTitle(stringResource(R.string.home_shield))
-        ShieldControls(state, shieldActions)
-        OutlinedButton(onClick = onOpenAccessibility, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.action_accessibility_settings))
-        }
-        if (!state.shieldEnabled) Hint(stringResource(R.string.home_shield_off_hint))
-        SectionTitle(stringResource(R.string.lists_title))
-        ListsStatus(state, onUpdateLists)
-    }
-}
-
-@Composable
-private fun StatusCard(state: HomeUiState) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.home_status_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
-            )
-            StatusLine(stringResource(R.string.home_filter), vpnText(state))
-            StatusLine(stringResource(R.string.home_shield), shieldText(state.shield))
-            state.settings?.let { s ->
-                Body(stringResource(R.string.home_mode, stringResource(s.shieldMode.label())))
-                Body(stringResource(R.string.home_target, stringResource(HideChoice.of(s).label())))
+        },
+        bottomBar = {
+            if (ignoredBar != null) IgnoredBar(ignoredBar, actions, navigation)
+        },
+    ) { padding ->
+        BoxWithConstraints(Modifier.padding(padding)) {
+            // At least one screen tall, so the last-app card sits at the bottom, as in the design.
+            val screen = maxHeight
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = screen)
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Headline(state)
+                FilterRow(state, actions, navigation) { sheetFor = Feature.FILTER }
+                ShieldRow(state, actions, navigation) { sheetFor = Feature.SHIELD }
+                Spacer(Modifier.weight(1f))
+                LastAppCard(state, actions, navigation)
+                Spacer(Modifier.height(4.dp))
             }
         }
     }
-}
-
-/** Pause or resume, the note on what a pause cannot do, and "allow this app". */
-@Composable
-private fun ShieldControls(
-    state: HomeUiState,
-    actions: ShieldActions,
-) {
-    if (!state.shieldEnabled) return
-    if (state.shield is ShieldState.PausedByUser) {
-        Button(onClick = actions.resume, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_shield_resume)) }
-    } else {
-        var menu by remember { mutableStateOf(false) }
-        Box {
-            OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.home_shield_pause))
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                PAUSE_CHOICES.forEach { (label, duration) ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(label)) },
-                        onClick = {
-                            menu = false
-                            actions.pause(duration)
-                        },
-                    )
-                }
-            }
-        }
+    sheetFor?.let { feature ->
+        PauseSheet(
+            feature = feature,
+            onPause = { duration ->
+                sheetFor = null
+                actions.pause(feature, duration)
+            },
+            onDismiss = { sheetFor = null },
+            onBankingHelp = {
+                sheetFor = null
+                bankingHelp = true
+            },
+        )
     }
-    Hint(stringResource(R.string.home_shield_pause_hint))
-    val app = state.lastApp ?: return
-    WrongCoverFeedback(app, state.lastAppAllowed, actions.reportWrongCover)
-    if (state.lastAppAllowed) {
-        Hint(stringResource(R.string.home_shield_app_allowed, isolate(app.label)))
-        TextButton(onClick = { actions.allowLastApp(false) }) { Text(stringResource(R.string.action_undo)) }
-    } else {
-        OutlinedButton(onClick = { actions.allowLastApp(true) }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.home_shield_allow_app, isolate(app.label)))
-        }
+    if (bankingHelp) {
+        AlertDialog(
+            onDismissRequest = { bankingHelp = false },
+            title = { Text(stringResource(R.string.pause_banking)) },
+            text = { Text(stringResource(R.string.pause_banking_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    bankingHelp = false
+                    actions.openAccessibility()
+                }) { Text(stringResource(R.string.pause_banking_action)) }
+            },
+            dismissButton = { TextButton(onClick = { bankingHelp = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
 }
 
-private val PAUSE_CHOICES: List<Pair<Int, Duration?>> =
-    listOf(
-        R.string.home_shield_pause_15 to 15.minutes,
-        R.string.home_shield_pause_60 to 1.hours,
-        R.string.home_shield_pause_manual to null,
-    )
-
+/** The emblem, the headline and, when not all is well, one line on what it means. */
 @Composable
-private fun shieldText(shield: ShieldState): String =
-    when (shield) {
-        ShieldState.Disabled -> stringResource(R.string.status_off)
-        // Paused here means our own app is in front, or the screen is off: the shield is on.
-        ShieldState.Paused -> stringResource(R.string.status_on)
-        is ShieldState.Running -> stringResource(if (shield.modelsReady) R.string.status_on else R.string.home_shield_loading)
-        ShieldState.ModelsMissing -> stringResource(R.string.home_shield_no_models)
-        is ShieldState.PausedByUser ->
-            shield.untilMillis?.let { stringResource(R.string.home_shield_paused_until, formatClockTime(it)) }
-                ?: stringResource(R.string.home_shield_paused_manual)
+private fun Headline(state: HomeUiState) {
+    val tone = state.headline
+    Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+        Emblem(
+            when (tone) {
+                Tone.ON -> EmblemTone.ON
+                Tone.PAUSED -> EmblemTone.PAUSED
+                Tone.ATTENTION -> EmblemTone.ATTENTION
+            },
+        )
     }
-
-@Composable
-private fun StatusLine(
-    name: String,
-    value: String,
-) {
-    Column(Modifier.semantics(mergeDescendants = true) {}) {
-        Text(name, style = MaterialTheme.typography.labelLarge)
-        Text(value, style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            stringResource(
+                when (tone) {
+                    Tone.ON -> R.string.home_headline_on
+                    Tone.PAUSED -> R.string.home_headline_paused
+                    Tone.ATTENTION -> R.string.home_headline_attention
+                },
+            ),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
+        )
+        subline(state)?.let { Hint(stringResource(it), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
     }
-}
-
-@Composable
-private fun ListsStatus(
-    state: HomeUiState,
-    onUpdate: () -> Unit,
-) {
-    Body(
-        state.listsGeneratedAt?.let { stringResource(R.string.home_lists_updated, formatListDate(it)) }
-            ?: stringResource(R.string.home_lists_never),
-    )
-    if (state.refreshFailed) Hint(stringResource(R.string.home_lists_failed))
-    OutlinedButton(onClick = onUpdate, enabled = !state.refreshing) {
-        Text(stringResource(if (state.refreshing) R.string.lists_refreshing else R.string.action_update_now))
-    }
-}
-
-@Composable
-private fun vpnText(state: HomeUiState): String {
-    val until = state.vpnDetails.pausedUntilMillis
-    if (state.vpnState == VpnState.PAUSED && until != null) {
-        return stringResource(R.string.home_vpn_paused_until, formatClockTime(until))
-    }
-    return stringResource(vpnLabel(state.vpnState))
 }
 
 @StringRes
-private fun vpnLabel(state: VpnState): Int =
-    when (state) {
-        VpnState.RUNNING -> R.string.home_vpn_running
-        VpnState.STOPPED -> R.string.home_vpn_stopped
-        VpnState.STARTING -> R.string.home_vpn_starting
-        VpnState.PAUSED -> R.string.home_vpn_paused
-        VpnState.REPLACED -> R.string.home_vpn_replaced
+private fun subline(state: HomeUiState): Int? {
+    val filter = state.filter.tone
+    val shield = state.shield.tone
+    return when (state.headline) {
+        Tone.ON -> null
+        Tone.ATTENTION ->
+            when {
+                filter == Tone.ATTENTION && shield == Tone.ATTENTION -> R.string.home_sub_both_attention
+                filter == Tone.ATTENTION -> R.string.home_sub_filter_attention
+                else -> R.string.home_sub_shield_attention
+            }
+        Tone.PAUSED ->
+            when {
+                filter == Tone.PAUSED && shield == Tone.PAUSED -> R.string.home_sub_both_paused
+                filter == Tone.PAUSED -> R.string.home_sub_filter_paused
+                else -> R.string.home_sub_shield_paused
+            }
     }
+}
+
+/** One link under a row: its words and where it leads. [description] is what TalkBack says. */
+private class RowLink(
+    val text: String,
+    val onClick: () -> Unit,
+    val description: String? = null,
+)
+
+@Composable
+private fun FilterRow(
+    state: HomeUiState,
+    actions: HomeActions,
+    navigation: HomeNavigation,
+    openPause: () -> Unit,
+) {
+    val status = state.filter
+    val ignoredLink =
+        RowLink(
+            if (state.filterIgnoredApps > 0) {
+                stringResource(R.string.home_apps_ignored_count, state.filterIgnoredApps)
+            } else {
+                stringResource(R.string.home_apps_ignored)
+            },
+            navigation.openFilterIgnored,
+            stringResource(R.string.settings_bypass),
+        )
+    val why = RowLink(stringResource(R.string.home_why), navigation.openKeepRunning)
+    FeatureRow(
+        tag = FILTER_ROW_TAG,
+        icon = GhaddIcons.Globe,
+        title = stringResource(R.string.home_filter),
+        status =
+            when (status) {
+                FilterStatus.ON -> stringResource(R.string.home_filter_on)
+                FilterStatus.STARTING -> stringResource(R.string.home_filter_starting)
+                FilterStatus.GETTING_LISTS -> stringResource(R.string.home_filter_getting_lists)
+                FilterStatus.PAUSED -> pausedText(state.filterPausedUntil)
+                FilterStatus.NOT_SET_UP -> stringResource(R.string.feature_not_set_up)
+                FilterStatus.STOPPED_BY_PHONE -> stringResource(R.string.home_filter_stopped)
+                FilterStatus.OFF_IN_SETTINGS -> stringResource(R.string.home_filter_off)
+                FilterStatus.OTHER_VPN -> stringResource(R.string.home_filter_other_vpn)
+                FilterStatus.PRIVATE_DNS -> stringResource(R.string.home_filter_private_dns)
+            },
+        tone = status.tone,
+        onOpen = navigation.openSettings,
+        pauseDescription = stringResource(R.string.pause_title_filter),
+        onPause = openPause.takeIf { status.tone == Tone.ON },
+        say =
+            when (status) {
+                FilterStatus.NOT_SET_UP -> stringResource(R.string.home_filter_not_set_up_say)
+                FilterStatus.STOPPED_BY_PHONE -> stringResource(R.string.home_filter_stopped_say)
+                FilterStatus.OFF_IN_SETTINGS -> stringResource(R.string.home_filter_off_say)
+                FilterStatus.OTHER_VPN -> stringResource(R.string.home_filter_other_vpn_say)
+                FilterStatus.PRIVATE_DNS ->
+                    state.privateDnsHost?.let { stringResource(R.string.home_filter_private_dns_say_host, isolate(it)) }
+                        ?: stringResource(R.string.home_filter_private_dns_say)
+                else -> null
+            },
+        button =
+            when (status) {
+                FilterStatus.PAUSED ->
+                    RowLink(
+                        stringResource(R.string.action_turn_back_on),
+                        actions.resumeFilter,
+                        stringResource(R.string.home_turn_back_on_filter_desc),
+                    )
+                FilterStatus.NOT_SET_UP -> RowLink(stringResource(R.string.action_turn_on), actions.turnOnFilter)
+                FilterStatus.STOPPED_BY_PHONE, FilterStatus.OFF_IN_SETTINGS ->
+                    RowLink(stringResource(R.string.action_turn_it_back_on), actions.turnOnFilter)
+                FilterStatus.OTHER_VPN -> RowLink(stringResource(R.string.home_filter_other_vpn_action), actions.turnOnFilter)
+                FilterStatus.PRIVATE_DNS -> RowLink(stringResource(R.string.home_filter_private_dns_action), actions.openPrivateDns)
+                else -> null
+            },
+        links =
+            when (status) {
+                FilterStatus.STOPPED_BY_PHONE -> listOf(why)
+                FilterStatus.NOT_SET_UP -> emptyList()
+                else -> listOf(ignoredLink)
+            },
+    )
+}
+
+@Composable
+private fun ShieldRow(
+    state: HomeUiState,
+    actions: HomeActions,
+    navigation: HomeNavigation,
+    openPause: () -> Unit,
+) {
+    val status = state.shield
+    val ignoredLink =
+        RowLink(
+            if (state.shieldIgnoredApps > 0) {
+                stringResource(R.string.home_apps_ignored_count, state.shieldIgnoredApps)
+            } else {
+                stringResource(R.string.home_apps_ignored)
+            },
+            navigation.openShieldIgnored,
+            stringResource(R.string.settings_allowlist),
+        )
+    FeatureRow(
+        tag = SHIELD_ROW_TAG,
+        icon = GhaddIcons.Screen,
+        title = stringResource(R.string.home_shield),
+        status =
+            when (status) {
+                ShieldRowStatus.ON -> state.choice?.let { stringResource(it.onLabel()) } ?: stringResource(R.string.status_on)
+                ShieldRowStatus.LOADING -> stringResource(R.string.home_shield_loading)
+                ShieldRowStatus.PAUSED -> pausedText(state.shieldPausedUntil)
+                ShieldRowStatus.NOT_SET_UP -> stringResource(R.string.feature_not_set_up)
+                ShieldRowStatus.OFF_IN_SETTINGS -> stringResource(R.string.home_shield_off)
+                ShieldRowStatus.NO_MODELS -> stringResource(R.string.home_shield_no_models)
+            },
+        tone = status.tone,
+        onOpen = navigation.openSettings,
+        pauseDescription = stringResource(R.string.pause_title_shield),
+        onPause = openPause.takeIf { status.tone == Tone.ON },
+        say =
+            when (status) {
+                ShieldRowStatus.NOT_SET_UP -> stringResource(R.string.home_shield_not_set_up_say)
+                ShieldRowStatus.OFF_IN_SETTINGS -> stringResource(R.string.home_shield_off_say)
+                ShieldRowStatus.NO_MODELS -> stringResource(R.string.home_shield_no_models_say)
+                else -> null
+            },
+        button =
+            when (status) {
+                ShieldRowStatus.PAUSED ->
+                    RowLink(
+                        stringResource(R.string.action_turn_back_on),
+                        actions.resumeShield,
+                        stringResource(R.string.home_turn_back_on_shield_desc),
+                    )
+                ShieldRowStatus.NOT_SET_UP -> RowLink(stringResource(R.string.action_turn_on), actions.turnOnShield)
+                ShieldRowStatus.OFF_IN_SETTINGS -> RowLink(stringResource(R.string.action_turn_it_back_on), actions.turnOnShield)
+                ShieldRowStatus.NO_MODELS -> RowLink(stringResource(R.string.home_shield_no_models_action), actions.getLatestVersion)
+                else -> null
+            },
+        links =
+            when (status) {
+                ShieldRowStatus.OFF_IN_SETTINGS -> listOf(RowLink(stringResource(R.string.home_why), navigation.openKeepRunning))
+                ShieldRowStatus.NOT_SET_UP -> emptyList()
+                else -> listOf(ignoredLink)
+            },
+    )
+}
+
+@Composable
+private fun pausedText(until: Long?): String =
+    until?.let { stringResource(R.string.home_paused_until, formatClockTime(it)) } ?: stringResource(R.string.home_paused_manual)
+
+/**
+ * One part on Home. Teal: a small Pause button at the top. Grey: "Turn back on" below. Amber: what
+ * it means, then the one fix. Tapping the name opens Settings.
+ */
+@Composable
+private fun FeatureRow(
+    tag: String,
+    icon: ImageVector,
+    title: String,
+    status: String,
+    tone: Tone,
+    onOpen: () -> Unit,
+    pauseDescription: String,
+    onPause: (() -> Unit)?,
+    say: String?,
+    button: RowLink?,
+    links: List<RowLink>,
+) {
+    val colors = statusColors
+    val (container, border) =
+        when (tone) {
+            Tone.ON -> MaterialTheme.colorScheme.surfaceContainerLowest to MaterialTheme.colorScheme.outlineVariant
+            Tone.PAUSED -> colors.offSoft to MaterialTheme.colorScheme.outlineVariant
+            Tone.ATTENTION -> colors.amberSoft to colors.amberLine
+        }
+    val (iconBack, iconInk) =
+        when (tone) {
+            Tone.ON -> colors.soft to MaterialTheme.colorScheme.primary
+            Tone.PAUSED -> colors.offContainer to colors.off
+            Tone.ATTENTION -> colors.amberContainer to colors.amber
+        }
+    val linkColor = if (tone == Tone.ATTENTION) colors.amber else MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .testTag(tag)
+            .clip(shape)
+            .background(container)
+            .border(1.dp, border, shape)
+            .padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = MinTouchTarget)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClick = onOpen),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(iconBack),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(icon, contentDescription = null, tint = iconInk) }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (tone == Tone.ON) FontWeight.Normal else FontWeight.SemiBold,
+                        color =
+                            when (tone) {
+                                Tone.ON -> MaterialTheme.colorScheme.onSurfaceVariant
+                                Tone.PAUSED -> MaterialTheme.colorScheme.onSurface
+                                Tone.ATTENTION -> colors.amberInk
+                            },
+                    )
+                }
+            }
+            if (onPause != null) {
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(
+                    onClick = onPause,
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = pauseDescription },
+                ) {
+                    Icon(GhaddIcons.Pause, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.action_pause))
+                }
+            }
+        }
+        if (say != null) {
+            Text(say, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 10.dp))
+        }
+        if (button != null) {
+            val amber = tone == Tone.ATTENTION
+            Button(
+                onClick = button.onClick,
+                colors =
+                    if (amber) {
+                        ButtonDefaults.buttonColors(containerColor = colors.amber, contentColor = colors.onAmber)
+                    } else {
+                        ButtonDefaults.buttonColors()
+                    },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp)
+                        .heightIn(min = MinTouchTarget)
+                        .then(button.description?.let { d -> Modifier.semantics { contentDescription = d } } ?: Modifier),
+            ) {
+                if (tone == Tone.PAUSED) {
+                    Icon(GhaddIcons.Play, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(button.text)
+            }
+        }
+        if (links.isNotEmpty()) {
+            HorizontalDivider(
+                Modifier.padding(top = 10.dp),
+                color =
+                    if (tone ==
+                        Tone.ATTENTION
+                    ) {
+                        colors.amberLine
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    },
+            )
+            FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                links.forEach { link -> LinkButton(link, linkColor) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkButton(
+    link: RowLink,
+    color: Color,
+) {
+    TextButton(
+        onClick = link.onClick,
+        contentPadding = PaddingValues(horizontal = 4.dp),
+        modifier = link.description?.let { d -> Modifier.semantics { contentDescription = d } } ?: Modifier,
+    ) {
+        Text(link.text, color = color, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** The last app the shield saw, with "Wrong cover?" and "Let the shield ignore <app>" (item 5). */
+@Composable
+private fun LastAppCard(
+    state: HomeUiState,
+    actions: HomeActions,
+    navigation: HomeNavigation,
+) {
+    val app = state.lastApp ?: return
+    // Only while the shield works: "Wrong cover?" means nothing while it is paused or off.
+    if (state.shield != ShieldRowStatus.ON && state.shield != ShieldRowStatus.LOADING) return
+    val name = isolate(app.label)
+    var noted by rememberSaveable(app.packageName) { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Hint(stringResource(R.string.home_last_app, name))
+        if (noted && !state.lastAppIgnored) Hint(stringResource(R.string.wrong_cover_noted, name), Modifier.padding(top = 4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val color = MaterialTheme.colorScheme.primary
+            if (state.lastAppIgnored) {
+                Text(
+                    stringResource(R.string.home_shield_app_allowed, name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+                LinkButton(
+                    RowLink(
+                        stringResource(R.string.action_manage),
+                        navigation.openShieldIgnored,
+                        stringResource(R.string.settings_allowlist),
+                    ),
+                    color,
+                )
+            } else {
+                if (!noted) {
+                    LinkButton(
+                        RowLink(
+                            stringResource(R.string.home_wrong_cover),
+                            {
+                                actions.reportWrongCover()
+                                noted = true
+                            },
+                            stringResource(R.string.home_wrong_cover_desc, name),
+                        ),
+                        color,
+                    )
+                }
+                LinkButton(RowLink(stringResource(R.string.home_shield_allow_app, name), actions.ignoreLastApp), color)
+            }
+        }
+    }
+}
+
+/** "The shield now ignores Gmail. Undo · Manage", for a few seconds. */
+@Composable
+private fun IgnoredBar(
+    app: AppEntry,
+    actions: HomeActions,
+    navigation: HomeNavigation,
+) {
+    LaunchedEffect(app) {
+        delay(IGNORED_BAR_MILLIS)
+        actions.dismissIgnoredBar()
+    }
+    Surface(
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shape = RoundedCornerShape(12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(12.dp)
+                .testTag(IGNORED_BAR_TAG),
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.home_ignored_bar, isolate(app.label)),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(
+                onClick = actions.undoIgnore,
+            ) { Text(stringResource(R.string.action_undo), color = MaterialTheme.colorScheme.inversePrimary) }
+            TextButton(onClick = {
+                actions.dismissIgnoredBar()
+                navigation.openShieldIgnored()
+            }) { Text(stringResource(R.string.action_manage), color = MaterialTheme.colorScheme.inversePrimary) }
+        }
+    }
+}
+
+/** How long the "ignores" bar stays. */
+const val IGNORED_BAR_MILLIS = 8_000L

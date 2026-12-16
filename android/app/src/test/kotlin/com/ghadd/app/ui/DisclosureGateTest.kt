@@ -4,7 +4,6 @@ import com.ghadd.app.MainDispatcherRule
 import com.ghadd.app.data.AppPrefsState
 import com.ghadd.app.fakes.FakeAppPrefs
 import com.ghadd.app.fakes.FakeInstalledApps
-import com.ghadd.app.fakes.FakeListCatalog
 import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.fakes.FakeShieldStatus
 import com.ghadd.app.fakes.FakeSystemEnvironment
@@ -110,20 +109,42 @@ class DisclosureGateTest {
                     FakeSettingsStore(FilterSettings(GenderTarget.WOMEN)),
                     InMemoryProtectionController(VpnState.STOPPED),
                     FakeShieldStatus(false),
-                    FakeListCatalog(SampleData.manifest()),
                     FakeSystemEnvironment(),
                     FakeInstalledApps(SampleData.apps),
                     prefs,
                 )
             val steps = record(vm.disclosures.steps)
-            vm.requestStart()
-            vm.requestShieldSettings()
+            vm.turnOnFilter()
+            vm.turnOnShield()
             assertTrue(steps.isEmpty())
             assertEquals(Disclosure.SHIELD, vm.disclosures.pending.value)
             vm.disclosures.agree()
-            vm.requestStart()
+            vm.turnOnFilter()
             assertEquals(Disclosure.VPN, vm.disclosures.pending.value)
             assertEquals(listOf(Disclosure.SHIELD), steps)
+        }
+
+    @Test
+    fun `first run lets a system step through only after its Agree`() =
+        runTest {
+            val vm =
+                com.ghadd.app.ui.onboarding.OnboardingViewModel(
+                    FakeSettingsStore(),
+                    prefs,
+                    InMemoryProtectionController(),
+                    FakeShieldStatus(false),
+                )
+            val steps = record(vm.disclosures.steps)
+            vm.selectChoice(com.ghadd.app.ui.common.HideChoice.WOMEN)
+            vm.next()
+            vm.declineFilter()
+            vm.declineShield()
+            assertTrue("Not now lets nothing through", steps.isEmpty())
+            vm.turnOnFromDone(com.ghadd.app.ui.onboarding.OnboardingStep.FILTER)
+            assertTrue(steps.isEmpty())
+            vm.agreeFilter()
+            assertTrue(prefs.state.value.vpnDisclosureAccepted)
+            assertEquals(listOf(Disclosure.VPN), steps)
         }
 
     @Test

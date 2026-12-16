@@ -1,9 +1,9 @@
 package com.ghadd.app.ui
 
 import com.ghadd.app.MainDispatcherRule
+import com.ghadd.app.data.AppPrefsState
 import com.ghadd.app.fakes.FakeAppPrefs
 import com.ghadd.app.fakes.FakeInstalledApps
-import com.ghadd.app.fakes.FakeListCatalog
 import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.fakes.FakeShieldStatus
 import com.ghadd.app.fakes.FakeSystemEnvironment
@@ -12,14 +12,20 @@ import com.ghadd.app.integration.InMemoryProtectionController
 import com.ghadd.app.integration.PrivateDnsMode
 import com.ghadd.app.integration.VpnDetails
 import com.ghadd.app.integration.VpnState
+import com.ghadd.app.ui.common.Disclosure
+import com.ghadd.app.ui.common.HideChoice
+import com.ghadd.app.ui.home.Feature
+import com.ghadd.app.ui.home.FilterStatus
+import com.ghadd.app.ui.home.HomeUiState
 import com.ghadd.app.ui.home.HomeViewModel
-import com.ghadd.app.ui.home.HomeWarning
+import com.ghadd.app.ui.home.ShieldRowStatus
+import com.ghadd.app.ui.home.Tone
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
-import com.ghadd.core.model.ShieldMode
 import com.ghadd.feature.shield.ShieldState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,53 +38,108 @@ class HomeViewModelTest {
     private val settings = FakeSettingsStore(FilterSettings(GenderTarget.WOMEN))
     private val protection = InMemoryProtectionController(VpnState.RUNNING)
     private val shield = FakeShieldStatus(true)
-    private val catalog = FakeListCatalog(SampleData.manifest())
     private val env = FakeSystemEnvironment()
-
     private val apps = FakeInstalledApps(SampleData.apps)
+    private val prefs =
+        FakeAppPrefs(AppPrefsState(vpnDisclosureAccepted = true, shieldDisclosureAccepted = true, onboardingCompleted = true))
 
-    private val prefs = FakeAppPrefs()
+    private fun vm() = HomeViewModel(settings, protection, shield, env, apps, prefs)
 
-    private fun vm() = HomeViewModel(settings, protection, shield, catalog, env, apps, prefs)
+    private val running = VpnDetails(listsLoaded = 3, alwaysOn = true)
 
     @Test
-    fun `reports status and the list date`() {
+    fun `all on reads as you are protected`() {
+        protection.emit(VpnState.RUNNING, running)
         val state = vm().state.value
-        assertEquals(VpnState.RUNNING, state.vpnState)
-        assertTrue(state.shieldEnabled)
-        assertEquals("2026-12-14T03:00:00Z", state.listsGeneratedAt)
-        assertTrue(state.warnings.isEmpty())
+        assertEquals(FilterStatus.ON, state.filter)
+        assertEquals(ShieldRowStatus.ON, state.shield)
+        assertEquals(HideChoice.WOMEN, state.choice)
+        assertEquals(Tone.ON, state.headline)
     }
 
     @Test
-    fun `no list date before the first download`() {
-        catalog.manifest = null
-        assertEquals(null, vm().state.value.listsGeneratedAt)
+    fun `the headline follows amber, then grey, then teal`() {
+        fun headline(
+            filter: FilterStatus,
+            shield: ShieldRowStatus,
+        ) = HomeUiState(filter = filter, shield = shield).headline
+        assertEquals(Tone.ON, headline(FilterStatus.ON, ShieldRowStatus.ON))
+        assertEquals(Tone.ON, headline(FilterStatus.GETTING_LISTS, ShieldRowStatus.LOADING))
+        assertEquals(Tone.PAUSED, headline(FilterStatus.PAUSED, ShieldRowStatus.ON))
+        assertEquals(Tone.PAUSED, headline(FilterStatus.ON, ShieldRowStatus.PAUSED))
+        assertEquals(Tone.ATTENTION, headline(FilterStatus.PAUSED, ShieldRowStatus.OFF_IN_SETTINGS))
+        assertEquals(Tone.ATTENTION, headline(FilterStatus.NOT_SET_UP, ShieldRowStatus.PAUSED))
+        assertEquals("a skipped part needs attention", Tone.ATTENTION, headline(FilterStatus.ON, ShieldRowStatus.NOT_SET_UP))
+        assertEquals(Tone.ATTENTION, headline(FilterStatus.PRIVATE_DNS, ShieldRowStatus.ON))
     }
 
     @Test
-    fun `stop protection stops the vpn in one call`() {
+    fun `a part never turned on is not set up`() {
+        prefs.update { AppPrefsState() }
+        protection.emit(VpnState.STOPPED)
+        shield.setEnabled(false)
+        val state = vm().state.value
+        assertEquals(FilterStatus.NOT_SET_UP, state.filter)
+        assertEquals(ShieldRowStatus.NOT_SET_UP, state.shield)
+    }
+
+    @Test
+    fun `once a part ran, a stop reads as off in Android settings`() {
+        prefs.update { AppPrefsState() }
         val vm = vm()
-        vm.stopProtection()
-        assertEquals(VpnState.STOPPED, vm.state.value.vpnState)
-        vm.startProtection()
-        assertEquals(VpnState.RUNNING, vm.state.value.vpnState)
+        assertTrue("seen running", prefs.state.value.filterSetUp)
+        assertTrue(prefs.state.value.shieldSetUp)
+        protection.emit(VpnState.STOPPED)
+        shield.setEnabled(false)
+        assertEquals(FilterStatus.OFF_IN_SETTINGS, vm.state.value.filter)
+        assertEquals(ShieldRowStatus.OFF_IN_SETTINGS, vm.state.value.shield)
     }
 
     @Test
-    fun `warns when another vpn took over`() {
+    fun `a filter the phone stopped says so`() {
+        val vm = vm()
+        protection.emit(VpnState.STOPPED, VpnDetails(interrupted = true))
+        assertEquals(FilterStatus.STOPPED_BY_PHONE, vm.state.value.filter)
+        assertEquals(Tone.ATTENTION, vm.state.value.headline)
+    }
+
+    @Test
+    fun `another vpn explains the stop by itself`() {
         val vm = vm()
         protection.emit(VpnState.REPLACED)
-        assertTrue(HomeWarning.OTHER_VPN in vm.state.value.warnings)
+        assertEquals(FilterStatus.OTHER_VPN, vm.state.value.filter)
+        env.vpnActive = true
+        protection.emit(VpnState.STOPPED, VpnDetails(interrupted = true))
+        vm.refresh()
+        assertEquals(FilterStatus.OTHER_VPN, vm.state.value.filter)
     }
 
     @Test
-    fun `warns about a foreign vpn network only while ours is off`() {
+    fun `a foreign vpn network counts only while ours is off`() {
         env.vpnActive = true
+        protection.emit(VpnState.RUNNING, running)
+        assertEquals(FilterStatus.ON, vm().state.value.filter)
+    }
+
+    @Test
+    fun `private dns with a provider skips the filter`() {
+        protection.emit(VpnState.RUNNING, running)
         val vm = vm()
-        assertFalse(HomeWarning.OTHER_VPN in vm.state.value.warnings)
-        protection.emit(VpnState.STOPPED)
-        assertTrue(HomeWarning.OTHER_VPN in vm.state.value.warnings)
+        env.privateDns = PrivateDnsMode.SPECIFIC_PROVIDER
+        vm.refresh()
+        assertEquals(FilterStatus.PRIVATE_DNS, vm.state.value.filter)
+        env.privateDns = PrivateDnsMode.AUTOMATIC
+        vm.refresh()
+        protection.emit(VpnState.RUNNING, running.copy(privateDnsHostname = "dns.example"))
+        assertEquals(FilterStatus.PRIVATE_DNS, vm.state.value.filter)
+        assertEquals("dns.example", vm.state.value.privateDnsHost)
+    }
+
+    @Test
+    fun `before the first download the filter is on and getting lists`() {
+        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 0))
+        assertEquals(FilterStatus.GETTING_LISTS, vm().state.value.filter)
+        assertEquals(Tone.ON, vm().state.value.headline)
     }
 
     @Test
@@ -90,152 +151,82 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `a filter that stopped without the user is shown as such`() {
+    fun `the filter pauses for a time or until turned back on`() {
+        protection.emit(VpnState.RUNNING, running)
         val vm = vm()
-        protection.emit(VpnState.STOPPED, VpnDetails(interrupted = true))
-        assertTrue(HomeWarning.FILTER_STOPPED in vm.state.value.warnings)
-        protection.emit(VpnState.STOPPED)
-        assertFalse("the user's own stop", HomeWarning.FILTER_STOPPED in vm.state.value.warnings)
+        vm.pause(Feature.FILTER, 15.minutes)
+        assertEquals(FilterStatus.PAUSED, vm.state.value.filter)
+        assertEquals(InMemoryProtectionController.PAUSE_START + 15 * 60_000L, vm.state.value.filterPausedUntil)
+        assertEquals(Tone.PAUSED, vm.state.value.headline)
+        vm.pause(Feature.FILTER, null)
+        assertEquals(FilterStatus.PAUSED, vm.state.value.filter)
+        assertNull("until turned back on", vm.state.value.filterPausedUntil)
+        vm.resumeFilter()
+        assertEquals(FilterStatus.ON, vm.state.value.filter)
     }
 
     @Test
-    fun `another vpn explains the stop by itself`() {
-        env.vpnActive = true
+    fun `a custom time pauses for exactly that long`() {
+        protection.emit(VpnState.RUNNING, running)
         val vm = vm()
-        protection.emit(VpnState.STOPPED, VpnDetails(interrupted = true))
-        assertEquals(setOf(HomeWarning.OTHER_VPN), vm.state.value.warnings)
+        vm.pause(Feature.FILTER, 2.hours + 35.minutes)
+        assertEquals(InMemoryProtectionController.PAUSE_START + (2 * 60 + 35) * 60_000L, vm.state.value.filterPausedUntil)
+        vm.pause(Feature.SHIELD, 45.minutes)
+        assertEquals(FakeShieldStatus.PAUSE_START + 45 * 60_000L, vm.state.value.shieldPausedUntil)
     }
 
     @Test
-    fun `suggests always-on only while running without it`() {
+    fun `the shield pauses for a time or until turned back on`() {
         val vm = vm()
-        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 3, alwaysOn = false))
-        assertTrue(vm.state.value.suggestAlwaysOn)
-        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 3, alwaysOn = true))
-        assertFalse(vm.state.value.suggestAlwaysOn)
-        protection.emit(VpnState.STOPPED)
-        assertFalse(vm.state.value.suggestAlwaysOn)
-    }
-
-    @Test
-    fun `refresh rereads the environment`() {
-        val vm = vm()
-        env.privateDns = PrivateDnsMode.SPECIFIC_PROVIDER
-        vm.refresh()
-        assertTrue(HomeWarning.PRIVATE_DNS in vm.state.value.warnings)
-    }
-
-    @Test
-    fun `private dns automatic or off gives no warning`() {
-        env.privateDns = PrivateDnsMode.OFF
-        assertTrue(
-            vm()
-                .state.value.warnings
-                .isEmpty(),
-        )
-        env.privateDns = PrivateDnsMode.UNKNOWN
-        assertTrue(
-            vm()
-                .state.value.warnings
-                .isEmpty(),
-        )
-    }
-
-    @Test
-    fun `warns on android 11 to 13 when the mode needs cover-first`() {
-        env.sdkInt = 33
-        assertTrue(HomeWarning.OLD_ANDROID in vm().state.value.warnings)
-        env.sdkInt = 30
-        assertTrue(HomeWarning.OLD_ANDROID in vm().state.value.warnings)
-    }
-
-    @Test
-    fun `no old android warning on 14 or for blur`() {
-        env.sdkInt = 34
-        assertFalse(HomeWarning.OLD_ANDROID in vm().state.value.warnings)
-        env.sdkInt = 31
-        settings.state.value = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.BLUR)
-        assertFalse(HomeWarning.OLD_ANDROID in vm().state.value.warnings)
-    }
-
-    @Test
-    fun `update now refreshes and reports failure`() {
-        val vm = vm()
-        catalog.refreshResult = Result.failure(java.io.IOException("offline"))
-        vm.updateListsNow()
-        assertEquals(1, catalog.refreshCalls)
-        assertTrue(vm.state.value.refreshFailed)
-        assertFalse(vm.state.value.refreshing)
-        catalog.refreshResult =
-            Result.success(
-                com.ghadd.core.data
-                    .RefreshOutcome("x", 1),
-            )
-        vm.updateListsNow()
-        assertFalse(vm.state.value.refreshFailed)
-    }
-
-    @Test
-    fun `paused state keeps the end time`() {
-        val vm = vm()
-        protection.emit(VpnState.PAUSED, VpnDetails(pausedUntilMillis = 123L))
-        assertEquals(VpnState.PAUSED, vm.state.value.vpnState)
-        assertEquals(123L, vm.state.value.vpnDetails.pausedUntilMillis)
-        assertFalse(HomeWarning.OTHER_VPN in vm.state.value.warnings)
-    }
-
-    @Test
-    fun `resume ends a pause`() {
-        val vm = vm()
-        protection.emit(VpnState.PAUSED, VpnDetails(pausedUntilMillis = 123L))
-        vm.resumeProtection()
-        assertEquals(VpnState.RUNNING, vm.state.value.vpnState)
-    }
-
-    @Test
-    fun `warns when the service reports a private dns host`() {
-        val vm = vm()
-        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 3, privateDnsHostname = "dns.example"))
-        assertTrue(HomeWarning.PRIVATE_DNS in vm.state.value.warnings)
-        assertEquals("dns.example", vm.state.value.vpnDetails.privateDnsHostname)
-    }
-
-    @Test
-    fun `warns when the filter runs without lists`() {
-        val vm = vm()
-        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 0))
-        assertTrue(HomeWarning.NO_LISTS in vm.state.value.warnings)
-        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 4))
-        assertFalse(HomeWarning.NO_LISTS in vm.state.value.warnings)
+        vm.pause(Feature.SHIELD, 1.hours)
+        assertEquals(ShieldRowStatus.PAUSED, vm.state.value.shield)
+        assertEquals(FakeShieldStatus.PAUSE_START + 3_600_000L, vm.state.value.shieldPausedUntil)
+        vm.pause(Feature.SHIELD, null)
+        assertEquals(ShieldState.PausedByUser(null), shield.current.value)
+        assertNull(vm.state.value.shieldPausedUntil)
+        vm.resumeShield()
+        assertEquals(ShieldRowStatus.ON, vm.state.value.shield)
     }
 
     @Test
     fun `shows what the shield service reports`() {
         val vm = vm()
-        assertEquals(FakeShieldStatus.RUNNING, vm.state.value.shield)
+        shield.current.value = ShieldState.Running(com.ghadd.core.model.ShieldMode.BLUR, modelsReady = false)
+        assertEquals(ShieldRowStatus.LOADING, vm.state.value.shield)
+        shield.current.value = ShieldState.Paused
+        assertEquals("our own app in front: still on", ShieldRowStatus.ON, vm.state.value.shield)
         shield.current.value = ShieldState.ModelsMissing
-        assertEquals(ShieldState.ModelsMissing, vm.state.value.shield)
-        assertTrue(vm.state.value.shieldEnabled)
-        shield.setEnabled(false)
-        assertFalse(vm.state.value.shieldEnabled)
+        assertEquals(ShieldRowStatus.NO_MODELS, vm.state.value.shield)
+        assertEquals(Tone.ATTENTION, vm.state.value.headline)
     }
 
     @Test
-    fun `pauses the shield for a time or until resumed`() {
+    fun `the old women and men choice shows as all people`() {
+        settings.state.value = FilterSettings(GenderTarget.BOTH, hideAllPeople = false)
+        assertEquals(HideChoice.ALL, vm().state.value.choice)
+    }
+
+    @Test
+    fun `turn on asks for the disclosure before any system step`() {
+        prefs.update { AppPrefsState() }
         val vm = vm()
-        vm.pauseShield(15.minutes)
-        assertEquals(ShieldState.PausedByUser(FakeShieldStatus.PAUSE_START + 15 * 60_000L), vm.state.value.shield)
-        vm.pauseShield(1.hours)
-        assertEquals(ShieldState.PausedByUser(FakeShieldStatus.PAUSE_START + 3_600_000L), vm.state.value.shield)
-        vm.pauseShield(null)
-        assertEquals(ShieldState.PausedByUser(null), vm.state.value.shield)
-        assertTrue("a paused shield is still switched on", vm.state.value.shieldEnabled)
-        vm.resumeShield()
-        assertEquals(FakeShieldStatus.RUNNING, vm.state.value.shield)
+        vm.turnOnFilter()
+        assertEquals(Disclosure.VPN, vm.disclosures.pending.value)
+        vm.disclosures.decline()
+        vm.turnOnShield()
+        assertEquals(Disclosure.SHIELD, vm.disclosures.pending.value)
     }
 
     @Test
-    fun `offers to allow the last app and to undo it`() {
+    fun `counts the apps each part ignores`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, shieldAllowlist = setOf("a", "b"), filterBypassApps = setOf("c"))
+        val state = vm().state.value
+        assertEquals(2, state.shieldIgnoredApps)
+        assertEquals(1, state.filterIgnoredApps)
+    }
+
+    @Test
+    fun `ignoring the last app shows the bar, and undo takes it back`() {
         val vm = vm()
         assertEquals(null, vm.state.value.lastApp)
         shield.last.value = "com.example.bank"
@@ -244,24 +235,26 @@ class HomeViewModelTest {
             vm.state.value.lastApp
                 ?.label,
         )
-        assertFalse(vm.state.value.lastAppAllowed)
-        vm.setLastAppAllowed(true)
+        assertFalse(vm.state.value.lastAppIgnored)
+        vm.ignoreLastApp()
         assertEquals(setOf("com.example.bank"), settings.state.value?.shieldAllowlist)
-        assertTrue(vm.state.value.lastAppAllowed)
-        vm.setLastAppAllowed(false)
+        assertTrue(vm.state.value.lastAppIgnored)
+        assertEquals("Bank", vm.ignoredBar.value?.label)
+        vm.undoIgnore()
         assertTrue(
             settings.state.value!!
                 .shieldAllowlist
                 .isEmpty(),
         )
+        assertNull(vm.ignoredBar.value)
     }
 
     @Test
-    fun `no allow action for apps without a launcher icon`() {
+    fun `no ignore action for apps without a launcher icon`() {
         val vm = vm()
         shield.last.value = "com.example.launcher"
         assertEquals(null, vm.state.value.lastApp)
-        vm.setLastAppAllowed(true)
+        vm.ignoreLastApp()
         assertTrue(
             settings.state.value!!
                 .shieldAllowlist

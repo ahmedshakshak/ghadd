@@ -65,6 +65,12 @@ class VpnNotificationsTest {
     fun `a pause with no end says so and offers to turn it back on`() {
         val notification = notifications.build(VpnState.Paused(untilMillis = null), extra)
         assertEquals("Paused until you turn it back on.", notification.extras.getCharSequence("android.text").toString())
-        assertEquals("Turn back on", notification.actions.first().title.toString())
+        assertEquals(
+            "Turn back on",
+            notification.actions
+                .first()
+                .title
+                .toString(),
+        )
     }
 }

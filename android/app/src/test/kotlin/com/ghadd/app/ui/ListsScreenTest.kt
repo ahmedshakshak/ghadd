@@ -1,5 +1,6 @@
 package com.ghadd.app.ui
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,6 +11,7 @@ import com.ghadd.app.MainDispatcherRule
 import com.ghadd.app.fakes.FakeListCatalog
 import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.fakes.SampleData
+import com.ghadd.app.ui.settings.ListSourcesScreen
 import com.ghadd.app.ui.settings.ListsScreen
 import com.ghadd.app.ui.settings.ListsViewModel
 import com.ghadd.app.ui.theme.GhaddTheme
@@ -41,7 +43,7 @@ class ListsScreenTest {
                 distribution,
                 adListsAllowed,
             )
-        compose.setContent { GhaddTheme(dynamicColor = false) { ListsScreen(vm, onBack = {}) } }
+        compose.setContent { GhaddTheme { ListsScreen(vm, onBack = {}) } }
     }
 
     @Test
@@ -50,10 +52,9 @@ class ListsScreenTest {
         compose.onNodeWithText("Adult content").assertIsDisplayed()
         if (BuildConfig.DISTRIBUTION == "play") {
             compose.onNodeWithText("Ads and trackers").assertDoesNotExist()
-            compose.onNodeWithText("Ads and trackers, normal (HaGeZi)").assertDoesNotExist()
         } else {
             compose.onNodeWithText("Ads and trackers").assertExists()
-            compose.onNodeWithText("Ads and trackers, normal (HaGeZi)").assertExists()
+            compose.onNodeWithText("Ad and tracking sites. Can break a few apps.").assertExists()
         }
     }
 
@@ -65,11 +66,38 @@ class ListsScreenTest {
     }
 
     @Test
-    fun `shows attribution and the per-app section`() {
+    fun `one plain line under every list, no sources on the main screen`() {
         show(BuildConfig.AD_LISTS_ALLOWED)
+        compose.onNodeWithText("Safe search is always on for Google, Bing, DuckDuckGo and YouTube.").assertIsDisplayed()
+        compose.onNodeWithText("Pornography and other explicit sites.").assertExists()
+        compose.onNodeWithText("Dating and hook-up sites. Some Muslim marriage apps stay open.").assertExists()
+        compose.onNodeWithText("Betting, casinos and lotteries.").assertExists()
+        compose.onAllNodesWithText("HaGeZi DNS Blocklists", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("License: GPL-3.0").assertCountEquals(0)
+        compose.onNodeWithText("Sources and licenses").assertExists()
+    }
+
+    @Test
+    fun `block single apps says what it does and to reopen the app`() {
+        show(BuildConfig.AD_LISTS_ALLOWED)
+        compose.onNodeWithText("BLOCK SINGLE APPS").assertExists()
+        compose.onNodeWithText("Stops the app from going online. It still opens, but loads nothing.").assertExists()
+        compose.onNodeWithText("After you switch one on, close that app and open it again.").assertExists()
+        compose.onNodeWithText("TikTok").assertExists()
+    }
+
+    @Test
+    fun `sources and licenses keep the attribution`() {
+        val vm =
+            ListsViewModel(
+                FakeSettingsStore(FilterSettings(GenderTarget.BOTH)),
+                FakeListCatalog(SampleData.manifest()),
+                Distribution.PLAY,
+                false,
+            )
+        compose.setContent { GhaddTheme { ListSourcesScreen(vm, onBack = {}) } }
         compose.onAllNodesWithText("HaGeZi DNS Blocklists", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("License: GPL-3.0").onFirst().assertExists()
-        compose.onNodeWithText("Block single apps").assertExists()
-        compose.onNodeWithText("TikTok").assertExists()
+        compose.onNodeWithText("Adult sites (HaGeZi NSFW)").assertExists()
     }
 }

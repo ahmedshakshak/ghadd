@@ -3,9 +3,8 @@
 <resources>
     <!-- Settings entries -->
     <string name="settings_activity">Recent activity</string>
-    <string name="settings_activity_desc">See what the filter blocked. Allow a site with one tap.</string>
-    <string name="settings_bypass">Apps the filter skips</string>
-    <string name="settings_bypass_desc">For banking, Wi-Fi calling or Android Auto if they fail while the filter is on.</string>
+    <string name="settings_activity_desc">Sites the filter blocked. Allow one from here.</string>
+    <string name="settings_bypass">Apps the filter ignores</string>
 
     <!-- Recent activity -->
     <string name="activity_title">Recent activity</string>
@@ -32,9 +31,9 @@
     <string name="list_never_block">Never blocked: system and connectivity</string>
     <string name="list_marriage_apps_allow">Muslim marriage apps</string>
 
-    <!-- Apps the filter skips -->
-    <string name="bypass_title">Apps the filter skips</string>
-    <string name="bypass_body">The domain filter does not check the apps you switch on here. Use it only for apps that fail while the filter is on, such as banking, Wi-Fi calling or Android Auto. No app is chosen at first.</string>
+    <!-- Apps the filter ignores (item 8: one verb, "ignores") -->
+    <string name="bypass_title">Apps the filter ignores</string>
+    <string name="bypass_body">The site filter does not check these apps. Use this only for apps that fail while the filter is on, such as banking, Wi-Fi calling or Android Auto.</string>
     <string name="bypass_lockdown">If \"Block connections without VPN\" is on in Android settings, Android blocks the internet for these apps instead.</string>
     <string name="bypass_search">Search apps</string>
     <string name="bypass_loading">Loading apps.</string>

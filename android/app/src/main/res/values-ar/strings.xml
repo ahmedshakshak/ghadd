@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- الصياغة تتبع docs/ux/final-design.html (القرار 0045)، وتحتاج إلى مراجعة من متحدث أصلي. نصوص الإفصاح تطابق docs/store/play-disclosures.md حرفيًا. -->
 <resources>
     <string name="app_name">غضّ: حارس البصر</string>
 
@@ -7,172 +8,281 @@
     <string name="action_back">رجوع</string>
     <string name="action_agree">أوافق</string>
     <string name="action_not_now">ليس الآن</string>
-    <string name="action_skip">تخطَّ الآن</string>
-    <string name="action_open_app">افتح غضّ</string>
+    <string name="action_cancel">إلغاء</string>
     <string name="action_open_source">افتح الشيفرة المصدرية</string>
-    <string name="action_update_now">حدّث الآن</string>
     <string name="action_accessibility_settings">إعدادات إمكانية الوصول</string>
-    <string name="status_on">يعمل</string>
-    <string name="status_off">متوقف</string>
-    <string name="navigate_up">رجوع</string>
+    <string name="action_update_now">حدّث الآن</string>
     <string name="action_undo">تراجع</string>
+    <string name="action_manage">إدارة</string>
+    <string name="action_pause">إيقاف مؤقت</string>
+    <string name="action_turn_on">تشغيل</string>
+    <string name="action_turn_back_on">أعِد التشغيل</string>
+    <string name="action_turn_it_back_on">أعِد تشغيله</string>
+    <string name="status_on">يعمل</string>
+    <string name="navigate_up">رجوع</string>
+    <string name="feature_not_set_up">غير مُعدّ</string>
 
-    <!-- Hide choices -->
+    <string name="home_filter">مرشّح المواقع</string>
+    <string name="home_shield">درع الشاشة</string>
+
     <string name="choice_women">النساء</string>
     <string name="choice_men">الرجال</string>
-    <string name="choice_both">النساء والرجال</string>
-    <string name="choice_all">جميع الأشخاص دون التمييز بين الجنسين</string>
+    <string name="choice_all">جميع الأشخاص</string>
+    <string name="choice_all_desc">الخيار الأكثر أمانًا. لا يخمّن غضّ الجنس.</string>
 
-    <!-- Shield modes -->
-    <string name="mode_blur">تمويه</string>
+    <string name="mode_blur">تمويه بعد الظهور</string>
     <string name="mode_blur_desc">يخفي الأشخاص بعد ظهورهم مباشرة.</string>
-    <string name="mode_smart_strict">صارم ذكي</string>
+    <string name="mode_smart_strict">تغطية اللحظات الخطرة أولًا</string>
+    <string name="mode_smart_strict_choice">تغطية اللحظات الخطرة أولًا (مستحسن)</string>
     <string name="mode_smart_strict_desc">يموّه في الاستخدام العادي. ويغطّي الشاشة أولًا في اللحظات الخطرة، مثل الإعلانات بملء الشاشة.</string>
-    <string name="mode_strict_everywhere">صارم في كل مكان (تجريبي)</string>
+    <string name="mode_strict_everywhere">تغطية كل تغيّر أولًا (تجريبي)</string>
     <string name="mode_strict_everywhere_desc">يغطّي كل تغيّر في الشاشة أولًا، ثم يُظهر الأجزاء الآمنة. قد يبدو العرض متقطعًا ويستهلك بطارية أكثر.</string>
 
-    <!-- Onboarding -->
+    <string name="lang_label">اللغة</string>
+    <string name="lang_system">لغة الهاتف</string>
+
+    <!-- First run -->
     <string name="onb_step_format">الخطوة %1$d من %2$d</string>
     <string name="onb_welcome_title">غضّ البصر، ومعك عون</string>
-    <string name="onb_welcome_body">يعينك «غضّ» على امتثال أمر الله بغضّ البصر (سورة النور، الآية ٣٠). يعمل على طبقتين: مرشّح لأسماء المواقع، ودرع يخفي الأشخاص على شاشتك. يستغرق الإعداد دقيقتين تقريبًا.</string>
-    <string name="onb_welcome_point_1">مجاني ومفتوح المصدر (AGPL-3.0).</string>
-    <string name="onb_welcome_point_2">بلا حساب ولا إعلانات ولا تتبّع.</string>
-    <string name="onb_welcome_point_3">يمكنك إيقاف كل شيء بلمسة واحدة.</string>
-
-    <string name="disc_vpn_title">مرشّح المواقع: كيف يستخدم غضّ خدمة VPN</string>
-    <string name="disc_vpn_intro">قبل أن يطلب أندرويد إذن VPN، هذا ما يفعله التطبيق به.</string>
-    <string name="disc_vpn_1">ينشئ التطبيق شبكة VPN محلية على هاتفك. يعرض أندرويد أيقونة VPN أثناء عملها.</string>
-    <string name="disc_vpn_2">لا يدخل هذه الشبكة إلا استعلامات DNS. استعلام DNS هو السؤال الذي يرسله هاتفك ليحوّل اسم الموقع إلى عنوان. أما بقية بياناتك فلا تمرّ عبر التطبيق.</string>
-    <string name="disc_vpn_3">يقارن التطبيق كل اسم موقع بقوائم حجب محفوظة على هاتفك. يحجب مواقع المحتوى الإباحي والقمار والمواعدة والبرمجيات الخبيثة وتجاوز المرشّح، ويفعّل البحث الآمن.</string>
-    <string name="disc_vpn_4">لا يقرأ التطبيق الصفحات ولا الرسائل ولا كلمات المرور.</string>
-    <string name="disc_vpn_5">ليس للتطبيق خادم ولا حساب، ولا يحتفظ بالمواقع التي تزورها ولا يشاركها. تُرسَل الاستعلامات المسموح بها مشفّرة إلى خادم DNS العام من Cloudflare (‏1.1.1.1) بدل خادم DNS المعتاد في شبكتك. وإذا تعذّر الوصول إلى Cloudflare يستخدم التطبيق Quad9 (‏9.9.9.10). يستطيع الخادم رؤية أسماء المواقع وعنوان IP الخاص بك، كما كان يراها خادم شبكتك من قبل. أما الأسماء المحجوبة فلا تغادر هاتفك أبدًا.</string>
-    <string name="disc_vpn_6">ينزّل التطبيق قوائم الحجب المحدّثة من GitHub. يرى GitHub عنوان IP الخاص بك، كأي موقع آخر. ولا يُرسَل أي إعداد أو معرّف.</string>
-    <string name="disc_vpn_7">لإيقافه، اضغط «إيقاف» في الشاشة الرئيسية، أو أوقف VPN من إعدادات أندرويد. لا يوجد رمز PIN.</string>
-
-    <string name="disc_shield_title">درع الشاشة: كيف يستخدم غضّ خدمة إمكانية الوصول</string>
-    <string name="disc_shield_intro">قبل أن تفعّل خدمة إمكانية الوصول، هذا ما يفعله التطبيق بها.</string>
-    <string name="disc_shield_1">يستخدم الدرع خدمة إمكانية الوصول في أندرويد. أنت من يفعّلها بنفسك من إعدادات أندرويد.</string>
-    <string name="disc_shield_2">أثناء عمل الدرع يلتقط التطبيق صورًا لشاشتك، حتى ثلاث صور في الثانية، وفقط عندما تتغيّر الشاشة. ويقرأ كذلك تسميات وأسماء عناصر الشاشة، مثل «إغلاق» و«تخطّي» و«ممول».</string>
-    <string name="disc_shield_3">يستخدمها التطبيق للعثور على الأشخاص في الصورة، على هاتفك فقط. ثم يموّههم أو يغطّيهم بحسب اختيارك. تُفحص كل صورة في الذاكرة ثم تُتلف. لا تُحفظ ولا تُرسَل أبدًا.</string>
-    <string name="disc_shield_4">لا يسجّل التطبيق ما تكتبه ولا يخزّنه، ولا يجمع كلمات المرور ولا الرسائل.</string>
-    <string name="disc_shield_5">لا يخرج شيء من جهازك. لا يرسل التطبيق صور الشاشة ولا نصوصها ولا بيانات استخدام التطبيقات إلى أي جهة.</string>
-    <string name="disc_shield_6">لا ينقر الدرع ولا يكتب ولا يتصرف نيابةً عنك. يرسم غطاءً فوق الأشخاص فقط. وتمرّ لمساتك دائمًا إلى التطبيق الذي تحته.</string>
-    <string name="disc_shield_7">الدرع ليس كاملًا. قد يخفي أكثر من اللازم، وقد يفوّت شخصًا.</string>
-    <string name="disc_shield_8">لإيقافه، افتح إعدادات أندرويد، ثم إمكانية الوصول، ثم غضّ، وأوقفه. وفي الشاشة الرئيسية اختصار إلى ذلك.</string>
-
+    <string name="onb_welcome_body">يخفي غضّ الأشخاص على شاشتك ويحجب المواقع الضارة. مجاني. بلا حساب. بلا إعلانات.</string>
     <string name="onb_target_title">من الذي يخفيه غضّ؟</string>
-    <string name="onb_target_body">يخمّن التطبيق الجنس من هيئة الجسد كلها، فقد يخطئ. ويميل إلى الإخفاء عند الشك. اختيار «جميع الأشخاص» هو الأكثر أمانًا. ويمكنك تغيير ذلك لاحقًا.</string>
+    <string name="onb_target_hint">يخمّن غضّ الجنس من هيئة الجسد، فقد يخطئ. ويمكنك تغيير ذلك لاحقًا.</string>
 
-    <string name="onb_vpn_title">شغّل مرشّح المواقع</string>
-    <string name="onb_vpn_body">سيطلب منك أندرويد الآن السماح باتصال VPN. لا يستخدمه إلا استعلامات DNS. اضغط «موافق» في نافذة أندرويد.</string>
-    <string name="onb_vpn_start">شغّل المرشّح</string>
-    <string name="onb_vpn_running">مرشّح المواقع يعمل.</string>
-
-    <string name="onb_shield_title">فعّل درع الشاشة</string>
-    <string name="onb_shield_body">ستُفتح إعدادات أندرويد. ابحث عن «غضّ» في القائمة، وشغّله، ثم أكّد. سينبّهك أندرويد إلى أن الخدمة تستطيع قراءة الشاشة. هذا يوافق ما وافقت عليه في الشاشة السابقة. ثم عُد إلى هنا.</string>
+    <string name="onb_vpn_agree">أوافق، شغّله</string>
+    <string name="onb_shield_agree">أوافق، افتح الإعدادات</string>
+    <string name="onb_shield_next">ستُفتح إعدادات أندرويد الآن. افعل ما يلي:</string>
+    <string name="onb_shield_step_1">اضغط غضّ</string>
+    <string name="onb_shield_step_2">شغّل المفتاح</string>
+    <string name="onb_shield_step_3">اضغط «سماح»</string>
+    <string name="onb_shield_allow">سماح</string>
+    <string name="onb_shield_warning">سينبّهك أندرويد إلى أن غضّ يستطيع رؤية شاشتك. هذا أمر عادي في هذا النوع من التطبيقات.</string>
     <string name="onb_shield_restricted">إذا كان المفتاح رماديًا وكُتب عليه «إعداد مقيّد»، فافتح معلومات التطبيق، واضغط قائمة النقاط الثلاث، واختر «السماح بالإعدادات المقيّدة»، ثم حاول مرة أخرى.</string>
-    <string name="onb_shield_waiting">بانتظار أن تفعّله.</string>
-    <string name="onb_shield_enabled">درع الشاشة يعمل.</string>
 
-    <string name="onb_done_title">أنت جاهز</string>
-    <string name="onb_done_body">التطبيق جاهز. يمكنك تغيير أي شيء من الإعدادات.</string>
-    <string name="onb_done_vpn">مرشّح المواقع: %1$s</string>
-    <string name="onb_done_shield">درع الشاشة: %1$s</string>
-    <string name="onb_done_later">يمكنك إكمال ما تخطّيته من الشاشة الرئيسية.</string>
+    <string name="onb_done_on_title">أنت محميّ</string>
+    <string name="onb_done_on_body">الجزءان يعملان.</string>
+    <string name="onb_done_partial_title">بقي القليل</string>
+    <string name="onb_done_one_off">جزء واحد لا يعمل بعد.</string>
+    <string name="onb_done_both_off">لا يعمل أي من الجزأين بعد.</string>
+    <string name="onb_done_pause_hint">يمكنك إيقاف أيٍّ منهما مؤقتًا من الشاشة الرئيسية.</string>
+    <string name="onb_done_later_hint">ويمكنك تشغيله لاحقًا من الشاشة الرئيسية.</string>
+    <string name="onb_done_battery">قد تغلق هواتف %1$s تطبيق غضّ لتوفير البطارية.</string>
+    <string name="onb_done_go_home">إلى الشاشة الرئيسية</string>
+
+    <!-- Disclosures -->
+    <string name="disc_heading_does">ما الذي يفعله</string>
+    <string name="disc_heading_never">ما الذي لا يفعله أبدًا</string>
+    <string name="disc_heading_off">كيف توقفه</string>
+
+    <string name="disc_vpn_title">احجب المواقع الضارة</string>
+    <string name="disc_vpn_summary">يفحص غضّ أسماء المواقع على هاتفك. يحجب المواقع الإباحية ومواقع القمار وما شابهها. ويفعّل البحث الآمن.</string>
+    <string name="disc_vpn_does_1">ينشئ شبكة VPN محلية على هاتفك. ويعرض أندرويد أيقونة مفتاح.</string>
+    <string name="disc_vpn_does_2">لا يدخلها إلا استعلامات DNS: أسماء المواقع التي يسأل عنها هاتفك. أما بقية البيانات فلا تدخلها.</string>
+    <string name="disc_vpn_does_3">يقارن كل اسم بقوائم حجب محفوظة على هاتفك. يحجب مواقع المحتوى الإباحي والقمار والمواعدة والبرمجيات الخبيثة وتجاوز المرشّح.</string>
+    <string name="disc_vpn_does_4">يرسل الاستعلامات المسموح بها مشفّرة إلى Cloudflare (‏1.1.1.1)، أو إلى Quad9 (‏9.9.9.10) إذا تعطّل Cloudflare. يرى الخادم الأسماء وعنوان IP الخاص بك. أما الأسماء المحجوبة فلا تغادر هاتفك أبدًا.</string>
+    <string name="disc_vpn_does_5">ينزّل قوائم الحجب الجديدة من GitHub. يرى GitHub عنوان IP الخاص بك. ولا يُرسَل أي إعداد أو معرّف.</string>
+    <string name="disc_vpn_never_1">قراءة الصفحات أو الرسائل أو كلمات المرور.</string>
+    <string name="disc_vpn_never_2">الاحتفاظ بالمواقع التي تزورها أو مشاركتها. ليس لغضّ خادم ولا حساب.</string>
+    <string name="disc_vpn_off_1">في الشاشة الرئيسية، اضغط «إيقاف مؤقت» بجانب مرشّح المواقع. أو أوقف VPN من إعدادات أندرويد. لا يوجد رمز PIN.</string>
+
+    <string name="disc_shield_title">أخفِ الأشخاص على شاشتك</string>
+    <string name="disc_shield_summary">يجد غضّ الأشخاص على شاشتك، على هاتفك فقط، ثم يموّههم أو يغطّيهم.</string>
+    <string name="disc_shield_does_1">يستخدم خدمة إمكانية الوصول في أندرويد. أنت من يفعّلها بنفسك.</string>
+    <string name="disc_shield_does_2">يلتقط صورًا للشاشة، حتى ثلاث صور في الثانية، وفقط عندما تتغيّر الشاشة. تُفحص كل صورة في الذاكرة ثم تُتلف.</string>
+    <string name="disc_shield_does_3">يقرأ تسميات عناصر الشاشة وأسماءها، مثل «إغلاق» و«تخطّي» و«ممول».</string>
+    <string name="disc_shield_does_4">يجد الأشخاص على هاتفك فقط، ثم يموّههم أو يغطّيهم. وتمرّ لمساتك إلى التطبيق الذي تحته.</string>
+    <string name="disc_shield_does_5">ليس كاملًا. قد يخفي أكثر من اللازم، وقد يفوّت شخصًا.</string>
+    <string name="disc_shield_never_1">حفظ صور الشاشة أو نصوصها أو بيانات استخدام التطبيقات، أو إرسالها.</string>
+    <string name="disc_shield_never_2">تسجيل ما تكتبه، أو جمع كلمات المرور أو الرسائل.</string>
+    <string name="disc_shield_never_3">النقر أو الكتابة أو التصرّف نيابةً عنك.</string>
+    <string name="disc_shield_off_1">في الشاشة الرئيسية، اضغط «إيقاف مؤقت» بجانب درع الشاشة. ولإيقافه تمامًا، افتح إعدادات أندرويد، ثم إمكانية الوصول، ثم غضّ. لا يوجد رمز PIN.</string>
 
     <!-- Home -->
     <string name="home_title">غضّ</string>
-    <string name="home_status_title">الحماية</string>
-    <string name="home_filter">مرشّح المواقع</string>
-    <string name="home_shield">درع الشاشة</string>
-    <string name="home_vpn_running">يعمل</string>
-    <string name="home_vpn_stopped">متوقف</string>
-    <string name="home_vpn_starting">قيد التشغيل</string>
-    <string name="home_vpn_replaced">متوقف، فقد حلّت محلّه شبكة VPN أخرى</string>
-    <string name="home_vpn_paused">متوقف مؤقتًا</string>
-    <string name="home_vpn_paused_until">متوقف مؤقتًا حتى %1$s</string>
-    <string name="home_resume">استئناف الحماية</string>
-    <string name="home_mode">الوضع: %1$s</string>
-    <string name="home_target">الإخفاء: %1$s</string>
-    <string name="home_lists_updated">آخر تحديث للقوائم: %1$s</string>
-    <string name="home_lists_never">لم تُنزَّل القوائم بعد</string>
-    <string name="home_lists_failed">فشل التحديث. تحقق من اتصالك.</string>
-    <string name="home_stop">إيقاف الحماية</string>
-    <string name="home_start">تشغيل الحماية</string>
     <string name="home_open_settings">الإعدادات</string>
-    <string name="warn_other_vpn_title">شبكة VPN أخرى تعمل</string>
-    <string name="warn_other_vpn_body">يسمح أندرويد بشبكة VPN واحدة في كل مرة. وما دامت شبكة أخرى تعمل فمرشّح المواقع متوقف. أما درع الشاشة فيعمل. اضغط «تشغيل الحماية» للعودة.</string>
-    <string name="warn_private_dns_title">DNS الخاص مضبوط على مزوّد محدّد</string>
-    <string name="warn_private_dns_body">قد يرسل هاتفك استعلامات DNS مباشرة إلى ذلك المزوّد فيتجاوز مرشّح المواقع. اضبط «DNS الخاص» على «متوقف» أو «تلقائي» من إعدادات أندرويد.</string>
-    <string name="warn_private_dns_body_host">«DNS الخاص» مضبوط على %1$s. يرسل أندرويد استعلامات DNS إلى هناك فيتجاوز مرشّح المواقع. للإصلاح: افتح إعدادات أندرويد، ثم الشبكة والإنترنت، ثم «DNS الخاص». اختر «تلقائي» أو «متوقف».</string>
-    <string name="warn_no_lists_title">لم تُنزَّل القوائم بعد</string>
-    <string name="warn_no_lists_body">لا يحجب المرشّح سوى القليل من المدمج فيه إلى أن تُنزَّل القوائم. ينزّلها التطبيق عندما تكون متصلًا بالإنترنت. ويمكنك أيضًا الضغط على «حدّث الآن» أدناه.</string>
-    <string name="warn_private_dns_action">إعدادات الشبكة</string>
-    <string name="warn_old_android_title">أندرويد 11 إلى 13</string>
-    <string name="warn_old_android_body">التغطية المسبقة تحتاج أندرويد 14. على هذا الهاتف يعمل الدرع مثل وضع التمويه: قد يظهر المحتوى لحظة قبل إخفائه.</string>
-    <string name="home_shield_off_hint">الدرع متوقف. فعّله من إعدادات إمكانية الوصول.</string>
-    <string name="home_shield_loading">يعمل، جارٍ تحميل نماذج الكشف</string>
-    <string name="home_shield_no_models">يحتاج إلى نماذج الكشف</string>
-    <string name="home_shield_paused_until">متوقف مؤقتًا حتى %1$s</string>
-    <string name="home_shield_paused_manual">متوقف مؤقتًا حتى تستأنفه</string>
-    <string name="home_shield_pause">إيقاف الدرع مؤقتًا</string>
-    <string name="home_shield_pause_15">لمدة 15 دقيقة</string>
-    <string name="home_shield_pause_60">لمدة ساعة</string>
-    <string name="home_shield_pause_manual">حتى أستأنفه</string>
-    <string name="home_shield_resume">استئناف الدرع</string>
-    <string name="home_shield_pause_hint">الإيقاف المؤقت يوقف لقطات الشاشة ويزيل الأغطية. لكن أندرويد يظل يعرض الدرع مفعّلًا، لأنك وحدك من يستطيع إيقاف خدمة إمكانية الوصول. إذا ظل تطبيق ما يرفض العمل، مثل تطبيقات البنوك، فأوقف الدرع من إعدادات إمكانية الوصول.</string>
+    <string name="home_headline_on">أنت محميّ</string>
+    <string name="home_headline_paused">الحماية متوقفة مؤقتًا</string>
+    <string name="home_headline_attention">أمر يحتاج إلى انتباهك</string>
+    <string name="home_sub_shield_paused">درع الشاشة متوقف مؤقتًا. ومرشّح المواقع ما زال يعمل.</string>
+    <string name="home_sub_filter_paused">مرشّح المواقع متوقف مؤقتًا. ودرع الشاشة ما زال يعمل.</string>
+    <string name="home_sub_both_paused">الجزءان متوقفان مؤقتًا.</string>
+    <string name="home_sub_shield_attention">لا يُخفى الأشخاص على الشاشة الآن.</string>
+    <string name="home_sub_filter_attention">المواقع غير مرشَّحة الآن.</string>
+    <string name="home_sub_both_attention">المواقع غير مرشَّحة، والأشخاص على الشاشة لا يُخفَون.</string>
+
+    <string name="home_filter_on">يعمل. يحجب المواقع الضارة.</string>
+    <string name="home_filter_getting_lists">يعمل. يجري تنزيل قوائم الحجب، وهذا يحتاج إلى الإنترنت.</string>
+    <string name="home_filter_starting">قيد التشغيل.</string>
+    <string name="home_shield_on_women">يعمل، ويُخفي النساء.</string>
+    <string name="home_shield_on_men">يعمل، ويُخفي الرجال.</string>
+    <string name="home_shield_on_all">يعمل، ويُخفي جميع الأشخاص.</string>
+    <string name="home_shield_loading">يعمل. يجري التجهيز.</string>
+    <string name="home_paused_until">متوقف مؤقتًا حتى %1$s</string>
+    <string name="home_paused_manual">متوقف مؤقتًا حتى تعيد تشغيله</string>
+    <string name="home_apps_ignored">التطبيقات التي يتجاهلها</string>
+    <string name="home_apps_ignored_count">التطبيقات التي يتجاهلها (%1$d)</string>
+    <string name="home_why">لماذا حدث هذا؟</string>
+    <string name="home_turn_back_on_filter_desc">أعِد تشغيل مرشّح المواقع</string>
+    <string name="home_turn_back_on_shield_desc">أعِد تشغيل درع الشاشة</string>
+
+    <string name="home_filter_not_set_up_say">شغّله ليحجب المواقع الضارة. يشرح لك غضّ ما يفعله أولًا.</string>
+    <string name="home_filter_stopped">أوقفه هاتفك</string>
+    <string name="home_filter_stopped_say">يعيد غضّ تشغيله متى استطاع. ولإبقائه يعمل، انظر «إبقاء غضّ يعمل».</string>
+    <string name="home_filter_off">متوقف من إعدادات أندرويد</string>
+    <string name="home_filter_off_say">شغّله من هنا مرة أخرى. سيطلب منك أندرويد السماح بشبكة VPN.</string>
+    <string name="home_filter_other_vpn">تطبيق VPN آخر يعمل</string>
+    <string name="home_filter_other_vpn_say">يشغّل أندرويد شبكة VPN واحدة في كل مرة. المواقع غير مرشَّحة ما دام يعمل.</string>
+    <string name="home_filter_other_vpn_action">استخدم مرشّح غضّ</string>
+    <string name="home_filter_private_dns">إعداد في الهاتف يتجاوز مرشّح المواقع</string>
+    <string name="home_filter_private_dns_say">اضبط «DNS الخاص» على «تلقائي» من إعدادات أندرويد.</string>
+    <string name="home_filter_private_dns_say_host">«DNS الخاص» مضبوط على %1$s. اضبطه على «تلقائي» من إعدادات أندرويد.</string>
+    <string name="home_filter_private_dns_action">افتح الإعداد</string>
+
+    <string name="home_shield_not_set_up_say">شغّله ليُخفي الأشخاص على شاشتك. يشرح لك غضّ ما يفعله أولًا.</string>
+    <string name="home_shield_off">متوقف من إعدادات أندرويد</string>
+    <string name="home_shield_off_say">شغّله مرة أخرى من إعدادات أندرويد. يفتح لك غضّ الصفحة الصحيحة.</string>
+    <string name="home_shield_no_models">هذه النسخة لا تستطيع العثور على الأشخاص</string>
+    <string name="home_shield_no_models_say">ثبّت أحدث إصدار من غضّ، ففيه نماذج الكشف.</string>
+    <string name="home_shield_no_models_action">احصل على أحدث إصدار</string>
+
+    <string name="home_last_app">آخر تطبيق رآه الدرع: %1$s</string>
+    <string name="home_wrong_cover">غطاء خاطئ؟</string>
+    <string name="home_wrong_cover_desc">غطاء خاطئ في %1$s؟</string>
     <string name="home_shield_allow_app">اجعل الدرع يتجاهل %1$s</string>
     <string name="home_shield_app_allowed">الدرع يتجاهل %1$s.</string>
-    <string name="warn_models_missing_title">الدرع يحتاج إلى نماذج الكشف</string>
-    <string name="warn_models_missing_body">هذه النسخة من غضّ لا تحتوي على نماذج الكشف، لذلك لا يستطيع الدرع العثور على الأشخاص. لكنه في الوضعين الصارمين على أندرويد 14 وما بعده يظل يغطي الإعلانات واللحظات الخطرة الأخرى حتى تنتهي مهلة زر الإغلاق. ثبّت أحدث إصدار من غضّ، فهو يتضمّنها.</string>
+    <string name="home_ignored_bar">أصبح الدرع يتجاهل %1$s.</string>
+
+    <!-- Pause sheet -->
+    <string name="pause_title_shield">إيقاف درع الشاشة مؤقتًا</string>
+    <string name="pause_title_filter">إيقاف مرشّح المواقع مؤقتًا</string>
+    <string name="pause_hint_shield">لن يُخفى الأشخاص على الشاشة.</string>
+    <string name="pause_hint_filter">لن تُرشَّح المواقع.</string>
+    <string name="pause_15">لمدة 15 دقيقة</string>
+    <string name="pause_60">لمدة ساعة</string>
+    <string name="pause_manual">حتى أعيد تشغيله</string>
+    <string name="pause_custom">مدة أخرى…</string>
+    <string name="pause_banking">تطبيق بنك لا يفتح؟</string>
+    <string name="pause_banking_body">بعض تطبيقات البنوك ترفض العمل ما دامت أي خدمة إمكانية وصول مفعّلة، حتى لو كانت متوقفة مؤقتًا. أوقف غضّ من إعدادات إمكانية الوصول أثناء استخدامك ذلك التطبيق، ثم أعِد تفعيله.</string>
+    <string name="pause_banking_action">افتح إعدادات إمكانية الوصول</string>
+    <string name="pause_custom_title_shield">إيقاف درع الشاشة مؤقتًا لمدة…</string>
+    <string name="pause_custom_title_filter">إيقاف مرشّح المواقع مؤقتًا لمدة…</string>
+    <string name="pause_hours">ساعات</string>
+    <string name="pause_minutes">دقائق</string>
+    <string name="pause_hours_label">الساعات</string>
+    <string name="pause_minutes_label">الدقائق</string>
+    <string name="pause_ends">يعود إلى العمل في %1$s.</string>
+
     <string name="notif_shield_pause">إيقاف الدرع 15 دقيقة</string>
-    <string name="notif_shield_resume">استئناف الدرع</string>
+    <string name="notif_shield_resume">أعِد تشغيل الدرع</string>
 
     <!-- Settings -->
     <string name="settings_title">الإعدادات</string>
     <string name="settings_loading">جارٍ تحميل الإعدادات.</string>
-    <string name="settings_section_whom">من يُخفى</string>
-    <string name="settings_section_mode">وضع الدرع</string>
-    <string name="settings_section_delay">مهلة زر الإغلاق</string>
-    <string name="settings_delay_body">يُظهر الإعلان المغطّى أطرافه بعد هذه المهلة لتتمكن من إغلاقه. التطبيق لا ينقر نيابةً عنك أبدًا.</string>
+    <string name="settings_group_app">التطبيق</string>
+    <string name="settings_who">من يُخفى</string>
+    <string name="settings_sensitivity">الحساسية</string>
+    <string name="settings_sensitivity_more">إخفاء أكثر</string>
+    <string name="settings_sensitivity_less">إخفاء أقل</string>
+    <string name="settings_sensitivity_hint">الإخفاء الأكثر يلتقط أشخاصًا أكثر، لكنه يغطّي بالخطأ أكثر أيضًا.</string>
+    <string name="sensitivity_most">يخفي أكثر ما يمكن</string>
+    <string name="sensitivity_more">يخفي أكثر</string>
+    <string name="sensitivity_balanced">متوازن</string>
+    <string name="sensitivity_less">يخفي أقل</string>
+    <string name="sensitivity_least">يخفي أقل ما يمكن</string>
+    <string name="settings_none">لا شيء</string>
+    <plurals name="settings_apps_count">
+        <item quantity="zero">لا تطبيقات</item>
+        <item quantity="one">تطبيق واحد</item>
+        <item quantity="two">تطبيقان</item>
+        <item quantity="few">%d تطبيقات</item>
+        <item quantity="many">%d تطبيقًا</item>
+        <item quantity="other">%d تطبيق</item>
+    </plurals>
+    <string name="settings_mode">طريقة الإخفاء</string>
+    <string name="warn_old_android_title">أندرويد 11 إلى 13</string>
+    <string name="warn_old_android_body">التغطية المسبقة تحتاج أندرويد 14. على هذا الهاتف يعمل الدرع مثل «تمويه بعد الظهور»: قد يظهر المحتوى لحظة قبل إخفائه.</string>
+    <string name="settings_delay">إظهار زر إغلاق الإعلان بعد</string>
+    <string name="settings_delay_body">يُظهر الإعلان المغطّى أطرافه من جديد لتتمكن من إغلاقه. غضّ لا ينقر نيابةً عنك أبدًا.</string>
     <string name="settings_delay_seconds">%1$d ث</string>
-    <string name="settings_section_protected">الشاشات المحمية</string>
-    <string name="settings_cover_protected">تغطية الشاشات المحمية</string>
-    <string name="settings_cover_protected_desc">بعض التطبيقات تمنع لقطات الشاشة، مثل تطبيقات البنوك والفيديو المدفوع، فلا يستطيع الدرع فحصها. إذا فعّلت هذا الخيار يغطّي الدرع شاشة هذه التطبيقات كلها. وإذا أوقفته يتركها كما هي.</string>
-    <string name="settings_section_youtube">الوضع المقيّد في يوتيوب</string>
+    <string name="settings_protected">تطبيقات تمنع لقطات الشاشة</string>
+    <string name="settings_protected_body">بعض التطبيقات تمنع لقطات الشاشة، مثل تطبيقات البنوك والفيديو المدفوع، فلا يستطيع الدرع فحصها.</string>
+    <string name="settings_protected_leave">اتركها كما هي</string>
+    <string name="settings_protected_leave_desc">لا يفعل الدرع شيئًا في هذه الشاشات.</string>
+    <string name="settings_protected_cover">غطِّها</string>
+    <string name="settings_protected_cover_desc">يغطّي الدرع شاشة هذه التطبيقات كلها.</string>
+    <string name="settings_lists">قوائم الحجب والتطبيقات</string>
+    <string name="settings_lists_summary">%1$s و%2$d أخرى</string>
+    <string name="settings_lists_separator">"، "</string>
+    <string name="settings_lists_not_downloaded">لم تُنزَّل بعد</string>
+    <string name="settings_youtube">الوضع المقيّد في يوتيوب</string>
     <string name="settings_youtube_moderate">معتدل</string>
     <string name="settings_youtube_moderate_desc">يخفي ما يصنّفه يوتيوب محتوى صريحًا.</string>
     <string name="settings_youtube_strict">صارم</string>
     <string name="settings_youtube_strict_desc">يخفي أيضًا كثيرًا من الدروس والأخبار غير الضارة.</string>
-    <string name="settings_section_more">المزيد</string>
-    <string name="settings_lists">قوائم الحجب والتطبيقات</string>
-    <string name="settings_lists_desc">اختر القوائم التي ترشّح المواقع. واحجب تطبيقات بعينها.</string>
+    <string name="settings_about">حول التطبيق</string>
+    <string name="settings_about_desc">الإصدار والخصوصية والتراخيص والاختبارات</string>
     <string name="settings_allowlist">تطبيقات يتجاهلها الدرع</string>
-    <string name="settings_allowlist_desc">لا يعمل الدرع داخل التطبيقات التي تختارها.</string>
-    <string name="settings_about">حول التطبيق والتراخيص</string>
 
-    <!-- Lists -->
-    <string name="lists_title">قوائم الحجب</string>
+    <!-- Block lists and apps -->
+    <string name="lists_title">قوائم الحجب والتطبيقات</string>
+    <string name="lists_safe_search">البحث الآمن مفعّل دائمًا في Google وBing وDuckDuckGo ويوتيوب.</string>
+    <string name="lists_group_sites">المواقع</string>
     <string name="lists_first_run">لم تُنزَّل القوائم بعد. تُنزَّل عندما تكون متصلًا بالإنترنت.</string>
-    <string name="lists_updated">آخر تحديث للقوائم: %1$s</string>
     <string name="lists_refreshing">جارٍ التحديث</string>
+    <string name="lists_update_failed">فشل التحديث. تحقق من اتصالك.</string>
+    <string name="lists_updated_short">حُدّثت في %1$s</string>
     <string name="lists_domains_count">%1$s نطاقًا</string>
     <string name="lists_license">الترخيص: %1$s</string>
     <string name="lists_apps_title">حجب تطبيقات بعينها</string>
-    <string name="lists_apps_body">كل مفتاح يحجب نطاقات التطبيق نفسه. وكلها متوقفة افتراضيًا.</string>
-    <string name="app_block_reopen_hint">أغلق التطبيق وافتحه من جديد. قد يستغرق ذلك دقيقة.</string>
-    <string name="lists_observe_title">تنبيهات الإعلانات للدرع</string>
-    <string name="lists_observe_body">هذه القائمة لا تحجب شيئًا. هي تخبر الدرع فقط بأن إعلانًا يُحمَّل ليغطّيه أبكر. ويمرّر التطبيق الاستعلام كالمعتاد.</string>
+    <string name="lists_apps_body">يمنع التطبيق من الاتصال بالإنترنت. يفتح التطبيق، لكنه لا يحمّل شيئًا.</string>
+    <string name="app_block_reopen_hint">بعد تشغيل المفتاح، أغلق ذلك التطبيق وافتحه من جديد.</string>
+    <string name="lists_app_blocked">محجوب</string>
+    <string name="lists_sources">المصادر والتراخيص</string>
+    <string name="lists_sources_body">القوائم ليست جزءًا من التطبيق. تُنزَّل من GitHub وفق تراخيصها.</string>
+    <string name="lists_option_desc">اختر مقدار ما يحجبه %1$s.</string>
 
     <string name="category_adult">المحتوى الإباحي</string>
     <string name="category_immodest">الصور غير المحتشمة</string>
     <string name="category_gambling">القمار</string>
     <string name="category_dating">المواعدة</string>
-    <string name="category_malware">البرمجيات الخبيثة والتصيّد</string>
-    <string name="category_bypass">تجاوز المرشّح (DNS مشفّر وVPN ووكيل)</string>
-    <string name="category_unsafe_search">محركات بحث دون بحث آمن</string>
+    <string name="category_malware">الاحتيال والبرمجيات الخبيثة</string>
+    <string name="category_bypass">تجاوز المرشّح</string>
+    <string name="category_unsafe_search">بحث دون بحث آمن</string>
     <string name="category_ads">الإعلانات وأدوات التتبّع</string>
     <string name="category_piracy">القرصنة</string>
+    <string name="category_observe">تنبيهات الإعلانات للدرع</string>
+
+    <string name="category_adult_desc">المواقع الإباحية وغيرها من المواقع الفاحشة.</string>
+    <string name="category_immodest_desc">مواقع الملابس الداخلية ونحوها مما تكثر فيه الصور غير المحتشمة.</string>
+    <string name="category_gambling_desc">المراهنات والكازينوهات واليانصيب.</string>
+    <string name="category_dating_desc">مواقع التعارف والمواعدة. تبقى بعض تطبيقات الزواج الإسلامية متاحة.</string>
+    <string name="category_malware_desc">مواقع التصيّد والمواقع الضارة التي تسرق البيانات.</string>
+    <string name="category_bypass_desc">خدمات تتيح للتطبيقات الالتفاف على المرشّح.</string>
+    <string name="category_unsafe_search_desc">محركات بحث لا يمكن فرض البحث الآمن فيها.</string>
+    <string name="category_ads_desc">مواقع الإعلانات والتتبّع. قد تعطّل بعض التطبيقات.</string>
+    <string name="category_piracy_desc">بثّ الأفلام والمسلسلات والمباريات، والتورنت، والتطبيقات المكسورة المنشورة دون إذن.</string>
+    <string name="category_observe_desc">لا يحجب شيئًا. ينبّه الدرع إلى أن إعلانًا يُحمَّل ليغطّيه أسرع.</string>
+
+    <string name="category_short_adult">الإباحية</string>
+    <string name="category_short_immodest">الصور غير المحتشمة</string>
+    <string name="category_short_gambling">القمار</string>
+    <string name="category_short_dating">المواعدة</string>
+    <string name="category_short_malware">الاحتيال</string>
+    <string name="category_short_bypass">تجاوز المرشّح</string>
+    <string name="category_short_unsafe_search">البحث غير الآمن</string>
+    <string name="category_short_ads">الإعلانات</string>
+    <string name="category_short_piracy">القرصنة</string>
+
+    <string name="option_short">قائمة مختصرة</string>
+    <string name="option_short_desc">أخطاء أقل في حجب المواقع العادية.</string>
+    <string name="option_full">قائمة كاملة</string>
+    <string name="option_gambling_full_desc">تحجب أكثر، وقد تحجب بعض المواقع العادية.</string>
+    <string name="option_doh">خوادم DNS المشفّرة فقط</string>
+    <string name="option_doh_desc">تمنع التطبيقات من الالتفاف على المرشّح بخوادم DNS خاصة بها.</string>
+    <string name="option_bypass_full_desc">تضيف مواقع VPN والوكلاء.</string>
+    <string name="option_ads_light">خفيفة</string>
+    <string name="option_ads_normal">عادية</string>
+    <string name="option_ads_pro">موسّعة</string>
+    <string name="option_ads_pro_desc">تحجب أكثر. قد تعطّل بعض التطبيقات.</string>
 
     <string name="list_hagezi_nsfw">مواقع المحتوى الإباحي (HaGeZi NSFW)</string>
     <string name="list_ut1_immodest">مواقع الملابس الداخلية والمحتوى المختلط (UT1)</string>
@@ -197,15 +307,22 @@
     <string name="app_reddit">Reddit</string>
     <string name="app_music">تطبيقات الموسيقى (Spotify وAnghami وSoundCloud)</string>
 
-    <!-- Allowlist -->
+    <!-- Ignored apps -->
     <string name="allowlist_title">تطبيقات يتجاهلها الدرع</string>
-    <string name="allowlist_body">لا يعمل الدرع داخل التطبيقات التي تشغّلها هنا. استخدمها للتطبيقات الآمنة بالنسبة إليك.</string>
+    <string name="allowlist_body">لا يفعل الدرع شيئًا في هذه التطبيقات. استخدم ذلك فقط للتطبيقات التي تثق بها.</string>
+    <string name="ignored_now">مُتجاهَلة الآن (%1$d)</string>
+    <string name="other_apps">تطبيقات أخرى</string>
+    <string name="action_stop_ignoring">أوقف التجاهل</string>
+    <string name="action_ignore">تجاهل</string>
+    <string name="stop_ignoring_desc">أوقف تجاهل %1$s</string>
+    <string name="ignore_desc">تجاهل %1$s</string>
+    <string name="unignored_bar">لم يعد %1$s مُتجاهَلًا.</string>
     <string name="allowlist_search">ابحث في التطبيقات</string>
     <string name="allowlist_empty">لا توجد تطبيقات.</string>
     <string name="allowlist_loading">جارٍ تحميل التطبيقات.</string>
 
     <!-- About -->
-    <string name="about_title">حول التطبيق والتراخيص</string>
+    <string name="about_title">حول التطبيق</string>
     <string name="about_version">الإصدار %1$s</string>
     <string name="about_license_title">الترخيص</string>
     <string name="about_license_body">«غضّ: حارس البصر» برنامج حر بموجب رخصة غنو العمومية أفيرو الإصدار 3.0 (AGPL-3.0). يحق لك استخدامه ودراسته وتعديله ومشاركته.</string>
@@ -230,6 +347,4 @@
     <string name="licenses_libraries_title">المكتبات</string>
     <string name="licenses_libraries_body">تستخدم شيفرة غضّ هذه المكتبات. يذكر كل سطر ترخيصها.</string>
     <string name="licenses_library_modules">%1$s. الترخيص: %2$s</string>
-
-    <string name="vpn_permission_failed">لم يُمنح إذن VPN.</string>
 </resources>

@@ -14,10 +14,23 @@ fun HideChoice.label(): Int =
     when (this) {
         HideChoice.WOMEN -> R.string.choice_women
         HideChoice.MEN -> R.string.choice_men
-        HideChoice.BOTH -> R.string.choice_both
         HideChoice.ALL -> R.string.choice_all
     }
 
+/** The line under a choice, or null. */
+@StringRes
+fun HideChoice.description(): Int? = if (this == HideChoice.ALL) R.string.choice_all_desc else null
+
+/** "On, hiding women." on Home. */
+@StringRes
+fun HideChoice.onLabel(): Int =
+    when (this) {
+        HideChoice.WOMEN -> R.string.home_shield_on_women
+        HideChoice.MEN -> R.string.home_shield_on_men
+        HideChoice.ALL -> R.string.home_shield_on_all
+    }
+
+/** The mode's short name, as the Settings row shows it. */
 @StringRes
 fun ShieldMode.label(): Int =
     when (this) {
@@ -25,6 +38,10 @@ fun ShieldMode.label(): Int =
         ShieldMode.SMART_STRICT -> R.string.mode_smart_strict
         ShieldMode.STRICT_EVERYWHERE -> R.string.mode_strict_everywhere
     }
+
+/** The mode's name in the list of choices, with "(recommended)" on the default. */
+@StringRes
+fun ShieldMode.choiceLabel(): Int = if (this == ShieldMode.SMART_STRICT) R.string.mode_smart_strict_choice else label()
 
 @StringRes
 fun ShieldMode.description(): Int =
@@ -74,6 +91,51 @@ fun categoryNameRes(category: String): Int? =
         "unsafe-search" -> R.string.category_unsafe_search
         "ads" -> R.string.category_ads
         "piracy" -> R.string.category_piracy
+        else -> null
+    }
+
+/** One plain line on what a category blocks (item 10), or null for a new category. */
+@StringRes
+fun categoryDescriptionRes(category: String): Int? =
+    when (category) {
+        "adult" -> R.string.category_adult_desc
+        "immodest" -> R.string.category_immodest_desc
+        "gambling" -> R.string.category_gambling_desc
+        "dating" -> R.string.category_dating_desc
+        "malware" -> R.string.category_malware_desc
+        "bypass" -> R.string.category_bypass_desc
+        "unsafe-search" -> R.string.category_unsafe_search_desc
+        "ads" -> R.string.category_ads_desc
+        "piracy" -> R.string.category_piracy_desc
+        else -> null
+    }
+
+/** The category's name inside a sentence, for the Settings summary. */
+@StringRes
+fun categoryShortNameRes(category: String): Int? =
+    when (category) {
+        "adult" -> R.string.category_short_adult
+        "immodest" -> R.string.category_short_immodest
+        "gambling" -> R.string.category_short_gambling
+        "dating" -> R.string.category_short_dating
+        "malware" -> R.string.category_short_malware
+        "bypass" -> R.string.category_short_bypass
+        "unsafe-search" -> R.string.category_short_unsafe_search
+        "ads" -> R.string.category_short_ads
+        "piracy" -> R.string.category_short_piracy
+        else -> null
+    }
+
+/** A list as one option of its category, with no source name: name and line, or null. */
+fun listOptionRes(id: String): Pair<Int, Int?>? =
+    when (id) {
+        "hagezi-gambling-mini" -> R.string.option_short to R.string.option_short_desc
+        "hagezi-gambling-full" -> R.string.option_full to R.string.option_gambling_full_desc
+        "hagezi-doh" -> R.string.option_doh to R.string.option_doh_desc
+        "hagezi-bypass-full" -> R.string.option_full to R.string.option_bypass_full_desc
+        "hagezi-multi-light" -> R.string.option_ads_light to null
+        "hagezi-multi-normal" -> R.string.option_ads_normal to null
+        "hagezi-pro" -> R.string.option_ads_pro to R.string.option_ads_pro_desc
         else -> null
     }
 

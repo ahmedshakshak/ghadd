@@ -9,6 +9,10 @@ data class AppPrefsState(
     val vpnDisclosureAccepted: Boolean = false,
     val shieldDisclosureAccepted: Boolean = false,
     val onboardingCompleted: Boolean = false,
+    /** The site filter ran at least once. Before that, Home says "Not set up" (decision 0045). */
+    val filterSetUp: Boolean = false,
+    /** The screen shield was on at least once. Before that, Home says "Not set up" (decision 0045). */
+    val shieldSetUp: Boolean = false,
 )
 
 interface AppPrefs {
@@ -27,6 +31,8 @@ class SharedPreferencesAppPrefs(
                 vpnDisclosureAccepted = prefs.getBoolean(VPN_DISCLOSURE, false),
                 shieldDisclosureAccepted = prefs.getBoolean(SHIELD_DISCLOSURE, false),
                 onboardingCompleted = prefs.getBoolean(ONBOARDING_DONE, false),
+                filterSetUp = prefs.getBoolean(FILTER_SET_UP, false),
+                shieldSetUp = prefs.getBoolean(SHIELD_SET_UP, false),
             ),
         )
     override val state: StateFlow<AppPrefsState> = flow
@@ -38,6 +44,8 @@ class SharedPreferencesAppPrefs(
             .putBoolean(VPN_DISCLOSURE, next.vpnDisclosureAccepted)
             .putBoolean(SHIELD_DISCLOSURE, next.shieldDisclosureAccepted)
             .putBoolean(ONBOARDING_DONE, next.onboardingCompleted)
+            .putBoolean(FILTER_SET_UP, next.filterSetUp)
+            .putBoolean(SHIELD_SET_UP, next.shieldSetUp)
             .apply()
         flow.value = next
     }
@@ -46,5 +54,7 @@ class SharedPreferencesAppPrefs(
         const val VPN_DISCLOSURE = "vpn_disclosure_accepted"
         const val SHIELD_DISCLOSURE = "shield_disclosure_accepted"
         const val ONBOARDING_DONE = "onboarding_completed"
+        const val FILTER_SET_UP = "filter_set_up"
+        const val SHIELD_SET_UP = "shield_set_up"
     }
 }

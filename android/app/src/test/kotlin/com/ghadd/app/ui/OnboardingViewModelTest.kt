@@ -6,15 +6,19 @@ import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.fakes.FakeShieldStatus
 import com.ghadd.app.integration.InMemoryProtectionController
 import com.ghadd.app.integration.VpnState
+import com.ghadd.app.ui.common.Disclosure
 import com.ghadd.app.ui.common.HideChoice
+import com.ghadd.app.ui.language.AppLanguage
+import com.ghadd.app.ui.language.InMemoryLanguageSetting
 import com.ghadd.app.ui.onboarding.OnboardingStep
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.ShieldMode
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -27,149 +31,145 @@ class OnboardingViewModelTest {
     private val prefs = FakeAppPrefs()
     private val protection = InMemoryProtectionController()
     private val shield = FakeShieldStatus()
-    private val vm by lazy { OnboardingViewModel(settings, prefs, protection, shield) }
+    private val language = InMemoryLanguageSetting()
+    private var returned = 0
+    private val vm by lazy { OnboardingViewModel(settings, prefs, protection, shield, language, returnToApp = { returned++ }) }
 
     private fun step() = vm.state.value.step
 
-    private fun agreeBoth() {
+    private fun welcome(choice: HideChoice = HideChoice.WOMEN) {
+        vm.selectChoice(choice)
         vm.next()
-        vm.agreeVpnDisclosure()
-        vm.agreeShieldDisclosure()
     }
 
     @Test
-    fun `starts at welcome`() {
+    fun `four screens in order, each Android step after its Agree`() =
+        runTest {
+            assertEquals(OnboardingStep.WELCOME, step())
+            welcome()
+            assertEquals(OnboardingStep.FILTER, step())
+            assertFalse(prefs.state.value.vpnDisclosureAccepted)
+            vm.agreeFilter()
+            assertTrue(prefs.state.value.vpnDisclosureAccepted)
+            assertEquals("Agree lets the VPN prompt through", Disclosure.VPN, vm.disclosures.steps.first())
+            vm.onVpnPermissionResult(true)
+            assertEquals(VpnState.RUNNING, vm.state.value.vpnState)
+            assertEquals(OnboardingStep.SHIELD, step())
+            vm.agreeShield()
+            assertTrue(prefs.state.value.shieldDisclosureAccepted)
+            assertEquals(Disclosure.SHIELD, vm.disclosures.steps.first())
+            assertEquals(OnboardingStep.SHIELD, step())
+            shield.setEnabled(true)
+            assertEquals(OnboardingStep.DONE, step())
+            assertEquals("Ghadd comes back by itself", 1, returned)
+            assertTrue(vm.state.value.filterOn && vm.state.value.shieldEnabled)
+            vm.finish()
+            assertTrue(prefs.state.value.onboardingCompleted)
+            assertTrue(vm.state.value.finished)
+        }
+
+    @Test
+    fun `continue needs a choice`() {
+        vm.next()
         assertEquals(OnboardingStep.WELCOME, step())
-    }
-
-    @Test
-    fun `full flow runs in the documented order`() {
-        vm.next()
-        assertEquals(OnboardingStep.VPN_DISCLOSURE, step())
-        vm.agreeVpnDisclosure()
-        assertEquals(OnboardingStep.SHIELD_DISCLOSURE, step())
-        assertTrue(prefs.state.value.vpnDisclosureAccepted)
-        vm.agreeShieldDisclosure()
-        assertEquals(OnboardingStep.TARGET, step())
-        assertTrue(prefs.state.value.shieldDisclosureAccepted)
-        vm.selectChoice(HideChoice.WOMEN)
-        vm.next()
-        assertEquals(OnboardingStep.VPN_START, step())
-        vm.onVpnPermissionResult(true)
-        assertEquals(VpnState.RUNNING, vm.state.value.vpnState)
-        assertEquals(OnboardingStep.SHIELD_ENABLE, step())
-        shield.setEnabled(true)
-        assertEquals(OnboardingStep.DONE, step())
-        vm.finish()
-        assertTrue(prefs.state.value.onboardingCompleted)
-        assertTrue(vm.state.value.finished)
-    }
-
-    @Test
-    fun `target step needs a choice`() {
-        agreeBoth()
-        vm.next()
-        assertEquals(OnboardingStep.TARGET, step())
         assertNull(settings.state.value)
     }
 
     @Test
-    fun `choice is saved with defaults from the decisions`() {
-        agreeBoth()
-        vm.selectChoice(HideChoice.MEN)
-        vm.next()
-        val saved = settings.state.value
-        assertNotNull(saved)
-        assertEquals(GenderTarget.MEN, saved!!.genderTarget)
+    fun `the choice is saved with defaults from the decisions`() {
+        welcome(HideChoice.WOMEN)
+        val saved = settings.state.value!!
+        assertEquals(GenderTarget.WOMEN, saved.genderTarget)
         assertFalse(saved.hideAllPeople)
         assertEquals(ShieldMode.SMART_STRICT, saved.shieldMode)
-        assertTrue(saved.blockedApps.isEmpty())
+        assertEquals(FilterSettings.DEFAULT_HIDE_SENSITIVITY, saved.hideSensitivity)
     }
 
     @Test
     fun `all people saves both and hide all`() {
-        agreeBoth()
-        vm.selectChoice(HideChoice.ALL)
-        vm.next()
-        assertEquals(GenderTarget.BOTH, settings.state.value!!.genderTarget)
+        welcome(HideChoice.ALL)
+        assertEquals(GenderTarget.BOTH, settings.state.value?.genderTarget)
         assertTrue(settings.state.value!!.hideAllPeople)
     }
 
     @Test
     fun `choosing again keeps other settings`() {
-        settings.state.value = FilterSettings(GenderTarget.WOMEN, shieldAllowlist = setOf("com.bank"))
-        agreeBoth()
-        vm.selectChoice(HideChoice.BOTH)
-        vm.next()
-        assertEquals(setOf("com.bank"), settings.state.value!!.shieldAllowlist)
-        assertEquals(GenderTarget.BOTH, settings.state.value!!.genderTarget)
+        settings.state.value = FilterSettings(GenderTarget.MEN, shieldMode = ShieldMode.BLUR)
+        welcome(HideChoice.WOMEN)
+        assertEquals(GenderTarget.WOMEN, settings.state.value?.genderTarget)
+        assertEquals(ShieldMode.BLUR, settings.state.value?.shieldMode)
     }
 
     @Test
-    fun `declining both disclosures starts nothing and skips to done`() {
-        vm.next()
-        vm.declineVpnDisclosure()
-        vm.declineShieldDisclosure()
-        vm.selectChoice(HideChoice.BOTH)
-        vm.next()
+    fun `not now on both starts nothing, stores nothing and reaches done`() {
+        welcome()
+        vm.declineFilter()
+        assertEquals(OnboardingStep.SHIELD, step())
+        vm.declineShield()
         assertEquals(OnboardingStep.DONE, step())
-        assertEquals(VpnState.STOPPED, vm.state.value.vpnState)
         assertFalse(prefs.state.value.vpnDisclosureAccepted)
         assertFalse(prefs.state.value.shieldDisclosureAccepted)
+        assertEquals(VpnState.STOPPED, vm.state.value.vpnState)
     }
 
     @Test
-    fun `declining the vpn disclosure still offers the shield`() {
-        vm.next()
-        vm.declineVpnDisclosure()
-        vm.agreeShieldDisclosure()
-        vm.selectChoice(HideChoice.BOTH)
-        vm.next()
-        assertEquals(OnboardingStep.SHIELD_ENABLE, step())
-    }
-
-    @Test
-    fun `denied vpn permission stays on the step and starts nothing`() {
-        agreeBoth()
-        vm.selectChoice(HideChoice.BOTH)
-        vm.next()
+    fun `a refused VPN prompt starts nothing and moves on`() {
+        welcome()
+        vm.agreeFilter()
         vm.onVpnPermissionResult(false)
-        assertEquals(OnboardingStep.VPN_START, step())
-        assertTrue(vm.state.value.vpnPermissionDenied)
         assertEquals(VpnState.STOPPED, vm.state.value.vpnState)
+        assertEquals(OnboardingStep.SHIELD, step())
     }
 
     @Test
-    fun `skipping the vpn step goes to the shield step`() {
-        agreeBoth()
-        vm.selectChoice(HideChoice.BOTH)
-        vm.next()
-        vm.next()
-        assertEquals(OnboardingStep.SHIELD_ENABLE, step())
-        assertEquals(VpnState.STOPPED, vm.state.value.vpnState)
+    fun `the shield switched on without the Agree on screen 3 does not skip it`() {
+        welcome()
+        vm.declineFilter()
+        shield.setEnabled(true)
+        assertEquals(OnboardingStep.SHIELD, step())
+        assertEquals(0, returned)
     }
 
     @Test
-    fun `shield already on when the step opens still reaches done on the next change`() {
-        agreeBoth()
-        vm.selectChoice(HideChoice.BOTH)
-        vm.next()
+    fun `turn on from done goes back to that part's disclosure, then to done`() {
+        welcome()
+        vm.declineFilter()
+        vm.declineShield()
+        vm.turnOnFromDone(OnboardingStep.SHIELD)
+        assertEquals(OnboardingStep.SHIELD, step())
+        vm.back()
+        assertEquals("back returns to done", OnboardingStep.DONE, step())
+        vm.turnOnFromDone(OnboardingStep.FILTER)
+        assertEquals(OnboardingStep.FILTER, step())
+        vm.agreeFilter()
         vm.onVpnPermissionResult(true)
+        assertEquals("after the filter, done, not the shield", OnboardingStep.DONE, step())
+        vm.turnOnFromDone(OnboardingStep.SHIELD)
+        vm.agreeShield()
         shield.setEnabled(true)
         assertEquals(OnboardingStep.DONE, step())
     }
 
     @Test
-    fun `back walks the steps in reverse`() {
-        agreeBoth()
-        assertEquals(OnboardingStep.TARGET, step())
+    fun `back walks the screens in reverse`() {
+        welcome()
+        vm.declineFilter()
+        assertEquals(OnboardingStep.SHIELD, step())
         vm.back()
-        assertEquals(OnboardingStep.SHIELD_DISCLOSURE, step())
-        vm.back()
-        assertEquals(OnboardingStep.VPN_DISCLOSURE, step())
-        vm.back()
-        assertEquals(OnboardingStep.WELCOME, step())
+        assertEquals(OnboardingStep.FILTER, step())
         vm.back()
         assertEquals(OnboardingStep.WELCOME, step())
+        vm.back()
+        assertEquals(OnboardingStep.WELCOME, step())
+    }
+
+    @Test
+    fun `the language switch sets the app language`() {
+        assertEquals(AppLanguage.SYSTEM, vm.language.value)
+        vm.setLanguage(AppLanguage.ARABIC)
+        assertEquals(AppLanguage.ARABIC, language.current.value)
+        assertEquals(AppLanguage.ARABIC, vm.language.value)
+        vm.setLanguage(AppLanguage.ENGLISH)
+        assertEquals(AppLanguage.ENGLISH, vm.language.value)
     }
 }
