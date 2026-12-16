@@ -51,7 +51,9 @@ internal class FrameReader(
         val scale = minOf(1f, maxSide / max(width, height).toFloat())
         val targetWidth = (width * scale).roundToInt().coerceAtLeast(1)
         val targetHeight = (height * scale).roundToInt().coerceAtLeast(1)
-        frame.reset(targetWidth, targetHeight, screenLeft, screenTop, width / targetWidth.toFloat(), includesOverlay)
+        // The long side sets the scale: its rounding error is the smaller share.
+        val screenScale = max(width, height) / max(targetWidth, targetHeight).toFloat()
+        frame.reset(targetWidth, targetHeight, screenLeft, screenTop, screenScale, includesOverlay)
         val bitmap = Bitmap.wrapHardwareBuffer(buffer, colorSpace) ?: error("cannot wrap the screenshot")
         try {
             if (!gpuFailed) {

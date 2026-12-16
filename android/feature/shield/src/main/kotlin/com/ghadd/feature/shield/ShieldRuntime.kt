@@ -258,6 +258,9 @@ internal class ShieldRuntime(
             Log.d(TAG, metrics.summary().joinToString("; ") { "${it.metric} n=${it.count} p50=${it.p50Millis} p95=${it.p95Millis}" })
         }
         if (windowId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // Fresh bounds for every capture: bounds read during an opening animation are wrong
+            // for the rest of the window's life (bug E, decision 0039).
+            cachedWindow = null
             val bounds = windowBounds(windowId)
             if (debug) Log.d(TAG, "capture window $windowId bounds $bounds screen $screenBounds")
             if (bounds != null) {
@@ -277,21 +280,22 @@ internal class ShieldRuntime(
         frame: PixelFrame,
     ): CaptureResult =
         suspendCancellableCoroutine { continuation ->
-            val callback = ScreenshotCallback(bounds.left, bounds.top, includesOverlay = false, frame) { continuation.resume(it) }
+            val callback = ScreenshotCallback(bounds, screenBounds, includesOverlay = false, frame) { continuation.resume(it) }
             service.takeScreenshotOfWindow(windowId, executor, callback)
         }
 
     private suspend fun captureDisplay(frame: PixelFrame): CaptureResult =
         suspendCancellableCoroutine { continuation ->
             // The whole display includes our own overlay (Android 11 to 13).
-            val callback = ScreenshotCallback(0f, 0f, includesOverlay = true, frame) { continuation.resume(it) }
+            val callback = ScreenshotCallback(null, screenBounds, includesOverlay = true, frame) { continuation.resume(it) }
             service.takeScreenshot(Display.DEFAULT_DISPLAY, executor, callback)
         }
 
     /** Converts the screenshot on the inference thread, where the callback runs. */
     private inner class ScreenshotCallback(
-        private val left: Float,
-        private val top: Float,
+        /** The window's visible bounds, or null for a display screenshot. */
+        private val window: BoundingBox?,
+        private val screen: BoundingBox,
         private val includesOverlay: Boolean,
         private val frame: PixelFrame,
         private val done: (CaptureResult) -> Unit,
@@ -302,6 +306,8 @@ internal class ShieldRuntime(
             val arrivedAtNanos = System.nanoTime()
             metrics.record(ShieldMetric.STAGE_SCREENSHOT, ShieldController.nanosToMillis(arrivedAtNanos - requestedAtNanos))
             val buffer = result.hardwareBuffer
+            val (left, top) =
+                if (window == null) screen.left to screen.top else CaptureGeometry.windowOrigin(buffer.width, buffer.height, window, screen)
             if (debug) Log.d(TAG, "screenshot ${buffer.width}x${buffer.height} at ($left, $top), overlay $includesOverlay")
             val outcome =
                 try {

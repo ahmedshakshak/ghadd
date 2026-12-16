@@ -767,13 +767,22 @@ class ShieldControllerTest {
             h.start()
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
-            assertEquals(expanded(low), h.platform.scene.patches.single().box)
+            assertEquals(
+                expanded(low),
+                h.platform.scene.patches
+                    .single()
+                    .box,
+            )
             // The page scrolls 1000 px in three events. The person is now 1000 px higher.
             val high = OverlayLayout.shifted(low, 0f, -1000f)
             h.detector.detections = listOf(Detection(high, 0.9f))
             listOf(400, 400, 200).forEach { h.controller.onScrolled(app, 0, it, screen) }
             advanceTimeBy(5_000)
-            assertEquals(listOf(expanded(high)), h.platform.scene.patches.map { it.box })
+            assertEquals(
+                listOf(expanded(high)),
+                h.platform.scene.patches
+                    .map { it.box },
+            )
         }
 
     @Test
@@ -791,7 +800,10 @@ class ShieldControllerTest {
             assertEquals(captures + 1, h.platform.captures.size)
             assertEquals(1, h.platform.scene.patches.size)
             advanceTimeBy(2_000)
-            assertTrue(h.platform.scene.patches.isEmpty())
+            assertTrue(
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
             assertEquals(captures + 2, h.platform.captures.size)
         }
 
@@ -810,7 +822,10 @@ class ShieldControllerTest {
             assertEquals(1, h.platform.scene.patches.size)
             h.platform.result = CaptureResult.FAILED
             advanceTimeBy(ShieldController.UNCONFIRMED_MILLIS + 10)
-            assertTrue(h.platform.scene.patches.isEmpty())
+            assertTrue(
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -826,7 +841,10 @@ class ShieldControllerTest {
             assertEquals(1, h.platform.scene.patches.size)
             assertTrue("failed captures are retried", h.platform.captures.size >= 4)
             advanceTimeBy(200)
-            assertTrue(h.platform.scene.patches.isEmpty())
+            assertTrue(
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
             // At most the retry already planned runs; then nothing.
             advanceTimeBy(CaptureScheduler.MIN_INTERVAL_MILLIS)
             val captures = h.platform.captures.size
@@ -844,7 +862,10 @@ class ShieldControllerTest {
             blur.platform.gate = CompletableDeferred()
             blur.controller.onScrolled(app, dx = null, dy = null, container = screen)
             advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
-            assertTrue(blur.platform.scene.patches.isEmpty())
+            assertTrue(
+                blur.platform.scene.patches
+                    .isEmpty(),
+            )
             blur.platform.gate!!.complete(Unit)
             advanceUntilIdle()
             assertEquals(1, blur.platform.scene.patches.size)
@@ -856,12 +877,20 @@ class ShieldControllerTest {
             cover.platform.gate = CompletableDeferred()
             cover.controller.onScrolled(app, dx = null, dy = null, container = screen)
             advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
-            assertEquals(expanded(person), cover.platform.scene.patches.single().box)
+            assertEquals(
+                expanded(person),
+                cover.platform.scene.patches
+                    .single()
+                    .box,
+            )
             // The detector finds nobody after the scroll: the next check leaves no cover behind.
             cover.detector.detections = emptyList()
             cover.platform.gate!!.complete(Unit)
             advanceUntilIdle()
-            assertTrue(cover.platform.scene.patches.isEmpty())
+            assertTrue(
+                cover.platform.scene.patches
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -878,7 +907,12 @@ class ShieldControllerTest {
             h.controller.onScrolled(app, dx = null, dy = null, container = webView)
             h.controller.onScrolled(app, dx = 0, dy = 100, container = content)
             advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
-            assertEquals(expanded(OverlayLayout.shifted(person, 0f, -100f)), h.platform.scene.patches.single().box)
+            assertEquals(
+                expanded(OverlayLayout.shifted(person, 0f, -100f)),
+                h.platform.scene.patches
+                    .single()
+                    .box,
+            )
             // Later unknown scrolls of that view are the same motion: nothing is hidden.
             h.controller.onScrolled(app, dx = null, dy = null, container = webView)
             advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
@@ -913,7 +947,10 @@ class ShieldControllerTest {
             h.start()
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
-            val box = h.platform.scene.patches.single().box
+            val box =
+                h.platform.scene.patches
+                    .single()
+                    .box
             assertEquals(136f, box.top)
             assertEquals(OverlayLayout.patchRect(atTop, screen)!!.bottom, box.bottom)
         }
@@ -933,7 +970,10 @@ class ShieldControllerTest {
             // A scroll of a third of the screen: the box is not held as if still there.
             h.controller.onScrolled(app, 0, 900, screen)
             advanceUntilIdle()
-            assertTrue(h.platform.scene.patches.isEmpty())
+            assertTrue(
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
         }
 
     private fun node(

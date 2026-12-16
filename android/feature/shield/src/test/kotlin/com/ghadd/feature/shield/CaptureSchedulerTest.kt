@@ -60,7 +60,13 @@ class CaptureSchedulerTest {
             }
             advanceUntilIdle()
             val last = 80L
-            assertEquals(listOf(last + CaptureScheduler.DEBOUNCE_MILLIS, last + CaptureScheduler.DEBOUNCE_MILLIS + CaptureScheduler.MIN_INTERVAL_MILLIS), recorder.times)
+            assertEquals(
+                listOf(
+                    last + CaptureScheduler.DEBOUNCE_MILLIS,
+                    last + CaptureScheduler.DEBOUNCE_MILLIS + CaptureScheduler.MIN_INTERVAL_MILLIS,
+                ),
+                recorder.times,
+            )
             assertTrue(recorder.times.last() >= last + CaptureScheduler.SETTLE_MILLIS)
             assertTrue(scheduler.isIdle)
         }
