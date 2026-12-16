@@ -993,6 +993,46 @@ class ShieldControllerTest {
             advanceUntilIdle()
         }
 
+    /**
+     * Item 15a, the race (emulator, 2026-12-16): a capture of the screen before the ad was running
+     * when the ad's window event raised the shroud. That frame showed nobody, and its check revealed
+     * the ad. A check of a frame taken before the ad cover started is not the ad's check.
+     */
+    @Test
+    fun `a capture taken before the ad opened never reveals the ad`() =
+        runTest {
+            val h = harness()
+            h.detector.detections = emptyList()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.platform.gate = CompletableDeferred()
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceTimeBy(100)
+            assertEquals("a capture of the old screen is running", "capture", h.platform.log.last())
+            h.controller.onWindowChanged(app, adActivity, 8, true)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            val gate = h.platform.gate!!
+            h.platform.gate = null
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(
+                "the old frame does not reveal the ad",
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            // A capture of the ad itself follows; nobody in it, so it is shown (option B).
+            advanceTimeBy(1_000)
+            assertNull(h.platform.scene.shroud)
+            h.controller.onWindowChanged(app, "MainActivity", 9, true)
+            advanceUntilIdle()
+        }
+
     @Test
     fun `a scroll to the next Short is covered before its capture`() =
         runTest {
