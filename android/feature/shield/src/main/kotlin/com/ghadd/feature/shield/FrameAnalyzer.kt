@@ -51,6 +51,10 @@ internal data class FrameAnalysis(
     val closeGlyph: BoundingBox?,
     /** Where the time went (decision 0039). Nanoseconds. */
     val times: AnalysisTimes = AnalysisTimes(),
+    /** People the detector found in this frame, before tracking. */
+    val detected: Int = 0,
+    /** Shown people with their answers, for debug logs: "id gender confidence%". */
+    val shown: List<String> = emptyList(),
 )
 
 /** Stage times of one analysis, in nanoseconds. [finishedAtNanos] is `System.nanoTime()` at the end. */
@@ -113,6 +117,7 @@ internal class FrameAnalyzer(
         val tracks = tracker.update(boxes)
         val skipClassifier = request.hideAllPeople || request.target == GenderTarget.BOTH
         val hidden = ArrayList<HiddenPerson>()
+        val shown = ArrayList<String>(0)
         var classified = 0
         for (track in tracks) {
             val held = request.held.any { it === track.box }
@@ -136,11 +141,13 @@ internal class FrameAnalyzer(
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null
                 val settled = track.framesSeen >= HidePolicy.MIN_FRAMES_TO_REVEAL
                 hidden.add(HiddenPerson(track.id, track.box, held, blur, settled, confirmed))
+            } else {
+                shown.add("${track.id} ${track.gender} ${(track.confidence * 100).toInt()}%")
             }
         }
         val glyph = if (request.findCloseGlyph) findCloseGlyph(frame) else null
         val times = AnalysisTimes(preprocessNanos, detectNanos - preprocessNanos, classifierNanos.copyOf(classified), System.nanoTime())
-        return FrameAnalysis(hidden, tracks.size, glyph, times)
+        return FrameAnalysis(hidden, tracks.size, glyph, times, detections.size, shown)
     }
 
     /** Checks squares at the four corners for an X glyph. Returns its screen box, or null. */

@@ -94,6 +94,8 @@ internal class ShieldController(
     private val metrics: ShieldMetrics = ShieldMetrics(),
     /** Logs problems the shield recovers from. */
     private val warn: (String, Throwable?) -> Unit = { _, _ -> },
+    /** Debug log of each analysis; null when off. */
+    private val trace: ((String) -> Unit)? = null,
 ) {
     private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel) }
     private val closeFinder: CloseButtonFinder? = rules?.let(::CloseButtonFinder)
@@ -588,6 +590,11 @@ internal class ShieldController(
             }
         metrics.record(ShieldMetric.CAPTURE_TO_RESULT, uptime() - captureStart)
         recordStages(analysis.times)
+        trace?.invoke(
+            "analysis: detected ${analysis.detected}, tracks ${analysis.people}, " +
+                "hidden ${analysis.hidden.map { "${it.trackId}${if (it.confirmed) "" else "?"}" }}, shown ${analysis.shown}, " +
+                "classified ${analysis.times.classifierNanos.size}, motion $frameMotion",
+        )
         if (!running || epoch != startEpoch) return CaptureOutcome.DONE
         apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud })
         if (analysis.times.finishedAtNanos > 0L) {
