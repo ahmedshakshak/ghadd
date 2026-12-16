@@ -31,13 +31,21 @@ kotlin { jvmToolchain(17) }
 
 dependencies {
     api(project(":core:policy"))
-    implementation(libs.litert)
-    implementation(libs.litert.gpu)
+    // LiteRT pulls Play AI-pack delivery (ai-delivery, asset-delivery, Play Core, play-services-*)
+    // for its AiPackModelProvider. Those are proprietary, and Ghadd never uses that class: models
+    // ship as plain assets. So both groups stay out of every build (decision 0040).
+    implementation(libs.litert) { excludeGooglePlay() }
+    implementation(libs.litert.gpu) { excludeGooglePlay() }
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
     testImplementation(libs.coroutines.test)
+}
+
+fun ModuleDependency.excludeGooglePlay() {
+    exclude(group = "com.google.android.gms")
+    exclude(group = "com.google.android.play")
 }
 
 /**

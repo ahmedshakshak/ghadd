@@ -148,12 +148,11 @@ If the video must be shorter, drop the pause shot and keep the shots from 0:05 t
 
 Play Console path: Policy and programs, App content, Foreground service permissions. Declare one entry per foreground service type the merged manifest requests.
 
-Check the merged manifest of the `play` release before you submit (`android/app/build/intermediates/merged_manifests/`). On 2026-12-16 it holds:
+Check the merged manifest of the `play` release before you submit (`android/app/build/intermediates/merged_manifests/`). Since decision 0040 it holds:
 
 | Service | Type | Permission | Declare? |
 | --- | --- | --- | --- |
 | `GhaddVpnService` (feature:vpn) | `systemExempted` | `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` | Yes |
-| `ExtractionForegroundService` (Play asset packs, pulled in by LiteRT) | `dataSync`, `enabled="false"` | `FOREGROUND_SERVICE_DATA_SYNC` | Remove it (see below). Declare only if it stays. |
 | Accessibility service | not a foreground service | none | No declaration |
 
 **`systemExempted` (the filter):**
@@ -164,7 +163,7 @@ Check the merged manifest of the `play` release before you submit (`android/app/
 - What happens if it is interrupted: the filter stops, and DNS lookups go to the network's own resolver. Nothing breaks.
 - Video: a short clip of the notification in the shade and the VPN key icon in the status bar. Reuse the VPN part of the demo: disclosure, Agree, the system VPN dialog, the running notification.
 
-**`dataSync` (not used by Ghadd):** the merged manifest declares a disabled `dataSync` service and the matching permission because a dependency (the Play asset-pack library inside LiteRT) brings them. Ghadd does not use them. Play asks for a declaration for every foreground-service permission in the bundle. The clean fix is to remove the permission and service in the app manifest with `tools:node="remove"`. That is a change in `android/app/src/main/AndroidManifest.xml`, outside this file. Do it before the first upload. If you cannot, declare `dataSync` as "downloading model and block-list updates" and be ready to show a video. Do not invent a use that the app does not have.
+**`dataSync` (gone):** LiteRT's Play asset-pack libraries used to bring a disabled `dataSync` service and its permission. Decision 0040 excludes those libraries, and the app manifest removes the permission that LiteRT itself still lists. Nothing to declare. If a new dependency brings `dataSync` back, remove it the same way; do not invent a use that the app does not have.
 
 **Other permissions in the merged manifest to know about:** `WAKE_LOCK` and `RECEIVE_BOOT_COMPLETED` come from WorkManager (the daily list refresh). They need no declaration. `POST_NOTIFICATIONS` is runtime, optional, and the filter works without it.
 
