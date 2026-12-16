@@ -139,7 +139,7 @@ Record on a phone with Android 14 or later. Use screen recording with no voice. 
 | 0:25 to 0:40 | Android Settings, Accessibility, Ghadd. Show the service description. Switch it on. Accept the system dialog. Ghadd comes back by itself. | "The user switches the service on in Android settings." |
 | 0:40 to 0:55 | Open a browser on a page with a stock photo of a person. The person is covered or blurred. | "The shield finds a person and covers them, on the phone." |
 | 0:55 to 1:05 | Scroll the page. Tap a link under the overlay: the tap reaches the page. | "Touches pass through. The shield never taps for the user." |
-| 1:05 to 1:15 | "Cover risky moments first" (Smart Strict): show a full-screen test ad (use a test ad page). It is covered, then checked, then revealed because it has no person. Show the Close button gap. | "Cover, check, reveal if safe. The user closes ads themselves." |
+| 1:05 to 1:15 | "Cover risky moments first" (Smart Strict): show a full-screen test ad (use a test ad page). It is covered, then checked, then revealed because it has no person. Then an ad with a person to hide: it stays covered until it ends, with the Close button gap. | "Cover, check, reveal if safe. The user closes ads themselves." |
 | 1:15 to 1:25 | Back in Ghadd: tap **Pause** next to "Screen shield", then "For 15 minutes". The overlay disappears. Open Settings, Accessibility, Ghadd, switch it off. | "The user can pause or switch it off at any time." |
 | 1:25 to 1:30 | End card: "No screenshot or screen text leaves the phone, unless the user shares a report." | |
 
@@ -378,19 +378,19 @@ Play shows only `<b>`, `<i>` and `<br>`. If the console shows the tags as text, 
 
 ## 8. Review risk notes: decision 0011 (cover-first ads)
 
-**The risk.** Smart Strict ("Cover risky moments first" in the app) covers a full-screen ad before it shows, checks it, and reveals it if nobody is in it. A reviewer can read this as "interfering with ads" (Device and Network Abuse policy), or as an autonomous action on another app. Decision 0011 accepts the risk and ships it.
+**The risk.** Smart Strict ("Cover risky moments first" in the app) covers a full-screen ad before it shows, checks it, and reveals it if nobody in it needs hiding. If a person to hide appears in it, it covers the ad again until the ad ends (decision 0014). A reviewer can read this as "interfering with ads" (Device and Network Abuse policy), or as an autonomous action on another app. Decision 0011 accepts the risk and ships it.
 
 **Why the design is defensible:**
 
 - The shield never taps, closes, skips or mutes an ad. Only the user does.
 - The cover is an overlay for a short check. The app does not block, remove or change the ad. It only draws over it.
-- The reveal step is real: an ad with no person is uncovered at once. The cover stays only on a flagged ad.
+- The reveal step is real: an ad with nobody to hide is uncovered at once. The cover stays only on a flagged ad, until it ends, with the Close button reachable.
 - The `play` build ships no ad-network block lists. The one "observe" list never blocks (decision 0027).
 - The purpose is to protect the user's own gaze, not to remove ads. The listing says so, and does not say "ad blocker".
 
 **What to show a reviewer:** the video clip at 1:05 to 1:15: cover, check, reveal if safe, and the Close button gap. Put this sentence in the notes to the reviewer:
 
-> The shield covers a full-screen ad for a short time so the person-detector can check it before the user sees it. The ad is not blocked, skipped, closed or changed. The ad is revealed as soon as the check finds no person. The user always closes ads by hand.
+> The shield covers a full-screen ad for a short time so the person-detector can check it before the user sees it. The ad is not blocked, skipped, closed or changed. The ad is revealed as soon as the check finds nobody the user chose to hide. If such a person appears, the ad stays covered until it ends, and its Close button stays reachable. The user always closes ads by hand.
 
 **Signs of a problem:** a policy email naming "Device and Network Abuse" or "Accessibility API", an update rejected after the first release, or a request to remove the declaration.
 

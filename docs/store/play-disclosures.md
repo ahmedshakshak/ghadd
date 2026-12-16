@@ -153,7 +153,7 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 
 **Declared as an accessibility tool?** No. The service is declared with `isAccessibilityTool` unset (false). It is not designed to help people with disabilities.
 
-**Demo video:** show the disclosure screen and Agree, the Android settings screen where the service is switched on, a covered person in another app, and the switch-off path. For ad cover (decision 0011), show the full cycle: cover, check, reveal if safe.
+**Demo video:** show the disclosure screen and Agree, the Android settings screen where the service is switched on, a covered person in another app, and the switch-off path. For ad cover (decisions 0011, 0014), show the full cycle: cover, check, reveal if safe; and an ad with a person to hide that stays covered until it ends, with the Close button gap.
 
 ## 5. VPN service declaration form
 
