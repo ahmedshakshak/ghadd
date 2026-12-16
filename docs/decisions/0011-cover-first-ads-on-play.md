@@ -1,6 +1,6 @@
 # 0011. Cover-first for ads on Play too
 
-- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s first, item 23)
+- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s first, item 23; a user-tapped "Close ad" button, item 27)
 - **Date:** 2026-12-15
 - **Type:** Policy
 - **Affects:** `feature:shield`, `core:policy` (`RiskEvaluator`, `AdRules`), `play` flavor, Play declarations
@@ -38,3 +38,9 @@ Release the APK first, so a Play rejection does not block launch.
 - "Cover, check, reveal if safe" now checks for at least 2 s before the reveal. The ad needs 3 safe checks in a row; a blank loading frame does not count (decision 0014, amended).
 - Play review: an ad with nobody in it is covered for about 2 s, not a fraction of a second. The Play notes and the reviewer sentence in `docs/store/play-console.md` say "a short check of about 2 seconds". The demo video must show that wait, then the reveal.
 - The fallback stays the same.
+
+## Amended (2026-12-16, phone review item 27)
+
+- A covered ad now shows a "Close ad" button. Only the user's tap on it sends Android's Back; if the ad stays, a second button offers Home (decision 0014, amended). The corners open after 5 s.
+- Play review: this makes "the user can always leave" easy to show. It also means the service sends a global action, on the user's tap only. The declaration and the reviewer notes in `docs/store/play-console.md` say so, and the demo video shows the tap.
+- Fallback if Play objects to the button: hide it in `play`. The corners and the edges after the delay stay. The ad fallback above is unchanged.
