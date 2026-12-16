@@ -1,7 +1,7 @@
 name: Models
 
 # Exports the detection models to LiteRT, measures them, smoke-tests them and, on main, publishes them
-# as release assets (decision 0025, contract docs/architecture/model-format.md).
+# as release assets (decisions 0025 and 0043, contract docs/architecture/model-format.md).
 # All heavy tools (PyTorch, Ultralytics, LiteRT) and all downloads run here, never on a developer machine.
 
 on:
@@ -134,9 +134,96 @@ jobs:
           path: ml/build/classifier/${{ matrix.candidate }}/
           if-no-files-found: error
 
+  face_data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ml
+    outputs:
+      candidates: ${{ steps.plan.outputs.candidates }}
+      ship: ${{ steps.plan.outputs.ship }}
+      key: ${{ steps.plan.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - id: plan
+        name: Plan
+        run: |
+          echo "candidates=$(python -m export.config --face-candidates)" >> "$GITHUB_OUTPUT"
+          echo "ship=$(python -m export.config --ship-face-gender)" >> "$GITHUB_OUTPUT"
+          echo "key=$(python -m export.config --face-data-key)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: ml/data-faces
+          key: ${{ steps.plan.outputs.key }}
+      - name: Install face data tools
+        run: pip install . pyarrow "ai-edge-litert==2.4.1"
+      - name: Download FairFace and cut the faces
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python -m export.face_data --out data-faces
+          du -sh data-faces/*
+      - name: Check our face decoding against MediaPipe
+        run: |
+          pip install mediapipe
+          python -m export.face_parity --data data-faces --json build/face-parity.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: parity-faces
+          path: ml/build/face-parity.json
+          if-no-files-found: error
+
+  face_gender:
+    needs: [data, face_data]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # Only the shipped candidate may fail the run; the others are for comparison.
+    continue-on-error: ${{ matrix.candidate != needs.face_data.outputs.ship }}
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: ${{ fromJSON(needs.face_data.outputs.candidates) }}
+    defaults:
+      run:
+        working-directory: ml
+    env:
+      CANDIDATE: ${{ matrix.candidate }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: ml/pyproject.toml
+      - name: Install export tools
+        run: |
+          pip install --extra-index-url "$TORCH_INDEX" ".[export]"
+          python -c "import torch, torchvision; print(torch.__version__, torchvision.__version__, torch.version.cuda)"
+      - uses: actions/cache/restore@v6
+        with:
+          path: ml/data
+          key: ${{ needs.data.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: ml/data-faces
+          key: ${{ needs.face_data.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Measure and export the face gender model, run the face path on person crops
+        run: python -m export.face_gender --candidate "$CANDIDATE" --data data --faces data-faces --out build/face
+      - uses: actions/upload-artifact@v7
+        with:
+          name: face-gender-${{ matrix.candidate }}
+          path: ml/build/face/${{ matrix.candidate }}/
+          if-no-files-found: error
+
   package:
-    needs: [data, detector, classifier]
-    if: ${{ !cancelled() && needs.detector.result == 'success' }}
+    needs: [data, detector, classifier, face_data, face_gender]
+    if: ${{ !cancelled() && needs.detector.result == 'success' && needs.face_gender.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -157,9 +244,23 @@ jobs:
         with:
           pattern: classifier-*
           path: ml/build/classifier
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: face-gender-*
+          path: ml/build/face
+      - uses: actions/download-artifact@v8
+        with:
+          name: parity-faces
+          path: ml/build
+      - uses: actions/cache/restore@v6
+        with:
+          path: ml/data-faces
+          key: ${{ needs.face_data.outputs.key }}
+          fail-on-cache-miss: true
       - name: Write models.json
         run: |
-          python -m export.package --detector build/detector --classifiers build/classifier --out dist/models --time
+          python -m export.package --detector build/detector --classifiers build/classifier --faces build/face \
+            --face-data data-faces --face-parity build/face-parity.json --out dist/models --time
           cat dist/models/report.md >> "$GITHUB_STEP_SUMMARY"
           cat dist/models/models.json dist/models/NOTICE.txt
       - uses: actions/cache/restore@v6
@@ -198,7 +299,7 @@ jobs:
         run: |
           # Dated releases never change: models.lock.json pins their sha256 (decision 0040).
           TAG="models-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
-          NOTES="Detection models for the screen shield: models.json, detector.tflite (YOLO11n, AGPL-3.0) and gender.tflite. Licenses and attribution are in NOTICE.txt. Measurements are in report.md (decision 0025)."
+          NOTES="Detection models for the screen shield: models.json, detector.tflite (YOLO11n, AGPL-3.0), gender.tflite, and the face path face_detector.tflite (MediaPipe BlazeFace, Apache-2.0) and face_gender.tflite. Licenses and attribution are in NOTICE.txt. Measurements are in report.md (decisions 0025, 0043)."
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "$TAG already exists; leaving it unchanged."
           else

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 from dataclasses import dataclass
 
@@ -145,8 +146,129 @@ PROMPTS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# Face path (decision 0043): a face detector on the top of each person box, a face gender classifier on the
+# face, and a rule that combines the face answer with the body answer.
+
+
+@dataclass(frozen=True)
+class FaceDetectorModel:
+    url: str
+    sha256: str
+    size: int
+    input_size: int
+    anchors: tuple[tuple[int, int], ...]  # (stride, anchors per cell) per anchor group, in output order
+    model_card: str
+
+
+MEDIAPIPE_MODELS = "https://storage.googleapis.com/mediapipe-models/face_detector"
+FACE_DETECTORS: dict[str, FaceDetectorModel] = {
+    "blazeface-short-range": FaceDetectorModel(
+        f"{MEDIAPIPE_MODELS}/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
+        "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f",
+        229746,
+        128,
+        ((8, 2), (16, 6)),
+        "https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20(Short%20Range).pdf",
+    ),
+    "blazeface-full-range": FaceDetectorModel(
+        f"{MEDIAPIPE_MODELS}/blaze_face_full_range/float16/1/blaze_face_full_range.tflite",
+        "3698b18f063835bc609069ef052228fbe86d9c9a6dc8dcb7c7c2d69aed2b181b",
+        1083786,
+        192,
+        ((4, 1),),
+        "https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20(Full%20Range).pdf",
+    ),
+}
+SHIP_FACE_DETECTOR = "blazeface-short-range"
+FACE_DETECTOR_LICENSE = "Apache-2.0"
+FACE_REGION = "topSquare"
+FACE_PAD_COLOR = (0, 0, 0)  # MediaPipe pads its letterbox with black
+FACE_NORMALIZE = {"mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5]}  # pixels to [-1, 1]
+FACE_SCORE_THRESHOLD = 0.5  # MediaPipe's default
+FACE_IOU_THRESHOLD = 0.3  # MediaPipe's face detection graphs
+
+# Face gender: a linear head on a CLIP-style image encoder, trained on FairFace face crops.
+FACE_GENDER_CANDIDATES = ("tinyclip-vit-8m-16", "pe-core-t16-224", "tinyclip-vit-39m-16")
+SHIP_FACE_GENDER = "tinyclip-vit-8m-16"
+FACE_CROP_EXPAND = 0.25  # grow the face box by a quarter of its size per side: hair, headscarf, chin
+FACE_PROMPTS: dict[str, tuple[str, ...]] = {
+    "female": (
+        "a photo of a woman's face.",
+        "a close-up photo of a woman.",
+        "a photo of a woman wearing a hijab.",
+        "a photo of a girl's face.",
+    ),
+    "male": (
+        "a photo of a man's face.",
+        "a close-up photo of a man.",
+        "a photo of a man with a beard.",
+        "a photo of a boy's face.",
+    ),
+}
+
+# How face and body answers combine (ghadd_ml/faces.py: usable, combine). Shipped in models.json.
+FACE_FUSION = {"minFaceScore": 0.5, "minFaceSize": 16.0, "faceSure": 0.9, "bodySure": 0.8}
+# report.md also shows these settings, so the shipped values can be chosen from data.
+FACE_FUSION_GRID = {"faceSure": (0.85, 0.9, 0.95), "bodySure": (0.7, 0.8, 0.9)}
+
+
+def face_detector_fragment(name: str) -> dict:
+    """The models.json `faceDetector` section without file, sha256 and size."""
+    model = FACE_DETECTORS[name]
+    anchors = [{"stride": s, "perCell": n} for s, n in model.anchors]
+    count = sum(math.ceil(model.input_size / s) ** 2 * n for s, n in model.anchors)
+    return {
+        "name": name,
+        "license": FACE_DETECTOR_LICENSE,
+        "source": model.url,
+        "weights": f"MediaPipe BlazeFace, unmodified. Model card: {model.model_card}",
+        "precision": "fp16",
+        "inputSize": model.input_size,
+        "inputType": "float32",
+        "layout": LAYOUT,
+        "resize": {"mode": "letterbox", "padColor": list(FACE_PAD_COLOR)},
+        "normalize": FACE_NORMALIZE,
+        "region": {"mode": FACE_REGION},
+        "output": {
+            "format": "blazeface",
+            "boxesShape": [1, count, 16],
+            "scoresShape": [1, count, 1],
+            "anchors": anchors,
+            "anchorOffset": 0.5,
+        },
+        "scoreThreshold": FACE_SCORE_THRESHOLD,
+        "iouThreshold": FACE_IOU_THRESHOLD,
+    }
+
+
+def face_data_key() -> str:
+    """Cache key of the face data (export/face_data.py): its code and the face detector settings it uses."""
+    import hashlib
+    from dataclasses import asdict
+    from pathlib import Path
+
+    ml = Path(__file__).resolve().parents[1]
+    digest = hashlib.sha256()
+    for file in ("export/face_data.py", "ghadd_ml/blazeface.py", "ghadd_ml/faces.py", "ghadd_ml/boxes.py"):
+        digest.update((ml / file).read_bytes())
+    settings = {
+        "detectors": {name: asdict(model) for name, model in FACE_DETECTORS.items()},
+        "fragments": {name: face_detector_fragment(name) for name in FACE_DETECTORS},
+        "ship": SHIP_FACE_DETECTOR,
+        "expand": FACE_CROP_EXPAND,
+    }
+    digest.update(json.dumps(settings, sort_keys=True).encode())
+    return "ml-faces-" + digest.hexdigest()[:16]
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--candidates"]:
         print(json.dumps(sorted(CANDIDATES)))
     elif sys.argv[1:] == ["--ship-classifier"]:
         print(SHIP_CLASSIFIER)
+    elif sys.argv[1:] == ["--face-candidates"]:
+        print(json.dumps(list(FACE_GENDER_CANDIDATES)))
+    elif sys.argv[1:] == ["--ship-face-gender"]:
+        print(SHIP_FACE_GENDER)
+    elif sys.argv[1:] == ["--face-data-key"]:
+        print(face_data_key())

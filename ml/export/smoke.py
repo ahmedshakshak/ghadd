@@ -3,7 +3,8 @@
     python -m export.smoke --models dist/models --images data/smoke
 
 Checks models.json (schema, sizes, hashes), the tensor shapes and types it promises, and that each test image
-(one clearly visible person) gives at least one person with a valid gender probability.
+(one clearly visible person) gives at least one person with a valid gender probability. With the face path
+(decision 0043), it also runs the face detector and face gender model on each person found.
 """
 
 from __future__ import annotations
@@ -17,13 +18,34 @@ from PIL import Image
 
 from export.litert import tensor_details
 from ghadd_ml import contract
-from ghadd_ml.shield import load_tflite
+from ghadd_ml.shield import load_face_path, load_tflite
 from ghadd_ml.tensors import input_shape
+
+
+def check_face_detector(directory: Path, spec: dict) -> list[str]:
+    """The face detector has one input and two outputs: boxes and scores, in any order."""
+    from ai_edge_litert.interpreter import Interpreter
+
+    interpreter = Interpreter(model_path=str(directory / spec["file"]))
+    source = interpreter.get_input_details()[0]
+    problems = []
+    expected_input = input_shape(spec["inputSize"], spec["layout"])
+    if list(source["shape"]) != expected_input:
+        problems.append(f"faceDetector: input shape {list(source['shape'])} != {expected_input}")
+    if np.dtype(source["dtype"]) != np.dtype(spec["inputType"]):
+        problems.append(f"faceDetector: input type {np.dtype(source['dtype'])} != {spec['inputType']}")
+    shapes = sorted(list(map(int, o["shape"])) for o in interpreter.get_output_details())
+    expected = sorted([spec["output"]["boxesShape"], spec["output"]["scoresShape"]])
+    if shapes != expected:
+        problems.append(f"faceDetector: output shapes {shapes} != {expected}")
+    return problems
 
 
 def check_tensors(directory: Path, models: dict) -> list[str]:
     problems = []
-    for section in contract.SECTIONS:
+    if "faceDetector" in models:
+        problems += check_face_detector(directory, models["faceDetector"])
+    for section in (*contract.SECTIONS, *(["faceGender"] if "faceGender" in models else [])):
         spec = models[section]
         source, output = tensor_details(directory / spec["file"])
         expected_input = input_shape(spec["inputSize"], spec["layout"])
@@ -52,15 +74,20 @@ def main() -> None:
     models = contract.load(args.models)
     problems = check_tensors(args.models, models)
     shield = load_tflite(args.models)
+    faces = load_face_path(args.models, models)
     results = []
     for entry in json.loads((args.images / "images.json").read_text()):
-        with Image.open(args.images / entry["file"]) as image:
-            people = shield.people(image.convert("RGB"))
+        with Image.open(args.images / entry["file"]) as opened:
+            image = opened.convert("RGB")
+        people = shield.people(image)
         if not people:
             problems.append(f"{entry['file']}: no person found")
         if any(not 0.0 <= p.female <= 1.0 for p in people):
             problems.append(f"{entry['file']}: gender probability out of range")
         top = max(people, key=lambda p: p.score) if people else None
+        face = faces.find(image, top.box) if faces and top else None
+        if face is not None and not (0.0 <= face.female <= 1.0 and 0.0 <= face.score <= 1.0):
+            problems.append(f"{entry['file']}: face score or probability out of range")
         results.append(
             {
                 "file": entry["file"],
@@ -68,6 +95,8 @@ def main() -> None:
                 "people": len(people),
                 "topScore": top.score if top else None,
                 "topFemale": top.female if top else None,
+                "face": None if face is None else {"box": face.box.tolist(), "score": face.score, "p": face.female},
+                "combined": faces.combined(top.female, face) if faces and top else None,
             }
         )
     blank = shield.people(Image.new("RGB", (720, 1600), (128, 128, 128)))

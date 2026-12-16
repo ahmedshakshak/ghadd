@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from eval import reveal
 from export import config
@@ -112,3 +113,27 @@ def test_config_cli_lists_candidates_for_the_workflow_matrix():
         [sys.executable, "-m", "export.config", "--candidates"], cwd=ml, capture_output=True, text=True
     )
     assert json.loads(out.stdout) == sorted(config.CANDIDATES)
+
+
+def test_face_config_choices_are_consistent(with_faces):
+    pytest.importorskip("jsonschema")
+    from ghadd_ml import contract
+
+    assert config.SHIP_FACE_DETECTOR in config.FACE_DETECTORS
+    assert config.SHIP_FACE_GENDER in config.FACE_GENDER_CANDIDATES
+    assert set(config.FACE_GENDER_CANDIDATES) <= set(config.CANDIDATES)
+    assert set(config.FACE_FUSION_GRID) <= set(config.FACE_FUSION)
+    for name, model in config.FACE_DETECTORS.items():
+        assert model.url.startswith("https://") and len(model.sha256) == 64
+        fragment = config.face_detector_fragment(name)
+        with_faces["faceDetector"] = {**fragment, "file": "face_detector.tflite", "sha256": "4" * 64, "size": 1}
+        with_faces["faceGender"]["fusion"] = config.FACE_FUSION
+        contract.validate(with_faces)
+
+
+def test_config_cli_lists_face_candidates():
+    ml = Path(__file__).resolve().parents[1]
+    out = subprocess.run(
+        [sys.executable, "-m", "export.config", "--face-candidates"], cwd=ml, capture_output=True, text=True
+    )
+    assert json.loads(out.stdout) == list(config.FACE_GENDER_CANDIDATES)

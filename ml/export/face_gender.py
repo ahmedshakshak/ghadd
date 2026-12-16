@@ -1,0 +1,175 @@
+"""Measures one face gender candidate, exports it to LiteRT, and runs the face path on the person test crops.
+
+    python -m export.face_gender --candidate tinyclip-vit-8m-16 --data data --faces data-faces --out build/face
+
+Writes <out>/<candidate>/:
+- face_gender.tflite: the image encoder with a linear head trained on FairFace face crops, [female, male] logits.
+- face.json: metrics plus the models.json `faceGender` fragment.
+- face-answers-<detector>.json: for each Open Images person test crop and view (as in answers.json from
+  export.classifier), the best face the detector finds in the top of the box, and its P(female).
+
+Needs the `export` extra.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections.abc import Callable
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image
+
+from export import backbones, config
+from export.classifier import BATCH, Exported, batched, embed, tensors, torch_runner
+from export.datasets import load_crops
+from export.litert import convert, latency_ms
+from ghadd_ml.boxes import crop
+from ghadd_ml.faces import FaceDetector, FaceGender, search_region
+from ghadd_ml.gender import ensemble, female_probability, l2_normalize, softmax, zero_shot_logits
+from ghadd_ml.linear import fit_with_validation
+from ghadd_ml.metrics import accuracy
+from ghadd_ml.shield import tflite_outputs_runner, tflite_runner
+
+FACE_SETS = ("train", "test", "test-small")
+AGE_GROUPS = {"10-19": ("10-19",), "20-59": ("20-29", "30-39", "40-49", "50-59"), "60+": ("60-69", "70+")}
+
+
+def face_scores(female: np.ndarray, entries: list[dict]) -> dict[str, float]:
+    labels = np.array([e["gender"] == "female" for e in entries])
+    result = {"accuracy": accuracy(female, labels)}
+    for gender in ("female", "male"):
+        mask = labels == (gender == "female")
+        result[gender] = accuracy(female[mask], labels[mask])
+    for race in sorted({e["race"] for e in entries}):
+        mask = np.array([e["race"] == race for e in entries])
+        result[f"race:{race}"] = accuracy(female[mask], labels[mask])
+    for group, ages in AGE_GROUPS.items():
+        mask = np.array([e["age"] in ages for e in entries])
+        result[f"age:{group}"] = accuracy(female[mask], labels[mask])
+    # Answers the fusion rule takes from a face when the body disagrees.
+    sure = np.maximum(female, 1.0 - female) >= config.FACE_FUSION["faceSure"]
+    result["sureShare"] = float(np.mean(sure)) if sure.size else float("nan")
+    result["sureAccuracy"] = accuracy(female[sure], labels[sure])
+    return result
+
+
+def person_answers(
+    data: Path, detector: FaceDetector, gender: FaceGender, views: list[tuple[str, float]]
+) -> dict[str, object]:
+    """The face path on each Open Images person test crop: best face in the top of the box, and its P(female)."""
+    directory = data / "openimages" / "test"
+    crops = load_crops(directory)
+    answers = []
+    for entry in crops:
+        with Image.open(directory / entry["file"]) as opened:
+            person = opened.convert("RGB")
+        faces = []
+        for _, expand in views:
+            image = crop(person, [0, 0, person.width, person.height], expand) if expand else person
+            best = detector.best(image, search_region([0, 0, image.width, image.height], config.FACE_REGION))
+            if best is None:
+                faces.append(None)
+                continue
+            box, score = best
+            size = float(min(box[2] - box[0], box[3] - box[1]))
+            female = gender.female(image, box)
+            faces.append({"score": round(score, 4), "size": round(size, 1), "female": round(female, 6)})
+        answers.append({"file": entry["file"], "gender": entry["gender"], "tags": entry["tags"], "faces": faces})
+    return {"version": 1, "views": [name for name, _ in views], "crops": answers}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--candidate", required=True, choices=config.FACE_GENDER_CANDIDATES)
+    parser.add_argument("--data", type=Path, default=Path("data"))
+    parser.add_argument("--faces", type=Path, default=Path("data-faces"))
+    parser.add_argument("--out", type=Path, default=Path("build/face"))
+    args = parser.parse_args()
+    torch.set_grad_enabled(False)
+
+    candidate = config.CANDIDATES[args.candidate]
+    out = args.out / args.candidate
+    out.mkdir(parents=True, exist_ok=True)
+    backbone = backbones.load(candidate)
+    spec = {
+        "inputSize": backbone.input_size,
+        "layout": config.LAYOUT,
+        "resize": {"mode": "letterbox", "padColor": list(config.PAD_COLOR)},
+        "normalize": {"mean": [float(m) for m in backbone.mean], "std": [float(s) for s in backbone.std]},
+    }
+    folders = {name: args.faces / "fairface" / name for name in FACE_SETS}
+    sets = {name: load_crops(folder) for name, folder in folders.items()}
+
+    run = torch_runner(backbone.image)
+    embeddings = {
+        name: embed(run, batched(tensors(folders[name], sets[name], spec, "NCHW"), BATCH)) for name in FACE_SETS
+    }
+    prompts = {
+        label: [ensemble(backbone.encode_text(list(texts))).tolist()] for label, texts in config.FACE_PROMPTS.items()
+    }
+    labels = np.array([e["gender"] == "female" for e in sets["train"]])
+    head, l2 = fit_with_validation(l2_normalize(embeddings["train"]), labels)
+    metrics: dict[str, dict] = {}
+    for name in ("test", "test-small"):
+        zero_shot = softmax(zero_shot_logits(embeddings[name], prompts, backbone.logit_scale))[:, 0]
+        linear = head.probability(l2_normalize(embeddings[name]))
+        metrics[f"torch/{name}"] = {
+            "zeroShot": face_scores(zero_shot, sets[name]),
+            "linear": face_scores(linear, sets[name]),
+        }
+    print(json.dumps({args.candidate: metrics}, indent=1), flush=True)
+
+    sample = torch.zeros(1, 3, backbone.input_size, backbone.input_size)
+    ship = out / "face_gender.tflite"
+    convert(Exported(backbone.image, head), sample, ship, config.CLASSIFIER_PRECISION, config.LAYOUT == "NHWC")
+    weights = candidate.model + (f" ({candidate.pretrained})" if candidate.pretrained else "")
+    fragment = {
+        "name": f"{args.candidate}-face",
+        "license": candidate.license,
+        "source": candidate.source,
+        "weights": f"{weights}; linear head trained on FairFace face crops (CC BY 4.0)",
+        "precision": config.CLASSIFIER_PRECISION,
+        "inputType": "float32",
+        **spec,
+        "crop": {"expand": config.FACE_CROP_EXPAND},
+        "output": {"format": "logits", "labels": ["female", "male"]},
+        "fusion": config.FACE_FUSION,
+    }
+    lite: Callable[[np.ndarray], np.ndarray] = tflite_runner(ship)
+    for name in ("test", "test-small"):
+        female = female_probability(embed(lite, tensors(folders[name], sets[name], spec)), fragment)
+        metrics[f"ship/{name}"] = face_scores(female, sets[name])
+
+    gender = FaceGender(fragment, lite)
+    views = [("crop", 0.0), *config.REVEAL_VIEWS]
+    found = {}
+    for name in config.FACE_DETECTORS:
+        detector = FaceDetector(
+            config.face_detector_fragment(name), tflite_outputs_runner(args.faces / "models" / f"{name}.tflite")
+        )
+        answers = person_answers(args.data, detector, gender, views)
+        (out / f"face-answers-{name}.json").write_text(json.dumps(answers) + "\n")
+        found[name] = float(np.mean([c["faces"][0] is not None for c in answers["crops"]]))
+
+    report = {
+        "candidate": args.candidate,
+        "license": candidate.license,
+        "imageParameters": backbone.parameters(),
+        "inputSize": backbone.input_size,
+        "linearL2": l2,
+        "crops": {name: len(entries) for name, entries in sets.items()},
+        "metrics": metrics,
+        "personCropsWithFace": found,
+        "size": ship.stat().st_size,
+        "latencyMs": latency_ms(ship),
+        "contract": fragment,
+    }
+    (out / "face.json").write_text(json.dumps(report, indent=1) + "\n")
+    print(json.dumps({k: v for k, v in report.items() if k != "contract"}, indent=1))
+
+
+if __name__ == "__main__":
+    main()
