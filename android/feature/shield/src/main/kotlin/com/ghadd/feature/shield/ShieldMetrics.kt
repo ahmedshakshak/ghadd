@@ -217,7 +217,7 @@ class MotionStats {
     private var anchorsFound = 0L
     private val misses = LongArray(MISS_KINDS)
 
-    /** One round of view reads: [moved] covers moved with their views, [dropped] lost them. */
+    /** One round of view reads: [moved] covers moved with their views, [dropped] lost them (item 24: the covers stay). */
     @Synchronized
     fun onAnchorRound(
         moved: Int,
@@ -304,7 +304,7 @@ class MotionStats {
         val s = snapshot()
         val by = MoveSource.entries.joinToString(", ") { "${it.name.lowercase()} ${s.coversBy[it]}" }
         val missText = AnchorMiss.entries.joinToString(", ") { "${it.name.lowercase()} ${misses[it.ordinal]}" }
-        return "covers moved by anchor $coversMoved, covers dropped $coversDropped, veils $veils for $veilMillis ms; " +
+        return "covers moved by anchor $coversMoved, covers that lost their view $coversDropped, veils $veils for $veilMillis ms; " +
             "at checks: $by; lag px mean ${s.lagMeanPx} p50 ${s.lagP50Px} p95 ${s.lagP95Px} (n ${s.lagSamples}); " +
             "frame updates ${s.roundsPerSecond}/s, cost us p50 ${s.roundP50Micros} p95 ${s.roundP95Micros}; " +
             "shifts ${s.confidentShifts}/${s.shifts} clear, us p50 ${s.shiftP50Micros}; " +

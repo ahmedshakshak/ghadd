@@ -750,10 +750,12 @@ internal class ShieldController(
     /**
      * Items 16, 24: reads the views' bounds again, at most [MAX_ANCHOR_READS] per frame, the rest in turn.
      * While a scroll with no distance is being measured, each cover moves with its own view. Else
-     * the event distances move the covers, and a view only says whether it is still there. A cover whose view is not read this round, and a cover with
-     * no view, moves with the other views of the same scrolled list. A cover whose view is gone or
-     * scrolled off goes. A scroll with no distance becomes a measured one, so the tracker and the
-     * entering-strip veil get it too. Returns true when it read views.
+     * the event distances move the covers, and a view only says whether it is still there. A cover
+     * whose view is not read this round, and a cover with no view, moves with the other views of the
+     * same scrolled list. A cover whose view is gone, scrolled off or reused stays and moves like a
+     * cover with no view until a check, which is asked for (item 24: lean toward hiding). A scroll
+     * with no distance becomes a measured one, so the tracker and the entering-strip veil get it
+     * too. Returns true when it read views.
      */
     private suspend fun refreshAnchors(): Boolean {
         val measuring = measuring()
@@ -800,6 +802,7 @@ internal class ShieldController(
             if (now == null || now.area <= 0f || !anchored.follow(now, maxJump)) {
                 anchors.remove(id)
                 gone.add(id)
+                unanchored.add(id)
                 continue
             }
             moved.add(id)
@@ -826,13 +829,12 @@ internal class ShieldController(
         val listDx = if (measured > 0) AnchorRules.median(xs, measured) else 0f
         val listDy = if (measured > 0) AnchorRules.median(ys, measured) else 0f
         val following = measured > 0 && (listDx != 0f || listDy != 0f)
-        var changed = gone.isNotEmpty()
+        var changed = false
         var movedCovers = 0
         val next =
             patches.mapNotNull { patch ->
                 val anchored = anchors[patch.trackId]
                 when {
-                    patch.trackId in gone -> null
                     patch.trackId in moved && anchored != null && (anchored.dx != 0f || anchored.dy != 0f) -> {
                         movedCovers++
                         markMoved(patch.trackId, MoveSource.ANCHOR)
@@ -861,7 +863,6 @@ internal class ShieldController(
         if (gone.isNotEmpty()) requestCapture()
         if (changed) {
             patches = next
-            if (gone.isNotEmpty()) patchesVersion++
             render()
         }
         return true

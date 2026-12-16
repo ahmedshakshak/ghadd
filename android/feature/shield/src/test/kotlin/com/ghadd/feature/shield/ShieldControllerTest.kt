@@ -1980,8 +1980,9 @@ class ShieldControllerTest {
             advanceUntilIdle()
         }
 
+    /** Item 24, lean toward hiding: a cover whose photo's view is gone stays until a check says the person left. */
     @Test
-    fun `a cover whose photo scrolls off or is gone is dropped`() =
+    fun `a cover whose photo's view is gone stays until the check it asks for`() =
         runTest {
             val h = feedHarness()
             h.platform.views[
@@ -1990,13 +1991,17 @@ class ShieldControllerTest {
             ] = null
             h.controller.onScrolled(app, dx = 0, dy = 0, container = feed)
             advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+            assertEquals(1, h.platform.scene.patches.size)
+            assertEquals(1L, h.motionStats.coversDropped)
+            // The check finds nobody: then the cover goes.
+            h.detector.detections = emptyList()
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceUntilIdle()
             assertTrue(
                 h.platform.scene.patches
                     .isEmpty(),
             )
-            assertEquals(1L, h.motionStats.coversDropped)
-            h.platform.gate!!.complete(Unit)
-            advanceUntilIdle()
         }
 
     @Test
