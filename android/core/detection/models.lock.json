@@ -1,9 +1,10 @@
 {
-  "tag": "models-20261216-7337392",
+  "tag": "models-20261216-5e4369f",
   "files": {
-    "models.json": "888e111443e4625aa5cbe5103cdc5a8889ccea1bf5e481d60192fd8b72c06f81",
-    "detector.tflite": "2ed8420ea494d2d76d0f30b873f3edae63106519b1b1ce68eaa2e5a5e9cd2a4e",
-    "gender.tflite": "19827bbb7404a692dae1d4a1b7335a7a154ee2c367c7530eab7683326bb13d8b",
-    "NOTICE.txt": "a89b6b436d956b120993bd0da864aab0c9b083e2565cf1c24366409e20a49372"
+    "models.json": "18e9e1ce8481d50fd20af131e2fcb68286eeb07da3fd09c4143584374e804942",
+    "detector.tflite": "266c37c1832934be98a0ce09a0e2e5d02fa2b9b08a238a74e1ae4536d6315b63",
+    "gender.tflite": "e4cb8ecd463b475243178aaf2cf0dd1e9cdf3c06a1ca12922c4d721c6bb13db7",
+    "face_detector.tflite": "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f",
+    "NOTICE.txt": "c1aaab5f0a3abd19095d9f5e97b92391036311ecb8572741ec87aea35313852e"
   }
 }
