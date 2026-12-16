@@ -42,6 +42,15 @@ type Extra struct {
 	Data []byte
 }
 
+// reservedNames maps each file name the app gives a meaning to its only allowed extra id; ""
+// means no extra may use it. The app checks the same names (decision 0041).
+var reservedNames = map[string]string{
+	"manifest.json":   "",
+	"CURRENT":         "",
+	"safesearch.json": ExtraSafeSearch,
+	"ad_rules.json":   ExtraAdRules,
+}
+
 func checkExtras(extras []Extra) error {
 	ids := map[string]bool{}
 	files := map[string]bool{}
@@ -53,8 +62,8 @@ func checkExtras(extras []Extra) error {
 		if f == "" || f == "." || f == ".." || strings.ContainsAny(f, "/\\") || files[f] {
 			return fmt.Errorf("extra %s: file name %q must be flat and unique", e.ID, f)
 		}
-		if f == "manifest.json" || strings.HasSuffix(f, ".ghbl") {
-			return fmt.Errorf("extra %s: file name %q clashes with the manifest or a list", e.ID, f)
+		if owner, ok := reservedNames[f]; (ok && owner != e.ID) || strings.HasSuffix(f, ".ghbl") {
+			return fmt.Errorf("extra %s: file name %q clashes with the manifest, the set pointer, another extra or a list", e.ID, f)
 		}
 		ids[e.ID] = true
 		files[f] = true

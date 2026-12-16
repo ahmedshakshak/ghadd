@@ -49,6 +49,7 @@ data class Manifest(
             val files = HashSet<String>()
             for (list in manifest.lists) {
                 requireFlatName(list.file, list.id)
+                if (list.file in RESERVED_NAMES) throw GhblFormatException("List ${list.id} cannot be named ${list.file}")
                 if (!files.add(list.file)) throw GhblFormatException("File ${list.file} is named twice")
                 for ((build, on) in list.defaultOn) {
                     if (on && build !in list.allowedIn) {
@@ -59,7 +60,9 @@ data class Manifest(
             val ids = HashSet<String>()
             for (extra in manifest.extras) {
                 requireFlatName(extra.file, extra.id)
-                if (extra.file == FILE_NAME) throw GhblFormatException("Extra ${extra.id} cannot be named $FILE_NAME")
+                if (extra.file in RESERVED_NAMES && RESERVED_NAMES[extra.file] != extra.id) {
+                    throw GhblFormatException("Extra ${extra.id} cannot be named ${extra.file}")
+                }
                 if (!ids.add(extra.id)) throw GhblFormatException("Extra ${extra.id} is listed twice")
                 if (!files.add(extra.file)) throw GhblFormatException("File ${extra.file} is named twice")
             }
@@ -68,6 +71,19 @@ data class Manifest(
 
         /** The manifest's own file name, in a zip and in a list set. */
         const val FILE_NAME = "manifest.json"
+
+        /**
+         * File names with a fixed meaning, each mapped to the only extra id that may use it, or
+         * null for none. A list named `manifest.json` used to overwrite the manifest in the set
+         * (review 2026-12-16). The compiler checks the same names.
+         */
+        private val RESERVED_NAMES =
+            mapOf(
+                FILE_NAME to null,
+                "CURRENT" to null,
+                "safesearch.json" to ManifestExtra.SAFE_SEARCH,
+                "ad_rules.json" to ManifestExtra.AD_RULES,
+            )
 
         /** Files are stored and downloaded by these names, so a path must never sneak in. */
         private fun requireFlatName(

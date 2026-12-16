@@ -149,4 +149,24 @@ class ManifestTest {
         val badList = """{"formatVersion":1,"generatedAt":"x","lists":[${entry("a", """["play"]""").replace("a.ghbl", "../a.ghbl")}]}"""
         assertThrows(GhblFormatException::class.java) { Manifest.parse(badList) }
     }
+
+    // Review 2026-12-16: a list named manifest.json overwrote the manifest in the set and turned every list off.
+    @Test
+    fun `a list cannot take a reserved file name`() {
+        for (name in listOf("manifest.json", "CURRENT", "safesearch.json", "ad_rules.json")) {
+            val list = """{"formatVersion":1,"generatedAt":"x","lists":[${entry("a", """["play"]""").replace("a.ghbl", name)}]}"""
+            assertThrows(GhblFormatException::class.java, { Manifest.parse(list) }, name)
+        }
+    }
+
+    @Test
+    fun `an extra takes a reserved name only when it is its own`() {
+        for (extras in listOf(
+            """[{"id":"x","file":"CURRENT","sha256":"aa"}]""",
+            """[{"id":"future","file":"safesearch.json","sha256":"aa"}]""",
+            """[{"id":"safesearch","file":"ad_rules.json","sha256":"aa"}]""",
+        )) {
+            assertThrows(GhblFormatException::class.java, { Manifest.parse(withExtras(extras)) }, extras)
+        }
+    }
 }

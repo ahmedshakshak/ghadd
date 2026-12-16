@@ -81,4 +81,19 @@ class SettingsRepositoryTest {
             tmp.root.resolve("bad.json").writeText("""{"settings":{"genderTarget":"NOPE"}}""")
             assertNull(repo("bad.json").settings.first())
         }
+
+    @Test
+    fun unknownValueOfAFieldWithADefaultKeepsTheRest() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Review 2026-12-16: after a downgrade, one unknown value wiped every setting.
+            tmp.root.resolve("new.json").writeText(
+                """{"settings":{"genderTarget":"WOMEN","shieldMode":"FUTURE_MODE","closeButtonDelay":"SIXTY",""" +
+                    """"youTubeRestriction":"LOCKED","blockedApps":["app-tiktok"],"allowedDomains":["ok.example"]}}""",
+            )
+            val loaded = repo("new.json").settings.first()
+            assertEquals(
+                FilterSettings(genderTarget = GenderTarget.WOMEN, blockedApps = setOf("app-tiktok"), allowedDomains = setOf("ok.example")),
+                loaded,
+            )
+        }
 }

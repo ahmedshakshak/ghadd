@@ -1,14 +1,18 @@
 package com.ghadd.feature.vpn
 
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
 import android.os.ParcelFileDescriptor
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.ghadd.core.dns.SafeSearchFormatException
 import com.ghadd.core.dns.SafeSearchRules
 import kotlinx.coroutines.CoroutineScope
@@ -31,9 +35,13 @@ import kotlin.time.Duration.Companion.minutes
  * (decision 0038), or by Android for an always-on VPN. All methods run on the main thread; the
  * tunnel reads packets on its own thread and calls upstream on [Dispatchers.IO]. A pause closes
  * the tunnel and keeps the service and its notification ([FilterPause]).
+ *
+ * It never calls `VpnService.prepare`: for an app the user once consented to, that takes the VPN
+ * from whichever app holds it (decision 0041). Only a start by the user may replace another VPN.
  */
 class GhaddVpnService : VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val main by lazy { Handler(mainLooper) }
     private lateinit var notifications: VpnNotifications
 
     private var session: Session? = null
@@ -57,6 +65,16 @@ class GhaddVpnService : VpnService() {
     ) : PausableTunnel {
         val pause = FilterPause(scope, System::currentTimeMillis, this, ::onPauseChanged)
         val jobs = mutableListOf<Job>()
+
+        /** The pause timer counts uptime only; screen on and unlock catch a pause that ended in sleep. */
+        private val wake =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    context: Context,
+                    intent: Intent,
+                ) = pause.checkEnd()
+            }
+        private var wakeRegistered = false
         private var tunnel: TunDevice? = null
         private var reader: Thread? = null
 
@@ -106,10 +124,18 @@ class GhaddVpnService : VpnService() {
             holder.paused = on
         }
 
+        fun watchWake() {
+            val filter = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_USER_PRESENT) }
+            ContextCompat.registerReceiver(this@GhaddVpnService, wake, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            wakeRegistered = true
+        }
+
         fun stop() {
             pause.cancel()
             jobs.forEach { it.cancel() }
             privateDns.stop()
+            if (wakeRegistered) unregisterReceiver(wake)
+            wakeRegistered = false
             close()
             io.cancel()
         }
@@ -146,8 +172,14 @@ class GhaddVpnService : VpnService() {
     }
 
     override fun onRevoke() {
-        // Another app holding the consent now means another VPN took over, or the user revoked us.
-        val byOtherVpn = prepare(this) != null
+        // Android may call this on a binder thread; everything it touches is main-thread only.
+        main.post { revoked() }
+    }
+
+    private fun revoked() {
+        // Another VPN took over, or the user turned us off in Android's settings. Never ask prepare
+        // which: it would take the VPN back from the app that just took it (decision 0041).
+        val byOtherVpn = VpnEnvironment.otherVpnActive(this)
         // Either way it was a choice in Android's settings: do not bring the filter back.
         intentStore.update { FilterIntent() }
         teardown()
@@ -183,19 +215,25 @@ class GhaddVpnService : VpnService() {
         session?.pause?.resume()
     }
 
-    private fun onPauseChanged(ok: Boolean) {
+    /** Ends a pause whose wall-clock end has passed, for example during deep sleep (decision 0041). */
+    internal fun checkPauseEnd() {
+        session?.pause?.checkEnd()
+    }
+
+    internal fun onPauseChanged(ok: Boolean) {
         if (ok) {
+            val current = session
             // Kept on disk, so a restore after a kill keeps the pause until its end.
-            intentStore.update { it.copy(pausedUntil = session?.pause?.until) }
+            intentStore.update { it.copy(pausedUntil = current?.pause?.until) }
+            current?.holder?.pausedUntil = current?.pause?.until ?: Long.MAX_VALUE
             return publish()
         }
-        // The tunnel did not come back. Without consent, another VPN has it now.
-        val byOtherVpn = prepare(this) != null
+        // The tunnel did not come back. Never ask prepare why: for a Ghadd the user once consented
+        // to, it takes the VPN from the app that has it now (decision 0041).
         teardown()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        if (byOtherVpn) {
-            intentStore.update { FilterIntent() }
-            VpnController.setState(VpnState.Revoked(byOtherVpn = true))
+        if (VpnEnvironment.otherVpnActive(this)) {
+            VpnController.tellOtherVpn(this, notify = true)
         } else {
             intentStore.update { it.copy(pausedUntil = null) }
             VpnController.setState(VpnState.Stopped)
@@ -207,11 +245,17 @@ class GhaddVpnService : VpnService() {
     private fun startVpn(source: StartSource) {
         // startForeground must come first, on every start: Android stops a foreground-started service that skips it.
         val foreground = goForeground()
-        // Already running or paused: keep it as it is.
-        if (session != null) return publish()
+        // Already running or paused: keep it as it is, unless the pause ended in deep sleep.
+        session?.let {
+            it.pause.checkEnd()
+            return publish()
+        }
         if (!foreground) return fail(source)
+        // A restore, always-on or sticky start never replaces another app's VPN. The user's own
+        // Start already chose Ghadd over it (decision 0041).
+        if (source != StartSource.USER && VpnEnvironment.otherVpnActive(this)) return otherVpn()
         val dependencies = VpnController.dependencies
-        if (dependencies == null || prepare(this) != null) return fail(source)
+        if (dependencies == null || !VpnEnvironment.consentHeld(this)) return fail(source)
         VpnController.setState(VpnState.Starting)
         val keepPauseUntil = FilterRestore.pauseToKeep(intentStore.state.value, source == StartSource.USER, System.currentTimeMillis())
 
@@ -226,14 +270,16 @@ class GhaddVpnService : VpnService() {
                     DnsEventBus.emit(event)
                     VpnController.activityLog.record(event)
                 },
+                onPauseOver = { main.post(::checkPauseEnd) },
             )
         val privateDns =
             PrivateDnsMonitor(this, { publish() }) {
+                checkPauseEnd()
                 // A new network may make a failed download work now.
                 fetchPolicy.onNetworkAvailable()
                 latest?.let(::fetchListsIfNeeded)
             }
-        val started = Session(holder, handler, CoroutineScope(SupervisorJob() + Dispatchers.IO), privateDns)
+        val started = Session(holder, handler, TunnelLoop.newScope(), privateDns)
         // A pause that outlived the process stays: no tunnel until it ends. Under lockdown the
         // pause needs the tunnel up, to forward unfiltered (decision 0031).
         val startClosed = keepPauseUntil != null && !started.lockdown
@@ -247,6 +293,7 @@ class GhaddVpnService : VpnService() {
         }
         notifications.cancelStopped()
         if (keepPauseUntil != null) started.pause.pauseUntil(keepPauseUntil)
+        started.watchWake()
 
         val reloader =
             FilterReloader(
@@ -364,6 +411,14 @@ class GhaddVpnService : VpnService() {
             // systemExempted is refused unless the user gave VPN consent.
             false
         }
+    }
+
+    /** Another app's VPN is up: stay off, leave it alone and say so (decision 0041). */
+    private fun otherVpn() {
+        teardown()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        VpnController.tellOtherVpn(this, notify = true)
     }
 
     private fun fail(source: StartSource) {

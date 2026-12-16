@@ -27,10 +27,13 @@ internal class AnswerCache(
         val dnssecOk: Boolean,
     )
 
-    /** A cached answer with TTLs already lowered by its age. [raw] is the upstream bytes, TTLs unchanged. */
+    /**
+     * A cached answer with TTLs capped at [MAX_TTL_SECONDS] and lowered by its age. [raw] is the
+     * upstream bytes with the same TTLs, or null if they cannot be rewritten.
+     */
     class Hit(
         val message: DnsMessage,
-        val raw: ByteArray,
+        val raw: ByteArray?,
     )
 
     private class Entry(
@@ -60,7 +63,8 @@ internal class AnswerCache(
                 authorities = message.authorities.map { it.aged(age) },
                 additionals = message.additionals.map { it.aged(age) },
             ),
-            entry.raw,
+            // The raw bytes are sent when the re-encoded answer is too large; their TTLs must age too (review 2026-12-16).
+            DnsMessage.withTtls(entry.raw) { aged(it, age) },
         )
     }
 
@@ -123,6 +127,12 @@ internal class AnswerCache(
             return value
         }
 
-        private fun DnsRecord.aged(age: Long): DnsRecord = if (type == DnsType.OPT) this else copy(ttl = maxOf(0L, ttl - age))
+        private fun DnsRecord.aged(age: Long): DnsRecord = if (type == DnsType.OPT) this else copy(ttl = aged(ttl, age))
+
+        /** A served TTL never outlives the cache's own bound, so it is capped like the entry, then aged. */
+        private fun aged(
+            ttl: Long,
+            age: Long,
+        ): Long = maxOf(0L, minOf(ttl, MAX_TTL_SECONDS) - age)
     }
 }

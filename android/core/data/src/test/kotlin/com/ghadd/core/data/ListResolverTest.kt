@@ -99,4 +99,25 @@ class ListResolverTest {
         )
         assertEquals(setOf("nsfw", "ads", "marriage-allow", "app-tiktok"), needed(Distribution.APK, settings(apps = setOf("app-tiktok"))))
     }
+
+    @Test
+    fun playDropsAnAdsBlockListWhateverTheManifestSays() {
+        // Decision 0007, enforced by the app too (review 2026-12-16): a bad manifest must not add a hidden ad block list.
+        val bad =
+            Manifest.parse(
+                manifestJson(
+                    listOf(
+                        TestList("nsfw", listOf("a.test")),
+                        TestList("sneaky-ads", listOf("c.test"), category = "ads"),
+                        TestList("ad-hints", listOf("f.test"), kind = "observe", category = "ads"),
+                    ),
+                ),
+            )
+        val forced = settings(mapOf("sneaky-ads" to true), apps = setOf("sneaky-ads"))
+        for (s in listOf(null, forced)) {
+            assertEquals(setOf("nsfw", "ad-hints"), ListResolver.enabled(bad, Distribution.PLAY, s).map { it.id }.toSet())
+            assertEquals(setOf("nsfw", "ad-hints"), ListResolver.needed(bad, Distribution.PLAY, s).map { it.id }.toSet())
+        }
+        assertEquals(setOf("nsfw", "sneaky-ads", "ad-hints"), ListResolver.enabled(bad, Distribution.APK, null).map { it.id }.toSet())
+    }
 }

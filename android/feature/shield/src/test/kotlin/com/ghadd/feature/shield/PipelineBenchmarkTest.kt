@@ -87,12 +87,12 @@ class PipelineBenchmarkTest {
             controller.onWindowChanged("com.example.feed", "Main", 7, true)
             advanceUntilIdle()
             repeat(WARMUP) {
-                controller.onContentChanged("com.example.feed", 7, structural = true)
+                controller.onContentChanged("com.example.feed", 7, structural = true) { true }
                 advanceUntilIdle()
             }
             val start = System.nanoTime()
             repeat(FRAMES) {
-                controller.onContentChanged("com.example.feed", 7, structural = true)
+                controller.onContentChanged("com.example.feed", 7, structural = true) { true }
                 advanceUntilIdle()
             }
             val perEventMicros = (System.nanoTime() - start) / FRAMES / 1_000

@@ -3,6 +3,7 @@ package safesearch
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -40,6 +41,13 @@ func TestCompileErrors(t *testing.T) {
 		"unknown from": "rules:\n  - {id: a, target: t, hosts_from: nope}\n",
 		"no hosts":     "rules:\n  - {id: a, target: t}\n",
 		"bad host":     "rules:\n  - {id: a, target: t, hosts: ['a b']}\n",
+		// The app encodes targets into answers; a bad one crashed it (review 2026-12-16).
+		"empty label":  "rules:\n  - {id: a, target: 'forcesafesearch..google.com', hosts: [a.com]}\n",
+		"bad strict":   "rules:\n  - {id: a, target: t.com, strict_target: 'a b.com', hosts: [a.com]}\n",
+		"long label":   "rules:\n  - {id: a, target: '" + strings.Repeat("x", 64) + ".com', hosts: [a.com]}\n",
+		"not ascii":    "rules:\n  - {id: a, target: 'bücher.de', hosts: [a.com]}\n",
+		"hyphen start": "rules:\n  - {id: a, target: '-t.com', hosts: [a.com]}\n",
+		"long name":    "rules:\n  - {id: a, target: '" + strings.Repeat("abcdefghi.", 26) + "com', hosts: [a.com]}\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := Compile([]byte(y)); err == nil {

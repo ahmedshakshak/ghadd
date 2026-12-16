@@ -151,4 +151,28 @@ class FilterPauseTest {
             assertFalse(h.pause.paused)
             assertEquals(listOf("close"), h.tunnel.calls)
         }
+
+    @Test
+    fun `a pause that ended in deep sleep ends at the next check`() =
+        runTest {
+            // Review 2026-12-16: delay() counts uptime only, so the pause outlived its end after sleep.
+            var slept = 0L
+            val tunnel = FakeTunnel()
+            val changes = mutableListOf<Boolean>()
+            val pause = FilterPause(backgroundScope, { wallStart + testScheduler.currentTime + slept }, tunnel) { changes += it }
+            pause.pause(15.minutes)
+            pause.checkEnd()
+            assertTrue("not over yet", pause.paused)
+
+            slept = 1.hours.inWholeMilliseconds
+            runCurrent()
+            assertTrue("the timer has not fired", pause.paused)
+            pause.checkEnd()
+            assertFalse(pause.paused)
+            assertEquals(listOf("close", "open"), tunnel.calls)
+            assertEquals(listOf(true, true), changes)
+
+            pause.checkEnd()
+            assertEquals("a second check does nothing", listOf("close", "open"), tunnel.calls)
+        }
 }

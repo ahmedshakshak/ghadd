@@ -14,4 +14,7 @@
     <string name="ghadd_vpn_status_channel_name">Filter status</string>
     <string name="ghadd_vpn_stopped_title">Filter stopped</string>
     <string name="ghadd_vpn_stopped_text">Sites are not filtered right now. Tap to turn the filter back on.</string>
+    <!-- Another app's VPN is up, so the filter stays off (decision 0041). Android runs one VPN at a time. -->
+    <string name="ghadd_vpn_other_title">Another VPN is on</string>
+    <string name="ghadd_vpn_other_text">Sites are not filtered while it runs. Android allows one VPN at a time. Tap to switch back to the filter.</string>
 </resources>

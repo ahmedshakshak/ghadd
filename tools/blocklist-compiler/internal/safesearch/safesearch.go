@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -65,6 +66,12 @@ func Compile(data []byte) ([]byte, error) {
 		if r.ID == "" || r.Target == "" || len(hosts) == 0 {
 			return nil, fmt.Errorf("rule %q: id, target and hosts are required", r.ID)
 		}
+		// The app puts targets into DNS answers; a bad one breaks every lookup of the hosts.
+		for _, t := range []string{r.Target, r.StrictTarget} {
+			if t != "" && !hostName(t) {
+				return nil, fmt.Errorf("rule %s: target %q is not a host name", r.ID, t)
+			}
+		}
 		out.Rules = append(out.Rules, Rule{ID: r.ID, Target: r.Target, StrictTarget: r.StrictTarget, Hosts: hosts})
 	}
 	b, err := json.Marshal(out)
@@ -72,4 +79,26 @@ func Compile(data []byte) ([]byte, error) {
 		return nil, err
 	}
 	return append(b, '\n'), nil
+}
+
+// hostName reports whether s is a host name the app can encode: ASCII letters, digits and
+// hyphens, labels of 1 to 63 bytes that do not start or end with a hyphen, at most 253 bytes.
+// One trailing dot is allowed. Same rule as the app's SafeSearchRules.
+func hostName(s string) bool {
+	s = strings.TrimSuffix(s, ".")
+	if s == "" || len(s) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(s, ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
 }

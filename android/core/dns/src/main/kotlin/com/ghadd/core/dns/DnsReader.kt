@@ -29,6 +29,33 @@ internal class DnsReader(
 
     private fun readRecords(count: Int): List<DnsRecord> = buildList { repeat(count) { add(readRecord()) } }
 
+    /** Offsets of the TTL field of every answer, authority and additional record, except OPT. */
+    fun ttlOffsets(): List<Int> {
+        u16()
+        u16()
+        val qd = u16()
+        val records = u16() + u16() + u16()
+        repeat(qd) {
+            readName()
+            need(4)
+            pos += 4
+        }
+        return buildList {
+            repeat(records) {
+                readName()
+                val type = u16()
+                need(2)
+                pos += 2
+                if (type != DnsType.OPT) add(pos)
+                need(4)
+                pos += 4
+                val length = u16()
+                need(length)
+                pos += length
+            }
+        }
+    }
+
     private fun readRecord(): DnsRecord {
         val name = readName()
         val type = u16()

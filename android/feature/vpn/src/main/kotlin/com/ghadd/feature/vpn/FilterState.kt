@@ -45,6 +45,9 @@ internal class FilterHolder(
 
     /** While true, every query is forwarded unfiltered and no event is emitted. */
     @Volatile var paused: Boolean = false
+
+    /** Wall-clock end of the pause. A query after it asks the service to resume (decision 0041). */
+    @Volatile var pausedUntil: Long = Long.MAX_VALUE
 }
 
 /** Builds snapshots from the installed lists. [loadLists] is `BlocklistStore.load` in the app. */

@@ -36,6 +36,31 @@ data class DnsMessage(
             } catch (_: DnsFormatException) {
                 null
             }
+
+        /**
+         * A copy of the encoded message [bytes] with each record TTL replaced by [ttl] of it. OPT
+         * records keep theirs: that field holds EDNS flags. Name compression stays as it was. Null
+         * if the bytes are not a well-formed message.
+         */
+        fun withTtls(
+            bytes: ByteArray,
+            ttl: (Long) -> Long,
+        ): ByteArray? {
+            val offsets =
+                try {
+                    DnsReader(bytes).ttlOffsets()
+                } catch (_: DnsFormatException) {
+                    return null
+                }
+            val out = bytes.copyOf()
+            for (at in offsets) {
+                var old = 0L
+                for (i in 0 until 4) old = (old shl 8) or (out[at + i].toLong() and 0xff)
+                val new = ttl(old).coerceIn(0L, 0xffffffffL)
+                for (i in 0 until 4) out[at + i] = (new ushr (24 - 8 * i)).toByte()
+            }
+            return out
+        }
     }
 }
 

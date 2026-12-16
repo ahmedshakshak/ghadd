@@ -3,12 +3,9 @@ package com.ghadd.feature.vpn
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.ghadd.core.data.BlocklistStore
@@ -93,21 +90,22 @@ object VpnController {
         trigger: RestoreTrigger,
     ): RestoreAction {
         val app = context.applicationContext
-        // Running in this process, or a restore start is on its way.
-        if (service != null) return RestoreAction.NOTHING
+        // Running in this process, or a restore start is on its way. A pause that ended in deep
+        // sleep ends now (decision 0041).
+        if (service != null) {
+            onService { it.checkPauseEnd() }
+            return RestoreAction.NOTHING
+        }
         val store = intentStore(app)
         val intent = store.state.value
         val action =
-            FilterRestore.decide(trigger, intent, otherVpnActive = intent.wanted && otherVpnActive(app)) {
-                prepare(app) == null
+            FilterRestore.decide(trigger, intent, otherVpnActive = intent.wanted && VpnEnvironment.otherVpnActive(app)) {
+                VpnEnvironment.consentHeld(app) && (!FilterRestore.preparesAt(trigger) || prepare(app) == null)
             }
         Log.i(TAG, "restore $trigger: $action")
         when (action) {
             RestoreAction.NOTHING -> Unit
-            RestoreAction.FORGET -> {
-                store.update { FilterIntent() }
-                VpnNotifications(app).cancelStopped()
-            }
+            RestoreAction.OTHER_VPN -> tellOtherVpn(app, notify = trigger != RestoreTrigger.APP_OPENED)
             RestoreAction.START ->
                 if (startService(app, GhaddVpnService.ACTION_RESTORE)) {
                     setState(VpnState.Starting)
@@ -135,7 +133,26 @@ object VpnController {
         setState(VpnState.Stopped)
     }
 
-    /** Android's VPN consent screen, or null when the user already agreed. Launch it before [start]. */
+    /**
+     * Another app's VPN is up, so Ghadd's filter stays off and leaves it alone (decision 0041). The
+     * user chose that VPN, so the intent is cleared, as after a revoke. Home shows "another VPN";
+     * [notify] also posts the "Another VPN is on" notice, in place of any "Filter stopped" one.
+     */
+    internal fun tellOtherVpn(
+        context: Context,
+        notify: Boolean,
+    ) {
+        intentStore(context).update { FilterIntent() }
+        val notices = VpnNotifications(context)
+        if (notify) notices.showOtherVpn() else notices.cancelStopped()
+        setState(VpnState.Revoked(byOtherVpn = true))
+    }
+
+    /**
+     * Android's VPN consent screen, or null when the user already agreed. Launch it before [start].
+     * Only for the user's own Start: for an app the user once consented to, it takes the VPN from
+     * any other app that holds it (decision 0041).
+     */
     fun prepare(context: Context): Intent? = VpnService.prepare(context)
 
     /** Starts the filter. Returns false without consent; launch [prepare]'s intent first. */
@@ -187,22 +204,6 @@ object VpnController {
             Log.w(TAG, "foreground service start refused: $action", e)
             false
         }
-
-    /**
-     * True when a VPN of another app is up. Ghadd excludes itself from its own tunnel, and Android
-     * shows a VPN's owner only to that owner, so a VPN network not owned by us is someone else's.
-     */
-    private fun otherVpnActive(context: Context): Boolean {
-        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
-        val me = Process.myUid()
-
-        @Suppress("DEPRECATION") // No replacement lists every network at once.
-        val networks = cm.allNetworks
-        return networks.any { network ->
-            val caps = cm.getNetworkCapabilities(network) ?: return@any false
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && caps.ownerUid != me
-        }
-    }
 
     private const val TAG = "GhaddVpn"
 }

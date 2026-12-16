@@ -70,6 +70,12 @@ func validate(l List) error {
 	if l.ID == "" {
 		return fmt.Errorf("list without id")
 	}
+	// The id names the list's file, <id>.ghbl, in every build and on the phone.
+	for _, c := range l.ID {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+			return fmt.Errorf("list %q: id may hold only a-z, 0-9 and -", l.ID)
+		}
+	}
 	switch l.Kind {
 	case "block", "allow", "observe":
 	default:

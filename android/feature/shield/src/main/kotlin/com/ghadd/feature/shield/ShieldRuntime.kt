@@ -11,6 +11,8 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
+import android.provider.Settings.Secure.DEFAULT_INPUT_METHOD
 import android.util.Log
 import android.view.Display
 import android.view.WindowManager
@@ -118,6 +120,8 @@ internal class ShieldRuntime(
 
     fun start() {
         controller.onScreenOn(service.getSystemService(PowerManager::class.java).isInteractive)
+        // After a rebind the user is already in some app; no window change will name it (review 2026-12-16).
+        activeAppWindow()?.let { (pkg, windowId) -> controller.onWindowChanged(pkg, "", windowId, isAppWindow = true) }
         val filter =
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
@@ -185,7 +189,8 @@ internal class ShieldRuntime(
                 val structural =
                     types == AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED ||
                         types and AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE != 0
-                controller.onContentChanged(pkg, resolveWindowId(event.windowId), structural, event.eventTime)
+                val windowId = resolveWindowId(event.windowId)
+                controller.onContentChanged(pkg, windowId, structural, event.eventTime) { isAppWindow(pkg, windowId) }
             }
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 val dx = event.scrollDeltaX
@@ -200,29 +205,32 @@ internal class ShieldRuntime(
     }
 
     private suspend fun loadModels() {
-        val analyzer =
-            withContext(inference) {
-                when (val availability = ModelStore.create(service).load()) {
-                    is ModelAvailability.Missing -> {
-                        Log.w(TAG, "models missing: ${availability.reason}")
-                        null
-                    }
-                    is ModelAvailability.Ready ->
-                        try {
-                            val opened = DetectionModels.open(availability)
-                            models = opened
-                            Log.i(
-                                TAG,
-                                "models ready (${availability.origin}): detector ${opened.detector.accelerator}, classifier ${opened.classifier.accelerator}",
-                            )
-                            FrameAnalyzer(opened.detector, opened.classifier)
-                        } catch (e: RuntimeException) {
-                            Log.e(TAG, "models do not load", e)
+        var analyzer: FrameAnalyzer? = null
+        try {
+            analyzer =
+                withContext(inference) {
+                    when (val availability = ModelStore.create(service).load()) {
+                        is ModelAvailability.Missing -> {
+                            Log.w(TAG, "models missing: ${availability.reason}")
                             null
                         }
+                        is ModelAvailability.Ready ->
+                            ShieldModels.openOrNull({ Log.e(TAG, "models do not load", it) }) {
+                                val opened = DetectionModels.open(availability)
+                                models = opened
+                                Log.i(
+                                    TAG,
+                                    "models ready (${availability.origin}): detector ${opened.detector.accelerator}, classifier ${opened.classifier.accelerator}",
+                                )
+                                FrameAnalyzer(opened.detector, opened.classifier)
+                            }
+                    }
                 }
-            }
-        if (analyzer != null) controller.onModelsReady(analyzer) else controller.onModelsMissing()
+        } finally {
+            // Even a fatal error must not leave the shield "loading models" for good (decision 0036).
+            val ready = analyzer
+            if (ready != null) controller.onModelsReady(ready) else controller.onModelsMissing()
+        }
     }
 
     override val screenBounds: BoundingBox
@@ -358,17 +366,33 @@ internal class ShieldRuntime(
         return withWindows { windows -> windows.firstOrNull { it.isActive }?.id } ?: windowId
     }
 
-    /**
-     * True for app windows. A window missing from the list counts as an app window, except our own:
-     * our overlay must never look like our app coming to the front, which would pause the shield.
-     */
+    /** True for app windows ([ShieldWindows.isAppWindow]). */
     private fun isAppWindow(
         pkg: String,
         windowId: Int,
     ): Boolean {
         val type = withWindows { windows -> windows.firstOrNull { it.id == windowId }?.type }
-        return if (type == null) pkg != service.packageName else type == AccessibilityWindowInfo.TYPE_APPLICATION
+        // Only an unlisted window needs the keyboard's package, so the setting is read only then.
+        val keyboard = if (type == null) keyboardPackage() else null
+        return ShieldWindows.isAppWindow(pkg, type, service.packageName, keyboard)
     }
+
+    private fun keyboardPackage(): String? =
+        ShieldWindows.imePackage(Settings.Secure.getString(service.contentResolver, DEFAULT_INPUT_METHOD))
+
+    /** The app window the user is in: the active one, else the top one. Null when none is listed. */
+    private fun activeAppWindow(): Pair<String, Int>? =
+        withWindows { windows ->
+            val apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            val window = apps.firstOrNull { it.isActive } ?: apps.firstOrNull() ?: return@withWindows null
+            val root = window.root ?: return@withWindows null
+            try {
+                val pkg = root.packageName?.toString() ?: return@withWindows null
+                if (pkg == service.packageName || pkg == ShieldWindows.SYSTEM_UI) null else pkg to window.id
+            } finally {
+                AccessibilityNodeReader.release(root)
+            }
+        }
 
     private inline fun <T> withWindows(block: (List<AccessibilityWindowInfo>) -> T): T {
         val windows = service.windows

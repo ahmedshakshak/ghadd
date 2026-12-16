@@ -67,8 +67,16 @@ class FilterRestoreTest {
 
     @Test
     fun `another vpn is left alone and never asked for consent`() {
-        assertEquals(RestoreAction.FORGET, decide(on, otherVpn = true))
+        RestoreTrigger.entries.forEach { assertEquals(RestoreAction.OTHER_VPN, decide(on, otherVpn = true, trigger = it)) }
         // VpnService.prepare would take the VPN from the other app.
         assertEquals(0, consentAsked)
+    }
+
+    @Test
+    fun `only a boot prepares Ghadd again`() {
+        // Android forgets the prepared VPN app at reboot; until then Ghadd stays prepared after a kill.
+        assertTrue(FilterRestore.preparesAt(RestoreTrigger.BOOT))
+        assertFalse(FilterRestore.preparesAt(RestoreTrigger.BACKGROUND))
+        assertFalse(FilterRestore.preparesAt(RestoreTrigger.APP_OPENED))
     }
 }

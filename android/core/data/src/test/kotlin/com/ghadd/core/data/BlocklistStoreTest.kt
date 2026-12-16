@@ -42,6 +42,8 @@ class BlocklistStoreTest {
         server.close()
     }
 
+    private val listErrors = mutableListOf<String>()
+
     private fun store(distribution: Distribution = Distribution.PLAY) =
         BlocklistStore(
             root = tmp.root.resolve("lists"),
@@ -49,6 +51,7 @@ class BlocklistStoreTest {
             distribution = distribution,
             baseUrl = server.url("/lists-latest/"),
             clock = { now },
+            onListError = { id, _ -> listErrors += id },
         )
 
     /** A release with only `<build>.zip`, as before decision 0034: the manifest asset is missing. */
@@ -241,19 +244,53 @@ class BlocklistStoreTest {
             )
         }
 
+    private fun installedSet() =
+        tmp.root
+            .resolve("lists")
+            .listFiles()!!
+            .first { it.name.startsWith("set-") }
+
     @Test
-    fun corruptInstalledFileFallsBackToEmpty() =
+    fun corruptInstalledManifestFallsBackToEmpty() =
         runTest {
             serve(buildZip(listOf(nsfw)))
             val store = store()
             assertTrue(store.refresh().isSuccess)
-            val set =
-                tmp.root
-                    .resolve("lists")
-                    .listFiles()!!
-                    .first { it.name.startsWith("set-") }
-            set.resolve("nsfw.ghbl").writeBytes(ByteArray(10))
+            installedSet().resolve("manifest.json").writeText("{")
             assertTrue(store.load(null).isFirstRun)
+        }
+
+    @Test
+    fun oneCorruptListIsSkippedAndTheRestLoad() =
+        runTest {
+            // Review 2026-12-16: one bad file turned every list off, silently.
+            val dating = TestList("dating", listOf("date.test"))
+            serve(buildZip(listOf(nsfw, dating, allow)))
+            val store = store()
+            assertTrue(store.refresh().isSuccess)
+            installedSet().resolve("nsfw.ghbl").writeBytes(ByteArray(10))
+
+            val loaded = store.load(null)
+            assertFalse(loaded.isFirstRun)
+            assertEquals(setOf("dating"), loaded.enabledBlockLists)
+            assertEquals(MatchResult.Blocked("dating", "adult"), loaded.matcher.match("date.test"))
+            assertEquals(MatchResult.Allowed("marriage-allow"), loaded.matcher.match("ok.adult.test"))
+            // Reported as missing, so the running filter downloads it again (decision 0034).
+            assertEquals(setOf("nsfw"), loaded.missingLists)
+            assertEquals(listOf("nsfw"), listErrors)
+        }
+
+    @Test
+    fun aCorruptAllowListDoesNotStopTheBlockLists() =
+        runTest {
+            serve(buildZip(listOf(nsfw, allow)))
+            val store = store()
+            assertTrue(store.refresh().isSuccess)
+            installedSet().resolve("marriage-allow.ghbl").writeBytes(ByteArray(10))
+
+            val loaded = store.load(null)
+            assertEquals(MatchResult.Blocked("nsfw", "adult"), loaded.matcher.match("ok.adult.test"))
+            assertEquals(setOf("marriage-allow"), loaded.missingLists)
         }
 
     @Test

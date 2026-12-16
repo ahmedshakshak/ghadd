@@ -158,4 +158,19 @@ class FilterEngineTest {
         assertEquals("example.com", UserAllow.normalize(" Example.COM. "))
         assertEquals(null, UserAllow.normalize(" . "))
     }
+
+    // CNAME cloaking (review 2026-12-16): an unlisted name that points at a listed one.
+    @Test
+    fun `a blocked CNAME target blocks the chain`() {
+        assertEquals(Decision.Block("hagezi-nsfw", "adult"), engine.cnameBlock(listOf("edge.example.net", "cdn.bad.com."), moderate))
+        assertEquals(Decision.Block("hagezi-doh", "bypass"), engine.cnameBlock(listOf("DNS.Google"), moderate))
+    }
+
+    @Test
+    fun `unlisted, allowed and observed CNAME targets do not block`() {
+        assertEquals(null, engine.cnameBlock(emptyList(), moderate))
+        assertEquals(null, engine.cnameBlock(listOf("edge.example.net", "applovin.com"), moderate))
+        assertEquals(null, engine.cnameBlock(listOf("api.halal.dating.example"), moderate))
+        assertEquals(null, engine.cnameBlock(listOf("cdn.bad.com"), moderate.copy(allowedDomains = setOf("bad.com"))))
+    }
 }

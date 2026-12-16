@@ -38,4 +38,22 @@ class FilterEngine(
             MatchResult.NotListed -> Decision.Forward()
         }
     }
+
+    /**
+     * CNAME cloaking: the block for a forwarded answer whose CNAME [targets] reach a blocked name,
+     * or null. A target the user allowed, or one an allow list keeps, does not block. The caller
+     * skips this when the queried name itself was allowed: that allows its whole chain.
+     */
+    fun cnameBlock(
+        targets: List<String>,
+        settings: FilterSettings,
+    ): Decision.Block? {
+        for (target in targets) {
+            val name = normalizeName(target)
+            if (UserAllow.matches(settings.allowedDomains, name)) continue
+            val match = matcher.match(name)
+            if (match is MatchResult.Blocked) return Decision.Block(match.listId, match.category)
+        }
+        return null
+    }
 }

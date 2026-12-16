@@ -8,6 +8,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.util.UUID
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 /**
  * Holds list sets under [root]. Each set is a directory `set-<id>`. The file `CURRENT` names the active set.
@@ -17,6 +20,15 @@ internal class ListSetDirectory(
     private val root: File,
 ) {
     private val pointer = File(root, POINTER)
+
+    /** Reads hold it shared; activation holds it alone, so it never deletes a set being read. */
+    private val lock = ReentrantReadWriteLock()
+
+    /**
+     * Runs [block] on the active set (null on first run). A new set cannot replace it meanwhile,
+     * so its files stay. A load used to open files a refresh had just deleted (review 2026-12-16).
+     */
+    fun <T> withCurrent(block: (File?) -> T): T = lock.read { block(current()) }
 
     /** The active set, or null on first run or when the pointer is stale. */
     fun current(): File? {
@@ -44,9 +56,11 @@ internal class ListSetDirectory(
             it.write(staging.name.toByteArray())
             it.fd.sync()
         }
-        Files.move(temp.toPath(), pointer.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        syncDirectory(root)
-        prune(keep = staging)
+        lock.write {
+            Files.move(temp.toPath(), pointer.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            syncDirectory(root)
+            prune(keep = staging)
+        }
     }
 
     /** Deletes [staging] after a failed install. */

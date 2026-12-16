@@ -1,6 +1,6 @@
 # 0038. Bringing the filter back after a kill
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 0041)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:vpn` (`FilterIntent`, `FilterRestore`, `VpnController.restore`, `GhaddVpnService`, `FilterRestoreReceiver`, `VpnNotifications`, `DnsActivityLog`), `app` (`GhaddApp`, `FilterCheckWorker`, Home, Settings, Recent activity), manifest (`RECEIVE_BOOT_COMPLETED`). Refines 0028 and 0031.
@@ -47,7 +47,7 @@ Cause, from the AOSP source and the emulator log: when the process dies, its tun
 - With the shield off, a kill can leave the stale notification until the next check: about 15 minutes, later in Doze.
 - One short job every 15 minutes while the filter is on. It needs no network.
 - Not checked on a device: a real reboot (the shell cannot send `BOOT_COMPLETED`), always-on and lockdown together with the restore, OEM battery killers.
-- Follow-up: `onRevoke` and a failed resume still call `prepare(this)` to guess the cause. For a pre-consented Ghadd this can take the VPN back from the app that just took it. Needs a check without side effects.
+- Follow-up: `onRevoke` and a failed resume still call `prepare(this)` to guess the cause. For a pre-consented Ghadd this can take the VPN back from the app that just took it. Needs a check without side effects. Done in 0041.
 
 ## Alternatives considered
 

@@ -11,8 +11,10 @@ import com.ghadd.core.dns.DnsResponses
 import com.ghadd.core.dns.DnsType
 import com.ghadd.core.dns.PacketCodec
 import com.ghadd.core.dns.PacketParseResult
+import com.ghadd.core.dns.RecordData
 import com.ghadd.core.dns.UdpPacket
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /** What the tunnel does with one packet. */
 internal sealed interface Step {
@@ -31,7 +33,29 @@ internal sealed interface Step {
         internal val rewriteTarget: String?,
         /** Asked while paused: forwarded unfiltered, uncached, with short TTLs. */
         internal val passThrough: Boolean = false,
+        /** A filtered forward. Its event waits for the answer, whose CNAME chain may block it. */
+        internal val forwarded: Forwarded? = null,
     ) : Step
+}
+
+/** A forward decision, kept until the answer is checked for CNAME cloaking. */
+internal class Forwarded(
+    val atMillis: Long,
+    val question: DnsQuestion,
+    val decision: Decision.Forward,
+    val snapshot: FilterSnapshot,
+) {
+    /** The block when the answer's CNAME chain reaches a blocked name, or null. */
+    fun cnameBlock(answer: DnsMessage): Decision.Block? {
+        // Allowing the queried name allows its chain.
+        if (decision.allowedBy != null) return null
+        val targets = answer.answers.mapNotNull { (it.data as? RecordData.Cname)?.target }
+        if (targets.isEmpty()) return null
+        return snapshot.engine.cnameBlock(targets, snapshot.settings)
+    }
+
+    /** One event per query: the block found in the chain, else the forward. */
+    fun event(block: Decision.Block?): DnsEvent = DnsEvent.of(atMillis, question, block ?: decision)
 }
 
 /**
@@ -46,6 +70,8 @@ internal class DnsQueryHandler(
     private val cache: AnswerCache,
     private val events: (DnsEvent) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Called from the reader thread for a query asked after [FilterHolder.pausedUntil]. */
+    private val onPauseOver: () -> Unit = {},
 ) {
     fun handle(
         buffer: ByteArray,
@@ -60,47 +86,84 @@ internal class DnsQueryHandler(
         if (query.questions.size != 1) return reply(packet, DnsResponses.formErr(query))
         val question = query.questions.single()
 
-        if (filter.paused) return Step.Pending(packet, query, null, passThrough = true)
+        if (filter.paused) {
+            // Under lockdown the tunnel stays up during a pause; a late timer must not keep it unfiltered.
+            if (clock() >= filter.pausedUntil) onPauseOver()
+            return Step.Pending(packet, query, null, passThrough = true)
+        }
         val snapshot = filter.snapshot
         val decision = snapshot.engine.decide(question, snapshot.settings)
-        events(DnsEvent.of(clock(), question, decision))
+        val now = clock()
         return when (decision) {
-            is Decision.Block -> reply(packet, DnsResponses.block(query, decision))
-            is Decision.Rewrite -> Step.Pending(packet, query, decision.target)
-            is Decision.Forward -> forward(packet, query)
+            is Decision.Block -> {
+                events(DnsEvent.of(now, question, decision))
+                reply(packet, DnsResponses.block(query, decision))
+            }
+            is Decision.Rewrite -> {
+                events(DnsEvent.of(now, question, decision))
+                Step.Pending(packet, query, decision.target)
+            }
+            is Decision.Forward -> forward(packet, query, Forwarded(now, question, decision, snapshot))
         }
     }
 
-    /** Runs the upstream part of [step] and returns the reply packet. Upstream failures give SERVFAIL. */
+    /**
+     * Runs the upstream part of [step] and returns the reply packet. Upstream failures give
+     * SERVFAIL, and so does any bug on the way, such as a rewrite target that cannot be encoded:
+     * one bad answer must not stop the tunnel (review 2026-12-16).
+     */
     suspend fun resolve(step: Step.Pending): ByteArray {
+        var block: Decision.Block? = null
         val answer =
             try {
                 when {
                     step.rewriteTarget != null -> rewrite(step.query, step.rewriteTarget)
                     step.passThrough -> passThrough(step)
-                    else -> forwardUpstream(step)
+                    else -> forwardUpstream(step) { block = it }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: IOException) {
                 DnsResponses.servfail(step.query).toByteArray()
+            } catch (_: RuntimeException) {
+                DnsResponses.servfail(step.query).toByteArray()
             }
+        step.forwarded?.let { events(it.event(block)) }
         return PacketCodec.build(step.packet.reply(answer))
     }
 
-    /** Reply for a query we have no capacity for. The client may retry. */
-    fun overloaded(step: Step.Pending): ByteArray = PacketCodec.build(step.packet.reply(DnsResponses.servfail(step.query).toByteArray()))
+    /** Reply for a query we have no capacity for. The client may retry. A forward still logs its decision. */
+    fun overloaded(step: Step.Pending): ByteArray {
+        step.forwarded?.let { events(it.event(null)) }
+        return PacketCodec.build(step.packet.reply(DnsResponses.servfail(step.query).toByteArray()))
+    }
 
     private fun forward(
         packet: UdpPacket,
         query: DnsMessage,
+        forwarded: Forwarded,
     ): Step {
-        val hit = cache.get(AnswerCache.keyFor(query)) ?: return Step.Pending(packet, query, null)
+        val hit = cache.get(AnswerCache.keyFor(query)) ?: return Step.Pending(packet, query, null, forwarded = forwarded)
+        // The cache sits before the chain check, so a list change applies to cached chains at once.
+        val block = forwarded.cnameBlock(hit.message)
+        events(forwarded.event(block))
+        if (block != null) return reply(packet, DnsResponses.block(query, block))
         return Step.Reply(PacketCodec.build(packet.reply(fromCache(query, hit))))
     }
 
-    private suspend fun forwardUpstream(step: Step.Pending): ByteArray {
+    /** Forwards upstream and caches the answer. A CNAME chain that reaches a blocked name is answered as blocked (review 2026-12-16). */
+    private suspend fun forwardUpstream(
+        step: Step.Pending,
+        onBlock: (Decision.Block) -> Unit,
+    ): ByteArray {
         val query = step.query
         val (response, raw) = exchange(step)
         cache.put(AnswerCache.keyFor(query), response, raw)
+        val block = step.forwarded?.cnameBlock(response)
+        if (block != null) {
+            onBlock(block)
+            return DnsResponses.block(query, block).toByteArray()
+        }
         return fit(query, response.copy(id = query.id), withId(raw, query.id))
     }
 
@@ -159,7 +222,7 @@ internal class DnsQueryHandler(
     private fun fromCache(
         query: DnsMessage,
         hit: AnswerCache.Hit,
-    ): ByteArray = fit(query, hit.message.copy(id = query.id, questions = query.questions), withId(hit.raw, query.id))
+    ): ByteArray = fit(query, hit.message.copy(id = query.id, questions = query.questions), hit.raw?.let { withId(it, query.id) })
 
     /**
      * Encodes [answer] within the client's UDP size. [raw] is the same answer as upstream sent it,

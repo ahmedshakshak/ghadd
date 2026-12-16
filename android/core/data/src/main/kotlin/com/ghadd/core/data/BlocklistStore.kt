@@ -1,5 +1,6 @@
 package com.ghadd.core.data
 
+import android.util.Log
 import com.ghadd.core.blocklist.AllowList
 import com.ghadd.core.blocklist.BlockList
 import com.ghadd.core.blocklist.DomainMatcher
@@ -37,7 +38,8 @@ class LoadedLists(
     val enabledObserveLists: Set<String> = emptySet(),
     /**
      * Ids of enabled lists whose file is not in the installed set yet, because a refresh downloads
-     * only the lists in use (decision 0034). A [BlocklistStore.refresh] fetches them.
+     * only the lists in use (decision 0034), or cannot be read (decision 0041). A
+     * [BlocklistStore.refresh] fetches them.
      */
     val missingLists: Set<String> = emptySet(),
 ) {
@@ -68,22 +70,30 @@ class BlocklistStore(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** The user's current settings, read at each refresh. Null means defaults (before onboarding). */
     private val settings: suspend () -> FilterSettings? = { null },
+    /** Told about an installed list file that cannot be read. The list is skipped; the others load. */
+    private val onListError: (listId: String, error: Exception) -> Unit = { id, e -> Log.w(TAG, "list $id is unreadable; skipped", e) },
 ) {
     private val sets = ListSetDirectory(root)
     private val installer = ListInstaller(client, distribution)
     private val selective = SelectiveInstaller(client, distribution)
     private val refreshLock = Mutex()
 
-    /** Memory-maps the enabled lists of the installed set. An empty matcher on first run or if the set is unreadable. */
+    /**
+     * Memory-maps the enabled lists of the installed set. An empty matcher on first run or if the
+     * manifest is unreadable. A list file that cannot be read is skipped and reported in
+     * [LoadedLists.missingLists], so a refresh fetches it again.
+     */
     suspend fun load(settings: FilterSettings?): LoadedLists =
         withContext(dispatcher) {
-            val dir = sets.current() ?: return@withContext empty()
-            try {
-                loadFrom(dir, settings)
-            } catch (e: GhblFormatException) {
-                empty()
-            } catch (e: IOException) {
-                empty()
+            sets.withCurrent { dir ->
+                if (dir == null) return@withCurrent empty()
+                try {
+                    loadFrom(dir, settings)
+                } catch (e: GhblFormatException) {
+                    empty()
+                } catch (e: IOException) {
+                    empty()
+                }
             }
         }
 
@@ -142,11 +152,12 @@ class BlocklistStore(
      * readable `version` of this and its bundled asset (decisions 0034, 0036).
      */
     fun downloadedAdRules(): String? =
-        try {
-            adRulesFile()?.readText()
-        } catch (_: IOException) {
-            // A refresh pruned the set between the lookup and the read.
-            null
+        sets.withCurrent {
+            try {
+                adRulesFile()?.readText()
+            } catch (_: IOException) {
+                null
+            }
         }
 
     private fun empty() = LoadedLists(DomainMatcher(emptyList()), null, null, emptySet())
@@ -167,7 +178,19 @@ class BlocklistStore(
                 missing += list.id
                 continue
             }
-            val set = FileChannel.open(file.toPath()).use { HashedDomainSet.read(it.mapReadOnly()) }
+            // One bad file skips that list only. It used to turn every list off (review 2026-12-16).
+            val set =
+                try {
+                    FileChannel.open(file.toPath()).use { HashedDomainSet.read(it.mapReadOnly()) }
+                } catch (e: GhblFormatException) {
+                    onListError(list.id, e)
+                    missing += list.id
+                    continue
+                } catch (e: IOException) {
+                    onListError(list.id, e)
+                    missing += list.id
+                    continue
+                }
             when (list.kind) {
                 ListKind.BLOCK -> blocks += BlockList(list.id, list.category, set)
                 ListKind.ALLOW -> allows += AllowList(list.id, set)
@@ -185,6 +208,7 @@ class BlocklistStore(
     }
 
     companion object {
+        private const val TAG = "GhaddLists"
         const val DEFAULT_BASE_URL = "https://github.com/ahmedshakshak/ghadd/releases/download/lists-latest/"
         val DEFAULT_MIN_INTERVAL: Duration = 24.hours
     }
