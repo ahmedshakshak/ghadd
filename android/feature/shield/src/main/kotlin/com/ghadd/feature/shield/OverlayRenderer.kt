@@ -92,6 +92,7 @@ internal class OverlayRenderer(
         private val density = resources.displayMetrics.density
         private val coverPaint = Paint().apply { color = COVER_COLOR }
         private val tintPaint = Paint().apply { color = BLUR_TINT }
+        private val veilPaint = Paint().apply { color = VEIL_COLOR }
         private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val textPaint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -140,6 +141,10 @@ internal class OverlayRenderer(
                 }
             }
             blurBitmaps.keys.retainAll(used)
+            for (veil in current.veils) {
+                rect.set(veil)
+                canvas.drawRect(rect, veilPaint)
+            }
             current.shroud?.let { drawShroud(canvas, it) }
             // Developer view last, on top of every cover: outlines and text only (decision 0044).
             for (mark in current.marks) drawMark(canvas, mark)
@@ -218,6 +223,12 @@ internal class OverlayRenderer(
 
         /** Mutes the blur's colors a little more. */
         const val BLUR_TINT = 0x553E4A47
+
+        /**
+         * Item 16: unchecked scrolled content. The cover's slate at 90%: only a faint shadow of the
+         * content and its motion shows through, so the user still sees the list move.
+         */
+        const val VEIL_COLOR = 0xE63E4A47.toInt()
 
         const val ICON_COLOR = 0xFFD5DED9.toInt()
 

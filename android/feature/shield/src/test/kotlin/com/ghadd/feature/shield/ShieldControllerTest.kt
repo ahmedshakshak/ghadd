@@ -92,6 +92,42 @@ class ShieldControllerTest {
             scenes.add(scene)
             log.add("render ${scene.shroud?.reason ?: "-"}")
         }
+
+        /** Item 16: views on screen and their visible bounds; null once gone. */
+        val views = LinkedHashMap<FakeView, BoundingBox?>()
+
+        /** Item 16: the list child [scrollProbe] returns. */
+        var probeView: FakeView? = null
+        var anchorReads = 0
+
+        override fun findAnchors(
+            windowId: Int,
+            boxes: List<BoundingBox>,
+        ): List<AnchorHit?> =
+            boxes.map { box ->
+                views.entries
+                    .filter { (view, bounds) -> view != probeView && bounds != null && AnchorRules.canHold(bounds, box, screenBounds) }
+                    .minByOrNull { it.value!!.area }
+                    ?.let { AnchorHit(it.key, it.value!!) }
+            }
+
+        override fun scrollProbe(region: BoundingBox): AnchorHit? = probeView?.let { v -> views[v]?.let { AnchorHit(v, it) } }
+
+        override fun anchorBounds(anchor: ViewAnchor): BoundingBox? {
+            anchorReads++
+            return views[anchor as FakeView]
+        }
+
+        /** Moves every view by [dy], as a list scrolling by -[dy] does. */
+        fun scrollViews(dy: Float) {
+            for (entry in views.entries) entry.setValue(entry.value?.let { OverlayLayout.shifted(it, 0f, dy) })
+        }
+    }
+
+    private class FakeView(
+        val name: String,
+    ) : ViewAnchor {
+        override fun toString() = name
     }
 
     /** Debug reports (decision 0046): keeps what the controller hands over. */
@@ -123,6 +159,7 @@ class ShieldControllerTest {
         val states = ArrayList<ShieldState>()
         val appsInFront = ArrayList<String>()
         val metrics = ShieldMetrics()
+        val motionStats = MotionStats()
         val controller =
             ShieldController(
                 // Foreground tasks for advanceUntilIdle, but not children of the test, so pending timers do not block it.
@@ -140,6 +177,7 @@ class ShieldControllerTest {
                 metrics = metrics,
                 homeScreen = { it == launcher },
                 debug = sink,
+                motionStats = motionStats,
             )
 
         fun start(settings: FilterSettings? = settings()) {
@@ -853,7 +891,10 @@ class ShieldControllerTest {
             h.controller.onScrolled(youTube, dx = null, dy = null, container = null)
             assertEquals(listOf("render COVER_FIRST"), h.platform.log)
             advanceTimeBy(1_000)
-            assertEquals("capture", h.platform.log[1])
+            // Under the shroud a veil may come and go; the capture still follows the cover.
+            val beforeCapture = h.platform.log.takeWhile { it != "capture" }
+            assertTrue(beforeCapture.all { it == "render COVER_FIRST" })
+            assertTrue(h.platform.log.contains("capture"))
         }
 
     @Test
@@ -1072,45 +1113,30 @@ class ShieldControllerTest {
             assertEquals(captures, h.platform.captures.size)
         }
 
+    /**
+     * Item 16 fallback: a scroll of unknown distance that no view can measure (a custom-drawn list).
+     * Covers and blur patches stay, under a veil over the whole list, until the check after the scroll.
+     */
     @Test
-    fun `blur hides its patches on a scroll of unknown distance, covers stay until the next check`() =
+    fun `an unmeasured scroll keeps the covers under a veil over the list until the next check`() =
         runTest {
-            val blur = harness()
-            blur.start()
-            blur.controller.onWindowChanged(app, "MainActivity", 7, true)
-            advanceUntilIdle()
-            blur.platform.gate = CompletableDeferred()
-            blur.controller.onScrolled(app, dx = null, dy = null, container = screen)
-            advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
-            assertTrue(
-                blur.platform.scene.patches
-                    .isEmpty(),
-            )
-            blur.platform.gate!!.complete(Unit)
-            advanceUntilIdle()
-            assertEquals(1, blur.platform.scene.patches.size)
-
-            val cover = harness()
-            cover.start(settings(mode = ShieldMode.SMART_STRICT))
-            cover.controller.onWindowChanged(app, "MainActivity", 7, true)
-            advanceUntilIdle()
-            cover.platform.gate = CompletableDeferred()
-            cover.controller.onScrolled(app, dx = null, dy = null, container = screen)
-            advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
-            assertEquals(
-                expanded(person),
-                cover.platform.scene.patches
-                    .single()
-                    .box,
-            )
-            // The detector finds nobody after the scroll: the next check leaves no cover behind.
-            cover.detector.detections = emptyList()
-            cover.platform.gate!!.complete(Unit)
-            advanceUntilIdle()
-            assertTrue(
-                cover.platform.scene.patches
-                    .isEmpty(),
-            )
+            for (mode in listOf(ShieldMode.BLUR, ShieldMode.SMART_STRICT)) {
+                val h = harness()
+                h.start(settings(mode = mode))
+                h.controller.onWindowChanged(app, "MainActivity", 7, true)
+                advanceUntilIdle()
+                h.platform.gate = CompletableDeferred()
+                h.controller.onScrolled(app, dx = null, dy = null, container = screen)
+                advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
+                assertEquals(mode.name, 1, h.platform.scene.patches.size)
+                assertEquals(mode.name, listOf(screen), h.platform.scene.veils)
+                // The detector finds nobody after the scroll: the check leaves no cover and no veil.
+                h.detector.detections = emptyList()
+                h.platform.gate!!.complete(Unit)
+                h.platform.gate = null
+                advanceUntilIdle()
+                assertTrue(mode.name, h.platform.scene.isEmpty)
+            }
         }
 
     @Test
@@ -1312,5 +1338,176 @@ class ShieldControllerTest {
                 h.platform.scene.patches
                     .isEmpty(),
             )
+        }
+
+    // Item 16: covers that follow scrolling. A Facebook-like feed: a list below a 200 px top bar
+    // that reports scrolls with no distance, (0, 0); a photo with a person in it.
+    private val feed = BoundingBox(0f, 200f, 1080f, 2400f)
+    private val photo = BoundingBox(0f, 300f, 1080f, 1300f)
+    private val inPhoto = BoundingBox(200f, 400f, 600f, 1200f)
+
+    private fun TestScope.feedHarness(): Harness {
+        val h = harness()
+        h.platform.views[FakeView("photo")] = photo
+        h.detector.detections = listOf(Detection(inPhoto, 0.9f))
+        h.start(settings(mode = ShieldMode.SMART_STRICT))
+        h.controller.onWindowChanged(app, "MainActivity", 7, true)
+        advanceUntilIdle()
+        // Checks wait, so only the views move the covers.
+        h.platform.gate = CompletableDeferred()
+        return h
+    }
+
+    @Test
+    fun `on a feed that scrolls with no distance, a cover follows its photo`() =
+        runTest {
+            val h = feedHarness()
+            assertEquals(
+                expanded(inPhoto),
+                h.platform.scene.patches
+                    .single()
+                    .box,
+            )
+            repeat(3) {
+                h.platform.scrollViews(-150f)
+                h.controller.onScrolled(app, dx = 0, dy = 0, container = feed)
+                advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+            }
+            assertEquals(
+                expanded(OverlayLayout.shifted(inPhoto, 0f, -450f)),
+                h.platform.scene.patches
+                    .single()
+                    .box,
+            )
+            assertEquals(3L, h.motionStats.coversMoved)
+            // The measured scroll is no unknown move: no veil over the whole list.
+            advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS * 4)
+            assertTrue(
+                h.platform.scene.veils
+                    .none { it == feed },
+            )
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `new content entering the feed is veiled until a check has seen it`() =
+        runTest {
+            val h = feedHarness()
+            h.platform.scrollViews(-300f)
+            h.controller.onScrolled(app, dx = 0, dy = 0, container = feed)
+            advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+            assertEquals(listOf(BoundingBox(0f, 2100f, 1080f, 2400f)), h.platform.scene.veils)
+            // The check of a capture after the scroll clears the band.
+            h.detector.detections = listOf(Detection(OverlayLayout.shifted(inPhoto, 0f, -300f), 0.9f))
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceUntilIdle()
+            assertTrue(
+                h.platform.scene.veils
+                    .isEmpty(),
+            )
+            assertTrue(h.motionStats.veils >= 1)
+        }
+
+    @Test
+    fun `with nobody hidden, a list child measures the scroll for the veil`() =
+        runTest {
+            val h = feedHarness()
+            h.platform.views.clear()
+            val post = FakeView("post")
+            h.platform.views[post] = BoundingBox(0f, 1400f, 1080f, 2000f)
+            h.platform.probeView = post
+            h.detector.detections = emptyList()
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            assertTrue(h.platform.scene.isEmpty)
+            h.platform.gate = CompletableDeferred()
+            // The first scroll event finds the post; the next ones measure it.
+            h.controller.onScrolled(app, dx = 0, dy = 0, container = feed)
+            advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+            h.platform.scrollViews(-200f)
+            h.controller.onScrolled(app, dx = 0, dy = 0, container = feed)
+            advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+            assertEquals(listOf(BoundingBox(0f, 2200f, 1080f, 2400f)), h.platform.scene.veils)
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a cover whose photo scrolls off or is gone is dropped`() =
+        runTest {
+            val h = feedHarness()
+            h.platform.views[
+                h.platform.views.keys
+                    .single(),
+            ] = null
+            h.controller.onScrolled(app, dx = 0, dy = 0, container = feed)
+            advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+            assertTrue(
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
+            assertEquals(1L, h.motionStats.coversDropped)
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a cover is cut where the list cuts its photo`() =
+        runTest {
+            val h = feedHarness()
+            // The photo slides under the top bar: its visible top stays at the list's top, 200.
+            val view =
+                h.platform.views.keys
+                    .single()
+            h.platform.views[view] = BoundingBox(0f, 200f, 1080f, 900f)
+            h.controller.onScrolled(app, dx = 0, dy = 0, container = feed)
+            advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+            val box =
+                h.platform.scene.patches
+                    .single()
+                    .box
+            assertEquals("cut at the list's top", 200f, box.top)
+            assertEquals(expanded(OverlayLayout.shifted(inPhoto, 0f, -400f))!!.bottom, box.bottom)
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `views are read at most 20 times a second, however many events come`() =
+        runTest {
+            val h = feedHarness()
+            val before = h.platform.anchorReads
+            repeat(100) {
+                h.controller.onScrolled(app, dx = 0, dy = 0, container = feed)
+                advanceTimeBy(10)
+            }
+            val reads = h.platform.anchorReads - before
+            assertTrue("$reads reads in 1 s", reads in 15..21)
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a known scroll veils the entering strip too, and moves covers with their views`() =
+        runTest {
+            val h = feedHarness()
+            // Chrome reports distances. The cover follows its view, not the event, so it moves once.
+            h.platform.scrollViews(-120f)
+            h.controller.onScrolled(app, dx = 0, dy = 120, container = feed)
+            advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+            assertEquals(
+                expanded(OverlayLayout.shifted(inPhoto, 0f, -120f)),
+                h.platform.scene.patches
+                    .single()
+                    .box,
+            )
+            assertEquals(listOf(BoundingBox(0f, 2280f, 1080f, 2400f)), h.platform.scene.veils)
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
         }
 }

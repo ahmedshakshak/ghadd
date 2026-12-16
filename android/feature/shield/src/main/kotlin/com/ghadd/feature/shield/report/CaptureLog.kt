@@ -47,6 +47,10 @@ internal class CaptureEntry(
     val heldBoxes: Int,
     val motion: String,
     val captureToResultMillis: Long,
+    /** Item 16: covers that follow a view, after this check. */
+    val anchoredCovers: Int = 0,
+    /** Item 16: veils over scrolled content no check has seen, after this check. */
+    val veils: Int = 0,
 )
 
 /** Builds the log line of one capture: JSON for the report, a short line for logcat. Pure. */
@@ -82,6 +86,8 @@ internal object CaptureLog {
             put("shroud", entry.shroud?.name)
             put("heldBoxes", entry.heldBoxes)
             put("motion", entry.motion)
+            put("anchoredCovers", entry.anchoredCovers)
+            put("veils", entry.veils)
             putJsonArray("detections") {
                 for (d in entry.analysis.detections) {
                     add(
@@ -113,7 +119,9 @@ internal object CaptureLog {
         val risk = entry.risk?.let { "${it.level} ${it.reason}" } ?: "none"
         return "capture ${entry.packageName} detected ${entry.analysis.detections.size} people ${entry.analysis.tracks.size}" +
             (if (people.isEmpty()) "" else ": $people") +
-            " | risk $risk shroud ${shroudText(entry)} | ${entry.captureToResultMillis} ms"
+            " | risk $risk shroud ${shroudText(entry)}" +
+            (if (entry.anchoredCovers > 0 || entry.veils > 0) " | anchored ${entry.anchoredCovers} veils ${entry.veils}" else "") +
+            " | ${entry.captureToResultMillis} ms"
     }
 
     /** "AD", or "none -> COVER_FIRST" when this check changed it (item 15a: the line showed only the after). */

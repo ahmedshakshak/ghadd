@@ -73,6 +73,21 @@ internal interface ShieldPlatform {
     fun snapshotTree(): TreeSnapshot?
 
     fun render(scene: OverlayScene)
+
+    /**
+     * Item 16: for each box, the smallest visible photo, video or list item in [windowId] that holds
+     * it, or null ([AnchorFinder]). Off the main thread.
+     */
+    fun findAnchors(
+        windowId: Int,
+        boxes: List<BoundingBox>,
+    ): List<AnchorHit?> = boxes.map { null }
+
+    /** Item 16: a visible child of the view that scrolled last, if that view is at [region]. Off the main thread. */
+    fun scrollProbe(region: BoundingBox): AnchorHit? = null
+
+    /** Item 16: [anchor]'s visible bounds now; null when it is gone or off screen. Off the main thread. */
+    fun anchorBounds(anchor: ViewAnchor): BoundingBox? = null
 }
 
 /**
@@ -80,7 +95,7 @@ internal interface ShieldPlatform {
  * accessibility events, then [CaptureScheduler], capture, [FrameAnalyzer] on the inference
  * thread, then the overlay. Smart Strict cover-first and the ad cover run here too.
  *
- * Main thread only, except the work it sends to [inference] and [treeDispatcher].
+ * Main thread only, except the work it sends to [inference], [treeDispatcher] and [anchorDispatcher].
  */
 internal class ShieldController(
     private val scope: CoroutineScope,
@@ -107,6 +122,10 @@ internal class ShieldController(
     private val homeScreen: (String) -> Boolean = { false },
     /** Debug reports (decision 0046): gets every checked capture while the user keeps them. */
     private val debug: DebugSink? = null,
+    /** Item 16: finds and refreshes the views covers follow. One thread, so reads never overlap. */
+    private val anchorDispatcher: CoroutineDispatcher = treeDispatcher,
+    /** Item 16: covers moved by their views, covers dropped, veil time. In memory only. */
+    private val motionStats: MotionStats = MotionStats(),
 ) {
     private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel) }
     private val closeFinder: CloseButtonFinder? = rules?.let(::CloseButtonFinder)
@@ -166,6 +185,37 @@ internal class ShieldController(
 
     /** Views whose scrolls this app also reports with a distance; their unknown scrolls are ignored. */
     private val measuredScrollers = ArrayList<BoundingBox>()
+
+    /** Item 16: the view each hidden person's cover follows, by track id. */
+    private val anchors = HashMap<Int, Anchored>()
+
+    /** Item 16: tracks whose view was looked for and not found; not looked for again in this window. */
+    private val unanchored = HashSet<Int>()
+
+    /** Item 16: a view in the list that scrolled, to measure its scrolls when no cover follows a view in it. */
+    private var probe: Anchored? = null
+    private var probeRegion: BoundingBox? = null
+
+    /** Item 16: the view whose last scroll had no distance, and when. Anchors measure it. */
+    private var unmeasuredRegion: BoundingBox? = null
+    private var unmeasuredAt = Long.MIN_VALUE / 2
+
+    /** Item 16: new content entering the scrolled view since the last check. Veiled until a check. */
+    private val bands = EnteringBands()
+
+    /** Item 16: a scroll nothing could measure, with covers in it: the whole view is veiled until a check after it. */
+    private var scrollVeil: BoundingBox? = null
+    private var scrolls = 0L
+    private var scrollsAtCapture = 0L
+    private var anchorJob: Job? = null
+    private var anchorsDirty = false
+    private var lookupPending = false
+    private var lastAnchorRefreshAt = Long.MIN_VALUE / 2
+    private var refreshCursor = 0
+    private var unknownScrollWaits = 0
+
+    /** When the veil went up, for [MotionStats]; null while none shows. */
+    private var veilSince: Long? = null
 
     /** Grows each time [patches] is replaced or trimmed, so a timer can tell it is out of date. */
     private var patchesVersion = 0L
@@ -306,6 +356,7 @@ internal class ShieldController(
             // Another screen of the same app: boxes from the last frame cannot be placed in it.
             motion = motion.then(FrameMotion.unknown(null))
         }
+        clearAnchors()
         this.windowId = windowId
         heldValid = false
         protectedScreen = false
@@ -343,11 +394,15 @@ internal class ShieldController(
         this.windowId = windowId
         if (onScreenChange(structural, atMillis)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
         requestTree(atMillis)
+        // A change can move views without a scroll event (a post grows, a video starts).
+        if (anchors.isNotEmpty()) requestAnchorRefresh()
     }
 
     /**
      * `TYPE_VIEW_SCROLLED`. [dx] and [dy] are the content's scroll in pixels, or null when Android
-     * did not report them. [container] is the scrolled view's bounds, if known.
+     * did not report them. [container] is the scrolled view's bounds, if known. A list that reports
+     * no distance at all, (0, 0), as Facebook's feed does, counts as unknown (item 16): the views
+     * the covers follow measure the move.
      */
     fun onScrolled(
         packageName: String,
@@ -358,7 +413,9 @@ internal class ShieldController(
     ) {
         if (packageName != foregroundPackage || !running || systemUiInFront) return
         risk?.onEvent(RiskEvent.Scrolled(clock.nowMillis(), packageName))
-        if (dx != null && dy != null) onKnownScroll(dx, dy, container) else onUnknownScroll(container)
+        scrolls++
+        if (dx != null && dy != null && (dx != 0 || dy != 0)) onKnownScroll(dx, dy, container) else onUnknownScroll(container)
+        requestAnchorRefresh()
         if (onScreenChange(structural = true, atMillis, motion = true)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
     }
 
@@ -379,14 +436,28 @@ internal class ShieldController(
         if (dx == 0 && dy == 0) return
         val shiftX = -dx.toFloat()
         val shiftY = -dy.toFloat()
-        patches = patches.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
+        // A cover that follows its view moves with the view's own bounds instead (item 16).
+        patches =
+            patches.map {
+                if (inside(it.box, container) &&
+                    it.trackId !in anchors
+                ) {
+                    it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY))
+                } else {
+                    it
+                }
+            }
         marks = marks.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
         motion = motion.then(FrameMotion(shiftX, shiftY, container))
+        bands.add(container ?: contentBounds(), shiftX, shiftY)
         render()
     }
 
     private fun onUnknownScroll(container: BoundingBox?) {
         if (measuredScrollers.any { FrameMotion.sameRegion(it, container) }) return
+        unmeasuredRegion = container ?: contentBounds()
+        unmeasuredAt = uptime()
+        if (!unknownScrollPending) unknownScrollWaits = 0
         unknownScrollRegion =
             when {
                 !unknownScrollPending -> container
@@ -404,29 +475,206 @@ internal class ShieldController(
     }
 
     /**
-     * The scroll's distance stayed unknown. Boxes in that view can no longer be placed: blur
-     * patches show old pixels in the wrong place, so they go; covers stay until the next check.
+     * The scroll's distance stayed unknown. Views that covers follow usually measure it first
+     * (item 16); while they still may, this waits a little more. Else boxes in that view can no
+     * longer be placed. They stay, and a veil hides what moved until a check (item 16 fallback):
+     * the whole view when covers are in it, else a fixed band at both ends.
      */
     private fun resolveUnknownScroll() {
         if (!unknownScrollPending) return
         val region = unknownScrollRegion
+        if (unknownScrollWaits < MAX_SCROLL_WAITS && canMeasure(region)) {
+            unknownScrollWaits++
+            unknownScrollJob?.cancel()
+            unknownScrollJob =
+                scope.launch {
+                    delay(UNKNOWN_SCROLL_GRACE_MILLIS)
+                    resolveUnknownScroll()
+                }
+            return
+        }
         clearUnknownScroll()
         motion = motion.then(FrameMotion.unknown(region))
         heldValid = false
-        if (mode == ShieldMode.BLUR) {
-            val kept = patches.filterNot { inside(it.box, region) }
-            if (kept.size != patches.size) {
-                setPatches(kept)
-                render()
-            }
-        }
+        val view = region ?: contentBounds()
+        if (patches.any { inside(it.box, view) }) scrollVeil = view else bands.addFixed(view, FIXED_BAND_SHARE)
+        render()
     }
+
+    /** True when a view that a cover or the probe follows can still measure a scroll in [region]. */
+    private fun canMeasure(region: BoundingBox?): Boolean =
+        anchorJob?.isActive == true ||
+            (probe != null && FrameMotion.sameRegion(probeRegion, region)) ||
+            anchors.values.any { inside(it.bounds, region) }
 
     private fun clearUnknownScroll() {
         unknownScrollPending = false
         unknownScrollRegion = null
         unknownScrollJob?.cancel()
         unknownScrollJob = null
+    }
+
+    /** Item 16: forgets every view covers follow, and every veil. Their views belong to the old screen. */
+    private fun clearAnchors() {
+        anchorJob?.cancel()
+        anchorJob = null
+        anchorsDirty = false
+        lookupPending = false
+        anchors.clear()
+        unanchored.clear()
+        probe = null
+        probeRegion = null
+        unmeasuredRegion = null
+        bands.clear()
+        scrollVeil = null
+    }
+
+    /**
+     * Item 16: refreshes the views covers follow, at most every [ANCHOR_INTERVAL_MILLIS]. One loop
+     * serves a whole burst of events: no work and no coroutine per event.
+     */
+    private fun requestAnchorRefresh() {
+        if (anchors.isEmpty() && unmeasuredRegion == null) return
+        anchorsDirty = true
+        startAnchorLoop()
+    }
+
+    private fun startAnchorLoop() {
+        if (anchorJob?.isActive == true) return
+        anchorJob = scope.launch { runAnchors() }
+    }
+
+    private suspend fun runAnchors() {
+        while (anchorsDirty || lookupPending) {
+            val wait = lastAnchorRefreshAt + ANCHOR_INTERVAL_MILLIS - uptime()
+            if (wait > 0) delay(wait)
+            lastAnchorRefreshAt = uptime()
+            if (!running || systemUiInFront) return
+            if (lookupPending) {
+                lookupPending = false
+                findAnchors()
+            }
+            if (anchorsDirty) {
+                anchorsDirty = false
+                refreshAnchors()
+            }
+        }
+    }
+
+    /** Item 16: looks for the views of hidden people that follow none yet. One bounded walk for all. */
+    private suspend fun findAnchors() {
+        val window = windowId ?: return
+        val wanted = patches.filter { it.trackId !in anchors && it.trackId !in unanchored }.take(MAX_ANCHORS - anchors.size)
+        if (wanted.isEmpty()) return
+        val startEpoch = epoch
+        val hits = withContext(anchorDispatcher) { platform.findAnchors(window, wanted.map { it.box }) }
+        if (epoch != startEpoch || !running) return
+        for ((i, patch) in wanted.withIndex()) {
+            if (patches.none { it.trackId == patch.trackId }) continue
+            val hit = hits.getOrNull(i)
+            if (hit == null) unanchored.add(patch.trackId) else anchors[patch.trackId] = Anchored(hit.anchor, hit.bounds)
+        }
+    }
+
+    /**
+     * Item 16: reads the views' bounds again, at most [MAX_ANCHOR_READS] per round, the rest in turn.
+     * Each cover moves with its own view. A cover whose view is not read this round, and a cover with
+     * no view, moves with the other views of the same scrolled list. A cover whose view is gone or
+     * scrolled off goes. A scroll with no distance becomes a measured one, so the tracker and the
+     * entering-strip veil get it too.
+     */
+    private suspend fun refreshAnchors() {
+        val measuring = unmeasuredRegion?.takeIf { uptime() - unmeasuredAt <= MEASURE_WINDOW_MILLIS }
+        val ids = anchors.keys.toIntArray()
+        val count = minOf(ids.size, MAX_ANCHOR_READS)
+        val picked = IntArray(count) { ids[(refreshCursor + it) % ids.size] }
+        if (ids.isNotEmpty()) refreshCursor = (refreshCursor + count) % ids.size
+        val readAnchors = picked.map { anchors.getValue(it).anchor }
+        val needProbe = measuring != null && anchors.values.none { inside(it.bounds, measuring) }
+        val probeNow = probe?.takeIf { needProbe && FrameMotion.sameRegion(probeRegion, measuring) }
+        if (readAnchors.isEmpty() && !needProbe) return
+        val startEpoch = epoch
+        var newProbe: AnchorHit? = null
+        val read =
+            withContext(anchorDispatcher) {
+                val bounds = readAnchors.map(platform::anchorBounds)
+                if (needProbe && probeNow == null) newProbe = platform.scrollProbe(measuring!!)
+                bounds to probeNow?.let { platform.anchorBounds(it.anchor) }
+            }
+        if (epoch != startEpoch || !running) return
+        val (bounds, probeBounds) = read
+        val maxJump = platform.screenBounds.height * MAX_JUMP_SHARE
+        val xs = FloatArray(count + 1)
+        val ys = FloatArray(count + 1)
+        var measured = 0
+        val moved = HashSet<Int>()
+        val gone = HashSet<Int>()
+        for (i in picked.indices) {
+            val id = picked[i]
+            val anchored = anchors[id] ?: continue
+            val now = bounds[i]
+            if (now == null || now.area <= 0f || !anchored.follow(now, maxJump)) {
+                anchors.remove(id)
+                gone.add(id)
+                continue
+            }
+            moved.add(id)
+            if (measuring != null && inside(anchored.bounds, measuring)) {
+                xs[measured] = anchored.dx
+                ys[measured] = anchored.dy
+                measured++
+            }
+        }
+        if (probeNow != null) {
+            if (probeBounds != null && probeBounds.area > 0f && probeNow.follow(probeBounds, maxJump)) {
+                xs[measured] = probeNow.dx
+                ys[measured] = probeNow.dy
+                measured++
+            } else {
+                probe = null
+            }
+        }
+        newProbe?.let {
+            probe = Anchored(it.anchor, it.bounds)
+            probeRegion = measuring
+        }
+        val listDx = if (measured > 0) AnchorRules.median(xs, measured) else 0f
+        val listDy = if (measured > 0) AnchorRules.median(ys, measured) else 0f
+        val following = measured > 0 && (listDx != 0f || listDy != 0f)
+        var changed = gone.isNotEmpty()
+        var movedCovers = 0
+        val next =
+            patches.mapNotNull { patch ->
+                val anchored = anchors[patch.trackId]
+                when {
+                    patch.trackId in gone -> null
+                    patch.trackId in moved && anchored != null && (anchored.dx != 0f || anchored.dy != 0f) -> {
+                        movedCovers++
+                        patch.copy(box = OverlayLayout.shifted(patch.box, anchored.dx, anchored.dy))
+                    }
+                    patch.trackId !in moved && following && inside(patch.box, measuring) -> {
+                        anchored?.shift(listDx, listDy)
+                        patch.copy(box = OverlayLayout.shifted(patch.box, listDx, listDy))
+                    }
+                    else -> patch
+                }
+            }
+        if (movedCovers > 0 || following) changed = true
+        if (measured > 0 && measuring != null) {
+            // The scroll is measured now: no unknown move, no fallback veil for it.
+            if (unknownScrollPending && FrameMotion.sameRegion(unknownScrollRegion, measuring)) clearUnknownScroll()
+            if (following) {
+                motion = motion.then(FrameMotion(listDx, listDy, measuring))
+                bands.add(measuring, listDx, listDy)
+            }
+        }
+        motionStats.onAnchorRound(movedCovers, gone.size)
+        if (gone.isNotEmpty()) requestCapture()
+        if (changed) {
+            patches = next
+            if (gone.isNotEmpty()) patchesVersion++
+            render()
+        }
     }
 
     /** Replaces the patches. The developer marks go with them unless [newMarks] are given. */
@@ -461,6 +709,7 @@ internal class ShieldController(
         coverDeadlineJob?.cancel()
         cancelPatchTimers()
         clearUnknownScroll()
+        clearAnchors()
         adCover = null
         setPatches(emptyList())
         show(OverlayScene.EMPTY)
@@ -521,6 +770,7 @@ internal class ShieldController(
                         warn("boxes dropped: no check for ${uptime() - since} ms after a change", null)
                         setPatches(emptyList())
                         heldFrames = emptyMap()
+                        clearAnchors()
                         render()
                     }
                     return@launch
@@ -611,6 +861,9 @@ internal class ShieldController(
         val startGeneration = generation
         val startEpoch = epoch
         resolveUnknownScroll()
+        // What entered the scrolled view so far is in this frame (item 16).
+        bands.onCaptureStarted()
+        scrollsAtCapture = scrolls
         val frameMotion = motion
         motion = FrameMotion.NONE
         val since = uncheckedSince
@@ -727,6 +980,8 @@ internal class ShieldController(
             heldBoxes = request.held.size,
             motion = frameMotion.toString(),
             captureToResultMillis = millis,
+            anchoredCovers = anchors.size,
+            veils = lastScene?.veils?.size ?: 0,
         )
 
     private fun recordStages(times: AnalysisTimes) {
@@ -770,6 +1025,7 @@ internal class ShieldController(
             },
             analysis.marks,
         )
+        followViews()
         // Held counts grow while a box stays under our patch. Once at the cap, the track is released
         // and keeps that mark until it expires, so the detector must find the person again.
         heldFrames =
@@ -792,6 +1048,28 @@ internal class ShieldController(
         scheduleUnconfirmedExpiry(analysis)
         if (measureFrom != null && analysis.hidden.any { it.trackId !in shownBefore }) {
             metrics.record(ShieldMetric.COVER_AFTER_CHECK, uptime() - measureFrom)
+        }
+    }
+
+    /**
+     * Item 16, after a check: covers keep the views they follow while those views still hold them;
+     * new hidden people get theirs looked up. The veils lift for what this capture saw: the bands
+     * for content that entered before it started, the whole-view veil once no scroll came after it.
+     */
+    private fun followViews() {
+        val ids = patches.mapTo(HashSet()) { it.trackId }
+        anchors.keys.retainAll(ids)
+        unanchored.retainAll(ids)
+        val window = contentBounds()
+        for (patch in patches) {
+            val anchored = anchors[patch.trackId] ?: continue
+            if (!AnchorRules.canHold(anchored.bounds, patch.box, window)) anchors.remove(patch.trackId)
+        }
+        bands.onChecked()
+        if (scrolls == scrollsAtCapture) scrollVeil = null
+        if (patches.any { it.trackId !in anchors && it.trackId !in unanchored } && anchors.size < MAX_ANCHORS) {
+            lookupPending = true
+            startAnchorLoop()
         }
     }
 
@@ -931,6 +1209,7 @@ internal class ShieldController(
             // drops the analyzer's tracks and any capture still in flight.
             epoch++
             setPatches(emptyList())
+            clearAnchors()
             heldFrames = emptyMap()
             heldValid = false
             show(OverlayScene.EMPTY)
@@ -948,18 +1227,45 @@ internal class ShieldController(
         // the status and navigation bars (decision 0039, item 14); the shroud covers the app area.
         val area = platform.appArea
         val clip = drawArea(area)
-        val visible = patches.mapNotNull { p -> OverlayLayout.patchRect(p.box, clip)?.let { p.copy(box = it) } }
+        val visible =
+            patches.mapNotNull { p ->
+                // A cover is cut where the scroller cuts the view it follows (item 16).
+                val cut = anchors[p.trackId]?.clip()
+                val inside = if (cut == null) clip else OverlayLayout.intersect(cut, clip) ?: return@mapNotNull null
+                OverlayLayout.patchRect(p.box, inside)?.let { p.copy(box = it) }
+            }
         val debug =
             if (settings?.showDetections == true) {
                 marks.mapNotNull { m -> OverlayLayout.intersect(m.box, clip)?.let { m.copy(box = it) } }
             } else {
                 emptyList()
             }
-        show(OverlayScene(HideStyle.forMode(mode), visible, currentShroud(area), debug))
+        val veils = veilRects(clip)
+        timeVeil(veils.isNotEmpty())
+        show(OverlayScene(HideStyle.forMode(mode), visible, currentShroud(area), debug, veils))
         scheduleRedraw()
     }
 
+    /** Item 16: the entering bands and the whole-view fallback veil, inside [clip]. */
+    private fun veilRects(clip: BoundingBox): List<BoundingBox> {
+        val whole = scrollVeil
+        if (whole == null && bands.isEmpty) return emptyList()
+        val rects = if (whole != null) listOf(whole) else bands.rects()
+        return rects.mapNotNull { OverlayLayout.intersect(it, clip) }
+    }
+
+    private fun timeVeil(shown: Boolean) {
+        val since = veilSince
+        if (shown && since == null) {
+            veilSince = uptime()
+        } else if (!shown && since != null) {
+            motionStats.onVeil(uptime() - since)
+            veilSince = null
+        }
+    }
+
     private fun show(scene: OverlayScene) {
+        if (scene.veils.isEmpty()) timeVeil(false)
         if (scene == lastScene) return
         lastScene = scene
         platform.render(scene)
@@ -1028,6 +1334,27 @@ internal class ShieldController(
 
         /** Boxes go when no capture starts for this long after a change. */
         const val STALE_MILLIS = 1_500L
+
+        /** Item 16: views covers follow are read at most this often: about 20 times a second. */
+        const val ANCHOR_INTERVAL_MILLIS = 50L
+
+        /** Item 16: views read per round; the others move with the measured scroll until their turn. */
+        const val MAX_ANCHOR_READS = 4
+
+        /** Item 16: covers that follow a view, at most. Each costs one read per round. */
+        const val MAX_ANCHORS = 8
+
+        /** Item 16: views measure a scroll with no distance for this long after its last event. */
+        const val MEASURE_WINDOW_MILLIS = 500L
+
+        /** Item 16: an unknown scroll waits for a measurement at most this many more grace periods. */
+        const val MAX_SCROLL_WAITS = 3
+
+        /** Item 16: a move of more than this share of the screen in one round is a reused view, not a scroll. */
+        const val MAX_JUMP_SHARE = 0.5f
+
+        /** Item 16: an unmeasured scroll with no cover in its view veils this share at both ends. */
+        const val FIXED_BAND_SHARE = 0.25f
 
         /** Element-tree reads cost many IPC calls; at most two a second. */
         const val TREE_INTERVAL_MILLIS = 500L

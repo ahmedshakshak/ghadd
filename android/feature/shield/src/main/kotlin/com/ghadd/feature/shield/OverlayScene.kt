@@ -86,14 +86,19 @@ object DetectionLabel {
     private fun twoDecimals(value: Float): String = String.format(Locale.ROOT, "%.2f", value.coerceIn(0f, 1f))
 }
 
-/** Everything the overlay draws. [marks] are the developer view; empty unless it is on. */
+/**
+ * Everything the overlay draws. [marks] are the developer view; empty unless it is on. [veils] hide
+ * scrolled content no check has seen yet (item 16): new content entering a list, or a whole list
+ * whose scroll could not be measured.
+ */
 data class OverlayScene(
     val style: HideStyle,
     val patches: List<Patch>,
     val shroud: Shroud? = null,
     val marks: List<DetectionMark> = emptyList(),
+    val veils: List<BoundingBox> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = patches.isEmpty() && shroud == null && marks.isEmpty()
+    val isEmpty: Boolean get() = patches.isEmpty() && shroud == null && marks.isEmpty() && veils.isEmpty()
 
     companion object {
         val EMPTY = OverlayScene(HideStyle.BLUR, emptyList(), null)

@@ -153,7 +153,54 @@ class ShieldMetrics(
     }
 }
 
+/**
+ * How covers followed scrolling (phone review item 16): covers moved by the view they follow,
+ * covers dropped because their view was gone or scrolled off, and how long veils showed. Totals
+ * since the shield started. In memory only: never stored, never sent.
+ */
+class MotionStats {
+    var coversMoved: Long = 0
+        private set
+    var coversDropped: Long = 0
+        private set
+    var veils: Long = 0
+        private set
+    var veilMillis: Long = 0
+        private set
+
+    /** One round of view reads: [moved] covers moved with their views, [dropped] lost them. */
+    @Synchronized
+    fun onAnchorRound(
+        moved: Int,
+        dropped: Int,
+    ) {
+        coversMoved += moved
+        coversDropped += dropped
+    }
+
+    /** A veil showed for [millis]. */
+    @Synchronized
+    fun onVeil(millis: Long) {
+        veils++
+        veilMillis += millis.coerceAtLeast(0)
+    }
+
+    @Synchronized
+    fun summary(): String = "covers moved by anchor $coversMoved, covers dropped $coversDropped, veils $veils for $veilMillis ms"
+
+    @Synchronized
+    fun clear() {
+        coversMoved = 0
+        coversDropped = 0
+        veils = 0
+        veilMillis = 0
+    }
+}
+
 /** Process-wide shield measurements for the app's Diagnostics screen. */
 object ShieldDiagnostics {
     val metrics: ShieldMetrics = ShieldMetrics { Log.w("GhaddShield", it) }
+
+    /** Item 16. Logged with the metric summary; the Diagnostics screen does not show it yet. */
+    val motion: MotionStats = MotionStats()
 }

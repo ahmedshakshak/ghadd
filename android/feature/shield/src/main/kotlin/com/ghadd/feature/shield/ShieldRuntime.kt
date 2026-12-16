@@ -67,6 +67,14 @@ internal class ShieldRuntime(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val treeDispatcher = Dispatchers.Default.limitedParallelism(1)
+
+    /** Item 16: finds and reads the views covers follow, apart from the slow full-tree reads. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val anchorDispatcher = Dispatchers.Default.limitedParallelism(1)
+
+    /** Item 16: the view that scrolled last, for [scrollProbe]. Set on the main thread, read on the anchor thread. */
+    @Volatile
+    private var lastScrollSource: AccessibilityNodeInfo? = null
     private val scope =
         CoroutineScope(
             SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.e(TAG, "shield error", e) },
@@ -121,6 +129,8 @@ internal class ShieldRuntime(
             // Read on each change of front app: the user can pick another launcher at any time.
             homeScreen = { ShieldWindows.isNoAppInFront(it, homePackages(service)) },
             debug = recorder,
+            anchorDispatcher = anchorDispatcher,
+            motionStats = ShieldDiagnostics.motion,
         )
 
     private val screenReceiver =
@@ -330,6 +340,7 @@ internal class ShieldRuntime(
     ): CaptureResult {
         if (debug && ++screenshots % SUMMARY_EVERY == 0) {
             Log.d(TAG, metrics.summary().joinToString("; ") { "${it.metric} n=${it.count} p50=${it.p50Millis} p95=${it.p95Millis}" })
+            Log.d(TAG, ShieldDiagnostics.motion.summary())
         }
         if (windowId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             // Fresh bounds for every capture: bounds read during an opening animation are wrong
@@ -522,15 +533,57 @@ internal class ShieldRuntime(
         }
     }
 
+    /** The scrolled view's bounds. The view is kept for [scrollProbe] (item 16), never recycled. */
     private fun sourceBounds(event: AccessibilityEvent): BoundingBox? {
         val source: AccessibilityNodeInfo = event.source ?: return null
-        return try {
-            val rect = Rect()
-            source.getBoundsInScreen(rect)
-            AccessibilityNodeReader.boxOf(rect)
-        } finally {
-            AccessibilityNodeReader.release(source)
+        val rect = Rect()
+        source.getBoundsInScreen(rect)
+        lastScrollSource = source
+        return AccessibilityNodeReader.boxOf(rect)
+    }
+
+    // Item 16: the views covers follow. All three run on the anchor thread only.
+
+    override fun findAnchors(
+        windowId: Int,
+        boxes: List<BoundingBox>,
+    ): List<AnchorHit?> {
+        val (root, window) =
+            withWindows { windows ->
+                val info = windows.firstOrNull { it.id == windowId } ?: return@withWindows null
+                val rect = Rect()
+                info.getBoundsInScreen(rect)
+                info.root?.let { it to AccessibilityNodeReader.boxOf(rect) }
+            } ?: return boxes.map { null }
+        return AnchorFinder.find(root, AccessibilityAnchorTree, boxes, window).map { found ->
+            found?.let { (node, bounds) -> AnchorHit(NodeAnchor(node), bounds) }
         }
+    }
+
+    override fun scrollProbe(region: BoundingBox): AnchorHit? {
+        val source = lastScrollSource ?: return null
+        if (!source.refresh()) return null
+        val list = AccessibilityAnchorTree.bounds(source)
+        if (!FrameMotion.sameRegion(list, region)) return null
+        // A child wholly inside the list moves with both sides, so it measures the scroll best.
+        var partly: AccessibilityNodeInfo? = null
+        for (i in 0 until minOf(source.childCount, MAX_PROBE_CHILDREN)) {
+            val child = source.getChild(i) ?: continue
+            if (!child.isVisibleToUser) continue
+            val b = AccessibilityAnchorTree.bounds(child)
+            if (b.area <= 0f) continue
+            if (b.top > list.top && b.bottom < list.bottom) return AnchorHit(NodeAnchor(child), b)
+            if (partly == null) partly = child
+        }
+        return partly?.let { AnchorHit(NodeAnchor(it), AccessibilityAnchorTree.bounds(it)) }
+    }
+
+    override fun anchorBounds(anchor: ViewAnchor): BoundingBox? {
+        val a = anchor as? NodeAnchor ?: return null
+        val node = a.node
+        // A view reused for other content of another kind is not the one the cover follows.
+        if (!node.refresh() || !node.isVisibleToUser || node.className?.toString() != a.className) return null
+        return AccessibilityAnchorTree.bounds(node)
     }
 
     private companion object {
@@ -544,6 +597,9 @@ internal class ShieldRuntime(
 
         /** Debug logs print the metric summary every this many captures. */
         const val SUMMARY_EVERY = 20
+
+        /** Item 16: children of the scrolled list looked at for a probe, at most. */
+        const val MAX_PROBE_CHILDREN = 16
 
         /** `AccessibilityEvent` reports -1 when a scroll delta is unknown. */
         const val UNDEFINED_DELTA = -1
@@ -590,4 +646,34 @@ internal class ShieldRuntime(
                 Log.w(TAG, message, e)
             }
     }
+}
+
+/** Item 16: a view a cover follows. Holds the node to refresh it; read on the anchor thread only. */
+private class NodeAnchor(
+    val node: AccessibilityNodeInfo,
+) : ViewAnchor {
+    val className: String? = node.className?.toString()
+}
+
+/** Item 16: reads `AccessibilityNodeInfo` for [AnchorFinder]. Anchor thread only. */
+private object AccessibilityAnchorTree : AnchorTree<AccessibilityNodeInfo> {
+    private val rect = Rect()
+
+    override fun childCount(node: AccessibilityNodeInfo): Int = node.childCount
+
+    override fun child(
+        node: AccessibilityNodeInfo,
+        index: Int,
+    ): AccessibilityNodeInfo? = node.getChild(index)
+
+    override fun bounds(node: AccessibilityNodeInfo): BoundingBox {
+        node.getBoundsInScreen(rect)
+        return AccessibilityNodeReader.boxOf(rect)
+    }
+
+    override fun isVisible(node: AccessibilityNodeInfo): Boolean = node.isVisibleToUser
+
+    override fun isScrollable(node: AccessibilityNodeInfo): Boolean = node.isScrollable
+
+    override fun className(node: AccessibilityNodeInfo): String? = node.className?.toString()
 }

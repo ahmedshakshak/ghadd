@@ -75,5 +75,44 @@ On the phone, a full-screen cover also hid the status bar and the 3 navigation b
 - The **app area** is the screen minus the status bar and the navigation bar: the 3 buttons, or the gesture handle area. It comes from `WindowMetrics` insets for the system bars, ignoring whether they show (`getInsetsIgnoringVisibility`). So it holds in portrait and landscape, and when an ad hides the bars.
 - `ShieldController.render` clips everything in one place. Patches and developer marks stay inside the front window and the app area. A shroud (cover-first, ad, protected screen) covers the app area. The edges an ad uncovers after the delay are measured from the app area.
 - A shroud no longer uses the window's bounds: Android can report a smaller window during an opening animation (bug E above), and a shroud goes up on the window event, in that animation. In split screen a shroud now also covers the other app until the check.
-- The runtime reads the screen and the app area together, once per capture, window change or windows change, at most once a second otherwise.
+- The runtime reads the screen and the app area together, in one call. It reads them again after a capture starts, a window change or a windows change, and at least once a second.
 - Tests use a Galaxy S942B-like screen (1080 x 2340, status bar 0 to 110, 3 buttons 126 px, also in landscape) and the Pixel 7 emulator (1080 x 2400, status bar 136).
+
+## Amended (2026-12-16, phone review item 16): covers that follow scrolling
+
+On the phone, women in Facebook's feed showed while scrolling. Captures come about every 343 ms (Android's limit). Facebook's list reports scrolls with no distance: `onScrollChanged(0, 0, 0, 0)` gives the event a move of (0, 0). The shield took that as "no move", so covers stayed where the photo was, and new people entered uncovered until the next check.
+
+**A scroll that reports (0, 0) has an unknown distance.** Unknown scrolls follow the rules above, but the views on screen now measure them.
+
+**Covers follow views** (`ViewAnchors.kt`, `ShieldController`):
+
+- After a check, each hidden person without one gets an **anchor**: the smallest visible image or video view, or list item, that holds at least 60% of the person's box and is under 90% of the window. One bounded walk (400 nodes) finds all of them on an anchor thread. It reads only subtrees that touch the boxes.
+- The shield keeps the node to refresh it, never its old data. A view that is not found is not looked for again for that person in this window. At most 8 anchors.
+- On each scroll or content change, at most 20 times a second, the anchor thread refreshes at most 4 anchors, the others in turn. One loop serves a burst of events: no tree walk and no new coroutine per event.
+- Android reports visible bounds. A view cut by its list shrinks on that side, and that side does not move. So the side that moved the most gives the move. The cover is clipped on the cut side.
+- A cover moves with its own view. A cover whose view was not read in this round, and a cover with no view, moves with the median move of the views read in the same list.
+- A view that is gone, off the screen, of another class, or that jumped more than half the screen in one round (a reused list item) loses its cover at once. A capture is asked for.
+- A covered view moves only with its view, not with the event's distance, so known scrolls do not move it twice.
+- With no anchored cover in the list, one child of the scrolled list (the probe) measures the scroll.
+- A measured scroll counts as a known move for 500 ms after its last event: the tracker shifts its tracks, and boxes from a check still running move with the content.
+
+**The entering strip is veiled:**
+
+- While the list scrolls, a veil hides the band of new content at its leading edge: content moving up enters at the bottom. Its height is the move since the capture of the last check started, measured by event distances or by the anchors.
+- A check removes what its capture saw. When the scroll stops, the settle capture's check removes the rest.
+- The veil is the cover's slate at 90%: a faint shadow of the motion shows, no detail.
+
+**Fallback when nothing measures the move** (no views, custom drawing):
+
+- The unknown scroll waits up to 3 more grace periods of 100 ms while an anchor read is running.
+- Then covers and blur patches in that list stay (before: blur patches went). A veil hides the whole list until the check of a capture that started after the last scroll event.
+- With no cover in the list, a fixed band of 25% of the list veils both ends of its long side instead.
+
+**Measured:** `MotionStats` counts covers moved by anchors, covers dropped, and veils with their total time. The runtime logs it with the metric summary (`adb shell setprop log.tag.GhaddShield DEBUG`). Each `GhaddDebug` capture line and report entry adds "anchored N veils M" when there are some. The Diagnostics screen does not show `MotionStats` yet: that is an `app` change left for later.
+
+**Consequences:**
+
+- On a list with readable views, a cover stays on its photo while it scrolls, about 50 ms behind, and new content shows only under the veil until a check.
+- Each refresh is one call into the app's process per view. Up to 100 a second while scrolling, against the app's main thread. Not measured on the phone yet.
+- A view that loses its node in a content change (a photo replaced by a video) loses its cover until the next check, about 0.5 s.
+- Lists with custom drawing are veiled whole while they scroll.

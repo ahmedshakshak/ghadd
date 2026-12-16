@@ -182,6 +182,37 @@ class CaptureLogTest {
     }
 
     @Test
+    fun `the line counts covers that follow views and veils, only when there are some`() {
+        val base = entry(null)
+        assertFalse(CaptureLog.summary(base).contains("anchored"))
+        val scrolling =
+            CaptureEntry(
+                base.packageName,
+                base.screen,
+                base.frameWidth,
+                base.frameHeight,
+                base.screenScale,
+                base.includesOverlay,
+                base.windowCapture,
+                base.target,
+                base.hideAllPeople,
+                base.sensitivity,
+                base.mode,
+                base.analysis,
+                base.risk,
+                base.shroudAtCapture,
+                base.shroud,
+                base.heldBoxes,
+                base.motion,
+                base.captureToResultMillis,
+                anchoredCovers = 2,
+                veils = 1,
+            )
+        assertTrue(CaptureLog.summary(scrolling).contains("| anchored 2 veils 1 |"))
+        assertEquals("2", CaptureLog.json(scrolling, 0L, "x").text("anchoredCovers"))
+    }
+
+    @Test
     fun `a thumbnail keeps the frame's shape and maps screen boxes`() {
         val frame = PixelFrame().apply { reset(1000, 2000, screenLeft = 0f, screenTop = 100f, screenScale = 2f) }
         frame.pixels[1996 * 1000 + 996] = 0x123456
