@@ -1,6 +1,6 @@
 # 0041. Review fixes: VPN hand-over, DNS hardening, shield state
 
-- **Status:** Accepted
+- **Status:** Accepted (shield front app on connect amended 2026-12-16 by phone review item 25, see 0036)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:vpn` (`GhaddVpnService`, `VpnController`, `VpnEnvironment`, `FilterRestore`, `FilterPause`, `DnsQueryHandler`, `AnswerCache`, `TunnelLoop`, `VpnNotifications`), `core:dns` (`SafeSearchRules`, `FilterEngine`, `DnsMessage`), `core:blocklist` (`Manifest`), `core:data` (`BlocklistStore`, `ListResolver`, `ListSetDirectory`, `SettingsRepository`), `feature:shield` (`ShieldController`, `ShieldRuntime`, `ShieldWindows`), `tools/blocklist-compiler` (`safesearch`, `compile`, `config`), `docs/architecture/safesearch-format.md`, `docs/architecture/blocklist-format.md`. Amends 0022, 0031, 0034, 0036, 0038.
@@ -66,3 +66,8 @@ Two reviews of main at `a700fc8` found bugs: `docs/testing/2026-12-16-review-cor
 - **Log the forward at once and a second event for a cloaked block:** two rows for one lookup in Recent activity.
 - **Keep the previous list set on disk instead of a lock:** doubles the storage for lists.
 - **Custom lenient serializers for each enum:** `coerceInputValues` does the same for every field with a default.
+
+## Amended (2026-12-16, phone review item 25)
+
+- "When the shield connects, the active app window becomes the front app" read the window list once. If Android could not name the window yet, the front app stayed unknown until a window event. Now the read is tried again until it works, and a self-heal reads it again when events start no capture for 3 s (decision 0036, amended).
+- The read now accepts our own app as the front app, and skips share sheets and pickers (item 21).

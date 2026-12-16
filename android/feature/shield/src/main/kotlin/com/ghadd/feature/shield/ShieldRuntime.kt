@@ -99,9 +99,18 @@ internal class ShieldRuntime(
 
     private var cachedWindow: Pair<Int, BoundingBox>? = null
 
-    /** The last [ShieldWindows.systemUiInFront] answer sent to the controller, and when it was read. */
+    /** The last [ShieldWindows.overApp] answer sent to the controller, and when it was read. */
     private var systemUiInFront = false
     private var windowsReadAt = 0L
+
+    /** Item 21: ids of share-sheet and picker windows named by their window events. Main thread. */
+    private val pickerWindows = LinkedHashSet<Int>()
+
+    /** Item 21: each app window's package by id, read once per window (ids are not reused). Main thread. */
+    private val windowPackages =
+        object : LinkedHashMap<Int, String>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, String>): Boolean = size > MAX_KNOWN_WINDOWS
+        }
     private var screenshots = 0
     private var cachedScreen: BoundingBox? = null
     private var cachedGeometry: ScreenGeometry? = null
@@ -152,7 +161,8 @@ internal class ShieldRuntime(
     fun start() {
         controller.onScreenOn(service.getSystemService(PowerManager::class.java).isInteractive)
         // After a rebind the user is already in some app; no window change will name it (review 2026-12-16).
-        activeAppWindow()?.let { (pkg, windowId) -> controller.onWindowChanged(pkg, "", windowId, isAppWindow = true) }
+        // Item 25: until the window list can name it, the controller tries again.
+        controller.seedFrontApp()
         updateSystemUiInFront()
         val filter =
             IntentFilter().apply {
@@ -216,21 +226,22 @@ internal class ShieldRuntime(
         val pkg = event.packageName?.toString() ?: return
         // While system UI is said to be in front, other events check again, so a missed windows
         // event cannot keep the covers off.
-        if (systemUiInFront && pkg != ShieldWindows.SYSTEM_UI && SystemClock.uptimeMillis() - windowsReadAt >= RECHECK_MILLIS) {
+        if (systemUiInFront &&
+            pkg != ShieldWindows.SYSTEM_UI &&
+            !ShieldWindows.isSystemPicker(pkg) &&
+            SystemClock.uptimeMillis() - windowsReadAt >= RECHECK_MILLIS
+        ) {
             updateSystemUiInFront()
         }
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 cachedWindow = null
                 cachedGeometry = null
+                val className = event.className?.toString().orEmpty()
                 val windowId = resolveWindowId(event.windowId)
-                controller.onWindowChanged(
-                    pkg,
-                    event.className?.toString().orEmpty(),
-                    windowId,
-                    isAppWindow(pkg, windowId),
-                    event.eventTime,
-                )
+                // Item 21: a share sheet or picker is system UI. Only an event's own window id names it.
+                if (event.windowId >= 0 && ShieldWindows.isSystemPicker(pkg, className)) rememberPicker(event.windowId)
+                controller.onWindowChanged(pkg, className, windowId, isAppWindow(pkg, windowId, className), event.eventTime)
                 updateSystemUiInFront()
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
@@ -459,37 +470,54 @@ internal class ShieldRuntime(
         return withWindows { windows -> windows.firstOrNull { it.isActive }?.id } ?: windowId
     }
 
-    /** True for app windows ([ShieldWindows.isAppWindow]). */
+    /** True for app windows ([ShieldWindows.isAppWindow]); never a share sheet or picker (item 21). */
     private fun isAppWindow(
         pkg: String,
         windowId: Int,
+        className: String? = null,
     ): Boolean {
         val type = withWindows { windows -> windows.firstOrNull { it.id == windowId }?.type }
         // Only an unlisted window needs the keyboard's package, so the setting is read only then.
         val keyboard = if (type == null) keyboardPackage() else null
-        return ShieldWindows.isAppWindow(pkg, type, service.packageName, keyboard)
+        return ShieldWindows.isAppWindow(pkg, type, service.packageName, keyboard, className, windowId in pickerWindows)
     }
+
+    private fun rememberPicker(windowId: Int) {
+        pickerWindows.add(windowId)
+        if (pickerWindows.size > MAX_KNOWN_WINDOWS) pickerWindows.remove(pickerWindows.first())
+    }
+
+    /** Item 21: true for a share sheet or picker window, by the id its event named or by its package. */
+    private fun isPicker(window: AccessibilityWindowInfo): Boolean =
+        window.id in pickerWindows || ShieldWindows.isSystemPicker(windowPackage(window))
+
+    /** The package of an app window's content, read once per window; null while it cannot be read. */
+    private fun windowPackage(window: AccessibilityWindowInfo): String? =
+        windowPackages[window.id] ?: rootPackage(window)?.also { windowPackages[window.id] = it }
 
     private fun keyboardPackage(): String? =
         ShieldWindows.imePackage(Settings.Secure.getString(service.contentResolver, DEFAULT_INPUT_METHOD))
 
-    /** Tells the controller whether system UI or the keyboard covers the app ([ShieldWindows.systemUiInFront]). */
+    /** Tells the controller whether system UI, the keyboard or a picker covers the app ([ShieldWindows.overApp]). */
     private fun updateSystemUiInFront() {
         val screen = screenBounds
-        val inFront =
+        val over =
             withWindows { windows ->
                 val layers =
                     windows.map { window ->
                         val rect = Rect()
                         window.getBoundsInScreen(rect)
-                        WindowLayer(window.type, window.layer, AccessibilityNodeReader.boxOf(rect)) { rootPackage(window) }
+                        WindowLayer(window.type, window.layer, AccessibilityNodeReader.boxOf(rect), { isPicker(window) }) {
+                            rootPackage(window)
+                        }
                     }
-                ShieldWindows.systemUiInFront(layers, screen)
+                ShieldWindows.overApp(layers, screen)
             }
-        if (inFront != systemUiInFront && debug) Log.d(TAG, "system UI in front: $inFront")
+        val inFront = over != null
+        if (inFront != systemUiInFront && debug) Log.d(TAG, "system window in front: $over")
         systemUiInFront = inFront
         windowsReadAt = SystemClock.uptimeMillis()
-        controller.setSystemUiInFront(inFront)
+        if (over != null) controller.setSystemUiInFront(true, kind = over) else controller.setSystemUiInFront(false)
     }
 
     /**
@@ -500,8 +528,8 @@ internal class ShieldRuntime(
         val ad = controller.coveredAdWindow ?: return
         if (withWindows { windows -> windows.any { it.id == ad } }) return
         if (debug) Log.d(TAG, "ad window $ad closed")
-        val (pkg, windowId) = activeAppWindow() ?: return
-        controller.onWindowChanged(pkg, "", windowId, isAppWindow = true)
+        val front = frontApp() ?: return
+        controller.onWindowChanged(front.packageName, "", front.windowId, isAppWindow = true)
     }
 
     private fun rootPackage(window: AccessibilityWindowInfo): String? {
@@ -513,18 +541,14 @@ internal class ShieldRuntime(
         }
     }
 
-    /** The app window the user is in: the active one, else the top one. Null when none is listed. */
-    private fun activeAppWindow(): Pair<String, Int>? =
+    /** The app window the user is in ([ShieldWindows.frontApp]); null when none can be read yet. */
+    override fun frontApp(): FrontApp? =
         withWindows { windows ->
-            val apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-            val window = apps.firstOrNull { it.isActive } ?: apps.firstOrNull() ?: return@withWindows null
-            val root = window.root ?: return@withWindows null
-            try {
-                val pkg = root.packageName?.toString() ?: return@withWindows null
-                if (pkg == service.packageName || pkg == ShieldWindows.SYSTEM_UI) null else pkg to window.id
-            } finally {
-                AccessibilityNodeReader.release(root)
-            }
+            val apps =
+                windows
+                    .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                    .map { window -> AppWindow(window.id, window.isActive, window.id in pickerWindows) { windowPackage(window) } }
+            ShieldWindows.frontApp(apps, ::rememberPicker)
         }
 
     private inline fun <T> withWindows(block: (List<AccessibilityWindowInfo>) -> T): T {
@@ -610,6 +634,9 @@ internal class ShieldRuntime(
 
         /** Item 16: children of the scrolled list looked at for a probe, at most. */
         const val MAX_PROBE_CHILDREN = 16
+
+        /** Item 21: picker windows and window packages remembered, at most. */
+        const val MAX_KNOWN_WINDOWS = 32
 
         /** `AccessibilityEvent` reports -1 when a scroll delta is unknown. */
         const val UNDEFINED_DELTA = -1

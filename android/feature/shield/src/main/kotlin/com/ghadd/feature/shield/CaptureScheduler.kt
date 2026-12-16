@@ -59,6 +59,13 @@ class CaptureScheduler(
 
     val isIdle: Boolean get() = job?.isActive != true
 
+    /** A capture is running now (item 25, debug logs). */
+    var capturing: Boolean = false
+        private set
+
+    /** The last capture started less than [minIntervalMillis] ago, so the next one waits (item 25). */
+    val rateLimited: Boolean get() = now() < lastCaptureAt + minIntervalMillis
+
     /**
      * The screen changed. A capture follows. [settle] marks motion: a settle capture is owed too.
      * [urgent] skips the debounce.
@@ -81,6 +88,7 @@ class CaptureScheduler(
         pending = false
         urgent = false
         settleAt = null
+        capturing = false
         job?.cancel()
         job = null
     }
@@ -105,7 +113,14 @@ class CaptureScheduler(
             urgent = false
             lastCaptureAt = now()
             captures++
-            if (capture() == CaptureOutcome.RETRY && !pending) {
+            capturing = true
+            val outcome =
+                try {
+                    capture()
+                } finally {
+                    capturing = false
+                }
+            if (outcome == CaptureOutcome.RETRY && !pending) {
                 pending = true
                 firstChangeAt = now()
                 lastChangeAt = firstChangeAt
