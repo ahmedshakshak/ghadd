@@ -37,6 +37,7 @@ import com.ghadd.app.ui.common.ScreenTitle
 import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.formatClockTime
 import com.ghadd.app.ui.common.isolate
+import com.ghadd.app.ui.common.uiLocale
 
 @Composable
 fun ActivityScreen(
@@ -144,7 +145,7 @@ private fun ActivityRowView(
                 color = if (row.status == ActivityStatus.BLOCKED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )
             Spacer(Modifier.width(8.dp))
-            Hint(formatClockTime(row.timeMillis))
+            Hint(formatClockTime(row.timeMillis, uiLocale()))
         }
         row.listId?.let { Hint(stringResource(R.string.activity_list, activityListName(it))) }
         row.attribution?.let { Hint(stringResource(R.string.activity_source, isolate(it))) }

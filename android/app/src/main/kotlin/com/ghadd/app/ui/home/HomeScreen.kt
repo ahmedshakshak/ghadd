@@ -78,6 +78,7 @@ import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.openNetworkSettings
 import com.ghadd.app.ui.common.openUrl
 import com.ghadd.app.ui.common.rememberVpnPermissionRequester
+import com.ghadd.app.ui.common.uiLocale
 import com.ghadd.app.ui.theme.statusColors
 import kotlinx.coroutines.delay
 import kotlin.time.Duration
@@ -442,7 +443,7 @@ private fun ShieldRow(
 
 @Composable
 private fun pausedText(until: Long?): String =
-    until?.let { stringResource(R.string.home_paused_until, formatClockTime(it)) } ?: stringResource(R.string.home_paused_manual)
+    until?.let { stringResource(R.string.home_paused_until, isolate(formatClockTime(it, uiLocale()))) } ?: stringResource(R.string.home_paused_manual)
 
 /**
  * One part on Home. Teal: a small Pause button at the top. Grey: "Turn back on" below. Amber: what

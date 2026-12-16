@@ -60,6 +60,8 @@ import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.MinTouchTarget
 import com.ghadd.app.ui.common.RowDivider
 import com.ghadd.app.ui.common.formatClockTime
+import com.ghadd.app.ui.common.isolate
+import com.ghadd.app.ui.common.uiLocale
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -188,7 +190,7 @@ private fun CustomPause(
     }
     val duration = customPause(hours, minutes)
     if (duration != null) {
-        val time = formatClockTime(now() + duration.inWholeMilliseconds)
+        val time = isolate(formatClockTime(now() + duration.inWholeMilliseconds, uiLocale()))
         val line = stringResource(R.string.pause_ends, time)
         Text(
             buildAnnotatedString {

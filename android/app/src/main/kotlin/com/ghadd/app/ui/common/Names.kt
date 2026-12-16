@@ -1,6 +1,9 @@
 package com.ghadd.app.ui.common
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalConfiguration
 import com.ghadd.app.R
 import com.ghadd.core.model.ShieldMode
 import java.time.Instant
@@ -138,6 +141,17 @@ fun listOptionRes(id: String): Pair<Int, Int?>? =
         "hagezi-pro" -> R.string.option_ads_pro to R.string.option_ads_pro_desc
         else -> null
     }
+
+/**
+ * The app's language for dates and times. Arabic keeps Latin digits, as the rest of the app does,
+ * so "4:10" reads the same in the wheels, the sheet and the rows.
+ */
+@Composable
+@ReadOnlyComposable
+fun uiLocale(): Locale {
+    val locale = LocalConfiguration.current.locales[0]
+    return if (locale.language == "ar") Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("nu", "latn").build() else locale
+}
 
 /** Formats the manifest's ISO timestamp for the user's locale. Falls back to the raw text. */
 fun formatListDate(
