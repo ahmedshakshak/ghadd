@@ -4,7 +4,7 @@ This is a contract. `ml/` writes it (`.github/workflows/models.yml`). `android/c
 
 - JSON Schema: [`ml/ghadd_ml/models.schema.json`](../../ml/ghadd_ml/models.schema.json).
 - Reference code: [`ml/ghadd_ml/shield.py`](../../ml/ghadd_ml/shield.py) and the modules it imports. The Android code must give the same boxes and probabilities, within float rounding.
-- Model choice and measurements: decision [0025](../decisions/0025-detection-models.md).
+- Model choice and measurements: decisions [0025](../decisions/0025-detection-models.md) and [0043](../decisions/0043-face-path.md) (face path).
 
 ## Where the files are
 
@@ -13,9 +13,9 @@ The models workflow publishes each build as GitHub release assets:
 - Dated release `models-YYYYMMDD-<sha7>`: one per commit, never changed after publishing; release builds pin one in `android/core/detection/models.lock.json`.
 - Rolling release `models-latest`: assets replaced on each build from `main`.
 
-Assets: `models.json`, `detector.tflite`, `gender.tflite`, `NOTICE.txt`, `report.md`.
+Assets: `models.json`, `detector.tflite`, `gender.tflite`, `NOTICE.txt`, `report.md`, and for the face path (decision 0043) `face_detector.tflite` and `face_gender.tflite`.
 
-Debug builds bundle `models-latest`. Release builds bundle the dated release named in `android/core/detection/models.lock.json` and check every file against the sha256 values there (decision 0040). `NOTICE.txt` ships next to the models and the app shows it on its licenses screen.
+Debug builds bundle `models-latest`. Release builds bundle the dated release named in `android/core/detection/models.lock.json` and check every file against the sha256 values there (decision 0040). The lock lists the two face files too when the release has them. `NOTICE.txt` ships next to the models and the app shows it on its licenses screen.
 
 The app reads `https://github.com/ahmedshakshak/ghadd/releases/download/models-latest/models.json`, then downloads each `file` it names from the same folder. The app must check every file's `size` and `sha256` before it uses the set. If any check fails, the app keeps its current set. How and when the app updates is not decided yet; follow the download-verify-swap pattern of decision 0023.
 
@@ -84,10 +84,12 @@ With a zero-shot classifier, `output` and three more fields change:
 | `commit` | string | Git commit that built the files. Information only. |
 | `detector` | object | The person detector. |
 | `genderClassifier` | object | The gender classifier for person crops. |
+| `faceDetector` | object | Optional. The face detector of the face path (decision 0043). |
+| `faceGender` | object | Optional. The face gender classifier of the face path. Comes with `faceDetector`: both or neither. |
 
-Readers ignore fields they do not know. New optional fields do not raise `version`.
+Readers ignore fields they do not know. New optional fields do not raise `version`. Apps older than the face path ignore `faceDetector` and `faceGender`.
 
-## Fields of both models
+## Fields of every model
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -108,7 +110,7 @@ Readers ignore fields they do not know. New optional fields do not raise `versio
 
 ### Preparing an input image
 
-Both models use the same steps, each with its own fields.
+Every model uses the same steps, each with its own fields.
 
 1. Convert the image to 8-bit RGB.
 2. Letterbox to `S × S`:
@@ -121,7 +123,9 @@ Both models use the same steps, each with its own fields.
 4. Write the values in `layout` order: `NCHW` is `tensor[0][c][y][x]`, `NHWC` is `tensor[0][y][x][c]`.
 5. If `inputType` is `float32`, feed the values. If it is `uint8` or `int8`, feed `round(value / scale) + zeroPoint`, clamped to the type's range.
 
-Keep `scale`, `padX` and `padY`. The detector needs them to map boxes back.
+Keep `scale`, `padX` and `padY`. The detectors need them to map boxes back.
+
+A model without `resize` pads with gray 114.
 
 ## Detector
 
@@ -171,6 +175,99 @@ Then:
 
 The app's `HidePolicy` turns each `P(female)` into a vote, one per capture, and decides from the votes. For women it reads `P(female)`; for men it uses `1 − P(female)`. Its thresholds lean toward hiding (decisions 0006, 0042) and are not part of this file.
 
+## Face path (optional)
+
+The face path judges gender from a face when one is visible inside a detected person (decision 0043). The body classifier still runs on every person; a rule combines both answers. Reference code: [`ml/ghadd_ml/faces.py`](../../ml/ghadd_ml/faces.py) and [`ml/ghadd_ml/blazeface.py`](../../ml/ghadd_ml/blazeface.py).
+
+### Example
+
+```json
+"faceDetector": {
+  "name": "blazeface-short-range",
+  "file": "face_detector.tflite",
+  "sha256": "<64 hex>",
+  "size": 229746,
+  "license": "Apache-2.0",
+  "source": "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
+  "precision": "fp16",
+  "inputSize": 128,
+  "inputType": "float32",
+  "layout": "NHWC",
+  "resize": {"mode": "letterbox", "padColor": [0, 0, 0]},
+  "normalize": {"mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5]},
+  "region": {"mode": "topSquare"},
+  "output": {
+    "format": "blazeface",
+    "boxesShape": [1, 896, 16],
+    "scoresShape": [1, 896, 1],
+    "anchors": [{"stride": 8, "perCell": 2}, {"stride": 16, "perCell": 6}],
+    "anchorOffset": 0.5
+  },
+  "scoreThreshold": 0.5,
+  "iouThreshold": 0.3
+},
+"faceGender": {
+  "name": "tinyclip-vit-8m-16-face",
+  "file": "face_gender.tflite",
+  "...": "the same fields as genderClassifier",
+  "crop": {"expand": 0.25},
+  "output": {"format": "logits", "labels": ["female", "male"]},
+  "fusion": {"minFaceScore": 0.5, "minFaceSize": 16, "faceSure": 0.9, "bodySure": 0.8}
+}
+```
+
+### Face detector
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `region.mode` | string | `topSquare`: look in the top of the person box, as tall as the box is wide. A box wider than tall is used whole. |
+| `output.format` | string | `blazeface`: MediaPipe's SSD face detector. Two outputs, `boxes` and `scores`, in any order. Tell them apart by shape. |
+| `output.boxesShape` | array | `[1, anchors, values]`. Per anchor: `cx, cy, w, h` in input pixels, `cx` and `cy` relative to the anchor center, then keypoints (not used). |
+| `output.scoresShape` | array | `[1, anchors, 1]`. One logit per anchor. |
+| `output.anchors` | array | Anchor groups in output order. Each `{"stride": s, "perCell": n}` is a grid of `ceil(S / s)` cells per side with `n` anchors per cell. |
+| `output.anchorOffset` | number | Anchor center inside its cell, as a share of the cell. `0.5` is the middle. |
+| `scoreThreshold` | number | Keep a face only if its score is at least this. |
+| `iouThreshold` | number | NMS drops a face whose IoU with a kept face is above this. |
+
+Short range (128 px) has 896 anchors: 16 × 16 cells × 2, then 8 × 8 cells × 6. Full range (192 px) has 2,304: 48 × 48 cells × 1.
+
+### Finding a face in a person box
+
+1. Search region: the person box in source pixels, `(x1, y1, x2, min(y2, y1 + (x2 − x1)))`.
+2. Round left and top down, right and bottom up, clip to the image. Crop.
+3. Prepare the crop as an input image with the face detector's own fields.
+4. Anchor centers, in input pixels and output order: for each group, for each cell row `y`, for each cell column `x`, `perCell` times: `((x + anchorOffset) / cells × S, (y + anchorOffset) / cells × S)`, where `cells = ceil(S / stride)`.
+5. For each anchor `i`: `score = 1 / (1 + exp(−clip(scores[i], −100, 100)))`. Skip the anchor if `score < scoreThreshold`.
+6. `cx = boxes[i][0] + anchorX[i]`, `cy = boxes[i][1] + anchorY[i]`, `w = boxes[i][2]`, `h = boxes[i][3]`. Skip boxes with no width or height. Box: `cx ± w/2`, `cy ± h/2`.
+7. Non-maximum suppression in input pixels, as for the person detector.
+8. Map each kept box back through the letterbox to the crop, clip to the crop, and add the crop's left and top. Drop boxes left empty.
+9. The face is the kept box with the highest score. No box: no face.
+
+### Face gender classifier
+
+`faceGender` has the fields of `genderClassifier` and one more:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `crop.expand` | number | Grow the face box by this share of its width and height on each side before cropping, for hair, headscarf and chin. |
+| `fusion.minFaceScore` | number | A face is usable only if its detector score is at least this. |
+| `fusion.minFaceSize` | number | A face is usable only if the shorter side of its box is at least this many pixels of the image the models see (the frame, not the screen). |
+| `fusion.faceSure` | number | When face and body disagree, the face wins only if it gives its label at least this. |
+| `fusion.bodySure` | number | ... and only if the body gives its label less than this. |
+
+Classify a face exactly like a person crop (see "Classifying a person"), with the face box and `faceGender`'s own fields.
+
+### Combining face and body
+
+With `F` = the face's P(female) and `B` = the body's P(female):
+
+- No usable face: `B`.
+- No body answer: `F` if `max(F, 1 − F) ≥ faceSure`, else no answer.
+- Both on the same side of 0.5: the surer one (`max(B, F)` for female, `min(B, F)` for male).
+- They disagree: `F` if `max(F, 1 − F) ≥ faceSure` and `max(B, 1 − B) < bodySure`. Else no answer.
+
+No answer carries no vote, so the person stays covered (decision 0042). The rule is the same for both targets: a conflict never reveals anyone.
+
 ## Checks the app must make
 
 When it loads a set, the app rejects it if:
@@ -180,13 +277,15 @@ When it loads a set, the app rejects it if:
 - An interpreter's input shape is not `[1, 3, S, S]` (`NCHW`) or `[1, S, S, 3]` (`NHWC`), or its input type differs from `inputType`.
 - The detector's output shape differs from `output.shape`, or the classifier's output is not `[1, 2]` (`logits`) or `[1, dim]` (`embedding`).
 
-The models workflow runs the same checks with the LiteRT Python interpreter (`ml/export/smoke.py`) before it publishes.
+The face sections are optional. When only one of them is there, when one is invalid, or when a face file fails its checks or its interpreter checks, the app turns the face path off and keeps the person detector and the body classifier. The face detector must have two outputs, one with `boxesShape` and one with `scoresShape`.
+
+The models workflow runs the same checks with the LiteRT Python interpreter (`ml/export/smoke.py`) before it publishes. It also checks the face decoding against MediaPipe's own face detector task (`ml/export/face_parity.py`).
 
 ## Planned changes
 
-- `core:detection` does not read `resize.padColor` or `crop.expand` yet. It always pads with gray 114 and crops the detector box as it is. The models workflow keeps these values (114 and 0) until `core:detection` reads them.
+- `core:detection` reads `resize.padColor` for every model, and `crop.expand` only for `faceGender`. It crops the person detector box as it is, so the models workflow keeps `genderClassifier.crop.expand` at 0 until `core:detection` reads it.
 - Classifier accuracy depends strongly on what fills the square input (decision 0025). A later version may add a crop mode that takes a square region of the screen around the person instead of padding. That is a contract change: it needs a decision record and matching changes in `ml/` and `core:detection`.
 
 ## Licenses
 
-`NOTICE.txt` lists each model's license, copyright and source, and the data attribution. The app must show its text on its licenses screen. The detector is AGPL-3.0, so the app source must stay public (decision 0002).
+`NOTICE.txt` lists each model's license, copyright and source, and the data attribution. The app must show its text on its licenses screen. The detector is AGPL-3.0, so the app source must stay public (decision 0002). With the face path, `NOTICE.txt` also carries the full Apache License 2.0 text for BlazeFace and the FairFace (CC BY 4.0) credit.
