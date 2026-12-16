@@ -3,9 +3,16 @@ name: Models
 # Exports the detection models to LiteRT, measures them, smoke-tests them and, on main, publishes them
 # as release assets (decisions 0025 and 0043, contract docs/architecture/model-format.md).
 # All heavy tools (PyTorch, Ultralytics, LiteRT) and all downloads run here, never on a developer machine.
+# A normal run measures only the shipped models. Run it by hand with compare_candidates to measure every
+# classifier and face candidate too (much slower); report.md otherwise carries the last comparison.
 
 on:
   workflow_dispatch:
+    inputs:
+      compare_candidates:
+        description: "Also measure every classifier and face gender candidate (slow)"
+        type: boolean
+        default: false
   push:
     paths:
       - "ml/**"
@@ -20,6 +27,8 @@ permissions:
 
 env:
   PYTHON_VERSION: "3.12"
+  # "true" only for a manual run with compare_candidates.
+  COMPARE: ${{ inputs.compare_candidates == true }}
   # CPU-only PyTorch wheels. Their +cpu versions sort above PyPI's CUDA builds.
   TORCH_INDEX: https://download.pytorch.org/whl/cpu
   HF_HUB_DISABLE_TELEMETRY: "1"
@@ -44,8 +53,13 @@ jobs:
       - id: plan
         name: Plan
         run: |
-          echo "candidates=$(python -m export.config --candidates)" >> "$GITHUB_OUTPUT"
-          echo "ship=$(python -m export.config --ship-classifier)" >> "$GITHUB_OUTPUT"
+          SHIP="$(python -m export.config --ship-classifier)"
+          if [ "$COMPARE" = "true" ]; then
+            echo "candidates=$(python -m export.config --candidates)" >> "$GITHUB_OUTPUT"
+          else
+            echo "candidates=[\"$SHIP\"]" >> "$GITHUB_OUTPUT"
+          fi
+          echo "ship=$SHIP" >> "$GITHUB_OUTPUT"
           echo "key=ml-data-$(sha256sum export/datasets.py | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache@v6
@@ -127,7 +141,10 @@ jobs:
           key: ${{ needs.data.outputs.key }}
           fail-on-cache-miss: true
       - name: Measure and export
-        run: python -m export.classifier --candidate "$CANDIDATE" --data data --out build/classifier
+        run: |
+          ARGS=()
+          [ "$COMPARE" = "true" ] || ARGS+=(--ship-only)
+          python -m export.classifier --candidate "$CANDIDATE" --data data --out build/classifier "${ARGS[@]}"
       - uses: actions/upload-artifact@v7
         with:
           name: classifier-${{ matrix.candidate }}
@@ -152,32 +169,54 @@ jobs:
       - id: plan
         name: Plan
         run: |
-          echo "candidates=$(python -m export.config --face-candidates)" >> "$GITHUB_OUTPUT"
-          echo "ship=$(python -m export.config --ship-face-gender)" >> "$GITHUB_OUTPUT"
+          SHIP="$(python -m export.config --ship-face-gender)"
+          if [ "$COMPARE" = "true" ]; then
+            echo "candidates=$(python -m export.config --face-candidates)" >> "$GITHUB_OUTPUT"
+          else
+            echo "candidates=[\"$SHIP\"]" >> "$GITHUB_OUTPUT"
+          fi
+          echo "ship=$SHIP" >> "$GITHUB_OUTPUT"
           echo "key=$(python -m export.config --face-data-key)" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache/restore@v6
         with:
           path: ml/data-faces
           key: ${{ steps.plan.outputs.key }}
-      - name: Install face data tools
-        run: pip install . pyarrow "ai-edge-litert==2.4.1"
+          lookup-only: true
       - name: Download FairFace and cut the faces
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
+          pip install . pyarrow "ai-edge-litert==2.4.1"
           python -m export.face_data --out data-faces
           du -sh data-faces/*
-      # Saved before the MediaPipe check, so a failed check does not lose the data.
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ml/data-faces
           key: ${{ steps.plan.outputs.key }}
+
+  face_parity:
+    needs: face_data
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: ml/data-faces
+          key: ${{ needs.face_data.outputs.key }}
+          fail-on-cache-miss: true
       - name: Check our face decoding against MediaPipe
         run: |
           # MediaPipe's task library loads EGL even on the CPU.
           sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgles2
-          pip install mediapipe
+          pip install . "ai-edge-litert==2.4.1" mediapipe
           python -m export.face_parity --data data-faces --json build/face-parity.json
       - uses: actions/upload-artifact@v7
         with:
@@ -222,7 +261,11 @@ jobs:
           key: ${{ needs.face_data.outputs.key }}
           fail-on-cache-miss: true
       - name: Measure and export the face gender model, run the face path on person crops
-        run: python -m export.face_gender --candidate "$CANDIDATE" --data data --faces data-faces --out build/face
+        run: |
+          ARGS=()
+          [ "$COMPARE" = "true" ] || ARGS+=(--ship-only)
+          python -m export.face_gender --candidate "$CANDIDATE" --data data --faces data-faces --out build/face \
+            "${ARGS[@]}"
       - uses: actions/upload-artifact@v7
         with:
           name: face-gender-${{ matrix.candidate }}
@@ -230,8 +273,10 @@ jobs:
           if-no-files-found: error
 
   package:
-    needs: [data, detector, classifier, face_data, face_gender]
-    if: ${{ !cancelled() && needs.detector.result == 'success' && needs.face_gender.result == 'success' }}
+    needs: [data, detector, classifier, face_data, face_parity, face_gender]
+    if: >-
+      ${{ !cancelled() && needs.detector.result == 'success' && needs.face_gender.result == 'success'
+      && needs.face_parity.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

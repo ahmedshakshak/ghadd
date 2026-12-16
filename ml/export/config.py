@@ -217,7 +217,7 @@ FACE_PROMPTS: dict[str, tuple[str, ...]] = {
 
 # How face and body answers combine (ghadd_ml/faces.py: usable, combine). export.package picks the shipped values
 # from FACE_FUSION_GRID (face_report.choose_fusion); these are the fallback when no grid row qualifies.
-FACE_FUSION = {"minFaceScore": 0.5, "minFaceSize": 48.0, "faceSure": 0.95, "bodySure": 0.8}
+FACE_FUSION = {"minFaceScore": 0.5, "minFaceSize": 24.0, "faceSure": 0.95, "bodySure": 0.8}
 # Faces from Open Images person train crops join the head's training data from this size, in pixels.
 FACE_TRAIN_MIN_SIZE = 16.0
 # report.md also shows these settings, so the shipped values can be chosen from data.

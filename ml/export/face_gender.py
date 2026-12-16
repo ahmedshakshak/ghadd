@@ -64,8 +64,10 @@ def face_scores(female: np.ndarray, entries: list[dict]) -> dict[str, float]:
     return result
 
 
-def person_faces(directory: Path, detector: FaceDetector, spec: dict) -> tuple[list[np.ndarray], list[dict]]:
-    """Input tensors (NCHW) of the usable faces found in person crops, and their crop entries."""
+def person_faces(
+    directory: Path, detector: FaceDetector, spec: dict, layout: str = "NCHW"
+) -> tuple[list[np.ndarray], list[dict]]:
+    """Input tensors of the usable faces found in person crops, and their crop entries."""
     min_score, min_size = config.FACE_FUSION["minFaceScore"], config.FACE_TRAIN_MIN_SIZE
     found, entries = [], []
     for entry in load_crops(directory):
@@ -79,7 +81,7 @@ def person_faces(directory: Path, detector: FaceDetector, spec: dict) -> tuple[l
             continue
         face = crop(person, box, config.FACE_CROP_EXPAND)
         square, _ = letterbox(face, spec["inputSize"], tuple(spec["resize"]["padColor"]))
-        found.append(to_input(square, spec["normalize"]["mean"], spec["normalize"]["std"], "NCHW"))
+        found.append(to_input(square, spec["normalize"]["mean"], spec["normalize"]["std"], layout))
         entries.append(entry)
     return found, entries
 
@@ -114,6 +116,11 @@ def main() -> None:
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--faces", type=Path, default=Path("data-faces"))
     parser.add_argument("--out", type=Path, default=Path("build/face"))
+    parser.add_argument(
+        "--ship-only",
+        action="store_true",
+        help="embed with the exported encoder file (no PyTorch pass) and run only the shipped face detector",
+    )
     args = parser.parse_args()
     torch.set_grad_enabled(False)
 
@@ -130,10 +137,21 @@ def main() -> None:
     folders = {name: args.faces / "fairface" / name for name in FACE_SETS}
     sets = {name: load_crops(folder) for name, folder in folders.items()}
 
-    run = torch_runner(backbone.image)
-    embeddings = {
-        name: embed(run, batched(tensors(folders[name], sets[name], spec, "NCHW"), BATCH)) for name in FACE_SETS
-    }
+    sample = torch.zeros(1, 3, backbone.input_size, backbone.input_size)
+    # The image encoder alone (L2-normalized embedding out); the face head goes into models.json. With the body
+    # classifier's candidate this is the same model as gender.tflite (decision 0043).
+    ship = out / "face_gender.tflite"
+    convert(Exported(backbone.image, None), sample, ship, config.CLASSIFIER_PRECISION, config.LAYOUT == "NHWC")
+    lite: Callable[[np.ndarray], np.ndarray] = tflite_runner(ship)
+    if args.ship_only:
+        # The head trains on the shipped file's own embeddings; "torch" metrics then come from that file.
+        run, layout = lite, config.LAYOUT
+        embeddings = {name: embed(lite, tensors(folders[name], sets[name], spec)) for name in FACE_SETS}
+    else:
+        run, layout = torch_runner(backbone.image), "NCHW"
+        embeddings = {
+            name: embed(run, batched(tensors(folders[name], sets[name], spec, "NCHW"), BATCH)) for name in FACE_SETS
+        }
     prompts = {
         label: [ensemble(backbone.encode_text(list(texts))).tolist()] for label, texts in config.FACE_PROMPTS.items()
     }
@@ -145,9 +163,10 @@ def main() -> None:
     )
     person_train: list[dict] = []
     if config.FACE_TRAIN_FROM_PERSON_CROPS:
-        faces, person_train = person_faces(args.data / "openimages" / "train", ship_detector, spec)
+        faces, person_train = person_faces(args.data / "openimages" / "train", ship_detector, spec, layout)
         if faces:
-            train_embeddings = np.concatenate([train_embeddings, embed(run, batched(iter(faces), BATCH))])
+            found = embed(run, iter(faces)) if args.ship_only else embed(run, batched(iter(faces), BATCH))
+            train_embeddings = np.concatenate([train_embeddings, found])
             labels = np.concatenate([labels, [e["gender"] == "female" for e in person_train]])
     head, l2 = fit_with_validation(l2_normalize(train_embeddings), labels)
     metrics: dict[str, dict] = {}
@@ -160,11 +179,6 @@ def main() -> None:
         }
     print(json.dumps({args.candidate: metrics}, indent=1), flush=True)
 
-    sample = torch.zeros(1, 3, backbone.input_size, backbone.input_size)
-    # The image encoder alone (L2-normalized embedding out); the face head goes into models.json. With the body
-    # classifier's candidate this is the same file as gender.tflite (decision 0043).
-    ship = out / "face_gender.tflite"
-    convert(Exported(backbone.image, None), sample, ship, config.CLASSIFIER_PRECISION, config.LAYOUT == "NHWC")
     weights = candidate.model + (f" ({candidate.pretrained})" if candidate.pretrained else "")
     fragment = {
         "name": f"{args.candidate}-face",
@@ -179,15 +193,14 @@ def main() -> None:
         "head": head_json(head),
         "fusion": config.FACE_FUSION,
     }
-    lite: Callable[[np.ndarray], np.ndarray] = tflite_runner(ship)
     for name in ("test", "test-small"):
-        female = female_probability(embed(lite, tensors(folders[name], sets[name], spec)), fragment)
-        metrics[f"ship/{name}"] = face_scores(female, sets[name])
+        shipped = embeddings[name] if args.ship_only else embed(lite, tensors(folders[name], sets[name], spec))
+        metrics[f"ship/{name}"] = face_scores(female_probability(shipped, fragment), sets[name])
 
     gender = FaceGender(fragment, lite)
     views = [("crop", 0.0), *config.REVEAL_VIEWS]
     found = {}
-    for name in config.FACE_DETECTORS:
+    for name in [config.SHIP_FACE_DETECTOR] if args.ship_only else config.FACE_DETECTORS:
         detector = FaceDetector(
             config.face_detector_fragment(name), tflite_outputs_runner(args.faces / "models" / f"{name}.tflite")
         )
@@ -202,6 +215,7 @@ def main() -> None:
         "license": candidate.license,
         "imageParameters": backbone.parameters(),
         "inputSize": backbone.input_size,
+        "embeddings": "shipped file" if args.ship_only else "torch",
         "linearL2": l2,
         "crops": {**{name: len(entries) for name, entries in sets.items()}, "trainPersonFaces": len(person_train)},
         "metrics": metrics,

@@ -16,6 +16,9 @@ from eval import reveal
 from export import config, datasets, face_report
 from ghadd_ml import contract
 
+# The last run with every candidate (compare_candidates), kept for runs that measure only the shipped models.
+EARLIER = Path(__file__).parent / "earlier-comparison.md"
+
 NOTICE = """Ghadd detection models
 
 detector.tflite: Ultralytics YOLO11n, exported to LiteRT.
@@ -232,6 +235,12 @@ def main() -> None:
         "Compare rows; do not quote as phone latency.",
         "",
     ]
+    if chosen.get("embeddings") == "shipped file":
+        lines += [
+            "This run measured only the shipped models (no `compare_candidates`). The classifier's zero-shot and "
+            "linear columns use the shipped file's embeddings. The last full comparison is at the end.",
+            "",
+        ]
     lines += detector_table(detector_report)
     lines += ["", "## Gender classifier: Open Images V7 test crops (Man / Woman)", ""]
     lines += classifier_table(reports)
@@ -240,6 +249,8 @@ def main() -> None:
     lines += face_report.sections(faces, args.face_data, args.face_parity, face_ms, body_sets, settings, reason)
     if shared_note:
         lines += ["", shared_note]
+    if len(found) == 1 and EARLIER.is_file():
+        lines += ["", EARLIER.read_text().rstrip()]
     lines += [""]
     args.report.write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
