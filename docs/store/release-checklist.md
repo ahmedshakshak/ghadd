@@ -6,7 +6,7 @@ Order: GitHub APK first, then F-Droid (optional, slow), then Play (decisions 001
 
 - [ ] `main` is green in CI (`ktlintCheck lint test assemblePlayDebug assembleApkDebug`).
 - [ ] The shield passed the real-phone test (handover step 11), including the Play fallback switch for cover-first ads (decision 0011).
-- [ ] Models are published (`models-latest` release) and the build bundles them (decision 0029). Their licenses are written down (see `fdroid.md`, section 5).
+- [ ] Models are published and `android/core/detection/models.lock.json` names the dated `models-YYYYMMDD` release to ship, with its four sha256 values (decision 0040). The release build fails if they do not match. Their licenses are written down (see `fdroid.md`, section 5).
 - [ ] Block lists are published (`lists-latest` has `play.zip`, `apk.zip`). The `play.zip` holds no ad-network list (decision 0007).
 - [ ] `versionName` and `versionCode` in `android/app/build.gradle.kts` are set for the release (`versionName = "1.0.0"` for tag `v1.0.0`). The release workflow fails if the tag and `versionName` differ. `versionCode` goes up on every release.
 - [ ] `fastlane/metadata/android/*/changelogs/<versionCode>.txt` exists for this `versionCode`.

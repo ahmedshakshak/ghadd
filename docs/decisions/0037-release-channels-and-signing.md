@@ -1,6 +1,6 @@
 # 0037. Release channels, signing and store submission
 
-- **Status:** Accepted
+- **Status:** Accepted (secret scope and Play libraries amended by 0040)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `.github/workflows/release.yml`, `android/app/build.gradle.kts` (signing), `docs/store/**`, `fastlane/**`

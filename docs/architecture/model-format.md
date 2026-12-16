@@ -15,6 +15,8 @@ The models workflow publishes each build as GitHub release assets:
 
 Assets: `models.json`, `detector.tflite`, `gender.tflite`, `NOTICE.txt`, `report.md`.
 
+Debug builds bundle `models-latest`. Release builds bundle the dated release named in `android/core/detection/models.lock.json` and check every file against the sha256 values there (decision 0040). `NOTICE.txt` ships next to the models and the app shows it on its licenses screen.
+
 The app reads `https://github.com/ahmedshakshak/ghadd/releases/download/models-latest/models.json`, then downloads each `file` it names from the same folder. The app must check every file's `size` and `sha256` before it uses the set. If any check fails, the app keeps its current set. How and when the app updates is not decided yet; follow the download-verify-swap pattern of decision 0023.
 
 ## Example
