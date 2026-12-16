@@ -1,0 +1,317 @@
+package com.ghadd.feature.shield
+
+import com.ghadd.core.model.BoundingBox
+import kotlin.math.abs
+
+/**
+ * A view in the front window that a cover follows while the content moves (phone review item 16).
+ * An opaque handle: only the platform reads it, off the main thread.
+ */
+internal interface ViewAnchor
+
+/** A view found for a cover, with its visible bounds when it was found. Screen pixels. */
+internal class AnchorHit(
+    val anchor: ViewAnchor,
+    val bounds: BoundingBox,
+)
+
+/**
+ * One view a cover or the scroll probe follows, with its last visible bounds. Main thread only.
+ *
+ * Android reports a view's visible bounds: a view cut by its scroller shrinks on that side, and
+ * that side does not move with the content. So the side that moved the most gives the move, and
+ * the other side, if it moved less, is a cut: the cover is clipped there.
+ */
+internal class Anchored(
+    val anchor: ViewAnchor,
+    var bounds: BoundingBox,
+) {
+    /** The last move, in screen pixels. */
+    var dx = 0f
+        private set
+    var dy = 0f
+        private set
+    private var cutLeft = false
+    private var cutTop = false
+    private var cutRight = false
+    private var cutBottom = false
+
+    /**
+     * Takes the view's new visible bounds. False when the move is not believable: more than
+     * [maxJump] pixels at once means the view was reused for other content (a recycled list item).
+     */
+    fun follow(
+        new: BoundingBox,
+        maxJump: Float,
+    ): Boolean {
+        val old = bounds
+        dx = edgeMove(new.left - old.left, new.right - old.right)
+        dy = edgeMove(new.top - old.top, new.bottom - old.bottom)
+        if (abs(dx) > maxJump || abs(dy) > maxJump) return false
+        cutLeft = cut(new.left - old.left, dx, cutLeft)
+        cutRight = cut(new.right - old.right, dx, cutRight)
+        cutTop = cut(new.top - old.top, dy, cutTop)
+        cutBottom = cut(new.bottom - old.bottom, dy, cutBottom)
+        bounds = new
+        return true
+    }
+
+    /** Moves the stored bounds by a move measured on other views of the same scroller. */
+    fun shift(
+        x: Float,
+        y: Float,
+    ) {
+        bounds = OverlayLayout.shifted(bounds, x, y)
+    }
+
+    /** Where the cover is cut: the sides where the scroller cuts the view. Null when none is. */
+    fun clip(): BoundingBox? {
+        if (!(cutLeft || cutTop || cutRight || cutBottom)) return null
+        val b = bounds
+        return BoundingBox(
+            if (cutLeft) b.left else -FAR,
+            if (cutTop) b.top else -FAR,
+            if (cutRight) b.right else FAR,
+            if (cutBottom) b.bottom else FAR,
+        )
+    }
+
+    private fun edgeMove(
+        start: Float,
+        end: Float,
+    ): Float = if (abs(start) >= abs(end)) start else end
+
+    /** A side that moved less than the content is cut; one that moved with it is not any more. */
+    private fun cut(
+        side: Float,
+        move: Float,
+        was: Boolean,
+    ): Boolean =
+        when {
+            abs(side - move) > SAME_MOVE -> true
+            move != 0f -> false
+            else -> was
+        }
+
+    private companion object {
+        /** Two sides that moved within this many pixels of each other moved together. */
+        const val SAME_MOVE = 1f
+
+        /** "No clip" on a side, far beyond any screen. */
+        const val FAR = 1_000_000f
+    }
+}
+
+/** Which views a cover may follow (item 16). Pure rules. */
+internal object AnchorRules {
+    /** A view must hold at least this share of the person's box. */
+    const val MIN_CONTAINED = 0.6f
+
+    /** A view this share of the window or more does not move with the content: not an anchor. */
+    const val MAX_WINDOW_SHARE = 0.9f
+
+    /** True for class names of image and video views, `android.widget.Image` for web images too. */
+    fun isMedia(className: String?): Boolean {
+        if (className == null) return false
+        return MEDIA.any { className.contains(it, ignoreCase = true) }
+    }
+
+    /**
+     * True when the view at [node] can carry the cover of [box]: it holds most of the box and is
+     * much smaller than the [window].
+     */
+    fun canHold(
+        node: BoundingBox,
+        box: BoundingBox,
+        window: BoundingBox,
+    ): Boolean =
+        box.area > 0f &&
+            node.area > 0f &&
+            node.area < window.area * MAX_WINDOW_SHARE &&
+            node.intersection(box) / box.area >= MIN_CONTAINED
+
+    /** The middle value of the first [n] values of [values]; sorts them in place. */
+    fun median(
+        values: FloatArray,
+        n: Int,
+    ): Float {
+        require(n > 0) { "no values" }
+        values.sort(0, n)
+        return if (n % 2 == 1) values[n / 2] else (values[n / 2 - 1] + values[n / 2]) / 2f
+    }
+
+    private val MEDIA = arrayOf("Image", "Video", "SurfaceView", "TextureView", "Photo")
+}
+
+/** Reads one kind of tree node for [AnchorFinder], so the walk runs in JVM tests with fake nodes. */
+internal interface AnchorTree<N> {
+    fun childCount(node: N): Int
+
+    fun child(
+        node: N,
+        index: Int,
+    ): N?
+
+    fun bounds(node: N): BoundingBox
+
+    fun isVisible(node: N): Boolean
+
+    fun isScrollable(node: N): Boolean
+
+    fun className(node: N): String?
+}
+
+/**
+ * Finds, for each person's box, the smallest visible image or video view, or list item, that holds
+ * the box (item 16). Walks at most [maxNodes] nodes and skips every subtree away from the boxes, so
+ * a feed costs a few dozen nodes. Off the main thread.
+ */
+internal object AnchorFinder {
+    const val MAX_NODES = 400
+    const val MAX_DEPTH = 40
+
+    fun <N : Any> find(
+        root: N,
+        tree: AnchorTree<N>,
+        boxes: List<BoundingBox>,
+        window: BoundingBox,
+        maxNodes: Int = MAX_NODES,
+    ): List<Pair<N, BoundingBox>?> {
+        val best = arrayOfNulls<Any>(boxes.size)
+        val bestBounds = arrayOfNulls<BoundingBox>(boxes.size)
+        var visited = 0
+        val stack = ArrayDeque<Entry<N>>()
+        stack.addLast(Entry(root, 0, parentScrollable = false))
+        while (stack.isNotEmpty() && visited < maxNodes) {
+            val (node, depth, parentScrollable) = stack.removeLast()
+            visited++
+            val bounds = tree.bounds(node)
+            if (boxes.none { it.intersection(bounds) > 0f } || !tree.isVisible(node)) continue
+            if (parentScrollable || AnchorRules.isMedia(tree.className(node))) {
+                for (i in boxes.indices) {
+                    val current = bestBounds[i]
+                    if (AnchorRules.canHold(bounds, boxes[i], window) && (current == null || bounds.area < current.area)) {
+                        best[i] = node
+                        bestBounds[i] = bounds
+                    }
+                }
+            }
+            if (depth >= MAX_DEPTH) continue
+            val scrollable = tree.isScrollable(node)
+            for (i in tree.childCount(node) - 1 downTo 0) {
+                val child = tree.child(node, i) ?: continue
+                stack.addLast(Entry(child, depth + 1, scrollable))
+            }
+        }
+        @Suppress("UNCHECKED_CAST")
+        return boxes.indices.map { i -> (best[i] as N?)?.let { it to bestBounds[i]!! } }
+    }
+
+    private data class Entry<N>(
+        val node: N,
+        val depth: Int,
+        val parentScrollable: Boolean,
+    )
+}
+
+/**
+ * The bands of new content that entered a scrolled view since the last check (item 16), one per
+ * edge. Content moving up enters at the bottom. A check clears what its capture saw: the bands
+ * taken when the capture started. Main thread only.
+ */
+internal class EnteringBands {
+    /** The scrolled view, or null when nothing scrolled since the last check. */
+    var region: BoundingBox? = null
+        private set
+    private var top = 0f
+    private var bottom = 0f
+    private var left = 0f
+    private var right = 0f
+    private val atCapture = FloatArray(4)
+
+    val isEmpty: Boolean get() = top <= 0f && bottom <= 0f && left <= 0f && right <= 0f
+
+    /** The content in [scroller] moved by [dx], [dy] pixels. */
+    fun add(
+        scroller: BoundingBox,
+        dx: Float,
+        dy: Float,
+    ) {
+        if (!sameView(scroller)) clear()
+        region = scroller
+        bottom = grow(bottom, -dy, scroller.height)
+        top = grow(top, dy, scroller.height)
+        right = grow(right, -dx, scroller.width)
+        left = grow(left, dx, scroller.width)
+    }
+
+    /** Unknown distance: a fixed band of [share] of the view at both ends of its long side. */
+    fun addFixed(
+        scroller: BoundingBox,
+        share: Float,
+    ) {
+        if (!sameView(scroller)) clear()
+        region = scroller
+        if (scroller.height >= scroller.width) {
+            top = maxOf(top, scroller.height * share)
+            bottom = maxOf(bottom, scroller.height * share)
+        } else {
+            left = maxOf(left, scroller.width * share)
+            right = maxOf(right, scroller.width * share)
+        }
+    }
+
+    /** A capture starts: what has entered so far is in its frame. */
+    fun onCaptureStarted() {
+        atCapture[0] = top
+        atCapture[1] = bottom
+        atCapture[2] = left
+        atCapture[3] = right
+    }
+
+    /** The check of that capture is done: only content that entered after its start stays veiled. */
+    fun onChecked() {
+        top = (top - atCapture[0]).coerceAtLeast(0f)
+        bottom = (bottom - atCapture[1]).coerceAtLeast(0f)
+        left = (left - atCapture[2]).coerceAtLeast(0f)
+        right = (right - atCapture[3]).coerceAtLeast(0f)
+        atCapture.fill(0f)
+        if (isEmpty) region = null
+    }
+
+    fun clear() {
+        top = 0f
+        bottom = 0f
+        left = 0f
+        right = 0f
+        atCapture.fill(0f)
+        region = null
+    }
+
+    /** The veiled bands, in screen pixels. */
+    fun rects(): List<BoundingBox> {
+        val r = region ?: return emptyList()
+        if (isEmpty) return emptyList()
+        val out = ArrayList<BoundingBox>(2)
+        if (top > 0f) out.add(BoundingBox(r.left, r.top, r.right, r.top + top))
+        if (bottom > 0f) out.add(BoundingBox(r.left, r.bottom - bottom, r.right, r.bottom))
+        if (left > 0f) out.add(BoundingBox(r.left, r.top, r.left + left, r.bottom))
+        if (right > 0f) out.add(BoundingBox(r.right - right, r.top, r.right, r.bottom))
+        return out
+    }
+
+    /** Another scrolled view, even one inside this one (a carousel in a feed), starts new bands. */
+    private fun sameView(scroller: BoundingBox): Boolean = region?.let { it.iou(scroller) >= SAME_VIEW_IOU } == true
+
+    /** New content enters on one side; on the other, content that entered there leaves again. */
+    private fun grow(
+        band: Float,
+        entering: Float,
+        extent: Float,
+    ): Float = (band + entering).coerceIn(0f, extent)
+
+    private companion object {
+        /** Bounds that overlap this much belong to the same scrolled view. */
+        const val SAME_VIEW_IOU = 0.5f
+    }
+}

@@ -1,0 +1,193 @@
+package com.ghadd.feature.shield
+
+import com.ghadd.core.model.BoundingBox
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Phone review item 16: covers follow the views of a scrolling feed. */
+class ViewAnchorsTest {
+    private object Handle : ViewAnchor
+
+    private val window = BoundingBox(0f, 0f, 1080f, 2400f)
+
+    /** A Facebook-like feed: a list below a top bar, posts with a photo each. */
+    private class View(
+        val bounds: BoundingBox,
+        val className: String? = "android.view.ViewGroup",
+        val scrollable: Boolean = false,
+        val visible: Boolean = true,
+        val children: List<View> = emptyList(),
+    )
+
+    private object Tree : AnchorTree<View> {
+        var reads = 0
+
+        override fun childCount(node: View) = node.children.size
+
+        override fun child(
+            node: View,
+            index: Int,
+        ): View = node.children[index].also { reads++ }
+
+        override fun bounds(node: View) = node.bounds
+
+        override fun isVisible(node: View) = node.visible
+
+        override fun isScrollable(node: View) = node.scrollable
+
+        override fun className(node: View) = node.className
+    }
+
+    @Test
+    fun `a view in the middle of the list moves with both sides`() {
+        val a = Anchored(Handle, BoundingBox(0f, 800f, 1080f, 1880f))
+        assertTrue(a.follow(BoundingBox(0f, 650f, 1080f, 1730f), maxJump = 1_200f))
+        assertEquals(-150f, a.dy)
+        assertEquals(0f, a.dx)
+        assertNull("not cut", a.clip())
+    }
+
+    @Test
+    fun `a view leaving at the top moves with its bottom and is cut at the top`() {
+        // The list starts at y 200; the photo's top is stuck there while its bottom moves up.
+        val a = Anchored(Handle, BoundingBox(0f, 200f, 1080f, 900f))
+        assertTrue(a.follow(BoundingBox(0f, 200f, 1080f, 700f), maxJump = 1_200f))
+        assertEquals(-200f, a.dy)
+        val clip = a.clip()!!
+        assertEquals(200f, clip.top)
+        assertTrue(clip.bottom > 2_400f)
+    }
+
+    @Test
+    fun `a view entering at the bottom moves with its top and is cut at the bottom`() {
+        val a = Anchored(Handle, BoundingBox(0f, 2000f, 1080f, 2200f))
+        assertTrue(a.follow(BoundingBox(0f, 1700f, 1080f, 2200f), maxJump = 1_200f))
+        assertEquals(-300f, a.dy)
+        assertEquals(2200f, a.clip()!!.bottom)
+        // Its bottom comes into view at 2100: that side still moved less, and the clip sits on it.
+        assertTrue(a.follow(BoundingBox(0f, 1500f, 1080f, 2100f), maxJump = 1_200f))
+        assertEquals(-200f, a.dy)
+        assertEquals(2100f, a.clip()!!.bottom)
+        // Fully in view: both sides move together, the cut is gone.
+        assertTrue(a.follow(BoundingBox(0f, 1400f, 1080f, 2000f), maxJump = 1_200f))
+        assertNull(a.clip())
+    }
+
+    @Test
+    fun `a jump too big for one step is a reused view`() {
+        val a = Anchored(Handle, BoundingBox(0f, 300f, 1080f, 900f))
+        assertFalse(a.follow(BoundingBox(0f, 1900f, 1080f, 2300f), maxJump = 1_200f))
+        assertEquals("the old bounds stay", 300f, a.bounds.top)
+    }
+
+    @Test
+    fun `media class names and the size rule`() {
+        assertTrue(AnchorRules.isMedia("android.widget.ImageView"))
+        assertTrue(AnchorRules.isMedia("android.widget.Image"))
+        assertTrue(AnchorRules.isMedia("android.widget.VideoView"))
+        assertTrue(AnchorRules.isMedia("android.view.TextureView"))
+        assertFalse(AnchorRules.isMedia("android.widget.TextView"))
+        assertFalse(AnchorRules.isMedia(null))
+        val person = BoundingBox(100f, 500f, 500f, 1200f)
+        assertTrue(AnchorRules.canHold(BoundingBox(0f, 400f, 1080f, 1300f), person, window))
+        assertFalse("too little of the person", AnchorRules.canHold(BoundingBox(0f, 900f, 1080f, 1300f), person, window))
+        assertFalse("the whole window does not move", AnchorRules.canHold(window, person, window))
+    }
+
+    @Test
+    fun `median of the measured moves`() {
+        assertEquals(-120f, AnchorRules.median(floatArrayOf(-100f, -130f, -120f), 3))
+        assertEquals(-110f, AnchorRules.median(floatArrayOf(-100f, -120f, 99f), 2))
+    }
+
+    @Test
+    fun `the smallest photo or list item holding the person is found, away from other subtrees`() {
+        val photo = View(BoundingBox(0f, 500f, 1080f, 1500f), "android.widget.ImageView")
+        val caption = View(BoundingBox(0f, 1500f, 1080f, 1600f), "android.widget.TextView")
+        val post = View(BoundingBox(0f, 400f, 1080f, 1650f), children = listOf(photo, caption))
+        val farPhoto = View(BoundingBox(0f, 1700f, 1080f, 2300f), "android.widget.ImageView")
+        val far = View(BoundingBox(0f, 1650f, 1080f, 2400f), children = listOf(farPhoto))
+        val list =
+            View(BoundingBox(0f, 200f, 1080f, 2400f), "androidx.recyclerview.widget.RecyclerView", true, children = listOf(post, far))
+        val topBar = View(BoundingBox(0f, 0f, 1080f, 200f), children = listOf(View(BoundingBox(0f, 0f, 200f, 200f))))
+        val root = View(window, children = listOf(topBar, list))
+        val person = BoundingBox(200f, 600f, 700f, 1450f)
+        val inPost = BoundingBox(100f, 1450f, 300f, 1640f)
+
+        Tree.reads = 0
+        val found = AnchorFinder.find(root, Tree, listOf(person, inPost), window)
+        assertSame(photo, found[0]!!.first)
+        assertEquals(photo.bounds, found[0]!!.second)
+        assertSame("a list item holds what no photo holds", post, found[1]!!.first)
+        // The top bar's and the far post's children are never read.
+        assertEquals(6, Tree.reads)
+    }
+
+    @Test
+    fun `nothing is found in a custom-drawn screen or when the views are hidden`() {
+        val canvas = View(window, "android.view.View", children = listOf(View(BoundingBox(0f, 0f, 1080f, 2000f), "android.view.View")))
+        val person = BoundingBox(200f, 600f, 700f, 1450f)
+        assertNull(AnchorFinder.find(canvas, Tree, listOf(person), window).single())
+        val hidden = View(window, children = listOf(View(BoundingBox(0f, 500f, 1080f, 1500f), "android.widget.ImageView", visible = false)))
+        assertNull(AnchorFinder.find(hidden, Tree, listOf(person), window).single())
+    }
+
+    @Test
+    fun `the walk stops at its node budget`() {
+        val deep =
+            (0 until 50).fold(View(BoundingBox(0f, 500f, 1080f, 1500f), "android.widget.ImageView")) { inner, _ ->
+                View(window, children = listOf(inner))
+            }
+        assertNull(AnchorFinder.find(deep, Tree, listOf(BoundingBox(200f, 600f, 700f, 1450f)), window, maxNodes = 20).single())
+    }
+
+    @Test
+    fun `bands grow at the leading edge and a check clears what its capture saw`() {
+        val list = BoundingBox(0f, 200f, 1080f, 2200f)
+        val bands = EnteringBands()
+        // Content moves up 300 px: 300 px of new content at the bottom.
+        bands.add(list, 0f, -300f)
+        assertEquals(listOf(BoundingBox(0f, 1900f, 1080f, 2200f)), bands.rects())
+        bands.onCaptureStarted()
+        // 120 px more while the capture is checked.
+        bands.add(list, 0f, -120f)
+        assertEquals(1780f, bands.rects().single().top)
+        bands.onChecked()
+        assertEquals("only what entered after the capture started", 2080f, bands.rects().single().top)
+        // Scrolling stops; the next check clears the rest.
+        bands.onCaptureStarted()
+        bands.onChecked()
+        assertTrue(bands.rects().isEmpty())
+        assertNull(bands.region)
+    }
+
+    @Test
+    fun `reversing shrinks the far band and grows the near one`() {
+        val list = BoundingBox(0f, 200f, 1080f, 2200f)
+        val bands = EnteringBands()
+        bands.add(list, 0f, -300f)
+        bands.add(list, 0f, 100f)
+        val rects = bands.rects()
+        assertEquals(BoundingBox(0f, 200f, 1080f, 300f), rects[0])
+        assertEquals(BoundingBox(0f, 2000f, 1080f, 2200f), rects[1])
+        // A band never grows past the view.
+        bands.add(list, 0f, -5_000f)
+        assertEquals(list, bands.rects().single())
+    }
+
+    @Test
+    fun `an unknown distance veils a fixed band at both ends of the long side`() {
+        val list = BoundingBox(0f, 200f, 1080f, 2200f)
+        val bands = EnteringBands()
+        bands.addFixed(list, 0.25f)
+        assertEquals(listOf(BoundingBox(0f, 200f, 1080f, 700f), BoundingBox(0f, 1700f, 1080f, 2200f)), bands.rects())
+        val carousel = BoundingBox(0f, 800f, 1080f, 1200f)
+        bands.addFixed(carousel, 0.25f)
+        assertEquals("another view replaces the bands", 2, bands.rects().size)
+        assertEquals(270f, bands.rects()[0].right)
+    }
+}
