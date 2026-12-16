@@ -26,6 +26,7 @@ These files are contracts between components. Change them only with a decision r
 | `blocklists/lists.yaml` | maintainers | compiler, app defaults |
 | `blocklists/safesearch.yaml` | maintainers | compiler, `android/core/dns` |
 | `safesearch.json` (`docs/architecture/safesearch-format.md`) | `tools/blocklist-compiler` (Go) | `android/core/dns` (Kotlin) |
+| `models.json` + `.tflite` (`docs/architecture/model-format.md`) | `ml/` export (`models.yml` workflow) | `android/core/detection` (`ModelSpec`) |
 | `android/feature/shield/src/main/assets/ad_rules.json` (format: `docs/architecture/ad-rules-format.md`) | maintainers | `core:policy` (`AdRules`), shield; the compiler ships it over the air (decision 0034) |
 
 ## 4. Testing and automation
