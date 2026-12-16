@@ -148,7 +148,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install LiteRT runtime
-        run: pip install . jsonschema "ai-edge-litert>=2.4.1"
+        run: pip install . jsonschema "ai-edge-litert==2.4.1"
       - uses: actions/download-artifact@v8
         with:
           name: detector

@@ -35,12 +35,12 @@ Values are shortened. The real file has the full prompt vectors when the classif
     "source": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt",
     "weights": "yolo11n.pt sha256 0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
     "precision": "int8",
-    "inputSize": 320,
+    "inputSize": 384,
     "inputType": "float32",
     "layout": "NHWC",
     "resize": {"mode": "letterbox", "padColor": [114, 114, 114]},
     "normalize": {"mean": [0, 0, 0], "std": [1, 1, 1]},
-    "output": {"format": "yolo", "shape": [1, 84, 2100], "personClass": 0, "boxFormat": "cxcywh", "coordinates": "normalized"},
+    "output": {"format": "yolo", "shape": [1, 84, 3024], "personClass": 0, "boxFormat": "cxcywh", "coordinates": "normalized"},
     "scoreThreshold": 0.25,
     "iouThreshold": 0.7
   },
@@ -179,6 +179,11 @@ When it loads a set, the app rejects it if:
 - The detector's output shape differs from `output.shape`, or the classifier's output is not `[1, 2]` (`logits`) or `[1, dim]` (`embedding`).
 
 The models workflow runs the same checks with the LiteRT Python interpreter (`ml/export/smoke.py`) before it publishes.
+
+## Planned changes
+
+- `core:detection` does not read `resize.padColor` or `crop.expand` yet. It always pads with gray 114 and crops the detector box as it is. The models workflow keeps these values (114 and 0) until `core:detection` reads them.
+- Classifier accuracy depends strongly on what fills the square input (decision 0025). A later version may add a crop mode that takes a square region of the screen around the person instead of padding. That is a contract change: it needs a decision record and matching changes in `ml/` and `core:detection`.
 
 ## Licenses
 
