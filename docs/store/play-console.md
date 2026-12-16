@@ -60,7 +60,7 @@ Play Console path: Policy and programs, App content, VpnService.
 
 **What leaves the device:**
 
-- Allowed DNS lookups go, encrypted (DNS over HTTPS), to Cloudflare (`cloudflare-dns.com`). If Cloudflare cannot be reached, they go to Quad9 (`dns10.quad9.net`, without its threat filter). The resolver sees the queried names and the device IP address, as the network's own resolver did before.
+- Allowed DNS lookups go, encrypted (DNS over HTTPS), to Cloudflare (`cloudflare-dns.com`). They also go to Quad9 (`dns10.quad9.net`, without its threat filter) when Cloudflare is slow or down. Both resolvers see the queried names and the device IP address, as the network's own resolver did before.
 - Blocked names are answered on the device and never leave it.
 - No client subnet (ECS) is sent.
 - Block-list downloads come from GitHub Releases. GitHub sees the device IP address and the app's User-Agent. No identifier or setting is sent (decision 0023).
@@ -291,7 +291,7 @@ It has two layers. Use either one or both.
 • Block lists are stored on your phone. They update from GitHub.
 • Ghadd does not block ads in other apps.
 • The VPN sees DNS lookups only. A DNS lookup is the question your phone asks to turn a site name into an address. Your other traffic does not pass through Ghadd. This is not a privacy VPN and does not hide your IP address.
-• Allowed lookups go, encrypted, to Cloudflare's public DNS. If Cloudflare is down, they go to Quad9. Blocked names never leave your phone.
+• Allowed lookups go, encrypted, to Cloudflare's public DNS. They also go to Quad9 when Cloudflare is slow or down. Blocked names never leave your phone.
 
 <b>Screen shield (Accessibility Service)</b>
 • Finds people on your screen with a model that runs on your phone. It blurs or covers the people you chose: women, men, or all people.
@@ -342,7 +342,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 • تُحفظ قوائم الحجب على هاتفك وتتحدّث من GitHub.
 • لا يحجب غضّ الإعلانات في التطبيقات الأخرى.
 • لا يرى الـVPN إلا استعلامات DNS. استعلام DNS هو السؤال الذي يرسله هاتفك ليحوّل اسم الموقع إلى عنوان. أما بقية بياناتك فلا تمرّ عبر التطبيق. هذه ليست VPN للخصوصية ولا تُخفي عنوان IP الخاص بك.
-• تُرسَل الاستعلامات المسموح بها مشفّرة إلى خادم DNS العام من Cloudflare، وإذا تعذّر الوصول إليه فإلى Quad9. أما الأسماء المحجوبة فلا تغادر هاتفك.
+• تُرسَل الاستعلامات المسموح بها مشفّرة إلى خادم DNS العام من Cloudflare، وإلى Quad9 أيضًا عندما يكون Cloudflare بطيئًا أو متعطّلًا. أما الأسماء المحجوبة فلا تغادر هاتفك.
 
 <b>درع الشاشة (خدمة إمكانية الوصول)</b>
 • يجد الأشخاص على شاشتك بنموذج يعمل على هاتفك، ثم يموّه أو يغطّي من اخترتهم: النساء أو الرجال أو جميع الأشخاص.

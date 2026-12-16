@@ -30,7 +30,7 @@ Last updated: `<DATE>`
 
 ### What leaves your phone
 
-1. **DNS lookups.** Lookups for names that are not blocked go, encrypted (DNS over HTTPS), to Cloudflare's public DNS (`cloudflare-dns.com`). If Cloudflare cannot be reached, they go to Quad9's public DNS (`dns10.quad9.net`). These resolvers see the website names you look up and your IP address, as your network's own DNS server did before. Their own privacy policies apply: https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/ and https://quad9.net/privacy/policy/. Ghadd sends no client subnet. Blocked names are answered on your phone and are never sent.
+1. **DNS lookups.** Lookups for names that are not blocked go, encrypted (DNS over HTTPS), to Cloudflare's public DNS (`cloudflare-dns.com`). When Cloudflare is slow or down, they also go to Quad9's public DNS (`dns10.quad9.net`). These resolvers see the website names you look up and your IP address, as your network's own DNS server did before. Their own privacy policies apply: https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/ and https://quad9.net/privacy/policy/. Ghadd sends no client subnet. Blocked names are answered on your phone and are never sent.
 2. **Block-list downloads.** Ghadd downloads updated block lists from GitHub (releases of `ahmedshakshak/ghadd`). GitHub sees your IP address and the app's User-Agent, as any website would. Ghadd sends no identifier, account or setting. GitHub's privacy statement applies.
 3. **Reports you share.** Only when you tap Share on a report (see above). It goes to the app or person you choose, through Android's share sheet.
 
@@ -87,7 +87,7 @@ If this policy changes, the new version will be here with a new date, and the ch
 
 ### ما الذي يغادر هاتفك
 
-1. **استعلامات DNS.** تُرسَل الاستعلامات عن الأسماء غير المحجوبة مشفّرة (DNS عبر HTTPS) إلى خادم DNS العام من Cloudflare (`cloudflare-dns.com`). وإذا تعذّر الوصول إليه فإلى خادم Quad9 العام (`dns10.quad9.net`). يرى هذان الخادمان أسماء المواقع التي تبحث عنها وعنوان IP الخاص بك، كما كان يراها خادم DNS في شبكتك من قبل. وتسري سياسة الخصوصية الخاصة بكل منهما: https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/ و https://quad9.net/privacy/policy/. لا يرسل غضّ شبكة العميل الفرعية. أما الأسماء المحجوبة فيُجاب عنها على هاتفك ولا تُرسَل أبدًا.
+1. **استعلامات DNS.** تُرسَل الاستعلامات عن الأسماء غير المحجوبة مشفّرة (DNS عبر HTTPS) إلى خادم DNS العام من Cloudflare (`cloudflare-dns.com`). وتُرسَل أيضًا إلى خادم Quad9 العام (`dns10.quad9.net`) عندما يكون Cloudflare بطيئًا أو متعطّلًا. يرى هذان الخادمان أسماء المواقع التي تبحث عنها وعنوان IP الخاص بك، كما كان يراها خادم DNS في شبكتك من قبل. وتسري سياسة الخصوصية الخاصة بكل منهما: https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/ و https://quad9.net/privacy/policy/. لا يرسل غضّ شبكة العميل الفرعية. أما الأسماء المحجوبة فيُجاب عنها على هاتفك ولا تُرسَل أبدًا.
 2. **تنزيل قوائم الحجب.** ينزّل غضّ قوائم الحجب المحدّثة من GitHub (إصدارات المستودع `ahmedshakshak/ghadd`). يرى GitHub عنوان IP الخاص بك واسم التطبيق في ترويسة User-Agent، كأي موقع آخر. ولا يرسل غضّ أي معرّف أو حساب أو إعداد. وتسري سياسة الخصوصية في GitHub.
 3. **التقارير التي تشاركها.** فقط عندما تضغط «مشاركة» على تقرير (انظر أعلاه). ويذهب إلى التطبيق أو الشخص الذي تختاره، عبر قائمة المشاركة في أندرويد.
 

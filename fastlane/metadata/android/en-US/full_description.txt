@@ -8,7 +8,7 @@ It has two layers. Use either one or both.
 • This build can also block ad networks. You can turn that off.
 • Block lists are stored on your phone. They update from GitHub.
 • The VPN sees DNS lookups only. A DNS lookup is the question your phone asks to turn a site name into an address. Your other traffic does not pass through Ghadd. This is not a privacy VPN and does not hide your IP address.
-• Allowed lookups go, encrypted, to Cloudflare's public DNS. If Cloudflare is down, they go to Quad9. Blocked names never leave your phone.
+• Allowed lookups go, encrypted, to Cloudflare's public DNS. They also go to Quad9 when Cloudflare is slow or down. Blocked names never leave your phone.
 
 <b>Screen shield (Accessibility Service)</b>
 • Finds people on your screen with a model that runs on your phone. It blurs or covers the people you chose: women, men, or all people.
