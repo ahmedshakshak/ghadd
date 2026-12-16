@@ -131,6 +131,10 @@ CROP_EXPAND = 0.0
 REVEAL_VIEWS = (("inset", -0.05),)
 REVEAL_OLD_THRESHOLD = 0.85
 REVEAL_VOTE_THRESHOLDS = (0.9, 0.92, 0.95)
+# Sticky hide (decision 0044): one target vote at the user's sensitivity or more hides for good. Default 0.7.
+REVEAL_STICKY_THRESHOLDS = (0.5, 0.7, 0.9)
+SHIELD_STICKY = 0.7
+SHIELD_VOTE = 0.92
 
 PROMPTS: dict[str, tuple[str, ...]] = {
     "female": (
@@ -218,6 +222,10 @@ FACE_FUSION = {"minFaceScore": 0.5, "minFaceSize": 48.0, "faceSure": 0.95, "body
 FACE_TRAIN_MIN_SIZE = 16.0
 # report.md also shows these settings, so the shipped values can be chosen from data.
 FACE_FUSION_GRID = {"minFaceSize": (16.0, 24.0, 32.0, 48.0), "faceSure": (0.9, 0.95), "bodySure": (0.8, 0.9)}
+# Choosing the grid row: cost = WRONG_REVEAL_WEIGHT x wrong reveals + over-hides, summed over targets and sets, with
+# the shield's vote and sticky thresholds. 10: decision 0042 kept 0.92 over 0.90 (2 fewer wrong reveals for 16 more
+# over-hides) and over 0.95 (4 fewer for 60 more), so one wrong reveal weighs between 8 and 15 over-hides.
+WRONG_REVEAL_WEIGHT = 10
 FACE_SIZE_BUCKETS = (16, 24, 32, 48, 64)  # report face accuracy on person crops by face size, in pixels
 
 

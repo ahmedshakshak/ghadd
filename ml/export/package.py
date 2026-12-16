@@ -85,18 +85,40 @@ def reveal_section(answers_file: Path) -> list[str]:
     if not answers_file.is_file():
         return []
     answers = reveal.parse(json.loads(answers_file.read_text()))
-    rows = reveal.rows(answers, config.REVEAL_OLD_THRESHOLD, config.REVEAL_VOTE_THRESHOLDS)
+    rows = reveal.rows(
+        answers, config.REVEAL_OLD_THRESHOLD, config.REVEAL_VOTE_THRESHOLDS, target_vote=config.SHIELD_STICKY
+    )
     return [
         "",
-        f"## Reveal rule: {config.SHIP_CLASSIFIER} on the test crops (decision 0042)",
+        f"## Reveal rule: {config.SHIP_CLASSIFIER} on the test crops (decisions 0042, 0044)",
         "",
         "Wrong reveal: people in the target whom the rule shows. Over-hide: other people it keeps hidden. "
         "Each crop is classified as cut and in more views: "
         + ", ".join(f"{name} ({-expand:.0%} trimmed per side)" for name, expand in config.REVEAL_VIEWS)
-        + ". A trimmed view stands for a box a little off on the next capture.",
+        + ". A trimmed view stands for a box a little off on the next capture. "
+        + f"A target vote of {config.SHIELD_STICKY} or more hides for good (the default sensitivity, 0044).",
         "",
         *reveal.format_table(rows).splitlines(),
+        "",
+        f"Sensitivity (sticky-hide threshold, 0044), votes >= {config.SHIELD_VOTE} over the views. With "
+        f"{len(answers.views)} views per person, two sure votes leave no view for a target vote, so the "
+        "sensitivity cannot change these rates; it needs tracks with more captures.",
+        "",
+        *sticky_table(answers),
     ]
+
+
+def sticky_table(answers: reveal.Answers) -> list[str]:
+    lines = ["| Sensitivity | Target | Wrong reveal | Over-hide |", "| --- | --- | --- | --- |"]
+    rule = f"votes >= {config.SHIELD_VOTE}, views {' + '.join(answers.views)}"
+    for sticky in config.REVEAL_STICKY_THRESHOLDS:
+        for target, name, rates in reveal.rows(answers, votes=(config.SHIELD_VOTE,), target_vote=sticky):
+            if name == rule:
+                lines.append(
+                    f"| {sticky} | {target} | {pct(rates.wrong_reveal)} ({rates.wrong_reveals}/{rates.target_people}) "
+                    f"| {pct(rates.over_hide)} ({rates.over_hides}/{rates.other_people}) |"
+                )
+    return lines
 
 
 def retime(detector_dir: Path, detector_report: dict, classifiers: dict[Path, dict]) -> None:
@@ -164,12 +186,21 @@ def main() -> None:
         if config.SHIP_FACE_GENDER == config.SHIP_CLASSIFIER:
             # One encoder file, two heads (decision 0043).
             document["faceGender"] = entry(face_fragment, Path(gender))
-            same = face_choice.get("encoderSha256") == document["genderClassifier"]["sha256"]
-            shared_note = (
-                "The face job's encoder export is byte-identical to gender.tflite."
-                if same
-                else "The face job's encoder export differs in bytes from gender.tflite; face numbers come from it."
-            )
+            if face_choice.get("encoderSha256") == document["genderClassifier"]["sha256"]:
+                shared_note = "The face job's encoder export is byte-identical to gender.tflite."
+            else:
+                gap = face_report.encoder_agreement(
+                    face_folder / "face_gender.tflite",
+                    Path(gender),
+                    face_fragment,
+                    args.face_data / "fairface" / "test",
+                )
+                shared_note = (
+                    "The face numbers come from the face job's own encoder export, which differs in bytes from "
+                    "gender.tflite. On 200 FairFace test faces, the face head's P(female) differs by at most "
+                    + ("-" if gap is None else f"{gap:.4f}")
+                    + " between the two."
+                )
         else:
             face_gender = shutil.copyfile(face_folder / "face_gender.tflite", args.out / "face_gender.tflite")
             document["faceGender"] = entry(face_fragment, Path(face_gender))

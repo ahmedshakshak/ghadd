@@ -11,10 +11,10 @@ from PIL import Image
 from eval import fusion, reveal
 from export import config
 from export.datasets import load_crops
-from ghadd_ml.boxes import crop
+from ghadd_ml.boxes import crop, letterbox
 
 LICENSES = Path(__file__).parent / "licenses"
-VOTE = 0.92
+VOTE = config.SHIELD_VOTE
 
 NOTICE = """
 face_detector.tflite: MediaPipe BlazeFace ({detector_name}), unmodified.
@@ -141,9 +141,10 @@ def size_table(body: reveal.Answers, faces: dict, settings: dict) -> list[str]:
 
 
 def _votes(answers: reveal.Answers) -> dict[str, reveal.Rates]:
-    """Rates per target for votes >= VOTE over the views."""
+    """Rates per target for the shield's rule: votes >= VOTE over the views, sticky hide at SHIELD_STICKY."""
     rule = f"votes >= {VOTE}, views {' + '.join(answers.views)}"
-    return {target: rates for target, r, rates in reveal.rows(answers, votes=(VOTE,)) if r == rule}
+    found = reveal.rows(answers, votes=(VOTE,), target_vote=config.SHIELD_STICKY)
+    return {target: rates for target, r, rates in found if r == rule}
 
 
 def _rates(answers: reveal.Answers) -> list[str]:
@@ -165,42 +166,50 @@ def grid_settings(base: dict) -> list[dict]:
     ]
 
 
+def cost(answers: reveal.Answers) -> tuple[int, int, int]:
+    """(cost, wrong reveals, over-hides) of the shield's rule, summed over both targets."""
+    votes = _votes(answers).values()
+    wrong = sum(r.wrong_reveals for r in votes)
+    over = sum(r.over_hides for r in votes)
+    return config.WRONG_REVEAL_WEIGHT * wrong + over, wrong, over
+
+
 def choose_fusion(sets: dict[str, tuple[reveal.Answers, dict]]) -> tuple[dict, str]:
-    """The shipped fusion settings: among the grid rows that add no wrong reveal against the body alone, for
-    either target on any set, the one with the least over-hiding in all. Ties go to the stricter row (larger
-    faces, surer faces, a lower bar for a strong body). No row qualifies: config.FACE_FUSION."""
+    """The shipped fusion settings: the grid row with the lowest cost (config.WRONG_REVEAL_WEIGHT x wrong reveals
+    + over-hides, both targets, all sets). Ties go to the stricter row (larger faces, surer faces, a lower bar for
+    a strong body). No sets: config.FACE_FUSION."""
     if not sets:
         return dict(config.FACE_FUSION), "no evaluation sets; config default"
-    baseline = {name: _votes(body) for name, (body, _) in sets.items()}
-    best, best_key = None, None
+    body = [cost(b) for b, _ in sets.values()]
+    best, best_key, best_cost = None, None, None
     for settings in grid_settings(config.FACE_FUSION):
-        over_hides = 0
-        safe = True
-        for name, (body, faces) in sets.items():
-            for target, rates in _votes(fusion.fused(body, faces, settings)).items():
-                safe &= rates.wrong_reveals <= baseline[name][target].wrong_reveals
-                over_hides += rates.over_hides
-        key = (over_hides, -settings["minFaceSize"], -settings["faceSure"], settings["bodySure"])
-        if safe and (best_key is None or key < best_key):
-            best, best_key = settings, key
-    if best is None:
-        return dict(config.FACE_FUSION), "no grid row is as safe as the body alone; config default"
-    return best, "least over-hiding among grid rows with no more wrong reveals than the body alone"
+        totals = [cost(fusion.fused(b, faces, settings)) for b, faces in sets.values()]
+        total = tuple(sum(c[k] for c in totals) for k in range(3))
+        key = (total[0], -settings["minFaceSize"], -settings["faceSure"], settings["bodySure"])
+        if best_key is None or key < best_key:
+            best, best_key, best_cost = settings, key, total
+    base = tuple(sum(c[k] for c in body) for k in range(3))
+    reason = (
+        f"lowest cost {config.WRONG_REVEAL_WEIGHT} x wrong reveals + over-hides over both sets and targets: "
+        f"{best_cost[0]} ({best_cost[1]} wrong reveals, {best_cost[2]} over-hides) against {base[0]} for the body "
+        f"alone ({base[1]}, {base[2]})"
+    )
+    return best, reason
 
 
 def grid_table(body: reveal.Answers, faces: dict) -> list[str]:
     lines = [
         "| minFaceSize | faceSure | bodySure | Women: wrong reveal | Women: over-hide | Men: wrong reveal | "
-        "Men: over-hide |",
-        "|" + " --- |" * 7,
-        "| body only | - | - | " + " | ".join(_rates(body)) + " |",
+        "Men: over-hide | Cost |",
+        "|" + " --- |" * 8,
+        "| body only | - | - | " + " | ".join(_rates(body)) + f" | {cost(body)[0]} |",
     ]
     for settings in grid_settings(config.FACE_FUSION):
-        cells = _rates(fusion.fused(body, faces, settings))
+        combined = fusion.fused(body, faces, settings)
         lines.append(
             f"| {settings['minFaceSize']:.0f} | {settings['faceSure']} | {settings['bodySure']} | "
-            + " | ".join(cells)
-            + " |"
+            + " | ".join(_rates(combined))
+            + f" | {cost(combined)[0]} |"
         )
     return lines
 
@@ -223,14 +232,20 @@ def fusion_section(title: str, body: reveal.Answers, faces: dict, settings: dict
         "",
         *size_table(body, faces, settings),
         "",
-        f"Reveal rule with the face path, fusion {json.dumps(settings)}. Compare with body only. "
+        f"Reveal rule with the face path, fusion {json.dumps(settings)}, sensitivity {config.SHIELD_STICKY}. "
         "No answer (face and body disagree) carries no vote.",
         "",
         *reveal.format_table(
-            reveal.rows(combined, config.REVEAL_OLD_THRESHOLD, config.REVEAL_VOTE_THRESHOLDS)
+            reveal.rows(
+                combined,
+                config.REVEAL_OLD_THRESHOLD,
+                config.REVEAL_VOTE_THRESHOLDS,
+                target_vote=config.SHIELD_STICKY,
+            )
         ).splitlines(),
         "",
-        f"Fusion settings, votes >= {VOTE} over the views:",
+        f"Fusion settings, votes >= {VOTE} over the views, sensitivity {config.SHIELD_STICKY}. Cost: "
+        f"{config.WRONG_REVEAL_WEIGHT} x wrong reveals + over-hides, both targets:",
         "",
         *grid_table(body, faces),
     ]
@@ -282,6 +297,27 @@ def portrait_body_answers(classifier: dict, encoder: Path, portraits: Path) -> r
             columns[k].append(shield.female(view))
     document = reveal.document([e["gender"] for e in entries], [np.array(c) for c in columns], [n for n, _ in views])
     return reveal.parse(document)
+
+
+def encoder_agreement(face_encoder: Path, shipped: Path, spec: dict, faces: Path, limit: int = 200) -> float | None:
+    """Largest P(female) difference, with the face head, between the face job's encoder export and the shipped
+    gender.tflite on FairFace test faces. The two exports may differ in bytes; this checks they agree in use."""
+    from ghadd_ml.gender import female_probability
+    from ghadd_ml.shield import tflite_runner
+    from ghadd_ml.tensors import to_input
+
+    if not face_encoder.is_file() or not shipped.is_file() or not (faces / "crops.json").is_file():
+        return None
+    first, second = tflite_runner(face_encoder), tflite_runner(shipped)
+    gap = 0.0
+    for entry in load_crops(faces)[:limit]:
+        with Image.open(faces / entry["file"]) as opened:
+            square, _ = letterbox(opened.convert("RGB"), spec["inputSize"], tuple(spec["resize"]["padColor"]))
+        tensor = to_input(square, spec["normalize"]["mean"], spec["normalize"]["std"], spec["layout"])
+        a = female_probability(first(tensor), spec)[0]
+        b = female_probability(second(tensor), spec)[0]
+        gap = max(gap, abs(float(a) - float(b)))
+    return gap
 
 
 def body_sets(answers: Path, classifier: dict, encoder: Path, portraits: Path) -> dict[str, reveal.Answers]:

@@ -86,3 +86,14 @@ def test_one_view_has_no_views_row(tmp_path, capsys):
 def test_parse_rejects_bad_documents(doc):
     with pytest.raises(ValueError):
         reveal.parse(doc)
+
+
+def test_sensitivity_moves_the_sticky_hide_threshold():
+    # Three captures of one man, target women: two sure "man" answers and one "woman" answer at 0.6.
+    p_target = np.array([[0.02, 0.03, 0.6]])
+    assert not reveal.shown_votes(p_target, 0.92, target_vote=0.5)[0]
+    assert reveal.shown_votes(p_target, 0.92, target_vote=0.7)[0]
+    # With two views, two sure votes leave no room for a target vote: the sensitivity cannot matter.
+    two = np.array([[0.02, 0.6]])
+    assert not reveal.shown_votes(two, 0.92, target_vote=0.5)[0]
+    assert not reveal.shown_votes(two, 0.92, target_vote=0.7)[0]

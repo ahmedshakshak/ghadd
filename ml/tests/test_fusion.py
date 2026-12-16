@@ -117,23 +117,26 @@ def test_face_notice_carries_the_full_apache_license():
     assert "END OF TERMS AND CONDITIONS" in notice
 
 
-def test_choose_fusion_keeps_wrong_reveals_at_the_body_level(monkeypatch):
+def test_choose_fusion_picks_the_lowest_cost(monkeypatch):
     body, faces = _answers()
-    monkeypatch.setattr(
-        config, "FACE_FUSION_GRID", {"minFaceSize": (16.0, 40.0), "faceSure": (0.9,), "bodySure": (0.8,)}
-    )
+    grid = {"minFaceSize": (16.0, 40.0), "faceSure": (0.9,), "bodySure": (0.8,)}
+    monkeypatch.setattr(config, "FACE_FUSION_GRID", grid)
     settings, reason = face_report.choose_fusion({"Open Images": (body, faces)})
-    # Both rows add no wrong reveal here; 16 px lets two more faces vote, so it hides fewer men.
+    # At 16 px the faces reveal a man and a woman (for the other target) whom the body keeps hidden; no wrong reveal.
     assert settings["minFaceSize"] == 16.0
-    assert "least over-hiding" in reason
+    assert "lowest cost" in reason
     assert face_report.choose_fusion({})[0] == config.FACE_FUSION
 
 
-def test_choose_fusion_falls_back_when_faces_add_wrong_reveals(monkeypatch):
+def test_choose_fusion_weighs_a_wrong_reveal_as_ten_over_hides(monkeypatch):
     body, faces = _answers()
-    # A sure face that reads a woman with a weak body vote as a man, twice: a new wrong reveal.
+    # A sure face reads a woman with a weak body vote as a man, twice: a wrong reveal for the women target.
     faces["crops"][0]["faces"] = [_face(0.01), _face(0.01)]
-    monkeypatch.setattr(config, "FACE_FUSION_GRID", {"minFaceSize": (16.0,), "faceSure": (0.9,), "bodySure": (0.8,)})
-    settings, reason = face_report.choose_fusion({"Open Images": (body, faces)})
-    assert settings == config.FACE_FUSION
-    assert "config default" in reason
+    grid = {"minFaceSize": (16.0, 40.0), "faceSure": (0.9,), "bodySure": (0.8,)}
+    monkeypatch.setattr(config, "FACE_FUSION_GRID", grid)
+    settings, _ = face_report.choose_fusion({"Open Images": (body, faces)})
+    assert settings["minFaceSize"] == 40.0
+    with_faces = face_report.cost(fusion.fused(body, faces, {**FUSION, "minFaceSize": 16.0}))
+    without = face_report.cost(body)
+    assert with_faces[1] == without[1] + 1
+    assert with_faces[0] > without[0]

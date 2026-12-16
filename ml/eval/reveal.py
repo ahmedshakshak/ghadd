@@ -83,11 +83,14 @@ def shown_old(p_target: np.ndarray, threshold: float = OLD_THRESHOLD) -> np.ndar
     return 1.0 - p_target[:, 0] >= threshold
 
 
-def shown_votes(p_target: np.ndarray, threshold: float, same_answer_twice: bool = False) -> np.ndarray:
-    """Decision 0042: two sure answers for the non-target label, and none for the target at 0.5 or more."""
+def shown_votes(
+    p_target: np.ndarray, threshold: float, same_answer_twice: bool = False, target_vote: float = TARGET_VOTE
+) -> np.ndarray:
+    """Decision 0042: two sure answers for the non-target label, and none for the target at `target_vote` or more
+    (0.5 in 0042; the user's sensitivity, default 0.7, since 0044)."""
     answers = np.repeat(p_target[:, :1], REVEAL_VOTES, axis=1) if same_answer_twice else p_target
     sure = np.sum(1.0 - answers >= threshold, axis=1)
-    return (sure >= REVEAL_VOTES) & ~np.any(answers >= TARGET_VOTE, axis=1)
+    return (sure >= REVEAL_VOTES) & ~np.any(answers >= target_vote, axis=1)
 
 
 @dataclass(frozen=True)
@@ -117,18 +120,21 @@ def rates(answers: Answers, target: str, shown: np.ndarray) -> Rates:
 
 
 def rows(
-    answers: Answers, old: float = OLD_THRESHOLD, votes: Sequence[float] = VOTE_THRESHOLDS
+    answers: Answers,
+    old: float = OLD_THRESHOLD,
+    votes: Sequence[float] = VOTE_THRESHOLDS,
+    target_vote: float = TARGET_VOTE,
 ) -> list[tuple[str, str, Rates]]:
     result = []
     for target in TARGETS:
         p = target_probability(answers, target)
         result.append((target, f"old: one answer >= {old}", rates(answers, target, shown_old(p, old))))
         for t in votes:
-            worst = shown_votes(p, t, same_answer_twice=True)
+            worst = shown_votes(p, t, same_answer_twice=True, target_vote=target_vote)
             result.append((target, f"votes >= {t}, same answer twice", rates(answers, target, worst)))
             if len(answers.views) >= REVEAL_VOTES:
                 rule = f"votes >= {t}, views {' + '.join(answers.views)}"
-                result.append((target, rule, rates(answers, target, shown_votes(p, t))))
+                result.append((target, rule, rates(answers, target, shown_votes(p, t, target_vote=target_vote))))
     return result
 
 
