@@ -538,6 +538,50 @@ class ShieldControllerTest {
             assertEquals(1, h.platform.scene.patches.size)
         }
 
+    /**
+     * Item 21 (release smoke 4, shot 35): two stray covers sat over the share sheet until it
+     * closed. The sheet is no app: the app below stays the front app, its covers go while the sheet
+     * is up, nothing is checked under it, and the covers come back when it closes.
+     */
+    @Test
+    fun `the share sheet hides the covers, and they come back when it closes`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            val cover =
+                h.platform.scene.patches
+                    .single()
+            val captures = h.platform.captures.size
+
+            // What the runtime sends: the sheet's window is no app window, and it covers the app.
+            h.controller.onWindowChanged(
+                ShieldWindows.INTENT_RESOLVER,
+                "com.android.intentresolver.ChooserActivity",
+                9,
+                isAppWindow = false,
+            )
+            h.controller.setSystemUiInFront(true, kind = OverApp.CHOOSER)
+            assertTrue("hidden at once", h.platform.scene.isEmpty)
+            h.controller.onContentChanged(ShieldWindows.INTENT_RESOLVER, 9, structural = true) { false }
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceTimeBy(5_000)
+            assertTrue(h.platform.scene.isEmpty)
+            assertEquals("nothing checked under the sheet", captures, h.platform.captures.size)
+            assertEquals(listOf(app), h.appsInFront)
+
+            h.controller.setSystemUiInFront(false)
+            assertEquals(
+                "back at once",
+                cover,
+                h.platform.scene.patches
+                    .single(),
+            )
+            advanceUntilIdle()
+            assertEquals("and confirmed", captures + 1, h.platform.captures.size)
+        }
+
     @Test
     fun `boxes left unchecked under system UI still expire after the app returns`() =
         runTest {

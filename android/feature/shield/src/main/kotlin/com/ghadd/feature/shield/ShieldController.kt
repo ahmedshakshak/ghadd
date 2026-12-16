@@ -145,8 +145,11 @@ internal class ShieldController(
     private var userPause: ShieldPause? = null
     private var stopped = false
 
-    /** System UI or the keyboard covers the front app ([ShieldWindows.systemUiInFront]). Nothing is drawn. */
+    /** System UI, the keyboard or a picker covers the front app ([ShieldWindows.overApp]). Nothing is drawn. */
     private var systemUiInFront = false
+
+    /** Which system window covers the front app while [systemUiInFront]. */
+    private var overApp: OverApp? = null
 
     private var foregroundPackage: String? = null
 
@@ -296,6 +299,7 @@ internal class ShieldController(
 
     /**
      * System UI or the keyboard came in front of the app, or went away (emulator 2026-12-16, bug A).
+     * A share sheet or "Open with" picker counts the same ([kind] [OverApp.CHOOSER], item 21).
      * In front: our overlay would sit on top of it, so it draws nothing at once, and nothing is
      * checked. Boxes and tracks stay. Gone: the app's covers come back at once, and a capture
      * confirms them like after any change (decisions 0006, 0039).
@@ -303,7 +307,9 @@ internal class ShieldController(
     fun setSystemUiInFront(
         inFront: Boolean,
         atMillis: Long = uptime(),
+        kind: OverApp = OverApp.SYSTEM_UI,
     ) {
+        if (!stopped) overApp = if (inFront) kind else null
         if (stopped || inFront == systemUiInFront) return
         systemUiInFront = inFront
         if (inFront) {
