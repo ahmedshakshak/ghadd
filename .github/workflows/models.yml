@@ -156,7 +156,7 @@ jobs:
           echo "ship=$(python -m export.config --ship-face-gender)" >> "$GITHUB_OUTPUT"
           echo "key=$(python -m export.config --face-data-key)" >> "$GITHUB_OUTPUT"
       - id: cache
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: ml/data-faces
           key: ${{ steps.plan.outputs.key }}
@@ -167,8 +167,16 @@ jobs:
         run: |
           python -m export.face_data --out data-faces
           du -sh data-faces/*
+      # Saved before the MediaPipe check, so a failed check does not lose the data.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ml/data-faces
+          key: ${{ steps.plan.outputs.key }}
       - name: Check our face decoding against MediaPipe
         run: |
+          # MediaPipe's task library loads EGL even on the CPU.
+          sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgles2
           pip install mediapipe
           python -m export.face_parity --data data-faces --json build/face-parity.json
       - uses: actions/upload-artifact@v7
