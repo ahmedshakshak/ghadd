@@ -35,8 +35,12 @@ interface LicenseTexts {
     /** The app's libraries, from the list the build generates. */
     suspend fun libraries(): List<LibraryGroup>
 
+    /** The model credits, from the bundled `models.json` and `NOTICE.txt`. Empty when this build has no models. */
+    suspend fun modelCredits(): List<ModelCredit> = emptyList()
+
     companion object {
         const val LIBRARIES_ASSET = "licenses/libraries.tsv"
+        const val MODELS_ASSET = "models/models.json"
 
         /**
          * Parses `group:name:version<TAB>license` lines into groups, sorted by group. Several
@@ -77,6 +81,9 @@ class AssetLicenseTexts(
         val tsv = readAsset(LicenseTexts.LIBRARIES_ASSET) ?: return emptyList()
         return LicenseTexts.parseLibraries(tsv)
     }
+
+    override suspend fun modelCredits(): List<ModelCredit> =
+        ModelCredits.parse(readAsset(LicenseTexts.MODELS_ASSET), readAsset(LicenseDoc.MODEL_NOTICE.asset))
 
     private suspend fun readAsset(path: String): String? =
         withContext(Dispatchers.IO) {

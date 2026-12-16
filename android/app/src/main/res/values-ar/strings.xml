@@ -180,6 +180,7 @@
     <string name="settings_group_app">التطبيق</string>
     <string name="settings_who">من يُخفى</string>
     <string name="settings_sensitivity">الحساسية</string>
+    <string name="settings_sensitivity_slider">الحساسية. حرّك نحو النهاية لإخفاء أكثر.</string>
     <string name="settings_sensitivity_more">إخفاء أكثر</string>
     <string name="settings_sensitivity_less">إخفاء أقل</string>
     <string name="settings_sensitivity_hint">الإخفاء الأكثر يلتقط أشخاصًا أكثر، لكنه يغطّي بالخطأ أكثر أيضًا.</string>
@@ -340,8 +341,10 @@
     <string name="about_lists_body">القوائم ليست جزءًا من التطبيق. تُنزَّل أثناء التشغيل وفق تراخيصها.</string>
     <string name="about_lists_none">لم تُنزَّل أي قوائم بعد.</string>
     <string name="about_models_title">نماذج الكشف</string>
-    <string name="about_models_detector">كاشف الأشخاص: YOLO11n من Ultralytics‏. الترخيص: AGPL-3.0‏.</string>
-    <string name="about_models_classifier">مصنِّف الجنس: مُرمِّز الصور TinyCLIP ViT-8M/16 من Microsoft‏. الترخيص: MIT‏.</string>
+    <string name="about_models_detector">كاشف الأشخاص: %1$s. الترخيص: %2$s.</string>
+    <string name="about_models_face_detector">كاشف الوجوه: %1$s. الترخيص: %2$s.</string>
+    <string name="about_models_classifier">فحص الجنس، مُرمِّز الصور المشترك: %1$s. الترخيص: %2$s.</string>
+    <string name="about_models_face_classifier">فحص الجنس على الوجوه: %1$s. الترخيص: %2$s.</string>
     <string name="about_models_data">دُرِّبت الطبقة الأخيرة من المصنِّف على صور من Open Images V7 من Google LLC (التسميات CC BY 4.0، والصور CC BY 2.0 لأصحابها على Flickr). وضُبط الكاشف واختُبر على COCO 2017 (التسميات CC BY 4.0).</string>
     <string name="about_open_licenses">تراخيص البرمجيات مفتوحة المصدر</string>
     <string name="licenses_title">تراخيص البرمجيات مفتوحة المصدر</string>

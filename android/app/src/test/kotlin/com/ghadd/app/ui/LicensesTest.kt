@@ -10,6 +10,8 @@ import com.ghadd.app.MainDispatcherRule
 import com.ghadd.app.data.LibraryGroup
 import com.ghadd.app.data.LicenseDoc
 import com.ghadd.app.data.LicenseTexts
+import com.ghadd.app.data.ModelCredit
+import com.ghadd.app.data.ModelCredits
 import com.ghadd.app.fakes.FakeListCatalog
 import com.ghadd.app.fakes.SampleData
 import com.ghadd.app.ui.about.AboutScreen
@@ -40,7 +42,10 @@ class LicensesTest {
     private class FakeTexts(
         private val docs: Map<LicenseDoc, String>,
         private val tsv: String,
+        private val credits: List<ModelCredit> = emptyList(),
     ) : LicenseTexts {
+        override suspend fun modelCredits() = credits
+
         override suspend fun read(doc: LicenseDoc) = docs[doc]
 
         override suspend fun has(doc: LicenseDoc) = doc in docs
@@ -74,10 +79,22 @@ class LicensesTest {
     @Test
     fun `about credits the models and opens the licenses`() {
         var opened = false
-        val vm = AboutViewModel(FakeListCatalog(SampleData.manifest()), Distribution.APK, adListsAllowed = true)
+        val sample =
+            """
+            {"detector": {"name": "yolo11n", "file": "detector.tflite", "license": "AGPL-3.0", "source": "u"},
+             "genderClassifier": {"name": "tinyclip-vit-39m-16", "file": "gender.tflite", "license": "MIT", "source": "u"},
+             "faceDetector": {"name": "blazeface-short-range", "file": "face.tflite", "license": "Apache-2.0", "source": "u"},
+             "faceGender": {"name": "x", "file": "gender.tflite", "license": "MIT", "source": "u"}}
+            """.trimIndent()
+        val notice =
+            "detector.tflite: Ultralytics YOLO11n, exported to LiteRT.\n" +
+                "gender.tflite: TinyCLIP ViT-39M/16 image encoder, exported to LiteRT."
+        val texts = FakeTexts(emptyMap(), tsv, ModelCredits.parse(sample, notice))
+        val vm = AboutViewModel(FakeListCatalog(SampleData.manifest()), Distribution.APK, adListsAllowed = true, texts = texts)
         compose.setContent { GhaddTheme { AboutScreen(vm, {}, onOpenLicenses = { opened = true }) } }
-        text("YOLO11n by Ultralytics. License: AGPL-3.0.").assertIsDisplayed()
-        text("TinyCLIP ViT-8M/16 image encoder by Microsoft. License: MIT.").assertIsDisplayed()
+        text("Person detector: Ultralytics YOLO11n. License: AGPL-3.0.").assertIsDisplayed()
+        text("Face detector: blazeface-short-range. License: Apache-2.0.").assertIsDisplayed()
+        text("Gender check, shared image encoder: TinyCLIP ViT-39M/16. License: MIT.").assertIsDisplayed()
         text("Open Images V7 by Google LLC").assertIsDisplayed()
         compose.onNodeWithText("Open-source licenses").performScrollTo().performClick()
         assertTrue(opened)

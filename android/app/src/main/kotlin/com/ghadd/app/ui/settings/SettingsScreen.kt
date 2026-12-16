@@ -43,6 +43,7 @@ import com.ghadd.app.ui.language.AppLanguage
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.YouTubeRestriction
+import kotlin.math.roundToInt
 
 const val SENSITIVITY_TAG = "settings_sensitivity"
 const val KEEP_REPORTS_TAG = "settings_keep_reports"
@@ -212,7 +213,7 @@ private fun Block(
     }
 }
 
-/** Five stops from "Hide more" to "Hide less", with no number (item 4). The middle is Balanced. */
+/** Five stops from "Hide less" (start) to "Hide more" (end), with no number (items 4, 13). The middle is Balanced. */
 @Composable
 private fun SensitivityBlock(
     value: Float,
@@ -220,12 +221,12 @@ private fun SensitivityBlock(
 ) {
     val stop = sensitivityStop(value)
     val name = stringResource(SENSITIVITY_NAMES[stop])
-    val title = stringResource(R.string.settings_sensitivity)
+    val title = stringResource(R.string.settings_sensitivity_slider)
     Block(R.string.settings_sensitivity, value = name) {
         Slider(
-            value = SENSITIVITY_STOPS[stop],
-            onValueChange = onChange,
-            valueRange = SENSITIVITY_STOPS.first()..SENSITIVITY_STOPS.last(),
+            value = stop.toFloat(),
+            onValueChange = { onChange(SENSITIVITY_STOPS[it.roundToInt().coerceIn(0, SENSITIVITY_STOPS.lastIndex)]) },
+            valueRange = 0f..SENSITIVITY_STOPS.lastIndex.toFloat(),
             steps = SENSITIVITY_STOPS.size - 2,
             modifier =
                 Modifier.testTag(SENSITIVITY_TAG).semantics {
@@ -234,21 +235,21 @@ private fun SensitivityBlock(
                 },
         )
         Row(Modifier.fillMaxWidth()) {
-            Hint(stringResource(R.string.settings_sensitivity_more), Modifier.weight(1f))
-            Hint(stringResource(R.string.settings_sensitivity_less))
+            Hint(stringResource(R.string.settings_sensitivity_less), Modifier.weight(1f))
+            Hint(stringResource(R.string.settings_sensitivity_more))
         }
         Hint(stringResource(R.string.settings_sensitivity_hint), Modifier.padding(top = 6.dp))
     }
 }
 
-/** Names of the five stops, from "Hide more" to "Hide less". */
+/** Names of the five stops, in slider order: from "Hide less" to "Hide more". */
 val SENSITIVITY_NAMES: List<Int> =
     listOf(
-        R.string.sensitivity_most,
-        R.string.sensitivity_more,
-        R.string.sensitivity_balanced,
-        R.string.sensitivity_less,
         R.string.sensitivity_least,
+        R.string.sensitivity_less,
+        R.string.sensitivity_balanced,
+        R.string.sensitivity_more,
+        R.string.sensitivity_most,
     )
 
 /** "Language / اللغة": the phone's language, English or Arabic (item 9). */

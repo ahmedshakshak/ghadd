@@ -108,16 +108,22 @@ class SettingsViewModelTest {
     @Test
     fun `sensitivity snaps to the five stops and keeps its default`() {
         assertEquals(FilterSettings.DEFAULT_HIDE_SENSITIVITY, store.state.value!!.hideSensitivity)
-        assertEquals(2, sensitivityStop(FilterSettings.DEFAULT_HIDE_SENSITIVITY))
+        assertEquals(0.60f, FilterSettings.DEFAULT_HIDE_SENSITIVITY)
+        assertEquals(false, store.state.value!!.hideSensitivityChosen)
+        assertEquals(3, sensitivityStop(FilterSettings.DEFAULT_HIDE_SENSITIVITY))
         vm.setSensitivity(0.53f)
         assertEquals(0.50f, store.state.value!!.hideSensitivity)
+        assertEquals(true, store.state.value!!.hideSensitivityChosen)
         vm.setSensitivity(0.86f)
         assertEquals(0.90f, store.state.value!!.hideSensitivity)
         vm.setSensitivity(0.79f)
         assertEquals(0.80f, store.state.value!!.hideSensitivity)
-        assertEquals(listOf(0.50f, 0.60f, 0.70f, 0.80f, 0.90f), SENSITIVITY_STOPS)
-        assertEquals(FilterSettings.MIN_HIDE_SENSITIVITY, SENSITIVITY_STOPS.first())
-        assertEquals(FilterSettings.MAX_HIDE_SENSITIVITY, SENSITIVITY_STOPS.last())
+        // The slider starts at "Hide less" (0.90) and ends at "Hide more" (0.50); stored values keep their meaning.
+        assertEquals(listOf(0.90f, 0.80f, 0.70f, 0.60f, 0.50f), SENSITIVITY_STOPS)
+        assertEquals(FilterSettings.MAX_HIDE_SENSITIVITY, SENSITIVITY_STOPS.first())
+        assertEquals(FilterSettings.MIN_HIDE_SENSITIVITY, SENSITIVITY_STOPS.last())
+        assertEquals(0, sensitivityStop(0.90f))
+        assertEquals(4, sensitivityStop(0.50f))
     }
 
     @Test

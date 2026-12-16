@@ -37,10 +37,13 @@ data class SettingsUiState(
     val reportCount: Int = 0,
 )
 
-/** The five stops of the Sensitivity slider, "Hide more" to "Hide less" (decisions 0044, 0045). */
-val SENSITIVITY_STOPS: List<Float> = listOf(0.50f, 0.60f, 0.70f, 0.80f, 0.90f)
+/**
+ * The five stops of the Sensitivity slider in slider order: "Hide less" (0.90) at the start,
+ * "Hide more" (0.50) at the end (decisions 0044, 0045, item 13). Stored values keep their meaning.
+ */
+val SENSITIVITY_STOPS: List<Float> = listOf(0.90f, 0.80f, 0.70f, 0.60f, 0.50f)
 
-/** The stop nearest to [value]. */
+/** The slider position (index in [SENSITIVITY_STOPS]) nearest to the threshold [value]. */
 fun sensitivityStop(value: Float): Int = SENSITIVITY_STOPS.indices.minBy { abs(SENSITIVITY_STOPS[it] - value) }
 
 /** Settings, grouped by feature (Direction B, decision 0045). Every change goes to the settings store. */
@@ -74,8 +77,9 @@ class SettingsViewModel(
 
     fun setChoice(choice: HideChoice) = change { it.withChoice(choice) }
 
-    /** Stores the nearest of the five stops. */
-    fun setSensitivity(value: Float) = change { it.copy(hideSensitivity = SENSITIVITY_STOPS[sensitivityStop(value)]) }
+    /** Stores the nearest of the five stops and marks it as the user's choice (item 17). */
+    fun setSensitivity(value: Float) =
+        change { it.copy(hideSensitivity = SENSITIVITY_STOPS[sensitivityStop(value)], hideSensitivityChosen = true) }
 
     fun setShieldMode(mode: ShieldMode) = change { it.copy(shieldMode = mode) }
 

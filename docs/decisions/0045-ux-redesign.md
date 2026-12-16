@@ -63,3 +63,5 @@ A part that never ran reads as "Not set up" (`AppPrefs.filterSetUp`, `shieldSetU
 - **Stop for "Until I turn it back on":** under always-on lockdown it cuts the phone's internet (0031).
 - **Keep "Women and men" as a fourth choice:** it did the same as All people (item 1).
 - **Own locale handling without AppCompat:** `LocaleManager` alone does not work below Android 13 (`minSdk` 30).
+
+**Amended 2026-12-16 (items 13, 17).** The slider starts at "Hide less" (0.90) and ends at "Hide more" (0.50); stored values keep their meaning. RTL mirrors it. The default is 0.60, one stop from the "Hide more" end ("Hides more"); "Balanced" stays the name of 0.70. About credits are built from the bundled `models.json` and `NOTICE.txt` (item 12).
