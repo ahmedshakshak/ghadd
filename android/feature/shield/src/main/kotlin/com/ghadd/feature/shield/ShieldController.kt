@@ -439,17 +439,7 @@ internal class ShieldController(
         if (dx == 0 && dy == 0) return
         val shiftX = -dx.toFloat()
         val shiftY = -dy.toFloat()
-        // A cover that follows its view moves with the view's own bounds instead (item 16).
-        patches =
-            patches.map {
-                if (inside(it.box, container) &&
-                    it.trackId !in anchors
-                ) {
-                    it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY))
-                } else {
-                    it
-                }
-            }
+        patches = patches.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
         marks = marks.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
         motion = motion.then(FrameMotion(shiftX, shiftY, container))
         bands.add(container ?: contentBounds(), shiftX, shiftY)
@@ -581,7 +571,8 @@ internal class ShieldController(
 
     /**
      * Item 16: reads the views' bounds again, at most [MAX_ANCHOR_READS] per round, the rest in turn.
-     * Each cover moves with its own view. A cover whose view is not read this round, and a cover with
+     * While a scroll with no distance is being measured, each cover moves with its own view. Else
+     * the event distances move the covers, and a view only says whether it is still there. A cover whose view is not read this round, and a cover with
      * no view, moves with the other views of the same scrolled list. A cover whose view is gone or
      * scrolled off goes. A scroll with no distance becomes a measured one, so the tracker and the
      * entering-strip veil get it too.
@@ -616,6 +607,11 @@ internal class ShieldController(
             val id = picked[i]
             val anchored = anchors[id] ?: continue
             val now = bounds[i]
+            if (measuring == null && now != null && now.area > 0f) {
+                // Known distances move the covers; the view only says whether it is still there.
+                anchored.resync(now)
+                continue
+            }
             if (now == null || now.area <= 0f || !anchored.follow(now, maxJump)) {
                 anchors.remove(id)
                 gone.add(id)

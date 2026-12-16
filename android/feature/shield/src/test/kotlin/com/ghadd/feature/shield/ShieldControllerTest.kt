@@ -1616,11 +1616,10 @@ class ShieldControllerTest {
         }
 
     @Test
-    fun `a known scroll veils the entering strip too, and moves covers with their views`() =
+    fun `a known scroll moves covers by its distance, even when the views report late, and veils the strip`() =
         runTest {
             val h = feedHarness()
-            // Chrome reports distances. The cover follows its view, not the event, so it moves once.
-            h.platform.scrollViews(-120f)
+            // Chrome reports distances, but its views' bounds lag (emulator, 2026-12-16): they stay put.
             h.controller.onScrolled(app, dx = 0, dy = 120, container = feed)
             advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
             assertEquals(
@@ -1630,6 +1629,7 @@ class ShieldControllerTest {
                     .box,
             )
             assertEquals(listOf(BoundingBox(0f, 2280f, 1080f, 2400f)), h.platform.scene.veils)
+            assertEquals(0L, h.motionStats.coversDropped)
             h.platform.gate!!.complete(Unit)
             advanceUntilIdle()
         }

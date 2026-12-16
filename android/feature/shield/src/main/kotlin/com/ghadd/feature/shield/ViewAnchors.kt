@@ -56,6 +56,20 @@ internal class Anchored(
         return true
     }
 
+    /**
+     * Takes new bounds without moving the cover: the scroll's distance came with the events, which
+     * are more current than a view's bounds in some apps (Chrome updates them late).
+     */
+    fun resync(new: BoundingBox) {
+        bounds = new
+        dx = 0f
+        dy = 0f
+        cutLeft = false
+        cutTop = false
+        cutRight = false
+        cutBottom = false
+    }
+
     /** Moves the stored bounds by a move measured on other views of the same scroller. */
     fun shift(
         x: Float,

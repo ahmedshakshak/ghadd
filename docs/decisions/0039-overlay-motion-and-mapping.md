@@ -90,9 +90,9 @@ On the phone, women in Facebook's feed showed while scrolling. Captures come abo
 - The shield keeps the node to refresh it, never its old data. A view that is not found is not looked for again for that person in this window. At most 8 anchors.
 - On each scroll or content change, at most 20 times a second, the anchor thread refreshes at most 4 anchors, the others in turn. One loop serves a burst of events: no tree walk and no new coroutine per event.
 - Android reports visible bounds. A view cut by its list shrinks on that side, and that side does not move. So the side that moved the most gives the move. The cover is clipped on the cut side.
-- A cover moves with its own view. A cover whose view was not read in this round, and a cover with no view, moves with the median move of the views read in the same list.
+- While measuring, a cover moves with its own view. A cover whose view was not read in this round, and a cover with no view, moves with the median move of the views read in the same list.
 - A view that is gone, off the screen, of another class, or that jumped more than half the screen in one round (a reused list item) loses its cover at once. A capture is asked for.
-- A covered view moves only with its view, not with the event's distance, so known scrolls do not move it twice.
+- Covers follow their views only while a scroll with no distance is measured. A scroll with a known distance moves covers by that distance, as before; a view read then only says whether it is still there. Chrome updates its views' bounds late: on the emulator, covers that followed Chrome's views trailed the photos during a drag.
 - With no anchored cover in the list, one child of the scrolled list (the probe) measures the scroll.
 - A measured scroll counts as a known move for 500 ms after its last event: the tracker shifts its tracks, and boxes from a check still running move with the content.
 
