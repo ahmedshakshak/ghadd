@@ -120,8 +120,10 @@ class Tracker(
             for (track in live) {
                 if (region == null || region.containsCenterOf(track.box)) track.box = track.box.moved(dx, dy)
             }
+            // A remembered box is often off the screen, outside the region: only its place across the
+            // scroll counts. A vertical scroll moves it when its center lies between the region's sides.
             for (g in gone) {
-                if (region == null || region.containsCenterOf(g.box)) g.box = g.box.moved(dx, dy)
+                if (region == null || region.spans(g.box, dx, dy)) g.box = g.box.moved(dx, dy)
             }
         }
         if (visible != null) {
@@ -208,6 +210,16 @@ class Tracker(
         dx: Float,
         dy: Float,
     ) = BoundingBox(left + dx, top + dy, right + dx, bottom + dy)
+
+    private fun BoundingBox.spans(
+        box: BoundingBox,
+        dx: Float,
+        dy: Float,
+    ): Boolean {
+        val cx = (box.left + box.right) / 2
+        val cy = (box.top + box.bottom) / 2
+        return (dx != 0f || cx in left..right) && (dy != 0f || cy in top..bottom)
+    }
 
     private fun BoundingBox.containsCenterOf(box: BoundingBox): Boolean {
         val cx = (box.left + box.right) / 2

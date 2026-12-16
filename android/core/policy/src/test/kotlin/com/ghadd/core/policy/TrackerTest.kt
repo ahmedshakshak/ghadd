@@ -330,14 +330,31 @@ class TrackerTest {
         tracker.update(listOf(box(100f, 600f, 500f)))
         tracker.classify(1, Gender.FEMALE, 0.7f)
         // Scrolled 1500 px down: the track leaves the screen and is remembered where the content went.
-        tracker.shift(0f, -1500f, region = null, visible = screen)
+        tracker.shift(0f, -1500f, region = screen, visible = screen)
         assertTrue(tracker.tracks.isEmpty())
         tracker.update(emptyList())
-        // Scrolled back: the remembered box moves back too.
-        tracker.shift(0f, 1500f, region = null, visible = screen)
+        // Scrolled back: the remembered box moves back too, though it was outside the scrolled view.
+        tracker.shift(0f, 1500f, region = screen, visible = screen)
         val again = tracker.update(listOf(box(110f, 610f, 500f))).single()
         assertTrue(again.votes.female)
         assertEquals(HideDecision.HIDE, again.decide(GenderTarget.WOMEN, hideAllPeople = false))
+    }
+
+    @Test
+    fun `a remembered box beside the scrolled view does not move`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(700f, 600f, 300f)))
+        tracker.classify(1, Gender.FEMALE, 0.9f)
+        tracker.dropMissed()
+        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES) { tracker.update(emptyList()) }
+        // A list on the left half scrolls; the person was on the right half.
+        tracker.shift(0f, -500f, region = BoundingBox(0f, 136f, 540f, 2400f), visible = null)
+        assertTrue(
+            tracker
+                .update(listOf(box(700f, 600f, 300f)))
+                .single()
+                .votes.female,
+        )
     }
 
     @Test
