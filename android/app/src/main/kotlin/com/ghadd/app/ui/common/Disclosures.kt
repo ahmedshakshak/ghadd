@@ -66,7 +66,6 @@ fun disclosureTag(disclosure: Disclosure) = "disclosure_${disclosure.name.lowerc
 
 /** The disclosure's points under three headings. Each list matches `docs/store/play-disclosures.md`. */
 private class DisclosureText(
-    @StringRes val summary: Int,
     val does: List<Int>,
     val never: List<Int>,
     val off: List<Int>,
@@ -76,7 +75,6 @@ private fun Disclosure.text(): DisclosureText =
     when (this) {
         Disclosure.VPN ->
             DisclosureText(
-                R.string.disc_vpn_summary,
                 listOf(
                     R.string.disc_vpn_does_1,
                     R.string.disc_vpn_does_2,
@@ -89,7 +87,6 @@ private fun Disclosure.text(): DisclosureText =
             )
         Disclosure.SHIELD ->
             DisclosureText(
-                R.string.disc_shield_summary,
                 listOf(
                     R.string.disc_shield_does_1,
                     R.string.disc_shield_does_2,
@@ -110,7 +107,7 @@ private fun Disclosure.text(): DisclosureText =
 fun DisclosureBody(disclosure: Disclosure) {
     val text = disclosure.text()
     when (disclosure) {
-        Disclosure.VPN -> SummaryBox(stringResource(text.summary))
+        Disclosure.VPN -> SummaryBox(stringResource(R.string.disc_vpn_summary))
         Disclosure.SHIELD -> ShieldSteps()
     }
     DisclosureGroup(R.string.disc_heading_does, text.does)

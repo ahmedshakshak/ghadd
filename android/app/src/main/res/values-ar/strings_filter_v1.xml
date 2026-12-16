@@ -31,7 +31,4 @@
     <string name="bypass_title">تطبيقات يتجاهلها المرشّح</string>
     <string name="bypass_body">لا يفحص مرشّح المواقع هذه التطبيقات. استخدم ذلك فقط للتطبيقات التي تتعطّل والمرشّح يعمل، مثل تطبيقات البنوك أو الاتصال عبر Wi-Fi أو Android Auto.</string>
     <string name="bypass_lockdown">إذا كان خيار «حظر الاتصالات بدون VPN» مفعّلًا في إعدادات أندرويد، فسيقطع أندرويد الإنترنت عن هذه التطبيقات بدلًا من ذلك.</string>
-    <string name="bypass_search">ابحث في التطبيقات</string>
-    <string name="bypass_loading">جارٍ تحميل التطبيقات.</string>
-    <string name="bypass_empty">لا توجد تطبيقات.</string>
 </resources>

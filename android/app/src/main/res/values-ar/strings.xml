@@ -6,7 +6,6 @@
     <!-- Common -->
     <string name="action_continue">متابعة</string>
     <string name="action_back">رجوع</string>
-    <string name="action_agree">أوافق</string>
     <string name="action_not_now">ليس الآن</string>
     <string name="action_cancel">إلغاء</string>
     <string name="action_open_source">افتح الشيفرة المصدرية</string>
@@ -85,7 +84,6 @@
     <string name="disc_vpn_off_1">في الشاشة الرئيسية، اضغط «إيقاف مؤقت» بجانب مرشّح المواقع. أو أوقف VPN من إعدادات أندرويد. لا يوجد رمز PIN.</string>
 
     <string name="disc_shield_title">أخفِ الأشخاص على شاشتك</string>
-    <string name="disc_shield_summary">يجد غضّ الأشخاص على شاشتك، على هاتفك فقط، ثم يموّههم أو يغطّيهم.</string>
     <string name="disc_shield_does_1">يستخدم خدمة إمكانية الوصول في أندرويد. أنت من يفعّلها بنفسك.</string>
     <string name="disc_shield_does_2">يلتقط صورًا للشاشة، حتى ثلاث صور في الثانية، وفقط عندما تتغيّر الشاشة. تُفحص كل صورة في الذاكرة ثم تُتلف.</string>
     <string name="disc_shield_does_3">يقرأ تسميات عناصر الشاشة وأسماءها، مثل «إغلاق» و«تخطّي» و«ممول».</string>
@@ -210,7 +208,14 @@
     <string name="settings_protected_cover">غطِّها</string>
     <string name="settings_protected_cover_desc">يغطّي الدرع شاشة هذه التطبيقات كلها.</string>
     <string name="settings_lists">قوائم الحجب والتطبيقات</string>
-    <string name="settings_lists_summary">%1$s و%2$d أخرى</string>
+    <plurals name="settings_lists_summary">
+        <item quantity="zero">%1$s</item>
+        <item quantity="one">%1$s وواحدة أخرى</item>
+        <item quantity="two">%1$s واثنتان أخريان</item>
+        <item quantity="few">%1$s و%2$d أخرى</item>
+        <item quantity="many">%1$s و%2$d أخرى</item>
+        <item quantity="other">%1$s و%2$d أخرى</item>
+    </plurals>
     <string name="settings_lists_separator">"، "</string>
     <string name="settings_lists_not_downloaded">لم تُنزَّل بعد</string>
     <string name="settings_youtube">الوضع المقيّد في يوتيوب</string>

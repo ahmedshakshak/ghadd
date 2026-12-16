@@ -264,7 +264,8 @@ private fun listsSummary(categories: List<String>?): String {
     if (categories.isEmpty()) return stringResource(R.string.settings_none)
     val names = categories.map { c -> categoryShortNameRes(c)?.let { stringResource(it) } ?: c }
     val shown = names.take(3).joinToString(stringResource(R.string.settings_lists_separator))
-    val text = if (names.size > 3) stringResource(R.string.settings_lists_summary, shown, names.size - 3) else shown
+    val more = names.size - 3
+    val text = if (more > 0) pluralStringResource(R.plurals.settings_lists_summary, more, shown, more) else shown
     val locale = LocalConfiguration.current.locales[0]
     return text.replaceFirstChar { it.titlecase(locale) }
 }

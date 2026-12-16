@@ -15,7 +15,7 @@ Last updated: `<DATE>`
 
 ### What Ghadd does on your phone
 
-- **Domain filter.** Ghadd sets up a local VPN on your phone. Only DNS lookups enter it. A DNS lookup is the question your phone asks to turn a website name into an address. Ghadd compares each name with block lists stored on your phone. It blocks the names on the lists and turns on safe search. It does not read pages, messages or passwords. This VPN does not hide your IP address and is not a privacy VPN.
+- **Site filter.** Ghadd sets up a local VPN on your phone. Only DNS lookups enter it. A DNS lookup is the question your phone asks to turn a website name into an address. Ghadd compares each name with block lists stored on your phone. It blocks the names on the lists and turns on safe search. It does not read pages, messages or passwords. This VPN does not hide your IP address and is not a privacy VPN.
 - **Screen shield.** Ghadd uses Android's Accessibility Service. It takes screenshots of your screen, up to three per second and only when the screen changes. A model on your phone finds people in them. Ghadd then blurs or covers those people. It also reads the names and labels of on-screen elements (for example Close, Skip, Sponsored) and the name of the app in front. Each screenshot is checked in memory and thrown away. Screenshots and screen text are never saved or sent. The shield never taps, types or acts in other apps. It does not record what you type.
 
 ### What leaves your phone
@@ -27,7 +27,7 @@ Nothing else leaves your phone.
 
 ### What Ghadd stores on your phone
 
-Your settings (whom to hide, mode, allowlist, list choices) and the downloaded block lists. The detection models come inside the app. They stay on your phone. Uninstalling Ghadd deletes them. Backups are switched off for the app.
+Your settings (who to hide, how the shield hides, the apps each part ignores, list choices) and the downloaded block lists. The detection models come inside the app. They stay on your phone. Uninstalling Ghadd deletes them. Backups are switched off for the app.
 
 ### What we collect
 
@@ -39,7 +39,7 @@ Ghadd is for adults. It is not designed for children and does not knowingly coll
 
 ### Control
 
-- Stop the domain filter with the Stop button, or turn off the VPN in Android settings.
+- Pause the site filter with Pause on Home, or turn off the VPN in Android settings.
 - Pause or turn off the shield in Android Settings, Accessibility, Ghadd.
 - You can refuse either permission during setup. The app works with the other layer only.
 

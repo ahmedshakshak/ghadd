@@ -35,7 +35,4 @@
     <string name="bypass_title">Apps the filter ignores</string>
     <string name="bypass_body">The site filter does not check these apps. Use this only for apps that fail while the filter is on, such as banking, Wi-Fi calling or Android Auto.</string>
     <string name="bypass_lockdown">If \"Block connections without VPN\" is on in Android settings, Android blocks the internet for these apps instead.</string>
-    <string name="bypass_search">Search apps</string>
-    <string name="bypass_loading">Loading apps.</string>
-    <string name="bypass_empty">No apps found.</string>
 </resources>

@@ -8,7 +8,7 @@ Companion files:
 - `docs/store/privacy-policy.md`: the policy to host and link in the listing.
 - `docs/store/release-checklist.md`: the order of the steps.
 
-Facts used here come from the code and decisions on 2026-12-16 (0007, 0011, 0013, 0023, 0026, 0027, 0028, 0029, 0031). Re-check them against the code before you submit.
+Facts used here come from the code and decisions on 2026-12-16 (0007, 0011, 0013, 0023, 0026, 0027, 0028, 0029, 0031, 0045). Re-check them against the code before you submit.
 
 Contents:
 
@@ -71,7 +71,7 @@ Play Console path: Policy and programs, App content, VpnService.
 | Question | Answer |
 | --- | --- |
 | Does the app use `VpnService`? | Yes |
-| Is VPN the core functionality? | Yes: the domain filter |
+| Is VPN the core functionality? | Yes: the site filter |
 | Does the app encrypt traffic to a remote server? | No remote tunnel. Allowed DNS lookups use DNS over HTTPS to a public resolver. |
 | Does the app collect or share personal data through the VPN? | See section 5. Describe the DNS lookups truthfully. |
 | Does the app change ads, insert ads, or block ads in other apps? | No. The `play` build ships no ad-network lists (decision 0007). It has one small "observe" list (about 50 ad-SDK domains) that never blocks: it only warns the shield (decision 0027). |
@@ -81,7 +81,7 @@ Play Console path: Policy and programs, App content, VpnService.
 
 **Review notes to add in "App access" or the notes box:**
 
-> Ghadd is a local DNS content filter. Tap Agree on the VPN disclosure, then Start. Android shows its VPN consent dialog once. Open a blocked name (for example a name on the adult list) in a browser to see it blocked. The VPN can be stopped from the home screen or Android settings.
+> Ghadd is a local DNS content filter. On the first screen, choose whom to hide and tap Continue. On "Block harmful sites", tap "Agree and turn on". Android asks for notifications, then shows its VPN consent dialog once. Open a blocked name (for example a name on the adult list) in a browser to see it blocked. Home has a Pause button next to "Site filter"; the VPN can also be switched off in Android settings.
 
 ## 3. Accessibility API declaration
 
@@ -112,7 +112,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 - Screenshots, up to three per second and only after the screen changes. Each is checked in memory and discarded.
 - Class names, view ids and short labels of on-screen elements, to find Close, Skip and Sponsored.
-- The foreground app's package name, to apply the user's allowlist.
+- The foreground app's package name, to apply the user's list of apps the shield ignores.
 
 **What the service does not do:**
 
@@ -121,7 +121,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 - It does not save or send screenshots or screen text. Nothing leaves the device through this service.
 - It does not change settings, install apps or grant permissions.
 
-**User control:** the user turns the service on in Android settings and off there. The home screen has a pause button and a shortcut to the settings screen (decision 0031).
+**User control:** the user turns the service on in Android settings and off there. Home has a Pause button next to "Screen shield" (15 minutes, 1 hour, a custom time, or until turned back on); its pause sheet links to the accessibility settings (decisions 0031, 0045).
 
 **In-app disclosure:** the Accessibility disclosure screen with **Agree** and **Not now**, before the system step. Text: `docs/store/play-disclosures.md`, section 2.
 
@@ -132,14 +132,14 @@ Record on a phone with Android 14 or later. Use screen recording with no voice. 
 | Time | Shot | Caption |
 | --- | --- | --- |
 | 0:00 to 0:05 | Home screen. Open Ghadd. Title card. | "Ghadd: Gaze Guard. Screen shield demo." |
-| 0:05 to 0:15 | The welcome screen, then the Accessibility disclosure screen. Scroll the whole text. Pause on the text for three seconds. | "Prominent disclosure, shown before any permission." |
-| 0:15 to 0:20 | Tap **Not now**. Show the home screen with the shield off. Go back, reach the disclosure again. | "The user can refuse. The app works without the shield." |
-| 0:20 to 0:25 | Tap **Agree**. | "The user agrees." |
-| 0:25 to 0:40 | Android Settings, Accessibility, Ghadd. Show the service description. Switch it on. Accept the system dialog. | "The user switches the service on in Android settings." |
-| 0:40 to 0:55 | Choose whom to hide on the Ghadd screen. Open a browser on a page with a stock photo of a person. The person is covered or blurred. | "The shield finds a person and covers them, on the phone." |
+| 0:05 to 0:15 | The welcome screen (choose whom to hide), "Not now" on the site filter screen, then the "Hide people on your screen" disclosure. Scroll the whole text. Pause on the text for three seconds. | "Prominent disclosure, shown before any permission." |
+| 0:15 to 0:20 | Tap **Not now**. Show Done ("Screen shield: Not set up"), then Home with the shield row "Not set up". Tap **Turn on**: the disclosure comes again. | "The user can refuse. The app works without the shield." |
+| 0:20 to 0:25 | Tap **Agree and open settings**. | "The user agrees." |
+| 0:25 to 0:40 | Android Settings, Accessibility, Ghadd. Show the service description. Switch it on. Accept the system dialog. Ghadd comes back by itself. | "The user switches the service on in Android settings." |
+| 0:40 to 0:55 | Open a browser on a page with a stock photo of a person. The person is covered or blurred. | "The shield finds a person and covers them, on the phone." |
 | 0:55 to 1:05 | Scroll the page. Tap a link under the overlay: the tap reaches the page. | "Touches pass through. The shield never taps for the user." |
-| 1:05 to 1:15 | Smart Strict: show a full-screen test ad (use a test ad page). It is covered, then checked, then revealed because it has no person. Show the Close button gap. | "Cover, check, reveal if safe. The user closes ads themselves." |
-| 1:15 to 1:25 | Back in Ghadd: tap **Pause**, the overlay disappears. Open Settings, Accessibility, Ghadd, switch it off. | "The user can pause or switch it off at any time." |
+| 1:05 to 1:15 | "Cover risky moments first" (Smart Strict): show a full-screen test ad (use a test ad page). It is covered, then checked, then revealed because it has no person. Show the Close button gap. | "Cover, check, reveal if safe. The user closes ads themselves." |
+| 1:15 to 1:25 | Back in Ghadd: tap **Pause** next to "Screen shield", then "For 15 minutes". The overlay disappears. Open Settings, Accessibility, Ghadd, switch it off. | "The user can pause or switch it off at any time." |
 | 1:25 to 1:30 | End card: "No screenshot or screen text leaves the phone." | |
 
 If the video must be shorter, drop the pause shot and keep the shots from 0:05 to 1:15.
@@ -159,7 +159,7 @@ Check the merged manifest of the `play` release before you submit (`android/app/
 
 - Task: keeps the local DNS filter alive. The VPN connection is the user's visible, consented action.
 - Why this type: Android allows `systemExempted` for VPN apps that the user has consented to. No other type fits a VpnService.
-- User-visible: yes. The notification says the filter is on, and has Pause and Resume actions.
+- User-visible: yes. The notification says the filter is on, and has Pause and "Turn back on" actions.
 - What happens if it is interrupted: the filter stops, and DNS lookups go to the network's own resolver. Nothing breaks.
 - Video: a short clip of the notification in the shade and the VPN key icon in the status bar. Reuse the VPN part of the demo: disclosure, Agree, the system VPN dialog, the running notification.
 
@@ -199,7 +199,7 @@ For every type not listed here, answer "not collected". Do not tick a type for d
 | Audio | No | | |
 | Files and docs | No | | |
 | Calendar, contacts | No | | |
-| App activity (in-app actions, installed apps, other actions) | No | | The allowlist lives on the device. No data is sent. |
+| App activity (in-app actions, installed apps, other actions) | No | | The lists of apps each part ignores live on the device. No data is sent. |
 | Web browsing history, other than the above | No | | |
 | Device or other IDs | No | | The app sends no advertising id or device id. |
 | App info and performance (crash logs, diagnostics) | No | | There is no crash reporter. Play collects its own vitals. |
@@ -268,19 +268,19 @@ Rules:
 
 - Blocks adult, immodest, gambling and dating sites, and filter bypasses
 - Safe search and YouTube Restricted Mode (Moderate)
-- Blur or cover people on screen: women, men, both, or all
-- Smart Strict covers first at risky moments, then checks
+- Blur or cover people on screen: women, men, or all people
+- "Cover risky moments first": covers, then checks
 - Works on your phone only: no account, no ads, no tracking
 - Free and open source (AGPL-3.0), in English and Arabic
 
-**Full description (2547 characters):**
+**Full description (2658 characters):**
 
 ```text
 Ghadd comes from "ghadd al-basar", lowering the gaze (Quran 24:30). It is a free, open-source tool that helps you guard your gaze on your phone. No account. No tracking. No payment.
 
 It has two layers. Use either one or both.
 
-<b>Domain filter (a local VPN, DNS only)</b>
+<b>Site filter (a local VPN, DNS only)</b>
 • Blocks adult, immodest, gambling and dating sites, malware, and ways around the filter.
 • Turns on safe search for major search engines and YouTube Restricted Mode (Moderate).
 • Block lists are stored on your phone. They update from GitHub.
@@ -289,17 +289,17 @@ It has two layers. Use either one or both.
 • Allowed lookups go, encrypted, to Cloudflare's public DNS. If Cloudflare is down, they go to Quad9. Blocked names never leave your phone.
 
 <b>Screen shield (Accessibility Service)</b>
-• Finds people on your screen with a model that runs on your phone. It blurs or covers the people you chose: women, men, both, or all people.
-• Blur mode blurs people.
-• Smart Strict (default) covers first at risky moments, such as full-screen ads and the start of short videos. It checks, then uncovers if it is safe. Cover-first needs Android 14 or later. Older phones use Blur.
-• Strict everywhere (beta) covers more of the screen.
-• A per-app allowlist and a one-tap pause.
+• Finds people on your screen with a model that runs on your phone. It blurs or covers the people you chose: women, men, or all people.
+• "Blur after it shows" blurs people.
+• "Cover risky moments first" (default) covers first at risky moments, such as full-screen ads and the start of short videos. It checks, then uncovers if it is safe. Cover-first needs Android 14 or later. Older phones use Blur.
+• "Cover every change first" (beta) covers more of the screen.
+• Apps the shield ignores, and a pause from Home: 15 minutes, 1 hour, a custom time, or until you turn it back on.
 • Screenshots are checked in memory and thrown away. They are never saved or sent. The shield never taps, types or acts in other apps.
 
 <b>Honest limits</b>
 • It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain, so Ghadd leans toward hiding.
-• In Blur mode a person can show for a moment before the blur appears, for example while you scroll.
-• There is no PIN or lock. Ghadd is for people who chose to install it, and one tap turns it off. It is not a parental-control lock app.
+• With "Blur after it shows", a person can show for a moment before the blur appears, for example while you scroll.
+• There is no PIN or lock. Ghadd is for people who chose to install it, and one tap pauses it. It is not a parental-control lock app.
 • Ghadd is not an accessibility tool for people with disabilities. It uses the Accessibility Service only for the shield.
 • Android 11 or later. There is no iPhone version yet: iOS does not let apps see other apps' screens.
 
@@ -319,12 +319,12 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 
 - يحجب مواقع المحتوى الإباحي وغير المحتشم والقمار والمواعدة وطرق تجاوز المرشّح
 - البحث الآمن ووضع «المقيّد» في يوتيوب (المعتدل)
-- تمويه أو تغطية الأشخاص على الشاشة: النساء أو الرجال أو الاثنين أو الجميع
-- «الصارم الذكي» يغطّي أولًا في اللحظات الخطرة ثم يفحص
+- تمويه أو تغطية الأشخاص على الشاشة: النساء أو الرجال أو جميع الأشخاص
+- «تغطية اللحظات الخطرة أولًا»: يغطّي ثم يفحص
 - يعمل على هاتفك فقط: بلا حساب ولا إعلانات ولا تتبّع
 - مجاني ومفتوح المصدر (AGPL-3.0)، بالعربية والإنجليزية
 
-**Full description (2336 characters):**
+**Full description (2419 characters):**
 
 ```text
 اسم «غضّ» مأخوذ من «غضّ البصر» (سورة النور، الآية 30). تطبيق مجاني ومفتوح المصدر يعينك على غضّ بصرك على هاتفك. بلا حساب، وبلا تتبّع، وبلا دفع.
@@ -340,17 +340,17 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 • تُرسَل الاستعلامات المسموح بها مشفّرة إلى خادم DNS العام من Cloudflare، وإذا تعذّر الوصول إليه فإلى Quad9. أما الأسماء المحجوبة فلا تغادر هاتفك.
 
 <b>درع الشاشة (خدمة إمكانية الوصول)</b>
-• يجد الأشخاص على شاشتك بنموذج يعمل على هاتفك، ثم يموّه أو يغطّي من اخترتهم: النساء أو الرجال أو الاثنين أو كل الأشخاص.
-• وضع التمويه يموّه الأشخاص.
-• «الصارم الذكي» (الافتراضي) يغطّي أولًا في اللحظات الخطرة، مثل الإعلانات بملء الشاشة وبداية المقاطع القصيرة. ثم يفحص، ويكشف إن كان آمنًا. التغطية الأولى تحتاج أندرويد 14 أو أحدث، وتستخدم الهواتف الأقدم التمويه.
-• «الصارم في كل مكان» (تجريبي) يغطّي مساحة أكبر من الشاشة.
-• قائمة استثناء لكل تطبيق، وإيقاف مؤقت بنقرة واحدة.
+• يجد الأشخاص على شاشتك بنموذج يعمل على هاتفك، ثم يموّه أو يغطّي من اخترتهم: النساء أو الرجال أو جميع الأشخاص.
+• «تمويه بعد الظهور» يموّه الأشخاص.
+• «تغطية اللحظات الخطرة أولًا» (الافتراضي) يغطّي أولًا في اللحظات الخطرة، مثل الإعلانات بملء الشاشة وبداية المقاطع القصيرة. ثم يفحص، ويكشف إن كان آمنًا. التغطية الأولى تحتاج أندرويد 14 أو أحدث، وتستخدم الهواتف الأقدم التمويه.
+• «تغطية كل تغيّر أولًا» (تجريبي) يغطّي مساحة أكبر من الشاشة.
+• تطبيقات يتجاهلها الدرع، وإيقاف مؤقت من الشاشة الرئيسية: 15 دقيقة أو ساعة أو مدة أخرى أو حتى تعيد تشغيله.
 • تُفحص لقطات الشاشة في الذاكرة ثم تُتلف. لا تُحفظ ولا تُرسَل أبدًا. ولا ينقر الدرع ولا يكتب ولا يتصرف في التطبيقات الأخرى.
 
 <b>حدود نذكرها بصراحة</b>
 • التطبيق ليس كاملًا. قد يخفي أكثر من اللازم، وقد يفوّت شخصًا. وتمييز الجنس من الجسم كله غير مؤكد، لذلك يميل التطبيق إلى الإخفاء.
-• في وضع التمويه قد يظهر شخص لحظةً قبل أن يظهر التمويه، مثلًا أثناء التمرير.
-• لا يوجد رمز PIN ولا قفل. التطبيق لمن اختار تثبيته بنفسه، ونقرة واحدة توقفه. وليس تطبيق قفل للرقابة الأبوية.
+• مع «تمويه بعد الظهور» قد يظهر شخص لحظةً قبل أن يظهر التمويه، مثلًا أثناء التمرير.
+• لا يوجد رمز PIN ولا قفل. التطبيق لمن اختار تثبيته بنفسه، ونقرة واحدة توقفه مؤقتًا. وليس تطبيق قفل للرقابة الأبوية.
 • التطبيق ليس أداة لذوي الإعاقة. وهو يستخدم خدمة إمكانية الوصول للدرع فقط.
 • يعمل على أندرويد 11 أو أحدث. لا توجد نسخة للآيفون بعد، لأن iOS لا يسمح للتطبيقات برؤية شاشات التطبيقات الأخرى.
 
@@ -373,7 +373,7 @@ Play shows only `<b>`, `<i>` and `<br>`. If the console shows the tags as text, 
 
 ## 8. Review risk notes: decision 0011 (cover-first ads)
 
-**The risk.** Smart Strict covers a full-screen ad before it shows, checks it, and reveals it if nobody is in it. A reviewer can read this as "interfering with ads" (Device and Network Abuse policy), or as an autonomous action on another app. Decision 0011 accepts the risk and ships it.
+**The risk.** Smart Strict ("Cover risky moments first" in the app) covers a full-screen ad before it shows, checks it, and reveals it if nobody is in it. A reviewer can read this as "interfering with ads" (Device and Network Abuse policy), or as an autonomous action on another app. Decision 0011 accepts the risk and ships it.
 
 **Why the design is defensible:**
 

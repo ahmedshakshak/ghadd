@@ -6,7 +6,6 @@
     <!-- Common -->
     <string name="action_continue">Continue</string>
     <string name="action_back">Back</string>
-    <string name="action_agree">Agree</string>
     <string name="action_not_now">Not now</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_open_source">Open source code</string>
@@ -91,7 +90,6 @@
     <string name="disc_vpn_off_1">On Home, tap Pause next to Site filter. Or switch off the VPN in Android settings. There is no PIN.</string>
 
     <string name="disc_shield_title">Hide people on your screen</string>
-    <string name="disc_shield_summary">Ghadd finds people on your screen, on your phone only, and blurs or covers them.</string>
     <string name="disc_shield_does_1">Uses Android\'s Accessibility Service. You turn it on yourself.</string>
     <string name="disc_shield_does_2">Takes screenshots, up to three a second, only when the screen changes. Each one is checked in memory, then thrown away.</string>
     <string name="disc_shield_does_3">Reads screen labels and class names, such as Close, Skip and Sponsored.</string>
@@ -213,7 +211,10 @@
     <string name="settings_protected_cover">Cover them</string>
     <string name="settings_protected_cover_desc">The shield covers the whole screen of these apps.</string>
     <string name="settings_lists">Block lists and apps</string>
-    <string name="settings_lists_summary">%1$s and %2$d more</string>
+    <plurals name="settings_lists_summary">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
     <string name="settings_lists_separator">", "</string>
     <string name="settings_lists_not_downloaded">Not downloaded yet</string>
     <string name="settings_youtube">YouTube Restricted Mode</string>
