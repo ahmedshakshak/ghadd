@@ -53,10 +53,23 @@ class SafeSearchRulesTest {
             """{"version":1,"rules":[{"id":"a","target":"t.com","hosts":["a.com"]},{"id":"b","target":"a.com","hosts":["b.com"]}]}""",
             """{"version":1,"rules":[{"id":"a","target":"t.com","strictTarget":"","hosts":["a.com"]}]}""",
             """not json""",
+            // Targets are encoded into answers; a bad one crashed the tunnel (review 2026-12-16).
+            """{"version":1,"rules":[{"id":"a","target":"forcesafesearch..google.com","hosts":["a.com"]}]}""",
+            """{"version":1,"rules":[{"id":"a","target":"t.com","strictTarget":"bad name.com","hosts":["a.com"]}]}""",
+            """{"version":1,"rules":[{"id":"a","target":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.com","hosts":["a.com"]}]}""",
+            """{"version":1,"rules":[{"id":"a","target":"bücher.de","hosts":["a.com"]}]}""",
+            """{"version":1,"rules":[{"id":"a","target":"-t.com","hosts":["a.com"]}]}""",
+            """{"version":1,"rules":[{"id":"a","target":".","hosts":["a.com"]}]}""",
         ],
     )
     fun `rejects files that break the contract`(text: String) {
         assertThrows<SafeSearchFormatException> { SafeSearchRules.parse(text) }
+    }
+
+    @Test
+    fun `accepts targets with a trailing dot, digits and hyphens`() {
+        val parsed = SafeSearchRules.parse("""{"version":1,"rules":[{"id":"a","target":"safe-1.Example.com.","hosts":["a.com"]}]}""")
+        assertEquals("safe-1.Example.com.", parsed.ruleFor("a.com")!!.target)
     }
 
     @Test

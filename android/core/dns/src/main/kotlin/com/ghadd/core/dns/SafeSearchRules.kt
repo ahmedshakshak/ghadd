@@ -20,7 +20,10 @@ class SafeSearchRules(
         val map = HashMap<String, SafeSearchRule>()
         for (rule in rules) {
             if (rule.id.isBlank() || !ids.add(rule.id)) fail("Missing or duplicate rule id '${rule.id}'")
-            if (rule.target.isBlank() || rule.strictTarget?.isBlank() == true) fail("Rule ${rule.id}: blank target")
+            // Targets go into answers. A bad one would make every lookup of its hosts fail (review 2026-12-16).
+            for (target in listOfNotNull(rule.target, rule.strictTarget)) {
+                if (!isHostName(target)) fail("Rule ${rule.id}: target '$target' is not a host name")
+            }
             if (rule.hosts.isEmpty()) fail("Rule ${rule.id}: no hosts")
             for (host in rule.hosts) {
                 val key = normalizeName(host)

@@ -16,6 +16,7 @@ import com.ghadd.core.dns.IpVersion
 import com.ghadd.core.dns.PacketCodec
 import com.ghadd.core.dns.RecordData
 import com.ghadd.core.dns.UdpPacket
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -184,6 +185,27 @@ class DnsQueryHandlerTest {
         upstream.failing = true
         assertEquals(DnsRcode.SERVFAIL, ask(TestDns.query("example.org")).rcode)
         assertEquals(DnsRcode.SERVFAIL, ask(TestDns.query("www.youtube.com")).rcode)
+    }
+
+    @Test
+    fun rewriteToATargetThatCannotBeEncodedGivesServfail() {
+        // Review 2026-12-16: "forcesafesearch..google.com" threw out of resolve and killed the process.
+        val pending = step(TestDns.query("www.google.com")) as Step.Pending
+        val bad = Step.Pending(pending.packet, pending.query, "forcesafesearch..google.com")
+        assertEquals(DnsRcode.SERVFAIL, TestDns.reply(runBlocking { handler.resolve(bad) }).rcode)
+    }
+
+    @Test
+    fun anyUpstreamBugGivesServfail() {
+        upstream.respond = { throw IllegalStateException("bug") }
+        assertEquals(DnsRcode.SERVFAIL, ask(TestDns.query("example.org")).rcode)
+        assertEquals(DnsRcode.SERVFAIL, ask(TestDns.query("www.youtube.com")).rcode)
+    }
+
+    @Test(expected = CancellationException::class)
+    fun cancellationIsNotAnAnswer() {
+        upstream.respond = { throw CancellationException("tunnel closed") }
+        ask(TestDns.query("example.org"))
     }
 
     @Test

@@ -233,7 +233,7 @@ class GhaddVpnService : VpnService() {
                 fetchPolicy.onNetworkAvailable()
                 latest?.let(::fetchListsIfNeeded)
             }
-        val started = Session(holder, handler, CoroutineScope(SupervisorJob() + Dispatchers.IO), privateDns)
+        val started = Session(holder, handler, TunnelLoop.newScope(), privateDns)
         // A pause that outlived the process stays: no tunnel until it ends. Under lockdown the
         // pause needs the tunnel up, to forward unfiltered (decision 0031).
         val startClosed = keepPauseUntil != null && !started.lockdown

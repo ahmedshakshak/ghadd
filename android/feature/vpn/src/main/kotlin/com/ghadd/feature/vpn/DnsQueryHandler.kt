@@ -13,6 +13,7 @@ import com.ghadd.core.dns.PacketCodec
 import com.ghadd.core.dns.PacketParseResult
 import com.ghadd.core.dns.UdpPacket
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /** What the tunnel does with one packet. */
 internal sealed interface Step {
@@ -71,7 +72,11 @@ internal class DnsQueryHandler(
         }
     }
 
-    /** Runs the upstream part of [step] and returns the reply packet. Upstream failures give SERVFAIL. */
+    /**
+     * Runs the upstream part of [step] and returns the reply packet. Upstream failures give
+     * SERVFAIL, and so does any bug on the way, such as a rewrite target that cannot be encoded:
+     * one bad answer must not stop the tunnel (review 2026-12-16).
+     */
     suspend fun resolve(step: Step.Pending): ByteArray {
         val answer =
             try {
@@ -80,7 +85,11 @@ internal class DnsQueryHandler(
                     step.passThrough -> passThrough(step)
                     else -> forwardUpstream(step)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: IOException) {
+                DnsResponses.servfail(step.query).toByteArray()
+            } catch (_: RuntimeException) {
                 DnsResponses.servfail(step.query).toByteArray()
             }
         return PacketCodec.build(step.packet.reply(answer))

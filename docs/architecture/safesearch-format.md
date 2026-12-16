@@ -42,7 +42,8 @@ Unknown keys are ignored, so v1 can gain optional fields.
 
 ## Rules the reader enforces
 
-- Ids are unique and not blank. Targets are not blank.
+- Ids are unique and not blank.
+- Targets (`target`, `strictTarget`) are host names: ASCII letters, digits and hyphens, labels of 1 to 63 bytes that do not start or end with a hyphen, at most 253 bytes, one optional trailing dot. The compiler checks the same rule (decision 0041).
 - A host appears in one rule only. Matching ignores ASCII case and one trailing dot.
 - A host matches exactly. Subdomains are not rewritten: `images.google.com` is not covered by `google.com`.
 - No `target` or `strictTarget` is itself a rewritten host, so rewrites cannot loop.

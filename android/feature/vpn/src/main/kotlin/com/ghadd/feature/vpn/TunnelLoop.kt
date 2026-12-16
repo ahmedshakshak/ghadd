@@ -1,6 +1,11 @@
 package com.ghadd.feature.vpn
 
+import android.util.Log
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import java.io.IOException
@@ -85,5 +90,16 @@ internal class TunnelLoop(
     companion object {
         /** Largest IP packet. The TUN MTU is smaller, so one buffer always fits a packet. */
         const val MAX_PACKET = 65_535
+
+        /**
+         * The scope for the upstream work of one tunnel session. A task that fails is logged with
+         * [onError]; the scope and the process keep running (review 2026-12-16).
+         */
+        fun newScope(
+            dispatcher: CoroutineDispatcher = Dispatchers.IO,
+            onError: (Throwable) -> Unit = { Log.e(TAG, "tunnel task failed", it) },
+        ): CoroutineScope = CoroutineScope(SupervisorJob() + dispatcher + CoroutineExceptionHandler { _, e -> onError(e) })
+
+        private const val TAG = "GhaddVpn"
     }
 }

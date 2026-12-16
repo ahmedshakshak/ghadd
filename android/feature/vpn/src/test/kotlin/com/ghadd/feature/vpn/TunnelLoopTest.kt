@@ -8,6 +8,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -115,5 +117,23 @@ class TunnelLoopTest {
         device.incoming.put(TestDns.query("bad.com", id = 9))
         assertEquals(9, TestDns.reply(device.next()).id)
         device.incoming.put(ByteArray(0))
+    }
+
+    @Test
+    fun aFailedAnswerIsLoggedAndTheScopeKeepsWorking() {
+        // Review 2026-12-16: the tunnel scope had no handler, so one bad answer killed the process.
+        val errors = CopyOnWriteArrayList<Throwable>()
+        val safe = TunnelLoop.newScope(Dispatchers.IO) { errors += it }
+        try {
+            runBlocking {
+                safe.launch { throw IllegalStateException("bug") }.join()
+                assertEquals(1, errors.size)
+                val next = CompletableDeferred<Int>()
+                safe.launch { next.complete(42) }
+                assertEquals(42, next.await())
+            }
+        } finally {
+            safe.cancel()
+        }
     }
 }
