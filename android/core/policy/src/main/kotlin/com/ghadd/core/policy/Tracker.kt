@@ -7,7 +7,7 @@ import com.ghadd.core.model.Gender
  * Greedy IoU tracker (decision 0006). Each person keeps one id across frames,
  * so the classifier runs once per person, not once per frame.
  *
- * A track that leaves is remembered for [rememberLeftFrames] frames with its sticky votes. A new
+ * A track that leaves is remembered for [rememberLeftMillis] with its sticky votes. A new
  * track that overlaps it takes those votes over, so a person hidden for good stays hidden when the
  * detector finds them again as a new track (decision 0042).
  *
@@ -21,8 +21,10 @@ class Tracker(
     private val reclassifyAfterFrames: Int = RECLASSIFY_AFTER_FRAMES,
     private val lowConfidence: Float = HidePolicy.REVEAL_VOTE_CONFIDENCE,
     private val highConfidence: Float = HIGH_CONFIDENCE,
-    private val rememberLeftFrames: Int = REMEMBER_LEFT_FRAMES,
+    private val rememberLeftMillis: Long = REMEMBER_LEFT_MILLIS,
     private val inheritIou: Float = INHERIT_IOU,
+    /** Monotonic milliseconds. */
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     init {
         require(iouThreshold > 0f && iouThreshold <= 1f) { "iouThreshold must be in (0, 1]" }
@@ -30,7 +32,7 @@ class Tracker(
         require(reclassifyAfterFrames >= 1) { "reclassifyAfterFrames must be at least 1" }
         require(lowConfidence in 0f..1f) { "lowConfidence must be in [0, 1]" }
         require(highConfidence in lowConfidence..1f) { "highConfidence must be in [lowConfidence, 1]" }
-        require(rememberLeftFrames >= 0) { "rememberLeftFrames must not be negative" }
+        require(rememberLeftMillis >= 0L) { "rememberLeftMillis must not be negative" }
         require(inheritIou > 0f && inheritIou <= 1f) { "inheritIou must be in (0, 1]" }
     }
 
@@ -39,7 +41,7 @@ class Tracker(
         var box: BoundingBox,
         val votes: Votes,
         val firstNewId: Int,
-        val untilFrame: Long,
+        val untilMillis: Long,
     )
 
     private val live = ArrayList<Track>()
@@ -58,7 +60,10 @@ class Tracker(
     /** Feeds one frame of person boxes. Returns [tracks]. */
     fun update(detections: List<BoundingBox>): List<Track> {
         frame++
-        if (gone.isNotEmpty()) gone.removeAll { frame > it.untilFrame }
+        if (gone.isNotEmpty()) {
+            val now = clock()
+            gone.removeAll { now > it.untilMillis }
+        }
         prepareBuffers(live.size, detections.size)
         matchGreedy(detections)
         var kept = 0
@@ -151,9 +156,9 @@ class Tracker(
     /** Remembers a track that left, if any answer voted for a label (decision 0042). */
     private fun remember(track: Track) {
         val votes = track.votes
-        if (rememberLeftFrames == 0 || !(votes.female || votes.male)) return
+        if (rememberLeftMillis == 0L || !(votes.female || votes.male)) return
         if (gone.size == MAX_GONE) gone.removeAt(0)
-        gone.add(Gone(track.box, votes, track.nextIdWhenSeen, frame + rememberLeftFrames))
+        gone.add(Gone(track.box, votes, track.nextIdWhenSeen, clock() + rememberLeftMillis))
     }
 
     /** A track born after a person left, where they were, takes over their sticky votes. */
@@ -257,10 +262,10 @@ class Tracker(
         const val MIN_VISIBLE_SHARE = 0.25f
 
         /**
-         * A track that left is remembered for this many frames: about 5 s of captures at 3 fps. A still
-         * screen takes no captures, so the memory also lasts through a pause (decision 0042).
+         * A track that left is remembered this long (decision 0042). Time, not frames: a scroll away and
+         * back took 16 captures in 5 s on the emulator.
          */
-        const val REMEMBER_LEFT_FRAMES = 15
+        const val REMEMBER_LEFT_MILLIS = 10_000L
 
         /** Lowest IoU that lets a new track take over the votes of a track that left. The same as [IOU_THRESHOLD]. */
         const val INHERIT_IOU = IOU_THRESHOLD

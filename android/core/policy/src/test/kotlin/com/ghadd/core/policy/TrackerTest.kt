@@ -386,23 +386,22 @@ class TrackerTest {
 
     @Test
     fun `the memory of a track that left fades`() {
-        val tracker = Tracker(rememberLeftFrames = 4)
+        var now = 0L
+        val tracker = Tracker(rememberLeftMillis = 10_000L, clock = { now })
         tracker.update(listOf(box(0f, 0f)))
         tracker.classify(1, Gender.FEMALE, 0.99f)
-        // Expires on the third update; remembered for the 4 updates after it.
-        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES + 3) { tracker.update(emptyList()) }
-        assertTrue(
-            tracker
-                .update(listOf(box(0f, 0f)))
-                .single()
-                .votes.female,
-        )
-        val later = Tracker(rememberLeftFrames = 4)
-        later.update(listOf(box(0f, 0f)))
-        later.classify(1, Gender.FEMALE, 0.99f)
-        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES + 4) { later.update(emptyList()) }
+        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES) { tracker.update(emptyList()) }
+        // Many captures do not wear the memory out; time does.
+        repeat(40) { tracker.update(emptyList()) }
+        now = 10_000L
+        val again = tracker.update(listOf(box(0f, 0f))).single()
+        assertTrue(again.votes.female)
+        tracker.dropMissed()
+        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES) { tracker.update(emptyList()) }
+        // The new track left too, at 10 s; its own memory lasts until 20 s.
+        now = 20_001L
         assertFalse(
-            later
+            tracker
                 .update(listOf(box(0f, 0f)))
                 .single()
                 .votes.female,
@@ -460,7 +459,7 @@ class TrackerTest {
         assertThrows<IllegalArgumentException> { Tracker(iouThreshold = 0f) }
         assertThrows<IllegalArgumentException> { Tracker(expireAfterMissedFrames = 0) }
         assertThrows<IllegalArgumentException> { Tracker(reclassifyAfterFrames = 0) }
-        assertThrows<IllegalArgumentException> { Tracker(rememberLeftFrames = -1) }
+        assertThrows<IllegalArgumentException> { Tracker(rememberLeftMillis = -1L) }
         assertThrows<IllegalArgumentException> { Tracker(inheritIou = 0f) }
         assertThrows<IllegalArgumentException> { Tracker().classify(1, Gender.MALE, 2f) }
     }
