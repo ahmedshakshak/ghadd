@@ -1,5 +1,11 @@
 package com.ghadd.feature.shield
 
+import com.ghadd.core.detection.Detection
+import com.ghadd.core.detection.PixelFrame
+import com.ghadd.core.detection.fake.FakeGenderClassifier
+import com.ghadd.core.detection.fake.FakePersonDetector
+import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.GenderTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -55,5 +61,41 @@ class ShieldMetricsTest {
         assertFalse(summary.last().overBudget)
         metrics.clear()
         assertEquals(0L, metrics.summary().first().count)
+    }
+
+    @Test
+    fun `stages have no budget and never warn`() {
+        val warnings = ArrayList<String>()
+        val metrics = ShieldMetrics(windowSize = 100) { warnings.add(it) }
+        repeat(ShieldMetrics.CHECK_EVERY.toInt()) { metrics.record(ShieldMetric.STAGE_DETECTOR, 5_000) }
+        assertTrue(warnings.isEmpty())
+        val detector = metrics.summary().single { it.metric == ShieldMetric.STAGE_DETECTOR }
+        assertTrue(detector.metric.isStage)
+        assertEquals(5_000L, detector.p95Millis)
+        assertFalse(detector.overBudget)
+        assertFalse(ShieldMetric.COVER_AFTER_CHECK.isStage)
+    }
+
+    @Test
+    fun `a model run records its stages, one classifier sample per crop`() {
+        val metrics = ShieldMetrics()
+        val analyzer =
+            FrameAnalyzer(
+                FakePersonDetector(
+                    listOf(
+                        Detection(BoundingBox(10f, 10f, 100f, 300f), 0.9f),
+                        Detection(BoundingBox(300f, 10f, 400f, 300f), 0.9f),
+                    ),
+                ),
+                FakeGenderClassifier(),
+            )
+        val frame = PixelFrame().apply { reset(540, 1200, screenScale = 2f) }
+        val analysis =
+            analyzer.analyze(
+                frame,
+                AnalysisRequest(GenderTarget.WOMEN, hideAllPeople = false, style = HideStyle.COVER, epoch = 1),
+            )
+        assertEquals(2, analysis.times.classifierNanos.size)
+        assertTrue(analysis.times.finishedAtNanos > 0L)
     }
 }

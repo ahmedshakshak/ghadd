@@ -12,6 +12,14 @@
     <string name="diag_metric_cover_first">Cover first: event to cover</string>
     <string name="diag_metric_cover_after_check">Cover after a check: event to cover</string>
     <string name="diag_metric_capture">Screenshot to detection result</string>
+    <string name="diag_section_stages">Where the time goes</string>
+    <string name="diag_stages_intro">Steps of one check. They have no budget of their own.</string>
+    <string name="diag_stage_screenshot">Android takes the screenshot</string>
+    <string name="diag_stage_frame">Screenshot scaled for the models</string>
+    <string name="diag_stage_preprocess">Detector input prepared</string>
+    <string name="diag_stage_detector">Person detector</string>
+    <string name="diag_stage_classifier">Gender check, per person</string>
+    <string name="diag_stage_overlay">Result to cover on screen</string>
     <string name="diag_metric_values">p50: %1$s. p95: %2$s. Samples: %3$d.</string>
     <string name="diag_millis">%1$d ms</string>
     <string name="diag_no_value">none</string>

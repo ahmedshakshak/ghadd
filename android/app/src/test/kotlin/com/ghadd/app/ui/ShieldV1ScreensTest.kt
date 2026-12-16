@@ -92,6 +92,7 @@ class ShieldV1ScreensTest {
                 MetricSummary(ShieldMetric.COVER_FIRST, 3, 10, 30),
                 MetricSummary(ShieldMetric.COVER_AFTER_CHECK, 12, 180, 450),
                 MetricSummary(ShieldMetric.CAPTURE_TO_RESULT, 0, null, null),
+                MetricSummary(ShieldMetric.STAGE_DETECTOR, 4, 70, 95),
             )
         wrongCovers.record("com.example.bank")
         wrongCovers.record("com.example.bank")
@@ -102,8 +103,10 @@ class ShieldV1ScreensTest {
         text("Budget: p95 up to 400 ms. Over budget.").assertIsDisplayed()
         text("Budget: p95 up to 100 ms. Within budget.").assertIsDisplayed()
         text("p50: none. p95: none. Samples: 0.").assertIsDisplayed()
-        text("Bank: 2").assertIsDisplayed()
-        text("com.gone.app: 1").assertIsDisplayed()
+        text("Person detector").performScrollTo().assertIsDisplayed()
+        text("p50: 70 ms. p95: 95 ms. Samples: 4.").assertIsDisplayed()
+        text("Bank: 2").performScrollTo().assertIsDisplayed()
+        text("com.gone.app: 1").performScrollTo().assertIsDisplayed()
         text("Clear the counts").performScrollTo().performClick()
         text("None yet.").assertIsDisplayed()
     }

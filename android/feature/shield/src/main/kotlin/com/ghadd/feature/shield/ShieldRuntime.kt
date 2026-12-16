@@ -66,6 +66,10 @@ internal class ShieldRuntime(
             SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.e(TAG, "shield error", e) },
         )
     private val renderer = OverlayRenderer(service)
+    private val metrics = ShieldDiagnostics.metrics
+
+    /** `adb shell setprop log.tag.GhaddShield DEBUG` turns on capture and scroll logs. */
+    private val debug: Boolean get() = Log.isLoggable(TAG, Log.DEBUG)
     private val windowManager = service.getSystemService(WindowManager::class.java)
 
     /** Inference thread only. */
@@ -75,6 +79,7 @@ internal class ShieldRuntime(
     private var models: DetectionModels? = null
 
     private var cachedWindow: Pair<Int, BoundingBox>? = null
+    private var screenshots = 0
     private var cachedScreen: BoundingBox? = null
 
     private val controller =
@@ -90,7 +95,7 @@ internal class ShieldRuntime(
             ownPackage = service.packageName,
             publish = ShieldStatus::set,
             appInFront = { if (it !in homePackages) ShieldStatus.setLastApp(it) },
-            metrics = ShieldDiagnostics.metrics,
+            metrics = metrics,
             warn = { message, e -> Log.w(TAG, message, e) },
         )
 
@@ -185,7 +190,9 @@ internal class ShieldRuntime(
                 val dx = event.scrollDeltaX
                 val dy = event.scrollDeltaY
                 val known = dx != UNDEFINED_DELTA && dy != UNDEFINED_DELTA
-                controller.onScrolled(pkg, dx.takeIf { known }, dy.takeIf { known }, sourceBounds(event), event.eventTime)
+                val source = sourceBounds(event)
+                if (debug) Log.d(TAG, "scrolled $pkg ${event.className} delta ($dx, $dy) y=${event.scrollY} source $source")
+                controller.onScrolled(pkg, dx.takeIf { known }, dy.takeIf { known }, source, event.eventTime)
             }
             else -> Unit
         }
@@ -247,8 +254,12 @@ internal class ShieldRuntime(
         allowFullScreen: Boolean,
         frame: PixelFrame,
     ): CaptureResult {
+        if (debug && ++screenshots % SUMMARY_EVERY == 0) {
+            Log.d(TAG, metrics.summary().joinToString("; ") { "${it.metric} n=${it.count} p50=${it.p50Millis} p95=${it.p95Millis}" })
+        }
         if (windowId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val bounds = windowBounds(windowId)
+            if (debug) Log.d(TAG, "capture window $windowId bounds $bounds screen $screenBounds")
             if (bounds != null) {
                 val result = captureWindow(windowId, bounds, frame)
                 if (result != CaptureResult.FAILED || !allowFullScreen) return result
@@ -285,11 +296,17 @@ internal class ShieldRuntime(
         private val frame: PixelFrame,
         private val done: (CaptureResult) -> Unit,
     ) : AccessibilityService.TakeScreenshotCallback {
+        private val requestedAtNanos = System.nanoTime()
+
         override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+            val arrivedAtNanos = System.nanoTime()
+            metrics.record(ShieldMetric.STAGE_SCREENSHOT, ShieldController.nanosToMillis(arrivedAtNanos - requestedAtNanos))
             val buffer = result.hardwareBuffer
+            if (debug) Log.d(TAG, "screenshot ${buffer.width}x${buffer.height} at ($left, $top), overlay $includesOverlay")
             val outcome =
                 try {
                     frameReader.read(buffer, result.colorSpace, left, top, includesOverlay, frame)
+                    metrics.record(ShieldMetric.STAGE_FRAME, ShieldController.nanosToMillis(System.nanoTime() - arrivedAtNanos))
                     CaptureResult.CAPTURED
                 } catch (e: RuntimeException) {
                     Log.w(TAG, "cannot read the screenshot", e)
@@ -370,6 +387,9 @@ internal class ShieldRuntime(
 
     private companion object {
         const val TAG = "GhaddShield"
+
+        /** Debug logs print the metric summary every this many captures. */
+        const val SUMMARY_EVERY = 20
 
         /** `AccessibilityEvent` reports -1 when a scroll delta is unknown. */
         const val UNDEFINED_DELTA = -1

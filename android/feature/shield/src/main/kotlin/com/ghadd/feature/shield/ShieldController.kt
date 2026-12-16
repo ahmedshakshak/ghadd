@@ -445,9 +445,20 @@ internal class ShieldController(
                 return onCaptureFailed()
             }
         metrics.record(ShieldMetric.CAPTURE_TO_RESULT, uptime() - captureStart)
+        recordStages(analysis.times)
         if (!running || epoch != startEpoch) return CaptureOutcome.DONE
         apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud })
+        if (analysis.times.finishedAtNanos > 0L) {
+            metrics.record(ShieldMetric.STAGE_OVERLAY, nanosToMillis(System.nanoTime() - analysis.times.finishedAtNanos))
+        }
         return CaptureOutcome.DONE
+    }
+
+    private fun recordStages(times: AnalysisTimes) {
+        if (times.finishedAtNanos == 0L) return
+        metrics.record(ShieldMetric.STAGE_PREPROCESS, nanosToMillis(times.preprocessNanos))
+        metrics.record(ShieldMetric.STAGE_DETECTOR, nanosToMillis(times.detectorNanos))
+        for (nanos in times.classifierNanos) metrics.record(ShieldMetric.STAGE_CLASSIFIER, nanosToMillis(nanos))
     }
 
     /** Boxes our own overlay hides in this frame. Only Android 11 to 13 captures show the overlay. */
@@ -665,6 +676,8 @@ internal class ShieldController(
     }
 
     companion object {
+        fun nanosToMillis(nanos: Long): Long = (nanos + 500_000L) / 1_000_000L
+
         /** Android 14: `takeScreenshotOfWindow` leaves our overlay out (decision 0005). */
         const val MIN_WINDOW_CAPTURE_API = 34
 

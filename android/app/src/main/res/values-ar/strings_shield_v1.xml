@@ -12,6 +12,14 @@
     <string name="diag_metric_cover_first">التغطية المسبقة: من الحدث إلى الغطاء</string>
     <string name="diag_metric_cover_after_check">التغطية بعد الفحص: من الحدث إلى الغطاء</string>
     <string name="diag_metric_capture">من لقطة الشاشة إلى نتيجة الكشف</string>
+    <string name="diag_section_stages">أين يذهب الوقت</string>
+    <string name="diag_stages_intro">خطوات الفحص الواحد. ليس لها حد مسموح خاص بها.</string>
+    <string name="diag_stage_screenshot">أندرويد يلتقط الشاشة</string>
+    <string name="diag_stage_frame">تصغير اللقطة للنماذج</string>
+    <string name="diag_stage_preprocess">تجهيز مدخل كاشف الأشخاص</string>
+    <string name="diag_stage_detector">كاشف الأشخاص</string>
+    <string name="diag_stage_classifier">فحص الجنس، لكل شخص</string>
+    <string name="diag_stage_overlay">من النتيجة إلى الغطاء على الشاشة</string>
     <string name="diag_metric_values">p50: %1$s. p95: %2$s. العينات: %3$d.</string>
     <string name="diag_millis">%1$d ملّي ثانية</string>
     <string name="diag_no_value">لا يوجد</string>

@@ -33,9 +33,14 @@ class LiteRtPersonDetector internal constructor(
 
     val accelerator: String get() = runner.accelerator
 
+    override var lastPreprocessNanos: Long = 0L
+        private set
+
     override fun detect(frame: PixelFrame): List<Detection> {
+        val start = System.nanoTime()
         letterbox.set(0f, 0f, frame.width.toFloat(), frame.height.toFloat(), spec.inputSize)
         preprocessor.fill(frame, letterbox, input)
+        lastPreprocessNanos = System.nanoTime() - start
         runner.run(input, output)
         return decoder.decode(output, letterbox, frame)
     }

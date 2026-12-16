@@ -3,9 +3,12 @@ package com.ghadd.feature.shield
 import android.util.Log
 import kotlin.math.ceil
 
-/** What the shield measures (decision 0035). Each has a p95 budget for a mid-range phone. */
+/**
+ * What the shield measures (decisions 0035, 0039). The first three have a p95 budget for a
+ * mid-range phone. The stages split [CAPTURE_TO_RESULT] and the overlay update; they have no budget.
+ */
 enum class ShieldMetric(
-    val budgetP95Millis: Long,
+    val budgetP95Millis: Long?,
 ) {
     /**
      * From the accessibility event to a cover-first shroud. Risk was already HIGH (Android 14+).
@@ -21,6 +24,27 @@ enum class ShieldMetric(
 
     /** From the start of a capture to the detection result: screenshot, conversion and models. */
     CAPTURE_TO_RESULT(250),
+
+    /** Stage: Android takes the screenshot. From the request to the buffer in our callback. */
+    STAGE_SCREENSHOT(null),
+
+    /** Stage: the screenshot buffer is scaled into the frame the models read. */
+    STAGE_FRAME(null),
+
+    /** Stage: the frame is resized and normalized into the detector input. */
+    STAGE_PREPROCESS(null),
+
+    /** Stage: the detector model runs and its output is decoded. */
+    STAGE_DETECTOR(null),
+
+    /** Stage: the classifier runs on one person crop. One sample per crop. */
+    STAGE_CLASSIFIER(null),
+
+    /** Stage: from the detection result to the overlay update on the main thread. */
+    STAGE_OVERLAY(null),
+    ;
+
+    val isStage: Boolean get() = budgetP95Millis == null
 }
 
 /** The newest [capacity] samples of one metric. Not thread-safe. */
@@ -72,7 +96,11 @@ data class MetricSummary(
     val p50Millis: Long?,
     val p95Millis: Long?,
 ) {
-    val overBudget: Boolean get() = p95Millis != null && p95Millis > metric.budgetP95Millis
+    val overBudget: Boolean
+        get() {
+            val budget = metric.budgetP95Millis ?: return false
+            return p95Millis != null && p95Millis > budget
+        }
 }
 
 /**
@@ -92,10 +120,11 @@ class ShieldMetrics(
     ) {
         val window = windows.getValue(metric)
         window.add(millis.coerceAtLeast(0))
+        val budget = metric.budgetP95Millis ?: return
         if (window.total % CHECK_EVERY == 0L) {
             val p95 = window.percentile(P95) ?: return
-            if (p95 > metric.budgetP95Millis) {
-                warn("$metric p95 is $p95 ms, over the ${metric.budgetP95Millis} ms budget (last ${window.size} samples)")
+            if (p95 > budget) {
+                warn("$metric p95 is $p95 ms, over the $budget ms budget (last ${window.size} samples)")
             }
         }
     }

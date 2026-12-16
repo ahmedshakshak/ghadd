@@ -43,6 +43,17 @@ internal data class FrameAnalysis(
     /** People tracked in this frame, hidden or shown. */
     val people: Int,
     val closeGlyph: BoundingBox?,
+    /** Where the time went (decision 0039). Nanoseconds. */
+    val times: AnalysisTimes = AnalysisTimes(),
+)
+
+/** Stage times of one analysis, in nanoseconds. [finishedAtNanos] is `System.nanoTime()` at the end. */
+internal class AnalysisTimes(
+    val preprocessNanos: Long = 0L,
+    val detectorNanos: Long = 0L,
+    /** One entry per classified crop. */
+    val classifierNanos: LongArray = LongArray(0),
+    val finishedAtNanos: Long = 0L,
 )
 
 /**
@@ -58,6 +69,7 @@ internal class FrameAnalyzer(
     private var epoch = Int.MIN_VALUE
     private val boxes = ArrayList<BoundingBox>()
     private var gray = IntArray(0)
+    private var classifierNanos = LongArray(4)
 
     fun analyze(
         frame: PixelFrame,
@@ -69,18 +81,26 @@ internal class FrameAnalyzer(
         }
         boxes.clear()
         boxes.addAll(request.held)
-        for (detection in detector.detect(frame)) {
+        val detectStart = System.nanoTime()
+        val detections = detector.detect(frame)
+        val detectNanos = System.nanoTime() - detectStart
+        val preprocessNanos = detector.lastPreprocessNanos.coerceIn(0L, detectNanos)
+        for (detection in detections) {
             // A person half-visible beside our own patch is the same person; the held box covers them.
             if (request.held.none { mostlyInside(detection.box, it) }) boxes.add(detection.box)
         }
         val tracks = tracker.update(boxes)
         val skipClassifier = request.hideAllPeople || request.target == GenderTarget.BOTH
         val hidden = ArrayList<HiddenPerson>()
+        var classified = 0
         for (track in tracks) {
             val held = request.held.any { it === track.box }
             // A held crop shows our own patch, not the person: never classify it.
             if (!skipClassifier && !held && track.needsClassification) {
+                val classifyStart = System.nanoTime()
                 val result = classifier.classify(frame, track.box)
+                if (classified == classifierNanos.size) classifierNanos = classifierNanos.copyOf(classified * 2 + 4)
+                classifierNanos[classified++] = System.nanoTime() - classifyStart
                 tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f))
             }
             if (track.decide(request.target, request.hideAllPeople) == HideDecision.HIDE) {
@@ -90,7 +110,8 @@ internal class FrameAnalyzer(
             }
         }
         val glyph = if (request.findCloseGlyph) findCloseGlyph(frame) else null
-        return FrameAnalysis(hidden, tracks.size, glyph)
+        val times = AnalysisTimes(preprocessNanos, detectNanos - preprocessNanos, classifierNanos.copyOf(classified), System.nanoTime())
+        return FrameAnalysis(hidden, tracks.size, glyph, times)
     }
 
     /** Checks squares at the four corners for an X glyph. Returns its screen box, or null. */

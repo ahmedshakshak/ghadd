@@ -27,6 +27,9 @@ data class GenderResult(
 interface PersonDetector : Closeable {
     /** People in [frame], best first, with boxes in screen pixels. */
     fun detect(frame: PixelFrame): List<Detection>
+
+    /** Nanoseconds the last [detect] call spent preparing the model input. 0 when not measured. */
+    val lastPreprocessNanos: Long get() = 0L
 }
 
 /**
