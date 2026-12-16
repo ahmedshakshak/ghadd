@@ -14,8 +14,10 @@ import com.ghadd.app.BuildConfig
 import com.ghadd.app.R
 import com.ghadd.app.ui.common.Body
 import com.ghadd.app.ui.common.Hint
+import com.ghadd.app.ui.common.LtrText
 import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
+import com.ghadd.app.ui.common.isolate
 import com.ghadd.app.ui.common.openUrl
 
 @Composable
@@ -30,7 +32,7 @@ fun AboutScreen(
     val sourceUrl = stringResource(R.string.about_source_url)
     ScreenScaffold(stringResource(R.string.about_title), stringResource(R.string.navigate_up), onBack) {
         Hint(
-            stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+            stringResource(R.string.about_version, isolate(BuildConfig.VERSION_NAME)),
             // Hidden entry to Diagnostics (decision 0035).
             Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onOpenDiagnostics() }) },
         )
@@ -42,7 +44,7 @@ fun AboutScreen(
         Hint(stringResource(R.string.about_models_data))
         OutlinedButton(onClick = onOpenLicenses) { Text(stringResource(R.string.about_open_licenses)) }
         SectionTitle(stringResource(R.string.about_source_title))
-        Body(sourceUrl)
+        LtrText(sourceUrl)
         OutlinedButton(onClick = { context.openUrl(sourceUrl) }) { Text(stringResource(R.string.action_open_source)) }
         SectionTitle(stringResource(R.string.about_privacy_title))
         Body(stringResource(R.string.about_privacy_body))
@@ -50,8 +52,8 @@ fun AboutScreen(
         Hint(stringResource(R.string.about_lists_body))
         if (state.loaded && state.attributions.isEmpty()) Body(stringResource(R.string.about_lists_none))
         state.attributions.forEach { a ->
-            Body(a.text)
-            Hint(stringResource(R.string.lists_license, a.license))
+            Body(isolate(a.text))
+            Hint(stringResource(R.string.lists_license, isolate(a.license)))
         }
     }
 }

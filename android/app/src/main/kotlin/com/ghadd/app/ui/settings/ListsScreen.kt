@@ -14,6 +14,7 @@ import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.app.ui.common.categoryNameRes
 import com.ghadd.app.ui.common.formatListDate
+import com.ghadd.app.ui.common.isolate
 import com.ghadd.app.ui.common.listNameRes
 import java.text.NumberFormat
 
@@ -50,8 +51,8 @@ fun ListsContent(
                     details =
                         listOf(
                             stringResource(R.string.lists_domains_count, NumberFormat.getIntegerInstance().format(item.count)),
-                            stringResource(R.string.lists_license, item.license),
-                            item.attribution,
+                            stringResource(R.string.lists_license, isolate(item.license)),
+                            isolate(item.attribution),
                         ),
                 )
             }
@@ -67,8 +68,8 @@ fun ListsContent(
                     details =
                         listOf(
                             stringResource(R.string.lists_domains_count, NumberFormat.getIntegerInstance().format(item.count)),
-                            stringResource(R.string.lists_license, item.license),
-                            item.attribution,
+                            stringResource(R.string.lists_license, isolate(item.license)),
+                            isolate(item.attribution),
                         ),
                 )
             }

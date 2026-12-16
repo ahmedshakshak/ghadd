@@ -26,13 +26,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.ghadd.app.R
 import com.ghadd.app.ui.common.Body
 import com.ghadd.app.ui.common.Hint
+import com.ghadd.app.ui.common.ScreenTitle
 import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.formatClockTime
+import com.ghadd.app.ui.common.isolate
 
 @Composable
 fun ActivityScreen(
@@ -64,9 +68,14 @@ fun ActivityContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.activity_title)) },
+                title = { ScreenTitle(stringResource(R.string.activity_title)) },
                 navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.navigate_up)) } },
-                actions = { TextButton(onClick = onClear) { Text(stringResource(R.string.activity_clear)) } },
+                actions = {
+                    val clearLabel = stringResource(R.string.activity_clear_desc)
+                    TextButton(onClick = onClear, modifier = Modifier.semantics { contentDescription = clearLabel }) {
+                        Text(stringResource(R.string.activity_clear))
+                    }
+                },
             )
         },
     ) { padding ->
@@ -105,7 +114,10 @@ private fun AllowedSites(
         domains.forEach { domain ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 DomainText(domain, Modifier.weight(1f))
-                TextButton(onClick = { onRemove(domain) }) { Text(stringResource(R.string.activity_remove)) }
+                val removeLabel = stringResource(R.string.activity_remove_for, isolate(domain))
+                TextButton(onClick = { onRemove(domain) }, modifier = Modifier.semantics { contentDescription = removeLabel }) {
+                    Text(stringResource(R.string.activity_remove))
+                }
             }
         }
         HorizontalDivider(Modifier.padding(top = 8.dp))
@@ -118,26 +130,29 @@ private fun ActivityRowView(
     onAllow: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            DomainText(row.name, Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            Hint(formatClockTime(row.timeMillis))
-        }
+        DomainText(row.name, Modifier.fillMaxWidth())
         val status =
             when (row.status) {
                 ActivityStatus.BLOCKED -> R.string.activity_blocked
                 ActivityStatus.ALLOWED -> R.string.activity_allowed
                 ActivityStatus.REWRITTEN -> R.string.activity_rewritten
             }
-        Text(
-            stringResource(status),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (row.status == ActivityStatus.BLOCKED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(status),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (row.status == ActivityStatus.BLOCKED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(8.dp))
+            Hint(formatClockTime(row.timeMillis))
+        }
         row.listId?.let { Hint(stringResource(R.string.activity_list, activityListName(it))) }
-        row.attribution?.let { Hint(stringResource(R.string.activity_source, it)) }
+        row.attribution?.let { Hint(stringResource(R.string.activity_source, isolate(it))) }
         if (row.canAllow) {
-            OutlinedButton(onClick = { onAllow(row.name) }) { Text(stringResource(R.string.activity_always_allow)) }
+            val allowLabel = stringResource(R.string.activity_always_allow_for, isolate(row.name))
+            OutlinedButton(onClick = { onAllow(row.name) }, modifier = Modifier.semantics { contentDescription = allowLabel }) {
+                Text(stringResource(R.string.activity_always_allow))
+            }
         }
         HorizontalDivider(Modifier.padding(top = 6.dp))
     }

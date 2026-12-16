@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import com.ghadd.app.R
 import com.ghadd.app.data.AppEntry
 import com.ghadd.app.ui.common.Hint
+import com.ghadd.app.ui.common.isolate
 
 /**
  * "This was wrong" for the last app (decision 0036). Counts it on the phone, then points to "Let
@@ -25,11 +26,11 @@ fun WrongCoverFeedback(
     if (allowed) return
     var noted by rememberSaveable(app.packageName) { mutableStateOf(false) }
     if (noted) {
-        Hint(stringResource(R.string.wrong_cover_noted, app.label))
+        Hint(stringResource(R.string.wrong_cover_noted, isolate(app.label)))
     } else {
         TextButton(onClick = {
             onReport()
             noted = true
-        }) { Text(stringResource(R.string.wrong_cover_action, app.label)) }
+        }) { Text(stringResource(R.string.wrong_cover_action, isolate(app.label))) }
     }
 }
