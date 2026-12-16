@@ -105,6 +105,21 @@ internal interface TensorRunner : Closeable {
     }
 }
 
+/**
+ * One interpreter used by several heads (decision 0043): the body and face gender heads share the
+ * TinyCLIP encoder. Each user closes it once; the last close frees the interpreter.
+ */
+internal class SharedTensorRunner(
+    private val inner: TensorRunner,
+    users: Int,
+) : TensorRunner by inner {
+    private var users = users
+
+    override fun close() {
+        if (users > 0 && --users == 0) inner.close()
+    }
+}
+
 /** Picks the model accelerator from measured run times (decision 0039). Pure. */
 internal object AcceleratorChoice {
     /** Timed runs per accelerator, after one warm-up run. */

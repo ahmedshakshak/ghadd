@@ -117,8 +117,11 @@ CANDIDATES: dict[str, Candidate] = {
     ),
 }
 
-SHIP_CLASSIFIER = "tinyclip-vit-8m-16"
-SHIP_CLASSIFIER_HEAD = "linear"  # "linear" (logits output) or "zero-shot" (embedding output + prompts)
+SHIP_CLASSIFIER = "tinyclip-vit-39m-16"  # decision 0043: one encoder for the body and face heads
+# "linear": head inside the file, logits output. "zero-shot": embedding output + prompts.
+# "shared": embedding output; the linear head goes into models.json (`head`), with the prompts as a fallback for
+# readers that do not know `head`. The face head uses the same file (decision 0043).
+SHIP_CLASSIFIER_HEAD = "shared"
 CLASSIFIER_PRECISION = "w8a32"
 CLASSIFIER_PRECISIONS = ("fp32", "fp16", "w8a32")  # measured; CLASSIFIER_PRECISION is shipped
 CROP_EXPAND = 0.0
@@ -189,7 +192,7 @@ FACE_IOU_THRESHOLD = 0.3  # MediaPipe's face detection graphs
 
 # Face gender: a linear head on a CLIP-style image encoder, trained on FairFace face crops.
 FACE_GENDER_CANDIDATES = ("tinyclip-vit-8m-16", "pe-core-t16-224", "tinyclip-vit-39m-16")
-SHIP_FACE_GENDER = "tinyclip-vit-8m-16"
+SHIP_FACE_GENDER = "tinyclip-vit-39m-16"  # the body classifier's encoder: one file, two heads
 FACE_CROP_EXPAND = 0.25  # grow the face box by a quarter of its size per side: hair, headscarf, chin
 # Also train the face head on faces found in the Open Images person train crops (the body head's crops).
 FACE_TRAIN_FROM_PERSON_CROPS = True
@@ -208,13 +211,13 @@ FACE_PROMPTS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# How face and body answers combine (ghadd_ml/faces.py: usable, combine). Shipped in models.json. Chosen from the
-# report's fusion grid: the safest row for TinyCLIP 8M (no more wrong reveals than body only on either set).
+# How face and body answers combine (ghadd_ml/faces.py: usable, combine). export.package picks the shipped values
+# from FACE_FUSION_GRID (face_report.choose_fusion); these are the fallback when no grid row qualifies.
 FACE_FUSION = {"minFaceScore": 0.5, "minFaceSize": 48.0, "faceSure": 0.95, "bodySure": 0.8}
 # Faces from Open Images person train crops join the head's training data from this size, in pixels.
 FACE_TRAIN_MIN_SIZE = 16.0
 # report.md also shows these settings, so the shipped values can be chosen from data.
-FACE_FUSION_GRID = {"minFaceSize": (16.0, 32.0, 48.0), "faceSure": (0.9, 0.95), "bodySure": (0.8, 0.9)}
+FACE_FUSION_GRID = {"minFaceSize": (16.0, 24.0, 32.0, 48.0), "faceSure": (0.9, 0.95), "bodySure": (0.8, 0.9)}
 FACE_SIZE_BUCKETS = (16, 24, 32, 48, 64)  # report face accuracy on person crops by face size, in pixels
 
 

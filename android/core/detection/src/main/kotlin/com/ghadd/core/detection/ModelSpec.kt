@@ -132,6 +132,16 @@ data class ModelSpec(
         val labels: List<String>? = null,
     )
 
+    /**
+     * A linear head on an `embedding` output (decision 0043): P(female) = sigmoid(weights · e + bias),
+     * with e the L2-normalized embedding. Lets one encoder file serve several heads.
+     */
+    @Serializable
+    data class Head(
+        val weights: List<Float>,
+        val bias: Float,
+    )
+
     /** Text embeddings per class. Each class's prompts are averaged. */
     @Serializable
     data class Prompts(
@@ -154,12 +164,26 @@ data class ModelSpec(
         /** Read for [faceGender] only; the body classifier crops the detector box as it is. */
         val crop: Crop? = null,
         val output: ClassifierOutput,
+        /** For `embedding`: used when present; else the zero-shot [prompts]. */
+        val head: Head? = null,
         val prompts: Prompts? = null,
         /** Multiplies cosine similarities before the softmax. CLIP's learned value is about 100. */
         val logitScale: Float? = null,
         /** Required in [faceGender]: how face and body answers combine. */
         val fusion: Fusion? = null,
     ) {
+        /** True when [other] can run on the same interpreter: same file and the same input and output. */
+        fun sharesEncoderWith(other: Classifier): Boolean =
+            file == other.file &&
+                sha256.equals(other.sha256, ignoreCase = true) &&
+                inputSize == other.inputSize &&
+                inputType == other.inputType &&
+                layout == other.layout &&
+                normalize == other.normalize &&
+                quantization == other.quantization &&
+                resize.padColorList() == other.resize.padColorList() &&
+                output == other.output
+
         val effectiveLogitScale: Float get() = logitScale ?: DEFAULT_LOGIT_SCALE
 
         /** Floats in one output: the embedding size or the label count. */
@@ -246,8 +270,12 @@ data class ModelSpec(
         get() {
             val d = faceDetector ?: return emptyList()
             val g = faceGender ?: return emptyList()
-            return listOf(d.file to d.sha256, g.file to g.sha256)
+            // A face head on the body classifier's encoder needs no file of its own.
+            return listOf(d.file to d.sha256, g.file to g.sha256).filter { (name, _) -> files.none { it.first == name } }
         }
+
+    /** True when the face head runs on the body classifier's encoder file (decision 0043). */
+    val faceSharesEncoder: Boolean get() = faceGender?.file == genderClassifier.file
 
     /** This spec with the face path turned off, and the reason. */
     fun withoutFaces(problem: String): ModelSpec = copy(faceDetector = null, faceGender = null, faceProblem = problem)
@@ -358,8 +386,13 @@ data class ModelSpec(
         val f = g.fusion ?: fail("$FACE_GENDER needs fusion")
         check(f.minFaceScore in 0f..1f && f.minFaceSize >= 0f) { "$FACE_GENDER.fusion face limits are invalid" }
         check(f.faceSure in 0.5f..1f && f.bodySure in 0.5f..1f) { "$FACE_GENDER.fusion sure values must be in [0.5, 1]" }
-        val names = listOf(detector.file, genderClassifier.file, d.file, g.file)
+        val names = listOf(detector.file, genderClassifier.file, d.file)
         check(names.toSet().size == names.size) { "two models use the same file" }
+        // The face head may run on the body classifier's encoder, if both describe that file the same way.
+        check(g.file != detector.file && g.file != d.file) { "$FACE_GENDER uses another model's file" }
+        check(g.file != genderClassifier.file || g.sharesEncoderWith(genderClassifier)) {
+            "$FACE_GENDER shares ${g.file} with genderClassifier but describes it differently"
+        }
     }
 
     private fun validateClassifier(
@@ -374,9 +407,15 @@ data class ModelSpec(
             ClassifierFormat.EMBEDDING -> {
                 val dim = c.output.dim ?: fail("$name: embedding classifier needs output.dim")
                 check(dim > 0) { "$name.output.dim must be positive" }
-                val prompts = c.prompts ?: fail("$name: embedding classifier needs prompts")
-                check(prompts.female.isNotEmpty() && prompts.male.isNotEmpty()) { "prompts need female and male embeddings" }
-                check((prompts.female + prompts.male).all { it.size == dim }) { "every prompt embedding must have $dim values" }
+                val head = c.head
+                if (head != null) {
+                    check(head.weights.size == dim) { "$name.head must have $dim weights" }
+                    check(head.bias.isFinite() && head.weights.all { it.isFinite() }) { "$name.head must be finite" }
+                } else {
+                    val prompts = c.prompts ?: fail("$name: embedding classifier needs a head or prompts")
+                    check(prompts.female.isNotEmpty() && prompts.male.isNotEmpty()) { "prompts need female and male embeddings" }
+                    check((prompts.female + prompts.male).all { it.size == dim }) { "every prompt embedding must have $dim values" }
+                }
             }
             ClassifierFormat.LOGITS -> {
                 val labels = c.output.labels ?: fail("$name: logits classifier needs labels")
@@ -435,4 +474,6 @@ internal const val MALE = "male"
 internal const val TOP_SQUARE = "topSquare"
 
 /** R, G, B padding of [ModelSpec.Resize], or gray 114. */
-internal fun ModelSpec.Resize?.padColorArray(): IntArray = (this?.padColor ?: ModelSpec.DEFAULT_PAD_COLOR).toIntArray()
+internal fun ModelSpec.Resize?.padColorList(): List<Int> = this?.padColor ?: ModelSpec.DEFAULT_PAD_COLOR
+
+internal fun ModelSpec.Resize?.padColorArray(): IntArray = padColorList().toIntArray()

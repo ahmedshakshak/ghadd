@@ -185,4 +185,21 @@ class ModelStoreTest {
         assertTrue(result.spec.faceProblem!!.contains("face_gender.tflite is absent"))
         assertEquals(setOf("yolo11n.tflite", "gender.tflite"), cache.list()!!.toSet())
     }
+
+    @Test
+    fun `a face head on the body encoder needs only the face detector file`() {
+        val manifest =
+            modelsJson(
+                detector = detectorJson(sha = sha(detectorBytes)),
+                classifier = headClassifierJson(sha = sha(classifierBytes)),
+                faceDetector = faceDetectorJson(sha = sha(faceDetectorBytes)),
+                faceGender = headClassifierJson(sha = sha(classifierBytes), weights = "[-1, 1, 0]", face = true),
+            )
+        val source = bundled(manifest).apply { files["face_detector.tflite"] = faceDetectorBytes }
+        val cache = tmp.newFolder("cache")
+        val result = ModelStore(tmp.newFolder("dl"), source, cache).load() as ModelAvailability.Ready
+        assertTrue(result.spec.faceSharesEncoder)
+        assertEquals(result.classifierFile, result.faceGenderFile)
+        assertEquals(setOf("yolo11n.tflite", "gender.tflite", "face_detector.tflite"), cache.list()!!.toSet())
+    }
 }

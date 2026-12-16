@@ -3,8 +3,9 @@
     python -m export.face_gender --candidate tinyclip-vit-8m-16 --data data --faces data-faces --out build/face
 
 Writes <out>/<candidate>/:
-- face_gender.tflite: the image encoder with a linear head trained on FairFace face crops, [female, male] logits.
-- face.json: metrics plus the models.json `faceGender` fragment.
+- face_gender.tflite: the image encoder alone (L2-normalized embedding). For the body classifier's candidate it is
+  the same model as gender.tflite, so the package ships one file for both (decision 0043).
+- face.json: metrics plus the models.json `faceGender` fragment, with the linear face head (`head`).
 - face-answers-<detector>.json: for each Open Images person test crop and view (as in answers.json from
   export.classifier), the best face the detector finds in the top of the box, and its P(female).
 - face-answers-portraits.json: the same for the FairFace portraits (export/face_data.py), shipped detector.
@@ -27,10 +28,11 @@ import torch
 from PIL import Image
 
 from export import backbones, config
-from export.classifier import BATCH, Exported, batched, embed, tensors, torch_runner
+from export.classifier import BATCH, Exported, batched, embed, head_json, tensors, torch_runner
 from export.datasets import load_crops
 from export.litert import convert, latency_ms
 from ghadd_ml.boxes import crop, letterbox
+from ghadd_ml.contract import sha256_file
 from ghadd_ml.faces import FaceDetector, FaceGender, search_region
 from ghadd_ml.gender import ensemble, female_probability, l2_normalize, softmax, zero_shot_logits
 from ghadd_ml.linear import fit_with_validation
@@ -39,6 +41,7 @@ from ghadd_ml.shield import tflite_outputs_runner, tflite_runner
 from ghadd_ml.tensors import to_input
 
 FACE_SETS = ("train", "test", "test-small")
+SURE = 0.9  # "sure" face answers in the report: at least this for one label
 AGE_GROUPS = {"10-19": ("10-19",), "20-59": ("20-29", "30-39", "40-49", "50-59"), "60+": ("60-69", "70+")}
 
 
@@ -55,7 +58,7 @@ def face_scores(female: np.ndarray, entries: list[dict]) -> dict[str, float]:
         mask = np.array([e["age"] in ages for e in entries])
         result[f"age:{group}"] = accuracy(female[mask], labels[mask])
     # Answers the fusion rule takes from a face when the body disagrees.
-    sure = np.maximum(female, 1.0 - female) >= config.FACE_FUSION["faceSure"]
+    sure = np.maximum(female, 1.0 - female) >= SURE
     result["sureShare"] = float(np.mean(sure)) if sure.size else float("nan")
     result["sureAccuracy"] = accuracy(female[sure], labels[sure])
     return result
@@ -158,19 +161,22 @@ def main() -> None:
     print(json.dumps({args.candidate: metrics}, indent=1), flush=True)
 
     sample = torch.zeros(1, 3, backbone.input_size, backbone.input_size)
+    # The image encoder alone (L2-normalized embedding out); the face head goes into models.json. With the body
+    # classifier's candidate this is the same file as gender.tflite (decision 0043).
     ship = out / "face_gender.tflite"
-    convert(Exported(backbone.image, head), sample, ship, config.CLASSIFIER_PRECISION, config.LAYOUT == "NHWC")
+    convert(Exported(backbone.image, None), sample, ship, config.CLASSIFIER_PRECISION, config.LAYOUT == "NHWC")
     weights = candidate.model + (f" ({candidate.pretrained})" if candidate.pretrained else "")
     fragment = {
         "name": f"{args.candidate}-face",
         "license": candidate.license,
         "source": candidate.source,
-        "weights": f"{weights}; linear head trained on FairFace face crops (CC BY 4.0)",
+        "weights": f"{weights}; face head in models.json, trained on FairFace (CC BY 4.0) and Open Images faces",
         "precision": config.CLASSIFIER_PRECISION,
         "inputType": "float32",
         **spec,
         "crop": {"expand": config.FACE_CROP_EXPAND},
-        "output": {"format": "logits", "labels": ["female", "male"]},
+        "output": {"format": "embedding", "dim": int(train_embeddings.shape[1])},
+        "head": head_json(head),
         "fusion": config.FACE_FUSION,
     }
     lite: Callable[[np.ndarray], np.ndarray] = tflite_runner(ship)
@@ -201,6 +207,7 @@ def main() -> None:
         "metrics": metrics,
         "personCropsWithFace": found,
         "size": ship.stat().st_size,
+        "encoderSha256": sha256_file(ship),
         "latencyMs": latency_ms(ship),
         "contract": fragment,
     }

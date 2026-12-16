@@ -22,9 +22,7 @@ face_detector.tflite: MediaPipe BlazeFace ({detector_name}), unmodified.
   Copyright Google LLC. Model card: {model_card}
   The full text of the Apache License 2.0 is at the end of this file.
 
-face_gender.tflite: {face_name} image encoder with a linear head, exported to LiteRT.
-  License: {face_license}. Source: {face_source}
-{face_notice}
+{face_model}
 Face head training and evaluation data:
   FairFace by Kimmo Karkkainen and Jungseock Joo (WACV 2021), https://github.com/joojs/fairface.
   License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changes: faces found and cropped with
@@ -40,14 +38,22 @@ def pct(value: float) -> str:
 def notice() -> str:
     model = config.FACE_DETECTORS[config.SHIP_FACE_DETECTOR]
     candidate = config.CANDIDATES[config.SHIP_FACE_GENDER]
+    if config.SHIP_FACE_GENDER == config.SHIP_CLASSIFIER:
+        face_model = (
+            "Face gender: gender.tflite (above) again, with a second linear head in models.json (faceGender.head).\n"
+        )
+    else:
+        face_model = (
+            f"face_gender.tflite: {config.SHIP_FACE_GENDER} image encoder, exported to LiteRT; linear head in "
+            f"models.json.\n  License: {candidate.license}. Source: {candidate.source}\n"
+            + "\n".join("  " + line for line in candidate.notice.splitlines())
+            + "\n"
+        )
     text = NOTICE.format(
         detector_name=config.SHIP_FACE_DETECTOR,
         detector_source=model.url,
         model_card=model.model_card,
-        face_name=config.SHIP_FACE_GENDER,
-        face_license=candidate.license,
-        face_source=candidate.source,
-        face_notice="\n".join("  " + line for line in candidate.notice.splitlines()) + "\n",
+        face_model=face_model,
     )
     return text + "\n" + "=" * 78 + "\n" + (LICENSES / "Apache-2.0.txt").read_text()
 
@@ -113,7 +119,7 @@ def groups_table(report: dict) -> list[str]:
     return lines
 
 
-def size_table(body: reveal.Answers, faces: dict) -> list[str]:
+def size_table(body: reveal.Answers, faces: dict, settings: dict) -> list[str]:
     """Face and body accuracy on view 0 by face size, for faces at or above the minimum score."""
     matrix = fusion.face_matrix(body, faces)
     women = body.gender == "female"
@@ -123,7 +129,7 @@ def size_table(body: reveal.Answers, faces: dict) -> list[str]:
         rows = [
             i
             for i, row in enumerate(matrix)
-            if row[0] is not None and row[0].score >= config.FACE_FUSION["minFaceScore"] and low <= row[0].size < high
+            if row[0] is not None and row[0].score >= settings["minFaceScore"] and low <= row[0].size < high
         ]
         if not rows:
             continue
@@ -134,42 +140,80 @@ def size_table(body: reveal.Answers, faces: dict) -> list[str]:
     return lines
 
 
-def _rates(answers: reveal.Answers) -> list[str]:
+def _votes(answers: reveal.Answers) -> dict[str, reveal.Rates]:
+    """Rates per target for votes >= VOTE over the views."""
     rule = f"votes >= {VOTE}, views {' + '.join(answers.views)}"
-    table = {(target, r): rates for target, r, rates in reveal.rows(answers, votes=(VOTE,))}
+    return {target: rates for target, r, rates in reveal.rows(answers, votes=(VOTE,)) if r == rule}
+
+
+def _rates(answers: reveal.Answers) -> list[str]:
+    votes = _votes(answers)
     cells = []
     for target in reveal.TARGETS:
-        rates = table.get((target, rule))
+        rates = votes.get(target)
         cells += ["-", "-"] if rates is None else [pct(rates.wrong_reveal), pct(rates.over_hide)]
     return cells
 
 
-def grid_table(body: reveal.Answers, faces: dict) -> list[str]:
+def grid_settings(base: dict) -> list[dict]:
     grid = config.FACE_FUSION_GRID
+    return [
+        {**base, "minFaceSize": size, "faceSure": face_sure, "bodySure": body_sure}
+        for size in grid["minFaceSize"]
+        for face_sure in grid["faceSure"]
+        for body_sure in grid["bodySure"]
+    ]
+
+
+def choose_fusion(sets: dict[str, tuple[reveal.Answers, dict]]) -> tuple[dict, str]:
+    """The shipped fusion settings: among the grid rows that add no wrong reveal against the body alone, for
+    either target on any set, the one with the least over-hiding in all. Ties go to the stricter row (larger
+    faces, surer faces, a lower bar for a strong body). No row qualifies: config.FACE_FUSION."""
+    if not sets:
+        return dict(config.FACE_FUSION), "no evaluation sets; config default"
+    baseline = {name: _votes(body) for name, (body, _) in sets.items()}
+    best, best_key = None, None
+    for settings in grid_settings(config.FACE_FUSION):
+        over_hides = 0
+        safe = True
+        for name, (body, faces) in sets.items():
+            for target, rates in _votes(fusion.fused(body, faces, settings)).items():
+                safe &= rates.wrong_reveals <= baseline[name][target].wrong_reveals
+                over_hides += rates.over_hides
+        key = (over_hides, -settings["minFaceSize"], -settings["faceSure"], settings["bodySure"])
+        if safe and (best_key is None or key < best_key):
+            best, best_key = settings, key
+    if best is None:
+        return dict(config.FACE_FUSION), "no grid row is as safe as the body alone; config default"
+    return best, "least over-hiding among grid rows with no more wrong reveals than the body alone"
+
+
+def grid_table(body: reveal.Answers, faces: dict) -> list[str]:
     lines = [
         "| minFaceSize | faceSure | bodySure | Women: wrong reveal | Women: over-hide | Men: wrong reveal | "
         "Men: over-hide |",
         "|" + " --- |" * 7,
         "| body only | - | - | " + " | ".join(_rates(body)) + " |",
     ]
-    for size in grid["minFaceSize"]:
-        for face_sure in grid["faceSure"]:
-            for body_sure in grid["bodySure"]:
-                settings = {**config.FACE_FUSION, "minFaceSize": size, "faceSure": face_sure, "bodySure": body_sure}
-                cells = _rates(fusion.fused(body, faces, settings))
-                lines.append(f"| {size:.0f} | {face_sure} | {body_sure} | " + " | ".join(cells) + " |")
+    for settings in grid_settings(config.FACE_FUSION):
+        cells = _rates(fusion.fused(body, faces, settings))
+        lines.append(
+            f"| {settings['minFaceSize']:.0f} | {settings['faceSure']} | {settings['bodySure']} | "
+            + " | ".join(cells)
+            + " |"
+        )
     return lines
 
 
-def fusion_section(title: str, body: reveal.Answers, faces: dict) -> list[str]:
-    coverage = fusion.face_coverage(body, faces, config.FACE_FUSION)
-    combined = fusion.fused(body, faces, config.FACE_FUSION)
+def fusion_section(title: str, body: reveal.Answers, faces: dict, settings: dict) -> list[str]:
+    coverage = fusion.face_coverage(body, faces, settings)
+    combined = fusion.fused(body, faces, settings)
     return [
         "",
         f"### {title}: {coverage['withFace']} of {coverage['crops']} have a usable face",
         "",
-        f"Usable: face score at least {config.FACE_FUSION['minFaceScore']} and face side at least "
-        f"{config.FACE_FUSION['minFaceSize']:.0f} px.",
+        f"Usable: face score at least {settings['minFaceScore']} and face side at least "
+        f"{settings['minFaceSize']:.0f} px.",
         "",
         "| Answer | Accuracy |",
         "| --- | --- |",
@@ -177,9 +221,9 @@ def fusion_section(title: str, body: reveal.Answers, faces: dict) -> list[str]:
         f"| Body, on the same crops | {pct(coverage['bodyAccuracySameCrops'])} |",
         f"| Body, on all crops | {pct(coverage['bodyAccuracyAll'])} |",
         "",
-        *size_table(body, faces),
+        *size_table(body, faces, settings),
         "",
-        f"Reveal rule with the face path, fusion {json.dumps(config.FACE_FUSION)}. Compare with body only. "
+        f"Reveal rule with the face path, fusion {json.dumps(settings)}. Compare with body only. "
         "No answer (face and body disagree) carries no vote.",
         "",
         *reveal.format_table(
@@ -192,7 +236,7 @@ def fusion_section(title: str, body: reveal.Answers, faces: dict) -> list[str]:
     ]
 
 
-def candidate_table(faces: dict[Path, dict], sets: dict[str, reveal.Answers]) -> list[str]:
+def candidate_table(faces: dict[Path, dict], sets: dict[str, reveal.Answers], settings: dict) -> list[str]:
     """Each face gender candidate with the shipped fusion settings, per person-crop set."""
     lines = [
         "| Candidate | Crops | Usable faces | Face accuracy | Body accuracy, same crops | Women: wrong reveal | "
@@ -201,12 +245,12 @@ def candidate_table(faces: dict[Path, dict], sets: dict[str, reveal.Answers]) ->
     ]
     for folder, report in sorted(faces.items(), key=lambda item: item[1]["imageParameters"]):
         for name, body in sets.items():
-            path = folder / _answers_file(name)
+            path = folder / answers_file(name)
             if not path.is_file():
                 continue
             doc = json.loads(path.read_text())
-            coverage = fusion.face_coverage(body, doc, config.FACE_FUSION)
-            cells = _rates(fusion.fused(body, doc, config.FACE_FUSION))
+            coverage = fusion.face_coverage(body, doc, settings)
+            cells = _rates(fusion.fused(body, doc, settings))
             lines.append(
                 f"| {report['candidate']} | {name} | {coverage['withFace']} | {pct(coverage['faceAccuracy'])} | "
                 f"{pct(coverage['bodyAccuracySameCrops'])} | " + " | ".join(cells) + " |"
@@ -216,18 +260,17 @@ def candidate_table(faces: dict[Path, dict], sets: dict[str, reveal.Answers]) ->
     return lines
 
 
-def _answers_file(name: str) -> str:
+def answers_file(name: str) -> str:
     return "face-answers-portraits.json" if name == "portraits" else f"face-answers-{config.SHIP_FACE_DETECTOR}.json"
 
 
-def portrait_body_answers(models_dir: Path, portraits: Path) -> reveal.Answers | None:
+def portrait_body_answers(classifier: dict, encoder: Path, portraits: Path) -> reveal.Answers | None:
     """The shipped body classifier's P(female) on the portraits, in the views of answers.json."""
     from ghadd_ml.shield import Shield, tflite_runner
 
-    if not (portraits / "crops.json").is_file() or not (models_dir / "models.json").is_file():
+    if not (portraits / "crops.json").is_file() or not encoder.is_file():
         return None
-    models = json.loads((models_dir / "models.json").read_text())
-    shield = Shield(models, detect=None, classify=tflite_runner(models_dir / models["genderClassifier"]["file"]))
+    shield = Shield({"genderClassifier": classifier}, detect=None, classify=tflite_runner(encoder))
     views = [("crop", 0.0), *config.REVEAL_VIEWS]
     entries = load_crops(portraits)
     columns: list[list[float]] = [[] for _ in views]
@@ -241,23 +284,56 @@ def portrait_body_answers(models_dir: Path, portraits: Path) -> reveal.Answers |
     return reveal.parse(document)
 
 
+def body_sets(answers: Path, classifier: dict, encoder: Path, portraits: Path) -> dict[str, reveal.Answers]:
+    """Body answers per person-crop set: Open Images (from export.classifier) and the portraits."""
+    sets: dict[str, reveal.Answers] = {}
+    if answers.is_file():
+        sets["Open Images"] = reveal.parse(json.loads(answers.read_text()))
+    found = portrait_body_answers(classifier, encoder, portraits)
+    if found is not None:
+        sets["portraits"] = found
+    return sets
+
+
+def paired(sets: dict[str, reveal.Answers], folder: Path) -> dict[str, tuple[reveal.Answers, dict]]:
+    """Body answers with the face answers of one candidate folder, per set."""
+    pairs = {}
+    for name, body in sets.items():
+        path = folder / answers_file(name)
+        if path.is_file():
+            pairs[name] = (body, json.loads(path.read_text()))
+    return pairs
+
+
+TITLES = {
+    "Open Images": "Open Images person test crops",
+    "portraits": "FairFace portraits (whole image as the person box)",
+}
+
+
 def sections(
     faces: dict[Path, dict],
     data: Path,
     parity: Path,
     latency: dict[str, float],
-    body_answers: Path,
-    models_dir: Path,
+    sets: dict[str, reveal.Answers],
+    settings: dict,
+    reason: str,
 ) -> list[str]:
     if not faces:
         return []
     ship = next(((d, r) for d, r in faces.items() if r["candidate"] == config.SHIP_FACE_GENDER), None)
+    shared = config.SHIP_FACE_GENDER == config.SHIP_CLASSIFIER
     lines = [
         "",
         "## Face path (decision 0043)",
         "",
         f"Shipped: face detector `{config.SHIP_FACE_DETECTOR}`, face gender `{config.SHIP_FACE_GENDER}` "
-        f"(linear head, {config.CLASSIFIER_PRECISION}), face crop grown by {config.FACE_CROP_EXPAND:.0%} per side.",
+        f"(linear head in models.json, {config.CLASSIFIER_PRECISION}"
+        + ("; the same encoder file as the body classifier" if shared else "")
+        + f"), face crop grown by {config.FACE_CROP_EXPAND:.0%} per side.",
+        "",
+        f"Fusion shipped in models.json: `{json.dumps(settings)}` ({reason}).",
         "",
         "### Face detectors",
         "",
@@ -267,6 +343,8 @@ def sections(
         *detector_table(data, parity, latency, ship[1] if ship else None),
         "",
         "### Face gender: FairFace validation faces (cut with the shipped face detector)",
+        "",
+        "MB and CPU ms are the encoder's, per face crop.",
         "",
         *gender_table(faces),
     ]
@@ -278,26 +356,19 @@ def sections(
         "",
         f"Train: {crops['train']} FairFace faces and {crops.get('trainPersonFaces', 0)} faces from Open Images "
         f"person train crops. Test: {crops['test']} faces, small {crops['test-small']}. Sure answers: at least "
-        f"{config.FACE_FUSION['faceSure']} for one label.",
+        "0.9 for one label.",
         "",
         f"### {config.SHIP_FACE_GENDER} by group",
         "",
         *groups_table(report),
     ]
-    sets: dict[str, reveal.Answers] = {}
-    if body_answers.is_file():
-        sets["Open Images"] = reveal.parse(json.loads(body_answers.read_text()))
-    portraits = portrait_body_answers(models_dir, data / "portraits")
-    if portraits is not None:
-        sets["portraits"] = portraits
-    titles = {
-        "Open Images": "Open Images person test crops",
-        "portraits": "FairFace portraits (whole image as the person box)",
-    }
-    for name, body in sets.items():
-        path = folder / _answers_file(name)
-        if path.is_file():
-            lines += fusion_section(titles[name], body, json.loads(path.read_text()))
+    for name, (body, doc) in paired(sets, folder).items():
+        lines += fusion_section(TITLES[name], body, doc, settings)
     if sets:
-        lines += ["", "### Face gender candidates with the shipped fusion settings", "", *candidate_table(faces, sets)]
+        lines += [
+            "",
+            "### Face gender candidates with the shipped fusion settings",
+            "",
+            *candidate_table(faces, sets, settings),
+        ]
     return lines

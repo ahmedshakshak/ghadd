@@ -112,3 +112,27 @@ fun modelsJsonWithFaces(
     faceDetector: String = faceDetectorJson(),
     faceGender: String = faceGenderJson(),
 ): String = modelsJson(faceDetector = faceDetector, faceGender = faceGender)
+
+/** An encoder with a linear head in models.json (decision 0043). Body and face versions share the file. */
+fun headClassifierJson(
+    weights: String = "[1, -1, 0]",
+    bias: String = "0.5",
+    file: String = "gender.tflite",
+    sha: String = CLASSIFIER_SHA,
+    mean: String = "[0.48, 0.46, 0.41]",
+    face: Boolean = false,
+): String =
+    """
+    {
+      "file": "$file", "sha256": "$sha", "license": "MIT", "source": "x",
+      "inputSize": 224, "inputType": "float32", "layout": "NHWC",
+      "resize": {"mode": "letterbox", "padColor": [114, 114, 114]},
+      "normalize": {"mean": $mean, "std": [0.27, 0.26, 0.28]},
+      "output": {"format": "embedding", "dim": 3},
+      "head": {"weights": $weights, "bias": $bias}
+      ${if (face) """, "crop": {"expand": 0.25}, "fusion": {"minFaceScore": 0.5, "minFaceSize": 24, "faceSure": 0.9, "bodySure": 0.8}""" else ""}
+    }
+    """.trimIndent()
+
+fun sharedEncoderModelsJson(faceGender: String = headClassifierJson(weights = "[-2, 2, 0]", bias = "0", face = true)): String =
+    modelsJson(classifier = headClassifierJson(), faceDetector = faceDetectorJson(), faceGender = faceGender)

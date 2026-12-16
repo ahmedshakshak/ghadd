@@ -14,6 +14,8 @@ MODELS_JSON = "models.json"
 SECTIONS = ("detector", "genderClassifier")
 # Optional: the face path (decision 0043). Both or neither. Old apps ignore them.
 FACE_SECTIONS = ("faceDetector", "faceGender")
+# Fields that must match when two sections name the same file.
+SHARED_FIELDS = ("sha256", "size", "inputSize", "inputType", "layout", "resize", "normalize", "quantization", "output")
 
 
 def schema() -> dict[str, Any]:
@@ -29,9 +31,11 @@ def validate(document: dict[str, Any]) -> None:
         classifier = document.get(section)
         if classifier and classifier["output"]["format"] == "embedding":
             dim = classifier["output"]["dim"]
-            for label, vectors in classifier["prompts"].items():
+            for label, vectors in classifier.get("prompts", {}).items():
                 if any(len(v) != dim for v in vectors):
                     raise ValueError(f"{section} prompt vectors for {label} must have {dim} values")
+            if "head" in classifier and len(classifier["head"]["weights"]) != dim:
+                raise ValueError(f"{section} head must have {dim} weights")
     detector = document["detector"]
     if detector["output"]["shape"][1] <= 4 + detector["output"]["personClass"]:
         raise ValueError("detector personClass is outside the output rows")
@@ -41,9 +45,14 @@ def validate(document: dict[str, Any]) -> None:
         anchors = len(anchor_centers(faces["inputSize"], out["anchors"], out["anchorOffset"]))
         if not anchors == out["boxesShape"][1] == out["scoresShape"][1]:
             raise ValueError(f"faceDetector has {anchors} anchors; output shapes say {out['boxesShape'][1]}")
-    files = [document[s]["file"] for s in sections(document)]
-    if len(set(files)) != len(files):
-        raise ValueError("two models use the same file")
+    # Two sections may share one file (the body and face classifiers share an encoder, decision 0043), but then
+    # they must describe it the same way.
+    by_file: dict[str, dict[str, Any]] = {}
+    for section in sections(document):
+        entry = document[section]
+        other = by_file.setdefault(entry["file"], entry)
+        if other is not entry and any(other.get(k) != entry.get(k) for k in SHARED_FIELDS):
+            raise ValueError(f"{section} shares {entry['file']} but describes it differently")
 
 
 def sections(document: dict[str, Any]) -> tuple[str, ...]:
@@ -63,8 +72,8 @@ def load(directory: Path) -> dict[str, Any]:
     """Loads and validates models.json, and checks every model file's size and sha256."""
     document = json.loads((directory / MODELS_JSON).read_text())
     validate(document)
-    for section in sections(document):
-        entry = document[section]
+    files = {document[section]["file"]: document[section] for section in sections(document)}
+    for entry in files.values():
         path = directory / entry["file"]
         if path.stat().st_size != entry["size"]:
             raise ValueError(f"{entry['file']}: size {path.stat().st_size} != {entry['size']}")

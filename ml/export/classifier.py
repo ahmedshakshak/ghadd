@@ -105,6 +105,11 @@ def both_methods(embeddings: np.ndarray, prompts: dict, logit_scale: float, head
     return {"zeroShot": scores(zero_shot, entries), "linear": scores(linear, entries)}
 
 
+def head_json(head: LinearHead) -> dict:
+    """A linear head for models.json: P(female) = sigmoid(weights . e + bias), e the L2-normalized embedding."""
+    return {"weights": [round(float(w), 7) for w in head.weight], "bias": round(float(head.bias), 7)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--candidate", required=True, choices=sorted(config.CANDIDATES))
@@ -161,9 +166,13 @@ def main() -> None:
             "promptTexts": {k: list(v) for k, v in config.PROMPTS.items()},
             "logitScale": backbone.logit_scale,
         }
+        if config.SHIP_CLASSIFIER_HEAD == "shared":
+            extra["head"] = head_json(head)
     weights = candidate.model + (f" ({candidate.pretrained})" if candidate.pretrained else "")
     if config.SHIP_CLASSIFIER_HEAD == "linear":
         weights += "; linear head trained on Open Images V7 crops (CC BY 4.0 labels, CC BY 2.0 images)"
+    elif config.SHIP_CLASSIFIER_HEAD == "shared":
+        weights += "; linear head in models.json, trained on Open Images V7 crops (CC BY 4.0 labels, CC BY 2.0 images)"
     fragment = {
         "name": args.candidate,
         "license": candidate.license,

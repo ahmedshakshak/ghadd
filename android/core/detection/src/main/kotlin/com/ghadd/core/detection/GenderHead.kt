@@ -7,8 +7,9 @@ import kotlin.math.sqrt
 /**
  * Turns a classifier output into a [GenderResult].
  *
- * - `embedding`: cosine similarity between the image embedding and each class's averaged prompt
- *   embedding, times `logitScale`, then softmax (zero-shot, CLIP style).
+ * - `embedding` with a `head`: sigmoid(weights · e + bias), e the L2-normalized embedding (decision 0043).
+ * - `embedding` without one: cosine similarity between the image embedding and each class's averaged
+ *   prompt embedding, times `logitScale`, then softmax (zero-shot, CLIP style).
  * - `logits`: softmax over the labels. A winning label other than female or male gives UNKNOWN.
  */
 class GenderHead(
@@ -20,10 +21,12 @@ class GenderHead(
     private val femaleIndex = labels.indexOf(FEMALE)
     private val maleIndex = labels.indexOf(MALE)
     private val probabilities = FloatArray(labels.size)
+    private val headWeights: FloatArray? = spec.head?.weights?.toFloatArray()
+    private val headBias: Float = spec.head?.bias ?: 0f
 
     init {
         val prompts = spec.prompts
-        if (spec.output.format == ModelSpec.ClassifierFormat.EMBEDDING && prompts != null) {
+        if (spec.output.format == ModelSpec.ClassifierFormat.EMBEDDING && spec.head == null && prompts != null) {
             female = classEmbedding(prompts.female)
             male = classEmbedding(prompts.male)
         } else {
@@ -39,6 +42,7 @@ class GenderHead(
         }
 
     fun fromEmbedding(embedding: FloatArray): GenderResult {
+        headWeights?.let { return fromHead(embedding, it) }
         val f = female ?: return GenderResult.UNKNOWN
         val m = male ?: return GenderResult.UNKNOWN
         require(embedding.size >= f.size) { "embedding has ${embedding.size} values, expected ${f.size}" }
@@ -49,6 +53,19 @@ class GenderHead(
         val maleLogit = scale * dot(embedding, m) / norm
         // Two-way softmax, written to avoid overflow.
         val pFemale = 1f / (1f + exp(maleLogit - femaleLogit))
+        if (pFemale.isNaN()) return GenderResult.UNKNOWN
+        return if (pFemale >= 0.5f) GenderResult(Gender.FEMALE, pFemale) else GenderResult(Gender.MALE, 1f - pFemale)
+    }
+
+    private fun fromHead(
+        embedding: FloatArray,
+        weights: FloatArray,
+    ): GenderResult {
+        require(embedding.size >= weights.size) { "embedding has ${embedding.size} values, expected ${weights.size}" }
+        val norm = norm(embedding, weights.size)
+        if (!(norm > 0f)) return GenderResult.UNKNOWN
+        val logit = dot(embedding, weights) / norm + headBias
+        val pFemale = 1f / (1f + exp(-logit))
         if (pFemale.isNaN()) return GenderResult.UNKNOWN
         return if (pFemale >= 0.5f) GenderResult(Gender.FEMALE, pFemale) else GenderResult(Gender.MALE, 1f - pFemale)
     }

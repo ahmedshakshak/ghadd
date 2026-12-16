@@ -196,8 +196,10 @@ abstract class FetchModelsTask : DefaultTask() {
                 check(Regex("[A-Za-z0-9._-]+").matches(name) && name != "models.json" && name != NOTICE) { "bad file name: $name" }
                 name to sha
             }
-        check(files.map { it.first }.toSet().size == files.size) { "models.json names one file twice" }
-        return files
+        // The body and face heads may share one encoder file (decision 0043): one download per file.
+        val unique = files.distinct()
+        check(unique.map { it.first }.toSet().size == unique.size) { "models.json gives one file two sha256 values" }
+        return unique
     }
 
     private fun writeAtomically(
@@ -223,10 +225,10 @@ val modelsLock: Pair<String, Map<String, String>> =
         val entries = (root["files"] as? Map<*, *> ?: error("models.lock.json: files missing")).entries
         val files = entries.associate { (name, sha) -> name.toString() to sha.toString() }
         val required = setOf("models.json", "detector.tflite", "gender.tflite", "NOTICE.txt")
-        // The face path (decision 0043) adds both face files or neither.
+        // The face path (decision 0043) adds the face detector, and a face encoder unless it shares gender.tflite.
         val faces = setOf("face_detector.tflite", "face_gender.tflite")
-        check(files.keys == required || files.keys == required + faces) {
-            "models.lock.json: files must be $required, plus $faces for the face path"
+        check(files.keys.containsAll(required) && (files.keys - required).all { it in faces }) {
+            "models.lock.json: files must be $required, plus any of $faces for the face path"
         }
         check(files.values.all { Regex("[0-9a-f]{64}").matches(it) }) { "models.lock.json: every sha256 must be 64 lowercase hex digits" }
         tag to files

@@ -73,10 +73,8 @@ def test_face_answers_must_match_the_body_answers():
         fusion.fused(body, faces, FUSION)
 
 
-def test_face_report_sections_render(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "FACE_FUSION", FUSION)
+def test_face_report_sections_render(tmp_path):
     body, faces = _answers()
-    (tmp_path / "answers.json").write_text(json.dumps(reveal.document(body.gender, list(body.female.T), body.views)))
     folder = tmp_path / "face" / config.SHIP_FACE_GENDER
     folder.mkdir(parents=True)
     (folder / f"face-answers-{config.SHIP_FACE_DETECTOR}.json").write_text(json.dumps(faces))
@@ -97,16 +95,16 @@ def test_face_report_sections_render(tmp_path, monkeypatch):
         "size": 9_000_000,
         "latencyMs": 7.5,
     }
-    lines = face_report.sections(
-        {folder: report}, tmp_path, tmp_path / "parity.json", {}, tmp_path / "answers.json", tmp_path / "models"
-    )
+    sets = {"Open Images": body}
+    lines = face_report.sections({folder: report}, tmp_path, tmp_path / "parity.json", {}, sets, FUSION, "test")
     text = "\n".join(lines)
     assert "## Face path (decision 0043)" in text
+    assert '"minFaceSize": 16.0' in text
     assert "| Middle Eastern | 88.0% | 88.0% |" in text
     assert "### Open Images person test crops: 4 of 6 have a usable face" in text
     assert "| body only | - | - |" in text
     assert "| 16-24 |" not in text and "| 24-32 | 4 | 75.0% | 50.0% |" in text
-    assert "| tinyclip-vit-8m-16 | Open Images | 4 | 75.0% | 50.0% |" in text
+    assert f"| {config.SHIP_FACE_GENDER} | Open Images | 4 | 75.0% | 50.0% |" in text
     tables = [line for line in lines if line.startswith("|")]
     assert all(line.count("|") >= 3 for line in tables)
 
@@ -117,3 +115,25 @@ def test_face_notice_carries_the_full_apache_license():
     assert "FairFace" in notice and "CC BY 4.0" in notice
     assert "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION" in notice
     assert "END OF TERMS AND CONDITIONS" in notice
+
+
+def test_choose_fusion_keeps_wrong_reveals_at_the_body_level(monkeypatch):
+    body, faces = _answers()
+    monkeypatch.setattr(
+        config, "FACE_FUSION_GRID", {"minFaceSize": (16.0, 40.0), "faceSure": (0.9,), "bodySure": (0.8,)}
+    )
+    settings, reason = face_report.choose_fusion({"Open Images": (body, faces)})
+    # Both rows add no wrong reveal here; 16 px lets two more faces vote, so it hides fewer men.
+    assert settings["minFaceSize"] == 16.0
+    assert "least over-hiding" in reason
+    assert face_report.choose_fusion({})[0] == config.FACE_FUSION
+
+
+def test_choose_fusion_falls_back_when_faces_add_wrong_reveals(monkeypatch):
+    body, faces = _answers()
+    # A sure face that reads a woman with a weak body vote as a man, twice: a new wrong reveal.
+    faces["crops"][0]["faces"] = [_face(0.01), _face(0.01)]
+    monkeypatch.setattr(config, "FACE_FUSION_GRID", {"minFaceSize": (16.0,), "faceSure": (0.9,), "bodySure": (0.8,)})
+    settings, reason = face_report.choose_fusion({"Open Images": (body, faces)})
+    assert settings == config.FACE_FUSION
+    assert "config default" in reason

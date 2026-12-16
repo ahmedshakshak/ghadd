@@ -29,7 +29,7 @@ def test_config_choices_are_consistent():
     assert config.SHIP_CLASSIFIER in config.CANDIDATES
     assert config.SHIP_DETECTOR_SIZE in config.DETECTOR_SIZES
     assert config.SHIP_DETECTOR_PRECISION in config.DETECTOR_PRECISIONS
-    assert config.SHIP_CLASSIFIER_HEAD in ("linear", "zero-shot")
+    assert config.SHIP_CLASSIFIER_HEAD in ("linear", "zero-shot", "shared")
     assert config.CLASSIFIER_PRECISION in config.CLASSIFIER_PRECISIONS
     assert config.DETECTOR_PRECISIONS.index("fp32") < config.DETECTOR_PRECISIONS.index("fp16")
     assert config.SCORE_THRESHOLD in config.REPORT_SCORE_THRESHOLDS

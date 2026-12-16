@@ -97,3 +97,29 @@ def test_rejects_bad_face_sections(with_faces, change, error):
     change(with_faces)
     with pytest.raises(error):
         contract.validate(with_faces)
+
+
+def test_body_and_face_heads_may_share_one_encoder(with_faces):
+    gender = with_faces["genderClassifier"]
+    gender["output"] = {"format": "embedding", "dim": 2}
+    gender["head"] = {"weights": [1.0, -1.0], "bias": 0.0}
+    face = with_faces["faceGender"]
+    shared = {k: gender[k] for k in ("file", *contract.SHARED_FIELDS) if k in gender}
+    face.update(shared)
+    face["head"] = {"weights": [2.0, -2.0], "bias": 0.1}
+    contract.validate(with_faces)
+    face["normalize"] = {"mean": [0, 0, 0], "std": [1, 1, 1]}
+    with pytest.raises(ValueError, match="describes it differently"):
+        contract.validate(with_faces)
+
+
+def test_embedding_needs_a_head_or_prompts(document):
+    classifier = document["genderClassifier"]
+    del classifier["prompts"], classifier["logitScale"]
+    with pytest.raises(jsonschema.ValidationError):
+        contract.validate(document)
+    classifier["head"] = {"weights": [1.0, 0.0], "bias": 0.0}
+    contract.validate(document)
+    classifier["head"]["weights"] = [1.0]
+    with pytest.raises(ValueError, match="2 weights"):
+        contract.validate(document)

@@ -40,3 +40,17 @@ def test_female_probability_rejects_unknown_format(document):
     spec["output"] = {"format": "boxes"}
     with pytest.raises(ValueError):
         female_probability(np.zeros((1, 2)), spec)
+
+
+def test_linear_head_in_models_json_is_used_before_prompts():
+    spec = {
+        "output": {"format": "embedding", "dim": 2},
+        "head": {"weights": [4.0, -4.0], "bias": 0.5},
+        "prompts": {"female": [[0.0, 1.0]], "male": [[1.0, 0.0]]},
+        "logitScale": 100.0,
+    }
+    p = female_probability(np.array([[3.0, 0.0], [0.0, 2.0]]), spec)
+    # Embeddings are L2-normalized first: logits 4.5 and -3.5.
+    np.testing.assert_allclose(p, [1 / (1 + np.exp(-4.5)), 1 / (1 + np.exp(3.5))])
+    del spec["head"]
+    assert female_probability(np.array([[3.0, 0.0]]), spec)[0] < 0.01

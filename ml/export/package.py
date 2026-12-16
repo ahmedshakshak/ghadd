@@ -148,13 +148,31 @@ def main() -> None:
     face_folder, face_choice = next(
         ((d, r) for d, r in faces.items() if r["candidate"] == config.SHIP_FACE_GENDER), (None, None)
     )
+    body_sets = face_report.body_sets(
+        folder / "answers.json", chosen["contract"], folder / "gender.tflite", args.face_data / "portraits"
+    )
+    settings, reason = face_report.choose_fusion(
+        face_report.paired(body_sets, face_folder) if face_folder is not None else {}
+    )
     ship_detector = face_detectors.get(config.SHIP_FACE_DETECTOR)
+    shared_note = ""
     if face_choice is not None and ship_detector is not None:
         face_detector = shutil.copyfile(ship_detector, args.out / "face_detector.tflite")
-        face_gender = shutil.copyfile(face_folder / "face_gender.tflite", args.out / "face_gender.tflite")
         detector_fragment = config.face_detector_fragment(config.SHIP_FACE_DETECTOR)
         document["faceDetector"] = entry(detector_fragment, Path(face_detector))
-        document["faceGender"] = entry(face_choice["contract"], Path(face_gender))
+        face_fragment = {**face_choice["contract"], "fusion": settings}
+        if config.SHIP_FACE_GENDER == config.SHIP_CLASSIFIER:
+            # One encoder file, two heads (decision 0043).
+            document["faceGender"] = entry(face_fragment, Path(gender))
+            same = face_choice.get("encoderSha256") == document["genderClassifier"]["sha256"]
+            shared_note = (
+                "The face job's encoder export is byte-identical to gender.tflite."
+                if same
+                else "The face job's encoder export differs in bytes from gender.tflite; face numbers come from it."
+            )
+        else:
+            face_gender = shutil.copyfile(face_folder / "face_gender.tflite", args.out / "face_gender.tflite")
+            document["faceGender"] = entry(face_fragment, Path(face_gender))
     if os.environ.get("GITHUB_SHA"):
         document["commit"] = os.environ["GITHUB_SHA"]
     contract.write(args.out, document)
@@ -188,7 +206,9 @@ def main() -> None:
     lines += classifier_table(reports)
     lines += ["", f"Train crops: {chosen['trainCrops']}. Test crops: {chosen['testCrops']}."]
     lines += reveal_section(folder / "answers.json")
-    lines += face_report.sections(faces, args.face_data, args.face_parity, face_ms, folder / "answers.json", args.out)
+    lines += face_report.sections(faces, args.face_data, args.face_parity, face_ms, body_sets, settings, reason)
+    if shared_note:
+        lines += ["", shared_note]
     lines += [""]
     args.report.write_text("\n".join(lines) + "\n")
     print("\n".join(lines))

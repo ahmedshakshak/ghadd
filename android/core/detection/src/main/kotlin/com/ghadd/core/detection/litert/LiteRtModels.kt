@@ -63,8 +63,9 @@ class LiteRtPersonDetector internal constructor(
 class LiteRtGenderClassifier internal constructor(
     private val spec: ModelSpec.Classifier,
     private val runner: TensorRunner,
+    /** Shared with the face head when both use one encoder (decision 0043). */
+    private val input: TensorInput = TensorInput(spec.inputType, spec.inputSize),
 ) : GenderClassifier {
-    private val input = TensorInput(spec.inputType, spec.inputSize)
     private val output = FloatArray(runner.outputSize)
     private val letterbox = Letterbox()
     private val preprocessor = Preprocessor(spec.normalize, spec.quantization, spec.resize.padColorArray())
@@ -77,6 +78,9 @@ class LiteRtGenderClassifier internal constructor(
     }
 
     val accelerator: String get() = runner.accelerator
+
+    /** The encoder interpreter, for a face head that shares it. */
+    internal val encoder: TensorRunner get() = runner
 
     override fun classify(
         frame: PixelFrame,
@@ -156,13 +160,14 @@ class LiteRtFaceDetector internal constructor(
 
 /**
  * Face gender classifier on LiteRT (decision 0043): grows the face box by `crop.expand`, crops,
- * letterboxes. Create, use and close it on one background thread.
+ * letterboxes, and applies the face head. It may share its encoder interpreter with the body
+ * classifier. Create, use and close it on one background thread.
  */
 class LiteRtFaceGenderClassifier internal constructor(
     private val spec: ModelSpec.Classifier,
     private val runner: TensorRunner,
+    private val input: TensorInput = TensorInput(spec.inputType, spec.inputSize),
 ) : FaceGenderClassifier {
-    private val input = TensorInput(spec.inputType, spec.inputSize)
     private val output = FloatArray(runner.outputSize)
     private val letterbox = Letterbox()
     private val bounds = PixelBounds()
@@ -247,17 +252,23 @@ class DetectionModels internal constructor(
                 ) {
                     LiteRtPersonDetector(spec.detector, it)
                 }
+            val c = spec.genderClassifier
+            // One interpreter and one input buffer for the body and face heads when they share the encoder.
+            val shared = spec.hasFacePath && spec.faceSharesEncoder
+            val input = TensorInput(c.inputType, c.inputSize)
             val classifier =
                 try {
-                    val c = spec.genderClassifier
-                    openOrClose(TensorRunner.openFastest(ready.classifierFile, c.inputType, c.inputSize, preferGpu, cpuThreads)) {
-                        LiteRtGenderClassifier(c, it)
+                    val opened = TensorRunner.openFastest(ready.classifierFile, c.inputType, c.inputSize, preferGpu, cpuThreads)
+                    openOrClose(if (shared) SharedTensorRunner(opened, users = 2) else opened) {
+                        LiteRtGenderClassifier(c, it, input)
                     }
                 } catch (e: RuntimeException) {
                     detector.close()
                     throw e
                 }
-            val faces = openFaces(ready, preferGpu, cpuThreads, onFaceError)
+            val encoder = if (shared) classifier.encoder else null
+            val faces = openFaces(ready, preferGpu, cpuThreads, onFaceError, encoder, input)
+            if (shared && faces == null) encoder?.close() // the face head's share
             return DetectionModels(detector, classifier, faces?.first, faces?.second, spec.faceGender?.fusion)
         }
 
@@ -266,6 +277,8 @@ class DetectionModels internal constructor(
             preferGpu: Boolean,
             cpuThreads: Int,
             onFaceError: (Exception) -> Unit,
+            encoder: TensorRunner?,
+            input: TensorInput,
         ): Pair<LiteRtFaceDetector, LiteRtFaceGenderClassifier>? {
             val d = ready.spec.faceDetector ?: return null
             val g = ready.spec.faceGender ?: return null
@@ -278,8 +291,12 @@ class DetectionModels internal constructor(
                         LiteRtFaceDetector(d, it)
                     }
                 val gender =
-                    openOrClose(TensorRunner.openFastest(genderFile, g.inputType, g.inputSize, preferGpu, cpuThreads)) {
-                        LiteRtFaceGenderClassifier(g, it)
+                    if (encoder != null) {
+                        LiteRtFaceGenderClassifier(g, encoder, input)
+                    } else {
+                        openOrClose(TensorRunner.openFastest(genderFile, g.inputType, g.inputSize, preferGpu, cpuThreads)) {
+                            LiteRtFaceGenderClassifier(g, it)
+                        }
                     }
                 detector to gender
             } catch (e: Exception) {
