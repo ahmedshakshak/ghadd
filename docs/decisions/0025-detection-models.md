@@ -1,4 +1,4 @@
-# 0025. Detection models: YOLO11n and PE-Core T16 with a gender head
+# 0025. Detection models: YOLO11n and TinyCLIP 8M with a gender head
 
 - **Status:** Proposed
 - **Date:** 2026-12-16
@@ -24,50 +24,51 @@ Measured on persons in 500 COCO val2017 images plus 100 images without people (1
 
 | Size | Precision | MB | AP50 | AP50-95 | Precision / recall at 0.25 | Recall small / medium / large | CI CPU ms |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 320 | fp32 | 10.7 | 64.2% | 43.9% | 83.1% / 54.9% | 8% / 54% / 88% | 8.7 |
-| 320 | fp16 | 5.5 | 64.3% | 43.9% | 83.1% / 54.9% | 8% / 54% / 88% | 8.2 |
-| 320 | w8a32 | 3.0 | 64.5% | 43.3% | 82.9% / 54.6% | 8% / 53% / 87% | 7.3 |
-| **320** | **int8** | **3.2** | **64.2%** | **43.6%** | **83.9% / 54.3%** | **8% / 52% / 87%** | **3.6** |
-| 384 | fp16 | 5.5 | 69.3% | 47.5% | 82.6% / 59.9% | 15% / 61% / 90% | 11.8 |
-| 384 | int8 | 3.2 | 68.6% | 47.0% | 84.0% / 59.3% | 14% / 62% / 88% | 5.2 |
+| 320 | fp32 | 10.7 | 64.2% | 43.9% | 83.1% / 54.9% | 8% / 54% / 88% | 10.2 |
+| 320 | fp16 | 5.5 | 64.3% | 43.9% | 83.1% / 54.9% | 8% / 54% / 88% | 9.6 |
+| 320 | w8a32 | 3.0 | 64.5% | 43.3% | 82.9% / 54.6% | 8% / 53% / 87% | 6.1 |
+| **320** | **int8** | **3.2** | **63.9%** | **43.3%** | **82.7% / 54.1%** | **8% / 52% / 87%** | **3.6** |
+| 384 | fp16 | 5.5 | 69.3% | 47.5% | 82.6% / 59.9% | 15% / 61% / 90% | 13.6 |
+| 384 | int8 | 3.2 | 68.4% | 46.6% | 83.7% / 59.5% | 14% / 62% / 88% | 5.4 |
 
-**int8 against float16:** int8 keeps the accuracy of float16 (AP50 64.2% against 64.3%, recall at 0.25 within 0.6 points). It is 42% smaller and 2.3 times faster on CPU. So we ship int8. Ultralytics' LiteRT exporter has no float16 option; the float16 rows are the float32 export with its weights cast to float16 (`litert_quantizer` float casting). The GPU delegate runs float32 models in float16 anyway.
+**int8 against float16:** int8 keeps the accuracy of float16 (AP50 63.9% against 64.3%, recall at 0.25 within one point). It is 42% smaller and 2.7 times faster on CPU. So we ship int8. Ultralytics' LiteRT exporter has no float16 option; the float16 rows are the float32 export with its weights cast to float16 (`litert_quantizer` float casting). The GPU delegate runs float32 models in float16 anyway.
 
-**384 px:** AP50 rises 4–5 points and recall of small people almost doubles (8% to 14%), for about 1.4 times the time. Small people on a phone screen are the main miss at 320 px, so 384 px is the first knob to turn after the phone test.
+**384 px:** AP50 rises 4–5 points and recall of small people almost doubles (8% to 14%), for about 1.5 times the time. Small people on a phone screen are the main miss at 320 px, so 384 px is the first knob to turn after the phone test.
 
 **Expected phone latency:** not measured yet. Ultralytics [publishes](https://docs.ultralytics.com/integrations/litert) about 30–37 ms on flagship phone CPUs for YOLO26n at 640 px. YOLO11n at 320 px needs about a quarter of that work, so expect roughly 8–15 ms on a flagship CPU and 20–40 ms on a mid-range one.
 
-### Gender classifier: PE-Core T16 at 224 px with a linear head, float16
+### Gender classifier: TinyCLIP ViT-8M/16 with a linear head, int8 weights
 
-- **Model:** image encoder of Meta's [Perception Encoder PE-Core T16](https://huggingface.co/facebook/PE-Core-T16-384) (6.1 M parameters), loaded through OpenCLIP (`hf-hub:timm/PE-Core-T-16-384`). It was trained at 384 px; we run it at 224 px, with its position embeddings resampled.
-- **License:** Apache-2.0 ([model card](https://huggingface.co/facebook/PE-Core-T16-384), [LICENSE.PE](https://github.com/facebookresearch/perception_models/blob/main/LICENSE.PE)).
+- **Model:** image encoder of Microsoft's [TinyCLIP ViT-8M/16](https://huggingface.co/wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M) (8.3 M image parameters, 224 px input), loaded with Hugging Face `transformers`.
+- **License:** MIT ([model card](https://huggingface.co/wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M), [TinyCLIP LICENSE](https://github.com/wkcn/TinyCLIP/blob/main/LICENSE)). `NOTICE.txt` carries the MIT notice.
 - **Head:** logistic regression on the L2-normalized embedding, trained on 2,000 person crops (1,000 Man, 1,000 Woman) from the Open Images V7 validation split. The head is inside the `.tflite` file, so the model outputs `[female, male]` logits.
 - **Data license:** Open Images V7 annotations are CC BY 4.0 by Google LLC; images are listed as CC BY 2.0 ([Open Images facts](https://storage.googleapis.com/openimages/web/factsfigures_v7.html)). We use only images listed as CC BY 2.0 and credit the dataset in `NOTICE.txt`.
-- **Ship:** float16 weights, float32 input and output. Input `[1, 224, 224, 3]` (NHWC), letterboxed with gray 114 like the detector, normalized with mean 0.5 and std 0.5.
+- **Ship:** `w8a32` (int8 weights, float activations; LiteRT quantizes activations on the fly on CPU). Input `[1, 224, 224, 3]` float32 (NHWC), letterboxed with gray 114 like the detector, normalized with the CLIP mean and std.
 
-Measured on 1,000 crops (500 per class) from the Open Images V7 **test** split. "Linear" is the trained head; "zero-shot" compares with ensembled text prompts. "File" is the shipped float16 file with the head. CI CPU ms is per crop.
+Measured on 1,000 crops (500 per class) from the Open Images V7 **test** split. "Linear" is the trained head on float32 embeddings; "zero-shot" compares with ensembled text prompts. CI CPU ms is per crop, all files timed on one runner.
 
-| Candidate | License | Image params | Input | Zero-shot | Linear | Shipped file | Linear small / partial | float16 MB | CI CPU ms |
+| Candidate | License | Image params | Input | Zero-shot | Linear | Shipped file | Linear small / partial | MB | CI CPU ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **PE-Core T16** | **Apache-2.0** | **6.1 M** | **224** | **85.9%** | **88.3%** | **88.3%** | **84.9% / 88.3%** | **12.7** | **15.1** |
-| PE-Core T16 | Apache-2.0 | 6.1 M | 384 | 88.9% | 90.9% | 90.8% | 91.8% / 90.0% | 13.2 | 46.5 |
-| TinyCLIP ViT-8M/16 | MIT | 8.3 M | 224 | 80.9% | 82.3% | 82.3% | 74.0% / 81.8% | 17.1 | 15.4 |
-| PE-Core S16 | Apache-2.0 | 23.6 M | 224 | 90.9% | 90.6% | 90.6% | 86.3% / 89.9% | 47.7 | 50.3 |
-| PE-Core S16 | Apache-2.0 | 23.8 M | 384 | 94.2% | 94.6% | 94.6% | 94.5% / 94.2% | 48.5 | 143.5 |
-| TinyCLIP ViT-39M/16 | MIT | 38.6 M | 224 | 77.3% | 84.6% | 84.6% | 76.7% / 84.3% | 77.9 | 72.7 |
-| TinyCLIP ViT-40M/32 | MIT | 39.7 M | 224 | 81.8% | 87.9% | 87.9% | 87.7% / 86.8% | 80.0 | 24.1 |
-| OpenCLIP ViT-B/32 LAION-2B | MIT | 87.8 M | 224 | 86.4% | 89.0% | 89.0% | 89.0% / 88.6% | 176.3 | 58.5 |
+| **TinyCLIP ViT-8M/16** | **MIT** | **8.3 M** | **224** | **86.4%** | **89.4%** | **89.6%** | **84.9% / 89.5%** | **9.2** | **7.6** |
+| PE-Core T16 | Apache-2.0 | 6.1 M | 224 | 85.8% | 87.8% | 87.5% | 84.9% / 88.1% | 7.1 | 10.1 |
+| PE-Core T16 | Apache-2.0 | 6.1 M | 384 | 89.1% | 90.8% | 89.7% | 91.8% / 89.9% | 7.5 | 36.9 |
+| PE-Core S16 | Apache-2.0 | 23.6 M | 224 | 91.3% | 90.8% | 90.9% | 86.3% / 90.1% | 25.0 | 24.0 |
+| PE-Core S16 | Apache-2.0 | 23.8 M | 384 | 94.2% | 94.4% | 94.5% | 94.5% / 94.1% | 25.7 | 84.9 |
+| TinyCLIP ViT-39M/16 | MIT | 38.6 M | 224 | 93.6% | 94.5% | 94.5% | 94.5% / 94.0% | 40.2 | 26.0 |
+| TinyCLIP ViT-40M/32 | MIT | 39.7 M | 224 | 91.5% | 92.0% | 92.2% | 89.0% / 92.0% | 41.1 | 7.0 |
+| OpenCLIP ViT-B/32 LAION-2B | MIT | 87.8 M | 224 | 92.6% | 90.6% | 90.6% | 91.8% / 90.4% | 89.7 | 13.9 |
+
+"Shipped file", MB and CI CPU ms are for each candidate's `.tflite` with the head and int8 weights (`w8a32`). float16 files are about twice as large; their accuracy matched float32 for every candidate.
 
 The test set has 1,000 crops, so one point is ten crops. Differences under about two points are noise.
 
-Why PE-Core T16 at 224 px:
+Why TinyCLIP ViT-8M/16:
 
-- It is the smallest candidate (6.1 M parameters) and the fastest, tied with TinyCLIP ViT-8M. It is more accurate than every TinyCLIP model and almost as accurate as OpenCLIP ViT-B/32, which is 14 times larger.
-- At 384 px it gains 2.5 points but is about three times slower, because attention cost grows with the square of the patch count.
-- At 384 px, PE-Core S16 is the most accurate (94.6%), but has four times the parameters of T16 and is the slowest. At 224 px it drops to T16-at-384 accuracy with a file almost four times larger, so it is never the best choice.
-- T16 at 384 px has the same file size as at 224 px. Switching is a one-line change in `ml/export/config.py`, to try once phone timings exist.
+- It is the smallest file that reaches about 90%, and among the fastest. PE-Core T16 has fewer parameters, but it is two points lower at 224 px, and at 384 px it only matches TinyCLIP 8M while running about five times longer.
+- int8 weights cost it no accuracy (89.6% against 89.4% in float32) and halve the file against float16.
+- Upgrade path: TinyCLIP ViT-39M/16 reaches 94.5%, as PE-Core S16 does at 384 px, in a third of the time. TinyCLIP ViT-40M/32 reaches 92.2% at the speed of 8M/16. Both add about 31 MB to the download. The phone test decides whether that is worth it.
 - The classifier runs once per new tracked person (0006), not on every frame.
-- Dynamic int8 (`w8a32`) cost PE-Core about one point and gave little or no speed. Hybrid int8 layers also leave the GPU delegate. float16 keeps full accuracy and runs natively on the GPU delegate.
+- Padding matters. With crops padded in the model's mean colour (zero after normalization), TinyCLIP 8M scored 82.3%; with gray 114 it scores 89.6%. The other candidates with CLIP normalization gained 2 to 10 points the same way. Person crops are tall, so padding fills about half of the square input. A square crop with real screen context instead of padding may help more; that needs a `crop` mode in the contract and `core:detection`.
 - The test crops have no veiled or back-view tags. "small" (under 15% of the image height) and "partial" (occluded or cut off) come from Open Images attributes. Accuracy on veiled and back-view people is unknown until the prototype collects real screenshots (0015). The `ml/eval` harness reports it per subgroup once that set exists.
 
 ### Delivery
@@ -78,22 +79,24 @@ Why PE-Core T16 at 224 px:
 
 ## Consequences
 
-- Detector and classifier together are 15.8 MB to download.
-- The app must show `NOTICE.txt` on its licenses screen: AGPL-3.0 for YOLO11n, Apache-2.0 for PE-Core, and the Open Images and COCO credits.
+- Detector and classifier together are about 12.4 MB to download.
+- The app must show `NOTICE.txt` on its licenses screen: AGPL-3.0 for YOLO11n, the MIT notice for TinyCLIP, and the Open Images and COCO credits.
 - The detector misses most small people at 320 px (8% recall for COCO "small" persons). The phone test decides between 384 px, tiling, or a crop of the active area.
-- Gender accuracy is about 88% on Open Images photos, so about one person in eight gets the wrong label. `HidePolicy` must lean toward hiding (0006), and "hide all people" stays the honest fallback (0012).
+- Gender accuracy is about 90% on Open Images photos, so about one person in ten gets the wrong label. `HidePolicy` must lean toward hiding (0006), and "hide all people" stays the honest fallback (0012).
 - Both models take NHWC input and gray-114 letterbox padding, as `core:detection` already does. `core:detection` ignores `resize.padColor` and `crop.expand`; both are safe while they keep these values.
+- The classifier's int8 layers run on the CPU (XNNPACK). On the GPU delegate they would fall back to the CPU, so the app should run the classifier on the CPU.
 - A fine-tuned head trained on collected misses can ship later as a new `models.json`, with no app update (0015).
 
 ## Alternatives considered
 
-- **Detector at float16:** same accuracy as int8, 1.7 times larger, 2.3 times slower on CPU.
-- **Detector `w8a32` (dynamic int8):** smallest file, but twice as slow as static int8 on CPU.
-- **TinyCLIP** (Microsoft, MIT, [repo](https://github.com/wkcn/TinyCLIP)): ViT-8M/16 is the fastest candidate, but 82% accurate. The 39M and 40M variants reach 84–88% with files six times larger than PE-Core T16.
-- **OpenCLIP ViT-B/32 LAION-2B** (MIT, [model card](https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K)): 89% accurate, but 88 M parameters and a 176 MB float16 file.
-- **PE-Core S16:** the most accurate candidate at 384 px (94.6%), but 24 M parameters, a 48 MB float16 file and the slowest per crop. Worth a phone test if T16 errors hurt in practice.
+- **Detector at float16:** same accuracy as int8, 1.7 times larger, 2.7 times slower on CPU.
+- **Detector `w8a32` (dynamic int8):** smallest file, but 1.7 times slower than static int8 on CPU.
+- **PE-Core T16** (Meta, Apache-2.0, [model card](https://huggingface.co/facebook/PE-Core-T16-384), [LICENSE.PE](https://github.com/facebookresearch/perception_models/blob/main/LICENSE.PE)): smallest in parameters (6.1 M). Two points below TinyCLIP 8M at 224 px; equal at its native 384 px, but about five times slower.
+- **PE-Core S16** (Meta, Apache-2.0): 94.5% at 384 px, tied with TinyCLIP ViT-39M/16, but more than three times slower.
+- **TinyCLIP ViT-39M/16 and ViT-40M/32** (MIT): the most accurate (94.5% and 92.2%), with files about 4.4 times larger. The first upgrade if wrong labels hurt in practice.
+- **OpenCLIP ViT-B/32 LAION-2B** (MIT, [model card](https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K)): 90.6%, but 88 M parameters and a 90 MB file.
 - **SigLIP2** (Google, Apache-2.0): the smallest model, base, has about 86 M image parameters. Too big for per-crop use on phones, so not measured.
 - **MobileCLIP and MobileCLIP2** (Apple): rejected on license. The [Apple model license](https://github.com/apple/ml-mobileclip/blob/main/LICENSE_MODELS) allows use "exclusively for Research Purposes" and excludes "use in any commercial product or service". That is a restriction the AGPL does not allow us to add.
 - **OpenAI CLIP:** its model card calls any deployed use out of scope.
 - **PA-100K** for the head: its repo states CC BY 4.0, but it is surveillance footage of pedestrians, a poor match for screen content, and it downloads only by hand from Google Drive or Baidu. Not used now.
-- **Zero-shot prompts instead of a trained head:** 0.4 to 7 points less accurate for every candidate. The contract still supports it (`output.format = "embedding"`).
+- **Zero-shot prompts instead of a trained head:** within three points of the trained head for every candidate, and better for two (OpenCLIP ViT-B/32, PE-Core S16 at 224 px). The head wins for TinyCLIP 8M. The contract still supports zero-shot (`output.format = "embedding"`).
