@@ -65,8 +65,11 @@ jobs:
           GHADD_KEYSTORE_PASSWORD: ${{ secrets.GHADD_KEYSTORE_PASSWORD }}
           GHADD_KEY_ALIAS: ${{ secrets.GHADD_KEY_ALIAS }}
           GHADD_KEY_PASSWORD: ${{ secrets.GHADD_KEY_PASSWORD }}
-        # No daemon: no Gradle process keeps the passwords after this step.
-        run: ./gradlew --no-daemon assembleApkRelease bundlePlayRelease
+        # No daemon: no Gradle process keeps the passwords after this step. Two runs, because the
+        # apk release turns on ABI splits for the module, and a bundle fails with splits on (0030).
+        run: |
+          ./gradlew --no-daemon assembleApkRelease
+          ./gradlew --no-daemon bundlePlayRelease
       - name: Remove keystore
         if: always()
         run: rm -f "${RUNNER_TEMP}/ghadd-release.jks"
