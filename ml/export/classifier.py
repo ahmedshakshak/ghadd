@@ -115,6 +115,11 @@ def main() -> None:
     parser.add_argument("--candidate", required=True, choices=sorted(config.CANDIDATES))
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--out", type=Path, default=Path("build/classifier"))
+    parser.add_argument(
+        "--ship-only",
+        action="store_true",
+        help="convert only the shipped precision and embed the crops with that file (no PyTorch pass): faster",
+    )
     args = parser.parse_args()
     torch.set_grad_enabled(False)
 
@@ -131,20 +136,30 @@ def main() -> None:
     train_dir, test_dir = args.data / "openimages" / "train", args.data / "openimages" / "test"
     train, test = load_crops(train_dir), load_crops(test_dir)
 
-    run = torch_runner(backbone.image)
-    train_embeddings = embed(run, batched(tensors(train_dir, train, spec, "NCHW"), BATCH))
-    test_embeddings = embed(run, batched(tensors(test_dir, test, spec, "NCHW"), BATCH))
+    sample = torch.zeros(1, 3, backbone.input_size, backbone.input_size)
+    channels_last = config.LAYOUT == "NHWC"
+    precisions = (config.CLASSIFIER_PRECISION,) if args.ship_only else config.CLASSIFIER_PRECISIONS
+    if args.ship_only:
+        # The head trains on the shipped file's own embeddings; "torch" metrics below then come from that file.
+        path = out / f"embedding-{config.CLASSIFIER_PRECISION}.tflite"
+        convert(Exported(backbone.image, None), sample, path, config.CLASSIFIER_PRECISION, channels_last)
+        run = tflite_runner(path)
+        train_embeddings = embed(run, tensors(train_dir, train, spec))
+        test_embeddings = embed(run, tensors(test_dir, test, spec))
+    else:
+        run = torch_runner(backbone.image)
+        train_embeddings = embed(run, batched(tensors(train_dir, train, spec, "NCHW"), BATCH))
+        test_embeddings = embed(run, batched(tensors(test_dir, test, spec, "NCHW"), BATCH))
     prompts = {label: [ensemble(backbone.encode_text(list(texts))).tolist()] for label, texts in config.PROMPTS.items()}
     head, l2 = fit_with_validation(l2_normalize(train_embeddings), np.array([e["gender"] == "female" for e in train]))
     metrics = {"torch": both_methods(test_embeddings, prompts, backbone.logit_scale, head, test)}
     print(json.dumps({args.candidate: metrics["torch"]}, indent=1), flush=True)
 
-    sample = torch.zeros(1, 3, backbone.input_size, backbone.input_size)
-    channels_last = config.LAYOUT == "NHWC"
     sizes, latency = {}, {}
-    for precision in config.CLASSIFIER_PRECISIONS:
+    for precision in precisions:
         path = out / f"embedding-{precision}.tflite"
-        convert(Exported(backbone.image, None), sample, path, precision, channels_last)
+        if not path.is_file():
+            convert(Exported(backbone.image, None), sample, path, precision, channels_last)
         lite = embed(tflite_runner(path), tensors(test_dir, test, spec))
         metrics[f"tflite-{precision}"] = both_methods(lite, prompts, backbone.logit_scale, head, test)
         metrics[f"tflite-{precision}"]["cosineToTorch"] = float(
@@ -202,6 +217,7 @@ def main() -> None:
         "inputSize": backbone.input_size,
         "linearL2": l2,
         "trainCrops": len(train),
+        "embeddings": "shipped file" if args.ship_only else "torch",
         "testCrops": len(test),
         "metrics": metrics,
         "sizes": {**sizes, "gender": ship.stat().st_size},
@@ -209,7 +225,7 @@ def main() -> None:
         "contract": fragment,
     }
     (out / "classifier.json").write_text(json.dumps(report, indent=1) + "\n")
-    for precision in config.CLASSIFIER_PRECISIONS:
+    for precision in precisions:
         (out / f"embedding-{precision}.tflite").unlink()
     print(json.dumps({k: v for k, v in report.items() if k != "contract"}, indent=1))
 

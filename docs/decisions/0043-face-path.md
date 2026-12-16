@@ -71,7 +71,7 @@ By group, 39M: Middle Eastern 97.7%, White 97.7%, East Asian 97.0%, Indian 96.7%
 
 On faces BlazeFace finds in the Open Images person test crops, face accuracy rises with face size: 70% under 16 px, 83% at 16–24, 90% at 24–32, 93% at 32–48, 96% at 48–64, 97% at 64 px and more. The 39M body head is right on 94.6% of all crops.
 
-**Latency.** CI CPU (LiteRT XNNPACK, 4 threads): 22.9 ms per crop for the encoder, 0.7 ms for BlazeFace; the 8M encoder took 7.1 ms on the same runner. A person with a usable face costs two encoder runs. The phone is not measured. 0025 saw the detector at 5.4 ms on CI against an expected 25–50 ms on a mid-range phone CPU (5 to 9 times); the same ratio puts the 39M encoder at roughly 115–210 ms per crop on a mid-range phone and 45–90 ms on a flagship, so 230–420 ms for a person with a face on a mid-range phone. Classification runs once per new capture of an unsettled person (0042), not every frame, and covers go up before it (0035), but a screen with several new people will reveal men noticeably later. The float16 encoder (78 MB) could run on the GPU instead; not measured.
+**Latency.** CI CPU (LiteRT XNNPACK, 4 threads, median of 50 runs): 22.9 ms per crop for the encoder on a typical runner (84.7 ms on a slower one), 0.7 ms for BlazeFace; the 8M encoder took 7.1 ms (21.3 ms) on the same runners, the YOLO11n detector 5.3 ms (14.4 ms). So the 39M encoder costs about 4 to 6 times the detector. The phone is not measured. 0025 expects the detector at 25–50 ms on a mid-range phone CPU and 10–20 ms on a flagship; the same ratio puts the encoder at roughly 110–300 ms per crop on a mid-range phone and 45–120 ms on a flagship, so up to 0.6 s for a person with a face on a mid-range phone. Classification runs once per new capture of an unsettled person (0042), not every frame, and covers go up before it (0035), but a screen with several new people will reveal men noticeably later. The float16 encoder (78 MB) could run on the GPU instead; not measured.
 
 ### Combining face and body
 
@@ -89,7 +89,19 @@ The rule is the same for every target, so it fits `HidePolicy` as it is: the shi
 - **Open Images:** the person test crops of 0025. Mostly whole or half bodies; faces are often small.
 - **Portraits:** FairFace validation images not used in the face test, whole image as the person box: head and shoulders, like selfies and close-ups in a feed.
 
-The chosen row and its rates follow from the final models run; see `report.md` until this record is updated with them.
+**Shipped:** usable faces from 24 px, `faceSure` 0.95, `bodySure` 0.8 (`{"minFaceScore": 0.5, "minFaceSize": 24, "faceSure": 0.95, "bodySure": 0.8}`). Cost 646 (10 wrong reveals, 546 over-hides) against 925 for the body alone (2, 905). Rates with the shield's rule (votes of 0.92 over two views, sensitivity 0.7):
+
+| Set | Rule | Women target: wrong reveal | Women target: over-hide | Men target: wrong reveal | Men target: over-hide |
+| --- | --- | --- | --- | --- | --- |
+| Open Images | 8M body only (before) | 1.0% | 48.8% | 0.6% | 40.4% |
+| Open Images | 39M body only | 0.2% | 58.4% | 0.0% | 48.2% |
+| Open Images | **39M body + face (shipped)** | **0.2%** | **44.0%** | **0.4%** | **39.6%** |
+| Portraits | 39M body only | 0.0% | 33.4% | 0.2% | 41.0% |
+| Portraits | **39M body + face (shipped)** | **0.4%** | **14.0%** | **1.0%** | **11.6%** |
+
+One point is five people. On Open Images 670 of 1,000 crops have a usable face (24 px or more): the face is right on 94.3% of them, the body on 96.1%. On the portraits all 1,000 do: face 95.7%, body 97.4%. The two disagree often enough that combining them, with "no answer" on a conflict, reveals far more men (and women, for the Men target) than the body alone, which keeps many people hidden because one of its two views is not sure. The price is a few more wrong reveals: 2 women and 4 men more over the two sets of 1,000. Compared with the 8M body model this replaces, wrong reveals of women fall on Open Images (5 to 1) and over-hiding falls for both targets.
+
+The 39M body head alone hides more than the 8M head did (58.4% against 48.8% for the Women target on Open Images): its answers are less often 0.92 or more twice. The face path more than makes up for it.
 
 ### Delivery
 
