@@ -10,6 +10,7 @@
     <string name="activity_body">آخر 500 قرار اتخذه المرشّح. تبقى في الذاكرة فقط، ولا يحفظها التطبيق أبدًا، وتُمحى عند إغلاقه.</string>
     <string name="activity_blocked_only">المحجوبة فقط</string>
     <string name="activity_clear">مسح</string>
+    <string name="activity_clear_desc">مسح النشاط الأخير</string>
     <string name="activity_blocked">محجوب</string>
     <string name="activity_allowed">مسموح</string>
     <string name="activity_rewritten">بحث آمن</string>
@@ -18,10 +19,12 @@
     <string name="activity_by_you">سمحتَ به أنت</string>
     <string name="activity_builtin">حماية مدمجة</string>
     <string name="activity_always_allow">اسمح بهذا الموقع دائمًا</string>
+    <string name="activity_always_allow_for">اسمح بالموقع %1$s دائمًا</string>
     <string name="activity_allowed_title">مواقع تسمح بها دائمًا</string>
     <string name="activity_allowed_body">لا تُحجب هذه المواقع ولا نطاقاتها الفرعية أبدًا، ويبقى البحث الآمن مفعّلًا. قد تحتاج التطبيقات إلى دقيقة لترى التغيير.</string>
     <string name="activity_allowed_empty">لا يوجد بعد. اضغط «اسمح بهذا الموقع دائمًا» تحت موقع محجوب.</string>
     <string name="activity_remove">إزالة</string>
+    <string name="activity_remove_for">إزالة %1$s من المواقع المسموح بها دائمًا</string>
 
     <string name="list_never_block">لا يُحجب أبدًا: النظام والاتصال</string>
     <string name="list_marriage_apps_allow">تطبيقات الزواج للمسلمين</string>

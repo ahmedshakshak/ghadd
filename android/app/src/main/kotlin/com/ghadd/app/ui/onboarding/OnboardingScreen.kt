@@ -24,6 +24,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ghadd.app.R
@@ -61,7 +64,7 @@ fun OnboardingScreen(
             Hint(stringResource(R.string.onb_step_format, state.step.ordinal + 1, steps.size))
             LinearProgressIndicator(
                 progress = { (state.step.ordinal + 1f) / steps.size },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clearAndSetSemantics {},
             )
             // One scroll state per step: a new step opens at its top, not where the last one ended.
             val scroll = key(state.step) { rememberScrollState() }
@@ -83,7 +86,12 @@ fun OnboardingScreen(
 private fun StepTitle(
     @StringRes id: Int,
 ) {
-    Text(stringResource(id), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+    Text(
+        stringResource(id),
+        style = MaterialTheme.typography.headlineSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.semantics { heading() },
+    )
 }
 
 @Composable

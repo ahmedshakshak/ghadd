@@ -12,6 +12,7 @@
     <string name="activity_body">The filter\'s last 500 decisions. They stay in memory only. Ghadd never saves them, and they are gone when the app closes.</string>
     <string name="activity_blocked_only">Blocked only</string>
     <string name="activity_clear">Clear</string>
+    <string name="activity_clear_desc">Clear recent activity</string>
     <string name="activity_blocked">Blocked</string>
     <string name="activity_allowed">Allowed</string>
     <string name="activity_rewritten">Safe search</string>
@@ -20,10 +21,12 @@
     <string name="activity_by_you">Allowed by you</string>
     <string name="activity_builtin">Built-in protection</string>
     <string name="activity_always_allow">Always allow this site</string>
+    <string name="activity_always_allow_for">Always allow %1$s</string>
     <string name="activity_allowed_title">Sites you always allow</string>
     <string name="activity_allowed_body">These sites and their subdomains are never blocked. Safe search still applies. Apps can take up to a minute to see a change.</string>
     <string name="activity_allowed_empty">None yet. Tap \"Always allow this site\" under a blocked site.</string>
     <string name="activity_remove">Remove</string>
+    <string name="activity_remove_for">Remove %1$s from the sites you always allow</string>
 
     <!-- List names that only the activity log shows -->
     <string name="list_never_block">Never blocked: system and connectivity</string>

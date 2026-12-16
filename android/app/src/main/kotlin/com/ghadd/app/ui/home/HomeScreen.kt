@@ -23,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -39,6 +41,7 @@ import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.formatClockTime
 import com.ghadd.app.ui.common.formatListDate
+import com.ghadd.app.ui.common.isolate
 import com.ghadd.app.ui.common.label
 import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.openNetworkSettings
@@ -139,7 +142,7 @@ fun HomeContent(
             InfoCard(
                 stringResource(R.string.warn_private_dns_title),
                 state.vpnDetails.privateDnsHostname
-                    ?.let { stringResource(R.string.warn_private_dns_body_host, it) }
+                    ?.let { stringResource(R.string.warn_private_dns_body_host, isolate(it)) }
                     ?: stringResource(R.string.warn_private_dns_body),
                 action = { TextButton(onClick = onOpenNetwork) { Text(stringResource(R.string.warn_private_dns_action)) } },
             )
@@ -179,7 +182,11 @@ fun HomeContent(
 private fun StatusCard(state: HomeUiState) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.home_status_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.home_status_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
             StatusLine(stringResource(R.string.home_filter), vpnText(state))
             StatusLine(stringResource(R.string.home_shield), shieldText(state.shield))
             state.settings?.let { s ->
@@ -222,11 +229,11 @@ private fun ShieldControls(
     val app = state.lastApp ?: return
     WrongCoverFeedback(app, state.lastAppAllowed, actions.reportWrongCover)
     if (state.lastAppAllowed) {
-        Hint(stringResource(R.string.home_shield_app_allowed, app.label))
+        Hint(stringResource(R.string.home_shield_app_allowed, isolate(app.label)))
         TextButton(onClick = { actions.allowLastApp(false) }) { Text(stringResource(R.string.action_undo)) }
     } else {
         OutlinedButton(onClick = { actions.allowLastApp(true) }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.home_shield_allow_app, app.label))
+            Text(stringResource(R.string.home_shield_allow_app, isolate(app.label)))
         }
     }
 }
@@ -256,7 +263,7 @@ private fun StatusLine(
     name: String,
     value: String,
 ) {
-    Column {
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
         Text(name, style = MaterialTheme.typography.labelLarge)
         Text(value, style = MaterialTheme.typography.titleLarge)
     }

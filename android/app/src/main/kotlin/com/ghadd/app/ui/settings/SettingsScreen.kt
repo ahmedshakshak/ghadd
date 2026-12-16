@@ -3,6 +3,7 @@ package com.ghadd.app.ui.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -20,6 +22,7 @@ import com.ghadd.app.R
 import com.ghadd.app.ui.common.Body
 import com.ghadd.app.ui.common.BulletList
 import com.ghadd.app.ui.common.HideChoice
+import com.ghadd.app.ui.common.MinTouchTarget
 import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.RadioRow
 import com.ghadd.app.ui.common.ScreenScaffold
@@ -125,7 +128,13 @@ private fun NavRow(
     description: String?,
     onClick: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = MinTouchTarget)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 8.dp),
+    ) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         if (description != null) Hint(description)
         HorizontalDivider(Modifier.padding(top = 8.dp))

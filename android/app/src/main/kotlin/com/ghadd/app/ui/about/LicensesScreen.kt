@@ -26,8 +26,11 @@ import com.ghadd.app.R
 import com.ghadd.app.data.LicenseDoc
 import com.ghadd.app.ui.common.Body
 import com.ghadd.app.ui.common.Hint
+import com.ghadd.app.ui.common.LtrText
 import com.ghadd.app.ui.common.ScreenScaffold
+import com.ghadd.app.ui.common.ScreenTitle
 import com.ghadd.app.ui.common.SectionTitle
+import com.ghadd.app.ui.common.isolate
 
 const val LICENSE_TEXT_TAG = "license_text"
 
@@ -52,8 +55,8 @@ fun LicensesScreen(
         SectionTitle(stringResource(R.string.licenses_libraries_title))
         Hint(stringResource(R.string.licenses_libraries_body))
         state.libraries.forEach { group ->
-            Body(group.group)
-            Hint(stringResource(R.string.licenses_library_modules, group.modules.joinToString(", "), group.license))
+            LtrText(group.group)
+            Hint(stringResource(R.string.licenses_library_modules, isolate(group.modules.joinToString(", ")), isolate(group.license)))
         }
     }
 }
@@ -70,7 +73,7 @@ private fun LicenseText(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(doc.label())) },
+                title = { ScreenTitle(stringResource(doc.label())) },
                 navigationIcon = { TextButton(onClick = onClose) { Text(stringResource(R.string.navigate_up)) } },
             )
         },

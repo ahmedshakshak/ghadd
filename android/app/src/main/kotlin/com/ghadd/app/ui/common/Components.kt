@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 
 /** Scrolling screen with a top bar. [onBack] null hides the back button. */
@@ -46,7 +52,7 @@ fun ScreenScaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = { ScreenTitle(title) },
                 navigationIcon = { if (onBack != null) TextButton(onClick = onBack) { Text(backLabel) } },
                 actions = { actions() },
             )
@@ -65,14 +71,39 @@ fun ScreenScaffold(
     }
 }
 
+/** The title in a top bar. TalkBack announces it as a heading. */
+@Composable
+fun ScreenTitle(text: String) {
+    Text(text, modifier = Modifier.semantics { heading() })
+}
+
 @Composable
 fun SectionTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 8.dp),
+        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
     )
+}
+
+/** Smallest size for anything the user can tap (Android guideline: 48 dp). */
+val MinTouchTarget = 48.dp
+
+/**
+ * Wraps text that may run the other way (a domain, an app name, a version) so it keeps its own
+ * direction inside a sentence in the other direction.
+ */
+fun isolate(text: String): String = android.text.BidiFormatter.getInstance().unicodeWrap(text)
+
+/** Text that always reads left to right, such as a web address. */
+@Composable
+fun LtrText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+) {
+    Text(text, style = style.copy(textDirection = TextDirection.Ltr), modifier = modifier)
 }
 
 @Composable
@@ -101,7 +132,7 @@ fun BulletList(items: List<String>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { item ->
             Row {
-                Text("•", style = MaterialTheme.typography.bodyLarge)
+                Text("•", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.clearAndSetSemantics {})
                 Spacer(Modifier.width(8.dp))
                 Text(item, style = MaterialTheme.typography.bodyLarge)
             }
@@ -121,6 +152,7 @@ fun RadioRow(
     Row(
         modifier
             .fillMaxWidth()
+            .heightIn(min = MinTouchTarget)
             .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -146,6 +178,7 @@ fun SwitchRow(
     Row(
         modifier
             .fillMaxWidth()
+            .heightIn(min = MinTouchTarget)
             .toggleable(value = checked, onValueChange = onChange, role = Role.Switch)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -173,7 +206,12 @@ fun InfoCard(
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         Column(Modifier.padding(PaddingValues(16.dp)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() },
+            )
             Text(body, style = MaterialTheme.typography.bodyMedium)
             action?.invoke()
         }
