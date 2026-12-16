@@ -136,10 +136,15 @@ class GhaddVpnService : VpnService() {
             io.launch { upstream.warmUp(force) }
         }
 
-        /** The default network changed: drop idle DoH connections of the old one and open new ones. */
+        /**
+         * The default network changed: drop idle DoH connections of the old one and open new ones.
+         * Runs on [io]: closing TLS sockets is network I/O, and this is called on the main thread.
+         */
         fun onNetworkChanged() {
-            upstream.onNetworkChanged()
-            warmUp(force = true)
+            io.launch {
+                upstream.onNetworkChanged()
+                if (tunnel != null) upstream.warmUp(force = true)
+            }
         }
 
         private fun start(device: TunDevice) {
