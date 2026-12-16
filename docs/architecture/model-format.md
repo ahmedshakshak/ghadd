@@ -10,7 +10,7 @@ This is a contract. `ml/` writes it (`.github/workflows/models.yml`). `android/c
 
 The models workflow publishes each build as GitHub release assets:
 
-- Dated release `models-YYYYMMDD`: kept for history.
+- Dated release `models-YYYYMMDD-<sha7>`: one per commit, never changed after publishing; release builds pin one in `android/core/detection/models.lock.json`.
 - Rolling release `models-latest`: assets replaced on each build from `main`.
 
 Assets: `models.json`, `detector.tflite`, `gender.tflite`, `NOTICE.txt`, `report.md`.

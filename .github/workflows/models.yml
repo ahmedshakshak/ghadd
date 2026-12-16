@@ -196,10 +196,11 @@ jobs:
           path: models
       - name: Publish dated release
         run: |
-          TAG="models-$(date -u +%Y%m%d)"
+          # Dated releases never change: models.lock.json pins their sha256 (decision 0040).
+          TAG="models-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
           NOTES="Detection models for the screen shield: models.json, detector.tflite (YOLO11n, AGPL-3.0) and gender.tflite. Licenses and attribution are in NOTICE.txt. Measurements are in report.md (decision 0025)."
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" models/* --clobber
+            echo "$TAG already exists; leaving it unchanged."
           else
             gh release create "$TAG" models/* --target "$GITHUB_SHA" --title "$TAG" --notes "$NOTES" --latest=false
           fi

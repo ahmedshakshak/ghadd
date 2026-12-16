@@ -212,7 +212,7 @@ val modelsLock: Pair<String, Map<String, String>> =
     run {
         val root = JsonSlurper().parse(file("models.lock.json")) as Map<*, *>
         val tag = root["tag"] as? String ?: error("models.lock.json: tag missing")
-        check(Regex("models-[0-9]{8}").matches(tag)) { "models.lock.json: tag must be models-YYYYMMDD, got $tag" }
+        check(Regex("models-[0-9]{8}(-[0-9a-f]{7})?").matches(tag)) { "models.lock.json: tag must be models-YYYYMMDD[-sha7], got $tag" }
         val entries = (root["files"] as? Map<*, *> ?: error("models.lock.json: files missing")).entries
         val files = entries.associate { (name, sha) -> name.toString() to sha.toString() }
         val required = setOf("models.json", "detector.tflite", "gender.tflite", "NOTICE.txt")
