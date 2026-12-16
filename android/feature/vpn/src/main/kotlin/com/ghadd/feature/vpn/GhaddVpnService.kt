@@ -11,6 +11,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.ghadd.core.dns.SafeSearchFormatException
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -48,6 +50,9 @@ class GhaddVpnService : VpnService() {
     private var latest: FilterSnapshot? = null
     private var extraAction: NotificationAction? = null
     private var refreshJob: Job? = null
+
+    /** Waits to try a failed forced download again ([ListFetchPolicy.onDownloadFailed]). */
+    private var retryJob: Job? = null
 
     private var fetchPolicy = ListFetchPolicy()
 
@@ -378,6 +383,21 @@ class GhaddVpnService : VpnService() {
             scope.launch {
                 val result = if (force) store.refresh() else store.refreshIfDue()
                 result?.onSuccess { VpnController.reloadLists() }
+                result?.onFailure { e ->
+                    Log.w(TAG, "list download failed (forced: $force)", e)
+                    if (force) scheduleRetry()
+                }
+            }
+    }
+
+    /** A list the user turned on could not be downloaded: try again soon, a few times (decision 0044). */
+    private fun scheduleRetry() {
+        val wait = fetchPolicy.onDownloadFailed() ?: return
+        retryJob?.cancel()
+        retryJob =
+            scope.launch {
+                delay(wait)
+                latest?.let(::fetchListsIfNeeded)
             }
     }
 
@@ -433,6 +453,7 @@ class GhaddVpnService : VpnService() {
 
     private fun teardown() {
         refreshJob?.cancel()
+        retryJob?.cancel()
         session?.stop()
         session = null
         latest = null
@@ -460,6 +481,7 @@ class GhaddVpnService : VpnService() {
         val NOTIFICATION_PAUSE: Duration = 15.minutes
 
         private const val BUNDLED_SAFE_SEARCH = "safesearch-fallback.json"
+        private const val TAG = "GhaddVpn"
 
         /** How long a resume waits for the last tunnel's reader to close it. It needs only a moment. */
         private const val READER_JOIN_MILLIS = 1_000L
