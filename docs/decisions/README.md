@@ -43,3 +43,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0037](0037-release-channels-and-signing.md) | Release channels and signing | Policy | Accepted |
 | [0038](0038-filter-restore-after-kill.md) | Restore the filter after a process kill | Technical | Accepted |
 | [0039](0039-overlay-motion-and-mapping.md) | Overlay motion, coordinate mapping and backend choice | Technical | Accepted |
+| [0040](0040-security-review-fixes.md) | Security review fixes | Technical | Accepted |
