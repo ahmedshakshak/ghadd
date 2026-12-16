@@ -6,6 +6,7 @@
   "type": "object",
   "required": ["version", "detector", "genderClassifier"],
   "additionalProperties": false,
+  "dependentRequired": {"faceDetector": ["faceGender"], "faceGender": ["faceDetector"]},
   "properties": {
     "version": {"const": 1},
     "created": {"type": "string", "format": "date-time"},
@@ -37,58 +38,72 @@
       }
     },
     "genderClassifier": {
+      "allOf": [{"$ref": "#/$defs/classifier"}],
+      "unevaluatedProperties": false
+    },
+    "faceDetector": {
       "allOf": [{"$ref": "#/$defs/model"}],
       "unevaluatedProperties": false,
-      "required": ["output", "crop"],
+      "required": ["region", "output", "scoreThreshold", "iouThreshold"],
       "properties": {
-        "crop": {
+        "region": {
           "type": "object",
-          "required": ["expand"],
+          "required": ["mode"],
           "additionalProperties": false,
-          "properties": {"expand": {"type": "number", "minimum": 0, "maximum": 1}}
+          "properties": {"mode": {"const": "topSquare"}}
         },
         "output": {
-          "oneOf": [
-            {
-              "type": "object",
-              "required": ["format", "dim"],
-              "additionalProperties": false,
-              "properties": {"format": {"const": "embedding"}, "dim": {"type": "integer", "minimum": 1}}
-            },
-            {
-              "type": "object",
-              "required": ["format", "labels"],
-              "additionalProperties": false,
-              "properties": {
-                "format": {"const": "logits"},
-                "labels": {
-                  "type": "array",
-                  "items": {"enum": ["female", "male"]},
-                  "minItems": 2,
-                  "maxItems": 2,
-                  "uniqueItems": true
-                }
-              }
-            }
-          ]
-        },
-        "prompts": {
           "type": "object",
-          "required": ["female", "male"],
+          "required": ["format", "boxesShape", "scoresShape", "anchors", "anchorOffset"],
           "additionalProperties": false,
           "properties": {
-            "female": {"$ref": "#/$defs/vectors"},
-            "male": {"$ref": "#/$defs/vectors"}
+            "format": {"const": "blazeface"},
+            "boxesShape": {
+              "type": "array",
+              "prefixItems": [{"const": 1}, {"type": "integer", "minimum": 1}, {"type": "integer", "minimum": 4}],
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "scoresShape": {
+              "type": "array",
+              "prefixItems": [{"const": 1}, {"type": "integer", "minimum": 1}, {"const": 1}],
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "anchors": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["stride", "perCell"],
+                "additionalProperties": false,
+                "properties": {"stride": {"type": "integer", "minimum": 1}, "perCell": {"type": "integer", "minimum": 1}}
+              }
+            },
+            "anchorOffset": {"type": "number", "minimum": 0, "maximum": 1}
           }
         },
-        "promptTexts": {
+        "scoreThreshold": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "iouThreshold": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+      }
+    },
+    "faceGender": {
+      "allOf": [{"$ref": "#/$defs/classifier"}],
+      "unevaluatedProperties": false,
+      "required": ["fusion"],
+      "properties": {
+        "fusion": {
           "type": "object",
-          "additionalProperties": {"type": "array", "items": {"type": "string"}}
-        },
-        "logitScale": {"type": "number", "exclusiveMinimum": 0}
-      },
-      "if": {"properties": {"output": {"properties": {"format": {"const": "embedding"}}}}},
-      "then": {"required": ["prompts", "logitScale"]}
+          "required": ["minFaceScore", "minFaceSize", "faceSure", "bodySure"],
+          "additionalProperties": false,
+          "properties": {
+            "minFaceScore": {"type": "number", "minimum": 0, "maximum": 1},
+            "minFaceSize": {"type": "number", "minimum": 0},
+            "faceSure": {"type": "number", "minimum": 0.5, "maximum": 1},
+            "bodySure": {"type": "number", "minimum": 0.5, "maximum": 1}
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -147,6 +162,59 @@
       },
       "if": {"properties": {"inputType": {"enum": ["uint8", "int8"]}}},
       "then": {"required": ["quantization"]}
+    },
+    "classifier": {
+      "allOf": [{"$ref": "#/$defs/model"}],
+      "required": ["output", "crop"],
+      "properties": {
+        "crop": {
+          "type": "object",
+          "required": ["expand"],
+          "additionalProperties": false,
+          "properties": {"expand": {"type": "number", "minimum": 0, "maximum": 1}}
+        },
+        "output": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["format", "dim"],
+              "additionalProperties": false,
+              "properties": {"format": {"const": "embedding"}, "dim": {"type": "integer", "minimum": 1}}
+            },
+            {
+              "type": "object",
+              "required": ["format", "labels"],
+              "additionalProperties": false,
+              "properties": {
+                "format": {"const": "logits"},
+                "labels": {
+                  "type": "array",
+                  "items": {"enum": ["female", "male"]},
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "uniqueItems": true
+                }
+              }
+            }
+          ]
+        },
+        "prompts": {
+          "type": "object",
+          "required": ["female", "male"],
+          "additionalProperties": false,
+          "properties": {
+            "female": {"$ref": "#/$defs/vectors"},
+            "male": {"$ref": "#/$defs/vectors"}
+          }
+        },
+        "promptTexts": {
+          "type": "object",
+          "additionalProperties": {"type": "array", "items": {"type": "string"}}
+        },
+        "logitScale": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "if": {"properties": {"output": {"properties": {"format": {"const": "embedding"}}}}},
+      "then": {"required": ["prompts", "logitScale"]}
     }
   }
 }

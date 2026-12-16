@@ -85,6 +85,37 @@ def tflite_runner(path: Path, threads: int = 4) -> Runner:
     return run
 
 
+def tflite_outputs_runner(path: Path, threads: int = 4) -> Callable[[np.ndarray], list[np.ndarray]]:
+    """Like tflite_runner, but returns every output tensor, in the model's order."""
+    from ai_edge_litert.interpreter import Interpreter
+
+    interpreter = Interpreter(model_path=str(path), num_threads=threads)
+    interpreter.allocate_tensors()
+    input_index = interpreter.get_input_details()[0]["index"]
+    output_indices = [detail["index"] for detail in interpreter.get_output_details()]
+
+    def run(tensor: np.ndarray) -> list[np.ndarray]:
+        interpreter.set_tensor(input_index, tensor)
+        interpreter.invoke()
+        return [np.array(interpreter.get_tensor(i)) for i in output_indices]
+
+    return run
+
+
+def load_face_path(directory: Path, models: Mapping[str, Any] | None = None, threads: int = 4):
+    """The face path of a model folder (decision 0043), or None when models.json has no face sections."""
+    from ghadd_ml.faces import FacePath
+
+    models = models or contract.load(directory)
+    if "faceDetector" not in models:
+        return None
+    return FacePath(
+        models,
+        tflite_outputs_runner(directory / models["faceDetector"]["file"], threads),
+        tflite_runner(directory / models["faceGender"]["file"], threads),
+    )
+
+
 def load_tflite(directory: Path, threads: int = 4) -> Shield:
     models = contract.load(directory)
     return Shield(

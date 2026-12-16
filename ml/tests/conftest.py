@@ -54,3 +54,54 @@ DOCUMENT: dict[str, Any] = {
 @pytest.fixture
 def document() -> dict[str, Any]:
     return copy.deepcopy(DOCUMENT)
+
+
+# Optional face path sections (decision 0043): a 16 px detector with one 4-px-stride group (16 anchors).
+FACES: dict[str, Any] = {
+    "faceDetector": {
+        "name": "blazeface-tiny",
+        "file": "face_detector.tflite",
+        "sha256": "2" * 64,
+        "size": 1,
+        "license": "Apache-2.0",
+        "source": "https://storage.googleapis.com/mediapipe-models/face_detector/x.tflite",
+        "precision": "fp16",
+        "inputSize": 16,
+        "inputType": "float32",
+        "layout": "NHWC",
+        "resize": {"mode": "letterbox", "padColor": [0, 0, 0]},
+        "normalize": {"mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5]},
+        "region": {"mode": "topSquare"},
+        "output": {
+            "format": "blazeface",
+            "boxesShape": [1, 16, 16],
+            "scoresShape": [1, 16, 1],
+            "anchors": [{"stride": 4, "perCell": 1}],
+            "anchorOffset": 0.5,
+        },
+        "scoreThreshold": 0.5,
+        "iouThreshold": 0.3,
+    },
+    "faceGender": {
+        "name": "tiny-face",
+        "file": "face_gender.tflite",
+        "sha256": "3" * 64,
+        "size": 1,
+        "license": "MIT",
+        "source": "https://huggingface.co/example/tiny",
+        "precision": "w8a32",
+        "inputSize": 8,
+        "inputType": "float32",
+        "layout": "NHWC",
+        "resize": {"mode": "letterbox", "padColor": [114, 114, 114]},
+        "normalize": {"mean": [0.5, 0.5, 0.5], "std": [0.25, 0.25, 0.25]},
+        "crop": {"expand": 0.25},
+        "output": {"format": "logits", "labels": ["female", "male"]},
+        "fusion": {"minFaceScore": 0.6, "minFaceSize": 4, "faceSure": 0.9, "bodySure": 0.8},
+    },
+}
+
+
+@pytest.fixture
+def with_faces() -> dict[str, Any]:
+    return {**copy.deepcopy(DOCUMENT), **copy.deepcopy(FACES)}

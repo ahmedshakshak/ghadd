@@ -71,3 +71,29 @@ def test_load_checks_size_and_hash(tmp_path, document):
 def test_schema_is_valid_json_schema():
     jsonschema.Draft202012Validator.check_schema(contract.schema())
     assert json.dumps(contract.schema())
+
+
+def test_face_sections_are_optional_but_come_together(with_faces):
+    contract.validate(with_faces)
+    assert contract.sections(with_faces) == (*contract.SECTIONS, *contract.FACE_SECTIONS)
+    del with_faces["faceGender"]
+    with pytest.raises(jsonschema.ValidationError):
+        contract.validate(with_faces)
+
+
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        (lambda d: d["faceDetector"]["output"].update(boxesShape=[1, 15, 16]), ValueError),
+        (lambda d: d["faceDetector"]["output"].update(anchors=[{"stride": 8, "perCell": 3}]), ValueError),
+        (lambda d: d["faceDetector"]["region"].update(mode="box"), jsonschema.ValidationError),
+        (lambda d: d["faceGender"].update(file="gender.tflite"), ValueError),
+        (lambda d: d["faceGender"]["fusion"].update(faceSure=0.4), jsonschema.ValidationError),
+        (lambda d: d["faceGender"].pop("fusion"), jsonschema.ValidationError),
+        (lambda d: d["faceGender"].update(typo=1), jsonschema.ValidationError),
+    ],
+)
+def test_rejects_bad_face_sections(with_faces, change, error):
+    change(with_faces)
+    with pytest.raises(error):
+        contract.validate(with_faces)

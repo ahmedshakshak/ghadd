@@ -105,12 +105,18 @@ def letterbox(image: Image.Image, size: int, pad_color: tuple[int, int, int]) ->
     return box.apply(image, pad_color), box
 
 
-def crop(image: Image.Image, box: np.ndarray | list[float], expand: float = 0.0) -> Image.Image:
-    """Crops a box, grown by `expand` of its width and height on each side, clipped to the image."""
+def crop_bounds(width: int, height: int, box: np.ndarray | list[float], expand: float = 0.0) -> tuple[int, ...]:
+    """Pixel bounds (left, top, right, bottom) of a box grown by `expand` of its width and height on each side,
+    clipped to the image. Left and top round down, right and bottom up. At least one pixel wide and high."""
     x1, y1, x2, y2 = (float(v) for v in as_boxes(box)[0])
     dx, dy = (x2 - x1) * expand, (y2 - y1) * expand
     left = int(np.floor(max(0.0, x1 - dx)))
     top = int(np.floor(max(0.0, y1 - dy)))
-    right = int(np.ceil(min(float(image.width), x2 + dx)))
-    bottom = int(np.ceil(min(float(image.height), y2 + dy)))
-    return image.crop((left, top, max(right, left + 1), max(bottom, top + 1)))
+    right = int(np.ceil(min(float(width), x2 + dx)))
+    bottom = int(np.ceil(min(float(height), y2 + dy)))
+    return left, top, max(right, left + 1), max(bottom, top + 1)
+
+
+def crop(image: Image.Image, box: np.ndarray | list[float], expand: float = 0.0) -> Image.Image:
+    """Crops a box, grown by `expand` of its width and height on each side, clipped to the image."""
+    return image.crop(crop_bounds(image.width, image.height, box, expand))
