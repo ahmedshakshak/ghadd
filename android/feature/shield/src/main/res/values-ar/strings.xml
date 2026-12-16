@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="shield_service_label">درع الشاشة من غضّ</string>
+    <string name="shield_service_summary">يموّه الأشخاص على الشاشة أو يغطّيهم</string>
+    <string name="shield_service_description">يفحص غضّ الشاشة ليجد الأشخاص، ثم يموّه أو يغطّي من اخترت إخفاءهم. ويغطّي أيضًا الإعلانات بملء الشاشة حتى يفحصها. تُفحص لقطات الشاشة على هاتفك، ولا تغادره إلا في تقرير ترسله أنت بنفسك. لا ينقر غضّ ولا يكتب ولا يتصرّف في التطبيقات الأخرى نيابةً عنك.</string>
     <!-- Item 18: why the screen is covered. -->
     <string name="shield_label_ad_checking">نتحقق من هذا الإعلان…</string>
     <string name="shield_label_ad_stays_covered">يُعرض إعلان. يبقى مغطًّى حتى ينتهي.</string>
