@@ -2,6 +2,8 @@ package com.ghadd.core.detection
 
 const val DETECTOR_SHA = "1111111111111111111111111111111111111111111111111111111111111111"
 const val CLASSIFIER_SHA = "2222222222222222222222222222222222222222222222222222222222222222"
+const val FACE_DETECTOR_SHA = "3333333333333333333333333333333333333333333333333333333333333333"
+const val FACE_GENDER_SHA = "4444444444444444444444444444444444444444444444444444444444444444"
 
 fun detectorJson(
     inputType: String = "float32",
@@ -52,8 +54,61 @@ fun logitsClassifierJson(labels: String = "[\"female\", \"male\"]"): String =
     }
     """.trimIndent()
 
+/** A 16 px BlazeFace-style detector with one stride-4 anchor group: 16 anchors. */
+fun faceDetectorJson(
+    file: String = "face_detector.tflite",
+    sha: String = FACE_DETECTOR_SHA,
+    anchors: String = """[{"stride": 4, "perCell": 1}]""",
+    boxesShape: String = "[1, 16, 16]",
+    scoresShape: String = "[1, 16, 1]",
+    region: String = "topSquare",
+    padColor: String = "[0, 0, 0]",
+): String =
+    """
+    {
+      "name": "blazeface-short-range", "file": "$file", "sha256": "$sha", "license": "Apache-2.0", "source": "https://example.com/f.tflite",
+      "inputSize": 16, "inputType": "float32", "layout": "NHWC",
+      "resize": {"mode": "letterbox", "padColor": $padColor},
+      "normalize": {"mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5]},
+      "region": {"mode": "$region"},
+      "output": {"format": "blazeface", "boxesShape": $boxesShape, "scoresShape": $scoresShape, "anchors": $anchors, "anchorOffset": 0.5},
+      "scoreThreshold": 0.5, "iouThreshold": 0.3
+    }
+    """.trimIndent()
+
+fun faceGenderJson(
+    file: String = "face_gender.tflite",
+    sha: String = FACE_GENDER_SHA,
+    fusion: String? = """{"minFaceScore": 0.5, "minFaceSize": 16, "faceSure": 0.9, "bodySure": 0.8}""",
+    expand: String = "0.25",
+): String =
+    """
+    {
+      "name": "tinyclip-vit-8m-16-face", "file": "$file", "sha256": "$sha", "license": "MIT", "source": "x",
+      "inputSize": 8, "inputType": "float32", "layout": "NHWC",
+      "resize": {"mode": "letterbox", "padColor": [114, 114, 114]},
+      "normalize": {"mean": [0.5, 0.5, 0.5], "std": [0.25, 0.25, 0.25]},
+      "crop": {"expand": $expand},
+      "output": {"format": "logits", "labels": ["female", "male"]}
+      ${fusion?.let { ", \"fusion\": $it" } ?: ""}
+    }
+    """.trimIndent()
+
 fun modelsJson(
     detector: String = detectorJson(),
     classifier: String = embeddingClassifierJson(),
     version: Int = 1,
-): String = """{"version": $version, "detector": $detector, "genderClassifier": $classifier}"""
+    faceDetector: String? = null,
+    faceGender: String? = null,
+): String =
+    buildString {
+        append("""{"version": $version, "detector": $detector, "genderClassifier": $classifier""")
+        faceDetector?.let { append(""", "faceDetector": $it""") }
+        faceGender?.let { append(""", "faceGender": $it""") }
+        append("}")
+    }
+
+fun modelsJsonWithFaces(
+    faceDetector: String = faceDetectorJson(),
+    faceGender: String = faceGenderJson(),
+): String = modelsJson(faceDetector = faceDetector, faceGender = faceGender)

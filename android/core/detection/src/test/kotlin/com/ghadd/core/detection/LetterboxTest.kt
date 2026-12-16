@@ -51,6 +51,22 @@ class LetterboxTest {
     }
 
     @Test
+    fun `padding uses the given color on both paths`() {
+        val frame = PixelFrame()
+        frame.reset(2, 4)
+        frame.pixels.fill(0xFF_FF_80_00.toInt())
+        val lb = Letterbox().set(0f, 0f, 2f, 4f, 4)
+        val identity = ModelSpec.Normalize(listOf(0f, 0f, 0f), listOf(1f, 1f, 1f))
+        val black = Preprocessor(identity, null, intArrayOf(0, 10, 255))
+        val fast = TensorInput(ModelSpec.InputType.FLOAT32, 4)
+        val slow = TensorInput(ModelSpec.InputType.FLOAT32, 4)
+        black.fill(frame, lb, fast)
+        black.fillAny(frame, lb, slow)
+        assertArrayEquals(floatArrayOf(0f, 10 / 255f, 1f), fast.floats.copyOfRange(0, 3), 1e-6f)
+        assertArrayEquals(slow.floats, fast.floats, 1e-6f)
+    }
+
+    @Test
     fun `mean and std are applied per channel`() {
         val frame = PixelFrame()
         frame.reset(1, 1)

@@ -3,7 +3,9 @@ package com.ghadd.core.detection
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 class ModelSpecException(
     message: String,
@@ -20,12 +22,19 @@ class ModelSpecException(
  * - `float32` input takes the normalized value.
  * - `int8` input takes `round(normalized / scale + zeroPoint)`; [Quantization] is required.
  * - `uint8` input takes the raw pixel 0..255, or the quantized value when [Quantization] is set.
+ *
+ * The face path (decision 0043) is optional: [faceDetector] and [faceGender] come together or not at
+ * all. Missing or invalid face sections turn the face path off and leave the rest usable;
+ * [faceProblem] then says why, for logs.
  */
 @Serializable
 data class ModelSpec(
     val version: Int,
     val detector: Detector,
     val genderClassifier: Classifier,
+    val faceDetector: FaceDetector? = null,
+    val faceGender: Classifier? = null,
+    @Transient val faceProblem: String? = null,
 ) {
     @Serializable
     enum class InputType {
@@ -49,6 +58,19 @@ data class ModelSpec(
     data class Quantization(
         val scale: Float,
         val zeroPoint: Int,
+    )
+
+    /** Letterbox padding color, R, G, B in 0..255. Absent means gray 114. */
+    @Serializable
+    data class Resize(
+        val mode: String = "letterbox",
+        val padColor: List<Int> = DEFAULT_PAD_COLOR,
+    )
+
+    /** Grows a box by [expand] of its width and height on each side before cropping. */
+    @Serializable
+    data class Crop(
+        val expand: Float = 0f,
     )
 
     /** Ultralytics YOLO export: `[1, 4 + classes, anchors]`, boxes first, then one score per class. */
@@ -86,6 +108,7 @@ data class ModelSpec(
         val layout: String = "NHWC",
         val normalize: Normalize,
         val quantization: Quantization? = null,
+        val resize: Resize? = null,
         val output: DetectorOutput,
         val scoreThreshold: Float,
         val iouThreshold: Float,
@@ -127,10 +150,15 @@ data class ModelSpec(
         val layout: String = "NHWC",
         val normalize: Normalize,
         val quantization: Quantization? = null,
+        val resize: Resize? = null,
+        /** Read for [faceGender] only; the body classifier crops the detector box as it is. */
+        val crop: Crop? = null,
         val output: ClassifierOutput,
         val prompts: Prompts? = null,
         /** Multiplies cosine similarities before the softmax. CLIP's learned value is about 100. */
         val logitScale: Float? = null,
+        /** Required in [faceGender]: how face and body answers combine. */
+        val fusion: Fusion? = null,
     ) {
         val effectiveLogitScale: Float get() = logitScale ?: DEFAULT_LOGIT_SCALE
 
@@ -143,30 +171,143 @@ data class ModelSpec(
                 }
     }
 
-    /** File names of both models. */
+    /** Where the face detector looks inside a person box. `topSquare`: the top of the box, as tall as the box is wide. */
+    @Serializable
+    data class Region(
+        val mode: String,
+    )
+
+    /** One group of SSD anchors: a grid of ceil(inputSize / stride) cells per side, [perCell] anchors per cell. */
+    @Serializable
+    data class AnchorGroup(
+        val stride: Int,
+        val perCell: Int,
+    )
+
+    /**
+     * BlazeFace output: `boxes` `[1, anchors, values]` (cx, cy, w, h in input pixels, cx and cy relative to
+     * the anchor center, then keypoints) and `scores` `[1, anchors, 1]` (logits).
+     */
+    @Serializable
+    data class FaceDetectorOutput(
+        val format: String,
+        val boxesShape: List<Int>,
+        val scoresShape: List<Int>,
+        val anchors: List<AnchorGroup>,
+        val anchorOffset: Float = 0.5f,
+    ) {
+        val anchorCount: Int get() = boxesShape[1]
+        val boxValues: Int get() = boxesShape[2]
+
+        /** Anchors that [anchors] make for a square input of side [inputSize]. */
+        fun anchorsFor(inputSize: Int): Int = anchors.sumOf { g -> ((inputSize + g.stride - 1) / g.stride).let { it * it } * g.perCell }
+    }
+
+    @Serializable
+    data class FaceDetector(
+        val file: String,
+        val sha256: String,
+        val license: String,
+        val source: String,
+        val inputSize: Int,
+        val inputType: InputType,
+        val layout: String = "NHWC",
+        val normalize: Normalize,
+        val quantization: Quantization? = null,
+        val resize: Resize? = null,
+        val region: Region,
+        val output: FaceDetectorOutput,
+        val scoreThreshold: Float,
+        val iouThreshold: Float,
+    )
+
+    /**
+     * How a face answer and a body answer combine (decision 0043). A face is usable when its detector
+     * score is at least [minFaceScore] and its shorter side is at least [minFaceSize] frame pixels.
+     * When face and body disagree, the face wins only if it is at least [faceSure] sure and the body is
+     * less than [bodySure] sure; otherwise there is no answer.
+     */
+    @Serializable
+    data class Fusion(
+        val minFaceScore: Float,
+        val minFaceSize: Float,
+        val faceSure: Float,
+        val bodySure: Float,
+    )
+
+    /** File names and sha256 of the detector and the body classifier. Both are required. */
     val files: List<Pair<String, String>> get() = listOf(detector.file to detector.sha256, genderClassifier.file to genderClassifier.sha256)
+
+    /** True when [faceDetector] and [faceGender] are both set and valid. */
+    val hasFacePath: Boolean get() = faceDetector != null && faceGender != null
+
+    /** File names and sha256 of the face models; empty without a face path. */
+    val faceFiles: List<Pair<String, String>>
+        get() {
+            val d = faceDetector ?: return emptyList()
+            val g = faceGender ?: return emptyList()
+            return listOf(d.file to d.sha256, g.file to g.sha256)
+        }
+
+    /** This spec with the face path turned off, and the reason. */
+    fun withoutFaces(problem: String): ModelSpec = copy(faceDetector = null, faceGender = null, faceProblem = problem)
 
     companion object {
         const val SUPPORTED_VERSION = 1
         const val FILE_NAME = "models.json"
         const val DEFAULT_LOGIT_SCALE = 100f
+        const val FACE_DETECTOR = "faceDetector"
+        const val FACE_GENDER = "faceGender"
+        val DEFAULT_PAD_COLOR = listOf(114, 114, 114)
 
         private val json = Json { ignoreUnknownKeys = true }
         private val fileName = Regex("[A-Za-z0-9._-]+")
         private val hex64 = Regex("[0-9a-fA-F]{64}")
 
-        /** Parses and validates [text]. Throws [ModelSpecException]. */
+        /**
+         * Parses and validates [text]. Throws [ModelSpecException] when the detector or the body
+         * classifier is missing or invalid. Bad face sections only turn the face path off.
+         */
         fun parse(text: String): ModelSpec {
-            val spec =
-                try {
-                    json.decodeFromString(serializer(), text)
-                } catch (e: SerializationException) {
-                    throw ModelSpecException("malformed models.json: ${e.message}", e)
-                } catch (e: IllegalArgumentException) {
-                    throw ModelSpecException("malformed models.json: ${e.message}", e)
-                }
+            val root =
+                decoding { json.parseToJsonElement(text) as? JsonObject }
+                    ?: throw ModelSpecException("malformed models.json: not an object")
+            val spec = decoding { json.decodeFromJsonElement(serializer(), JsonObject(root - FACE_DETECTOR - FACE_GENDER)) }
             spec.validate()
-            return spec
+            return spec.withFaceSections(root)
+        }
+
+        private fun <T> decoding(block: () -> T): T =
+            try {
+                block()
+            } catch (e: SerializationException) {
+                throw ModelSpecException("malformed models.json: ${e.message}", e)
+            } catch (e: IllegalArgumentException) {
+                throw ModelSpecException("malformed models.json: ${e.message}", e)
+            }
+
+        private fun ModelSpec.withFaceSections(root: JsonObject): ModelSpec {
+            val detectorJson = root[FACE_DETECTOR]
+            val genderJson = root[FACE_GENDER]
+            if (detectorJson == null && genderJson == null) return this
+            if (detectorJson == null || genderJson == null) return withoutFaces("$FACE_DETECTOR and $FACE_GENDER must come together")
+            val withFaces =
+                try {
+                    decoding {
+                        copy(
+                            faceDetector = json.decodeFromJsonElement(FaceDetector.serializer(), detectorJson),
+                            faceGender = json.decodeFromJsonElement(Classifier.serializer(), genderJson),
+                        )
+                    }
+                } catch (e: ModelSpecException) {
+                    return withoutFaces(e.message ?: "malformed face sections")
+                }
+            return try {
+                withFaces.validateFaces()
+                withFaces
+            } catch (e: ModelSpecException) {
+                withoutFaces(e.message ?: "invalid face sections")
+            }
         }
     }
 
@@ -174,6 +315,7 @@ data class ModelSpec(
         check(version == SUPPORTED_VERSION) { "unsupported models.json version $version" }
         validateCommon("detector", detector.file, detector.sha256, detector.inputSize, detector.layout, detector.normalize)
         validateInput("detector", detector.inputType, detector.quantization)
+        validateResize("detector", detector.resize)
         val out = detector.output
         check(out.format == "yolo") { "detector.output.format must be yolo" }
         check(out.boxFormat == "cxcywh") { "detector.output.boxFormat must be cxcywh" }
@@ -183,25 +325,74 @@ data class ModelSpec(
         check(detector.scoreThreshold > 0f && detector.scoreThreshold < 1f) { "detector.scoreThreshold must be in (0, 1)" }
         check(detector.iouThreshold > 0f && detector.iouThreshold <= 1f) { "detector.iouThreshold must be in (0, 1]" }
 
-        val c = genderClassifier
-        validateCommon("genderClassifier", c.file, c.sha256, c.inputSize, c.layout, c.normalize)
-        validateInput("genderClassifier", c.inputType, c.quantization)
-        check(c.file != detector.file) { "both models use the same file" }
-        check(c.logitScale == null || c.logitScale > 0f) { "genderClassifier.logitScale must be positive" }
+        validateClassifier("genderClassifier", genderClassifier)
+        check(genderClassifier.file != detector.file) { "both models use the same file" }
+    }
+
+    /** Checks the face sections. Call only when both are set. */
+    internal fun validateFaces() {
+        val d = faceDetector ?: fail("$FACE_DETECTOR missing")
+        val g = faceGender ?: fail("$FACE_GENDER missing")
+        validateCommon(FACE_DETECTOR, d.file, d.sha256, d.inputSize, d.layout, d.normalize)
+        validateInput(FACE_DETECTOR, d.inputType, d.quantization)
+        validateResize(FACE_DETECTOR, d.resize)
+        check(d.region.mode == TOP_SQUARE) { "$FACE_DETECTOR.region.mode must be $TOP_SQUARE" }
+        val out = d.output
+        check(out.format == "blazeface") { "$FACE_DETECTOR.output.format must be blazeface" }
+        check(out.boxesShape.size == 3 && out.boxesShape[0] == 1 && out.boxesShape[2] >= 4) {
+            "$FACE_DETECTOR.output.boxesShape must be [1, anchors, 4+]"
+        }
+        check(out.scoresShape == listOf(1, out.anchorCount, 1)) { "$FACE_DETECTOR.output.scoresShape must be [1, anchors, 1]" }
+        check(
+            out.anchors.isNotEmpty() && out.anchors.all { it.stride > 0 && it.perCell > 0 },
+        ) { "$FACE_DETECTOR.output.anchors are invalid" }
+        check(out.anchorOffset in 0f..1f) { "$FACE_DETECTOR.output.anchorOffset must be in [0, 1]" }
+        check(out.anchorsFor(d.inputSize) == out.anchorCount) {
+            "$FACE_DETECTOR has ${out.anchorsFor(d.inputSize)} anchors, output says ${out.anchorCount}"
+        }
+        check(d.scoreThreshold > 0f && d.scoreThreshold < 1f) { "$FACE_DETECTOR.scoreThreshold must be in (0, 1)" }
+        check(d.iouThreshold > 0f && d.iouThreshold <= 1f) { "$FACE_DETECTOR.iouThreshold must be in (0, 1]" }
+        validateClassifier(FACE_GENDER, g)
+        val expand = g.crop?.expand ?: 0f
+        check(expand in 0f..1f) { "$FACE_GENDER.crop.expand must be in [0, 1]" }
+        val f = g.fusion ?: fail("$FACE_GENDER needs fusion")
+        check(f.minFaceScore in 0f..1f && f.minFaceSize >= 0f) { "$FACE_GENDER.fusion face limits are invalid" }
+        check(f.faceSure in 0.5f..1f && f.bodySure in 0.5f..1f) { "$FACE_GENDER.fusion sure values must be in [0.5, 1]" }
+        val names = listOf(detector.file, genderClassifier.file, d.file, g.file)
+        check(names.toSet().size == names.size) { "two models use the same file" }
+    }
+
+    private fun validateClassifier(
+        name: String,
+        c: Classifier,
+    ) {
+        validateCommon(name, c.file, c.sha256, c.inputSize, c.layout, c.normalize)
+        validateInput(name, c.inputType, c.quantization)
+        validateResize(name, c.resize)
+        check(c.logitScale == null || c.logitScale > 0f) { "$name.logitScale must be positive" }
         when (c.output.format) {
             ClassifierFormat.EMBEDDING -> {
-                val dim = c.output.dim ?: fail("embedding classifier needs output.dim")
-                check(dim > 0) { "genderClassifier.output.dim must be positive" }
-                val prompts = c.prompts ?: fail("embedding classifier needs prompts")
+                val dim = c.output.dim ?: fail("$name: embedding classifier needs output.dim")
+                check(dim > 0) { "$name.output.dim must be positive" }
+                val prompts = c.prompts ?: fail("$name: embedding classifier needs prompts")
                 check(prompts.female.isNotEmpty() && prompts.male.isNotEmpty()) { "prompts need female and male embeddings" }
                 check((prompts.female + prompts.male).all { it.size == dim }) { "every prompt embedding must have $dim values" }
             }
             ClassifierFormat.LOGITS -> {
-                val labels = c.output.labels ?: fail("logits classifier needs labels")
+                val labels = c.output.labels ?: fail("$name: logits classifier needs labels")
                 check(FEMALE in labels && MALE in labels) { "labels must include $FEMALE and $MALE" }
                 check(labels.toSet().size == labels.size) { "labels must be unique" }
             }
         }
+    }
+
+    private fun validateResize(
+        name: String,
+        resize: Resize?,
+    ) {
+        if (resize == null) return
+        check(resize.mode == "letterbox") { "$name.resize.mode must be letterbox" }
+        check(resize.padColor.size == 3 && resize.padColor.all { it in 0..255 }) { "$name.resize.padColor needs 3 values in 0..255" }
     }
 
     private fun validateCommon(
@@ -241,3 +432,7 @@ data class ModelSpec(
 
 internal const val FEMALE = "female"
 internal const val MALE = "male"
+internal const val TOP_SQUARE = "topSquare"
+
+/** R, G, B padding of [ModelSpec.Resize], or gray 114. */
+internal fun ModelSpec.Resize?.padColorArray(): IntArray = (this?.padColor ?: ModelSpec.DEFAULT_PAD_COLOR).toIntArray()

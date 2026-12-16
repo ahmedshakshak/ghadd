@@ -23,6 +23,9 @@ def test_search_region_is_the_top_square_or_the_whole_wide_box():
         (0.3, 0.97, 0.97),  # sure face female, weak body male: face
         (0.85, 0.05, None),  # sure face male, strong body female: no answer
         (0.6, 0.3, None),  # unsure face disagrees: no answer
+        (None, 0.95, 0.95),  # no body answer: a sure face
+        (None, 0.85, None),  # no body answer, unsure face: no answer
+        (None, None, None),
     ],
 )
 def test_combine(body, face, expected):

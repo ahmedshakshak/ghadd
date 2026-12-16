@@ -1,0 +1,90 @@
+package com.ghadd.core.detection
+
+import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.Gender
+import kotlin.math.min
+
+/**
+ * Combines a body answer with a face answer (decision 0043). Pure. Mirrors `usable` and `combine` in
+ * `ml/ghadd_ml/faces.py`.
+ *
+ * - No usable face: the body answer.
+ * - No body answer: the face answer if it is sure (at least `faceSure`), else no answer.
+ * - Face and body agree: the surer of the two.
+ * - They disagree: the face answer when the face is at least `faceSure` sure and the body is less than
+ *   `bodySure` sure. Otherwise [GenderResult.UNKNOWN]: no vote, so the person stays covered.
+ *
+ * The rule is the same for every target. A conflict gives no answer, so a face never reveals a person
+ * whom the body model strongly puts in the other label.
+ */
+class FaceBodyFusion(
+    private val fusion: ModelSpec.Fusion,
+) {
+    /** A face is usable when its score and its shorter side, in [frame] pixels, reach the limits. */
+    fun usable(
+        face: FaceDetection,
+        frame: PixelFrame,
+    ): Boolean {
+        val side = min(face.box.width, face.box.height) / frame.screenScale
+        return face.score >= fusion.minFaceScore && side >= fusion.minFaceSize
+    }
+
+    fun combine(
+        body: GenderResult,
+        face: GenderResult?,
+    ): GenderResult {
+        if (face == null || face.gender == Gender.UNKNOWN) return body
+        if (body.gender == Gender.UNKNOWN) return if (face.confidence >= fusion.faceSure) face else GenderResult.UNKNOWN
+        if (body.gender == face.gender) return if (face.confidence >= body.confidence) face else body
+        if (face.confidence >= fusion.faceSure && body.confidence < fusion.bodySure) return face
+        return GenderResult.UNKNOWN
+    }
+}
+
+/** What [FaceAwareGenderClassifier] saw for one person, for debug logs. */
+data class FaceAnswer(
+    /** The best face in the person's search region, usable or not. */
+    val face: FaceDetection?,
+    val body: GenderResult,
+    /** The face model's answer; null when no usable face was found. */
+    val faceGender: GenderResult?,
+    val combined: GenderResult,
+)
+
+/**
+ * The person classifier with the face path (decision 0043): the body answer, plus the face answer when
+ * a usable face is visible in the top of the person box, combined by [FaceBodyFusion]. A drop-in
+ * [GenderClassifier] for the shield.
+ *
+ * [close] closes the three parts. Not thread-safe: create, use and close it on one thread.
+ */
+class FaceAwareGenderClassifier(
+    private val body: GenderClassifier,
+    private val faces: FaceDetector,
+    private val faceGender: FaceGenderClassifier,
+    fusion: ModelSpec.Fusion,
+) : GenderClassifier {
+    private val rule = FaceBodyFusion(fusion)
+
+    /** The last [classify] call's details. */
+    var last: FaceAnswer? = null
+        private set
+
+    override fun classify(
+        frame: PixelFrame,
+        box: BoundingBox,
+    ): GenderResult {
+        val bodyResult = body.classify(frame, box)
+        val face = faces.detect(frame, box)
+        val faceResult = if (face != null && rule.usable(face, frame)) faceGender.classify(frame, face.box) else null
+        val combined = rule.combine(bodyResult, faceResult)
+        last = FaceAnswer(face, bodyResult, faceResult, combined)
+        return combined
+    }
+
+    override fun close() {
+        body.close()
+        faces.close()
+        faceGender.close()
+    }
+}

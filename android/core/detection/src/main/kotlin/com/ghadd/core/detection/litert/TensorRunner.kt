@@ -15,17 +15,27 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
-/** Runs one LiteRT model with one input and reads its first output as floats. Not thread-safe. */
+/** Runs one LiteRT model with one input and reads its outputs as floats. Not thread-safe. */
 internal interface TensorRunner : Closeable {
     /** "gpu" or "cpu", for logs. */
     val accelerator: String
 
-    /** Values in the first output tensor. */
-    val outputSize: Int
+    /** Values in each output tensor, in the model's order. */
+    val outputSizes: IntArray
 
+    /** Values in the first output tensor. */
+    val outputSize: Int get() = outputSizes[0]
+
+    /** Runs the model and reads the first output into [output]. */
     fun run(
         input: TensorInput,
         output: FloatArray,
+    )
+
+    /** Runs the model and reads every output; [outputs] has one array per output, sized by [outputSizes]. */
+    fun runAll(
+        input: TensorInput,
+        outputs: Array<FloatArray>,
     )
 
     companion object {
@@ -124,13 +134,16 @@ internal class CpuTensorRunner(
     private val interpreter: Interpreter
     private val inputBuffer: ByteBuffer
     private val inputFloats: FloatBuffer
-    private val outputBuffer: ByteBuffer
-    private val outputType: DataType
-    private val outputScale: Float
-    private val outputZeroPoint: Int
+    private val inputs: Array<Any>
+    private val outputBuffers: Array<ByteBuffer>
+    private val outputTypes: Array<DataType>
+    private val outputScales: FloatArray
+    private val outputZeroPoints: IntArray
+    private val firstOutput: Map<Int, Any>
+    private val allOutputs: Map<Int, Any>
 
     override val accelerator = "cpu"
-    override val outputSize: Int
+    override val outputSizes: IntArray
 
     init {
         val options = Interpreter.Options().setNumThreads(threads).setUseXNNPACK(true)
@@ -144,15 +157,21 @@ internal class CpuTensorRunner(
             check(input.dataType() == dataType(inputType)) { "${model.name}: input type ${input.dataType()}, models.json says $inputType" }
             inputBuffer = ByteBuffer.allocateDirect(input.numBytes()).order(ByteOrder.nativeOrder())
             inputFloats = inputBuffer.asFloatBuffer()
-            val output = interpreter.getOutputTensor(0)
-            outputType = output.dataType()
-            check(outputType == DataType.FLOAT32 || outputType == DataType.INT8 || outputType == DataType.UINT8) {
-                "${model.name}: unsupported output type $outputType"
+            inputs = arrayOf(inputBuffer)
+            val count = interpreter.outputTensorCount
+            val outputs = (0 until count).map { interpreter.getOutputTensor(it) }
+            outputTypes = Array(count) { outputs[it].dataType() }
+            for (type in outputTypes) {
+                check(type == DataType.FLOAT32 || type == DataType.INT8 || type == DataType.UINT8) {
+                    "${model.name}: unsupported output type $type"
+                }
             }
-            outputScale = output.quantizationParams().scale
-            outputZeroPoint = output.quantizationParams().zeroPoint
-            outputSize = output.numElements()
-            outputBuffer = ByteBuffer.allocateDirect(output.numBytes()).order(ByteOrder.nativeOrder())
+            outputScales = FloatArray(count) { outputs[it].quantizationParams().scale }
+            outputZeroPoints = IntArray(count) { outputs[it].quantizationParams().zeroPoint }
+            outputSizes = IntArray(count) { outputs[it].numElements() }
+            outputBuffers = Array(count) { ByteBuffer.allocateDirect(outputs[it].numBytes()).order(ByteOrder.nativeOrder()) }
+            firstOutput = mapOf(0 to outputBuffers[0])
+            allOutputs = outputBuffers.indices.associateWith { outputBuffers[it] }
         } catch (e: RuntimeException) {
             interpreter.close()
             throw e
@@ -163,6 +182,22 @@ internal class CpuTensorRunner(
         input: TensorInput,
         output: FloatArray,
     ) {
+        invoke(input, firstOutput)
+        read(0, output)
+    }
+
+    override fun runAll(
+        input: TensorInput,
+        outputs: Array<FloatArray>,
+    ) {
+        invoke(input, allOutputs)
+        for (i in outputBuffers.indices) read(i, outputs[i])
+    }
+
+    private fun invoke(
+        input: TensorInput,
+        outputs: Map<Int, Any>,
+    ) {
         inputBuffer.rewind()
         if (input.type == ModelSpec.InputType.FLOAT32) {
             inputFloats.rewind()
@@ -171,13 +206,23 @@ internal class CpuTensorRunner(
             inputBuffer.put(input.bytes)
         }
         inputBuffer.rewind()
-        outputBuffer.rewind()
-        interpreter.run(inputBuffer, outputBuffer)
-        outputBuffer.rewind()
-        when (outputType) {
-            DataType.FLOAT32 -> outputBuffer.asFloatBuffer().get(output, 0, outputSize)
-            DataType.INT8 -> for (i in 0 until outputSize) output[i] = (outputBuffer.get(i) - outputZeroPoint) * outputScale
-            else -> for (i in 0 until outputSize) output[i] = ((outputBuffer.get(i).toInt() and 0xFF) - outputZeroPoint) * outputScale
+        for (buffer in outputBuffers) buffer.rewind()
+        interpreter.runForMultipleInputsOutputs(inputs, outputs)
+    }
+
+    private fun read(
+        index: Int,
+        output: FloatArray,
+    ) {
+        val buffer = outputBuffers[index]
+        val size = outputSizes[index]
+        val scale = outputScales[index]
+        val zeroPoint = outputZeroPoints[index]
+        buffer.rewind()
+        when (outputTypes[index]) {
+            DataType.FLOAT32 -> buffer.asFloatBuffer().get(output, 0, size)
+            DataType.INT8 -> for (i in 0 until size) output[i] = (buffer.get(i) - zeroPoint) * scale
+            else -> for (i in 0 until size) output[i] = ((buffer.get(i).toInt() and 0xFF) - zeroPoint) * scale
         }
     }
 
@@ -206,7 +251,7 @@ internal class GpuTensorRunner(
     private val outputs: List<TensorBuffer>
 
     override val accelerator = "gpu"
-    override val outputSize: Int
+    override val outputSizes: IntArray
 
     init {
         try {
@@ -214,7 +259,7 @@ internal class GpuTensorRunner(
             compiled = CompiledModel.create(model.absolutePath, CompiledModel.Options(Accelerator.GPU), environment)
             inputs = compiled.createInputBuffers()
             outputs = compiled.createOutputBuffers()
-            outputSize = outputs.first().readFloat().size
+            outputSizes = IntArray(outputs.size) { outputs[it].readFloat().size }
         } catch (e: Exception) {
             environment.close()
             throw e
@@ -228,6 +273,15 @@ internal class GpuTensorRunner(
         inputs[0].writeFloat(input.floats)
         compiled.run(inputs, outputs)
         outputs[0].readFloat().copyInto(output, 0, 0, outputSize)
+    }
+
+    override fun runAll(
+        input: TensorInput,
+        outputs: Array<FloatArray>,
+    ) {
+        inputs[0].writeFloat(input.floats)
+        compiled.run(inputs, this.outputs)
+        outputs.forEachIndexed { i, into -> this.outputs[i].readFloat().copyInto(into, 0, 0, outputSizes[i]) }
     }
 
     override fun close() {

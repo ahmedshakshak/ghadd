@@ -181,16 +181,23 @@ abstract class FetchModelsTask : DefaultTask() {
         return response.body()
     }
 
-    /** File name to sha256 for the detector and the classifier. Names must be plain file names. */
+    /**
+     * File name to sha256 for the detector and the classifier, and for the face models when
+     * models.json has them (decision 0043). Names must be plain file names.
+     */
     private fun modelFiles(json: String): List<Pair<String, String>> {
         val root = JsonSlurper().parseText(json) as Map<*, *>
-        return listOf("detector", "genderClassifier").map { key ->
-            val entry = root[key] as? Map<*, *> ?: error("models.json has no $key")
-            val name = entry["file"] as? String ?: error("$key.file missing")
-            val sha = entry["sha256"] as? String ?: error("$key.sha256 missing")
-            check(Regex("[A-Za-z0-9._-]+").matches(name) && name != "models.json" && name != NOTICE) { "bad file name: $name" }
-            name to sha
-        }
+        val keys = listOf("detector", "genderClassifier") + listOf("faceDetector", "faceGender").filter { root.containsKey(it) }
+        val files =
+            keys.map { key ->
+                val entry = root[key] as? Map<*, *> ?: error("models.json has no $key")
+                val name = entry["file"] as? String ?: error("$key.file missing")
+                val sha = entry["sha256"] as? String ?: error("$key.sha256 missing")
+                check(Regex("[A-Za-z0-9._-]+").matches(name) && name != "models.json" && name != NOTICE) { "bad file name: $name" }
+                name to sha
+            }
+        check(files.map { it.first }.toSet().size == files.size) { "models.json names one file twice" }
+        return files
     }
 
     private fun writeAtomically(
@@ -216,7 +223,11 @@ val modelsLock: Pair<String, Map<String, String>> =
         val entries = (root["files"] as? Map<*, *> ?: error("models.lock.json: files missing")).entries
         val files = entries.associate { (name, sha) -> name.toString() to sha.toString() }
         val required = setOf("models.json", "detector.tflite", "gender.tflite", "NOTICE.txt")
-        check(files.keys == required) { "models.lock.json: files must be $required" }
+        // The face path (decision 0043) adds both face files or neither.
+        val faces = setOf("face_detector.tflite", "face_gender.tflite")
+        check(files.keys == required || files.keys == required + faces) {
+            "models.lock.json: files must be $required, plus $faces for the face path"
+        }
         check(files.values.all { Regex("[0-9a-f]{64}").matches(it) }) { "models.lock.json: every sha256 must be 64 lowercase hex digits" }
         tag to files
     }

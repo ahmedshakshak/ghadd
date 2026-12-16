@@ -47,16 +47,19 @@ def usable(face: Face | None, fusion: Mapping[str, float]) -> bool:
     return face is not None and face.score >= fusion["minFaceScore"] and face.size >= fusion["minFaceSize"]
 
 
-def combine(body: float, face: float | None, *, face_sure: float, body_sure: float) -> float | None:
+def combine(body: float | None, face: float | None, *, face_sure: float, body_sure: float) -> float | None:
     """P(female) of one person from the body answer and a usable face answer (both P(female)).
 
     - No usable face: the body answer.
+    - No body answer (None): the face answer if it is sure (at least `face_sure`), else no answer.
     - Both agree on the label: the surer of the two.
     - They disagree: the face answer when the face is sure (at least `face_sure`) and the body is not (below
       `body_sure`). Otherwise no answer (None): no vote, so the person stays covered.
     """
     if face is None:
         return body
+    if body is None:
+        return face if max(face, 1.0 - face) >= face_sure else None
     if (body >= 0.5) == (face >= 0.5):
         return max(body, face) if face >= 0.5 else min(body, face)
     if max(face, 1.0 - face) >= face_sure and max(body, 1.0 - body) < body_sure:
@@ -99,7 +102,9 @@ class FaceDetector:
         boxes = box.to_source(boxes, part.width, part.height)
         boxes[:, [0, 2]] += left
         boxes[:, [1, 3]] += top
-        return boxes, scores
+        # A box wholly in the letterbox padding is empty after clipping.
+        keep = (boxes[:, 2] > boxes[:, 0]) & (boxes[:, 3] > boxes[:, 1])
+        return boxes[keep], scores[keep]
 
     def best(self, image: Image.Image, region: np.ndarray | Sequence[float]) -> tuple[np.ndarray, float] | None:
         boxes, scores = self.faces(image, region)

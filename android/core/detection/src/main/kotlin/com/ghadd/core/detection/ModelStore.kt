@@ -29,11 +29,17 @@ class AssetModelSource(
 
 /** The result of looking for models. */
 sealed interface ModelAvailability {
+    /**
+     * [faceDetectorFile] and [faceGenderFile] are set only when [spec] has a face path whose files
+     * check out (decision 0043). Otherwise the face path is off and `spec.faceProblem` says why.
+     */
     data class Ready(
         val spec: ModelSpec,
         val detectorFile: File,
         val classifierFile: File,
         val origin: Origin,
+        val faceDetectorFile: File? = null,
+        val faceGenderFile: File? = null,
     ) : ModelAvailability
 
     /** No usable models. [reason] is for logs, not for users. */
@@ -51,7 +57,8 @@ sealed interface ModelAvailability {
 }
 
 /**
- * Finds the detector and classifier. Looks in [downloadedDir] first, then in the bundled assets.
+ * Finds the detector and classifier, and the optional face models (decision 0043). Looks in
+ * [downloadedDir] first, then in the bundled assets.
  * Every file must match the sha256 in its `models.json`. Bundled files are copied once into
  * [bundledCacheDir], because the runtime loads models from files.
  *
@@ -85,12 +92,22 @@ class ModelStore(
                 return ModelAvailability.Missing("cannot read ${ModelSpec.FILE_NAME}: ${e.message}")
             }
         for ((name, sha256) in spec.files) {
-            val file = File(downloadedDir, name)
-            if (!file.isFile) return ModelAvailability.Missing("$name is absent")
-            val actual = Sha256.of(file)
-            if (!actual.equals(sha256, ignoreCase = true)) return ModelAvailability.Missing("$name: sha256 mismatch")
+            val problem = checkDownloaded(name, sha256)
+            if (problem != null) return ModelAvailability.Missing(problem)
         }
-        return ready(spec, downloadedDir, ModelAvailability.Origin.DOWNLOADED)
+        // Face models are optional: a bad one only turns the face path off.
+        val faceProblem = spec.faceFiles.firstNotNullOfOrNull { (name, sha256) -> checkDownloaded(name, sha256) }
+        return ready(if (faceProblem == null) spec else spec.withoutFaces(faceProblem), downloadedDir, ModelAvailability.Origin.DOWNLOADED)
+    }
+
+    private fun checkDownloaded(
+        name: String,
+        sha256: String,
+    ): String? {
+        val file = File(downloadedDir, name)
+        if (!file.isFile) return "$name is absent"
+        if (!Sha256.of(file).equals(sha256, ignoreCase = true)) return "$name: sha256 mismatch"
+        return null
     }
 
     private fun loadBundled(): ModelAvailability {
@@ -105,15 +122,26 @@ class ModelStore(
             }
         if (!bundledCacheDir.isDirectory && !bundledCacheDir.mkdirs()) return ModelAvailability.Missing("cannot create $bundledCacheDir")
         for ((name, sha256) in spec.files) {
-            val cached = File(bundledCacheDir, name)
-            if (cached.isFile && Sha256.of(cached).equals(sha256, ignoreCase = true)) continue
-            val problem = copyVerified(name, sha256, cached)
+            val problem = cacheBundled(name, sha256)
             if (problem != null) return ModelAvailability.Missing(problem)
         }
+        // Face models are optional: a bad one only turns the face path off.
+        val faceProblem = spec.faceFiles.firstNotNullOfOrNull { (name, sha256) -> cacheBundled(name, sha256) }
+        val kept = if (faceProblem == null) spec else spec.withoutFaces(faceProblem)
         // Files from an older app version are no longer needed.
-        val wanted = spec.files.map { it.first }.toSet()
+        val wanted = (kept.files + kept.faceFiles).map { it.first }.toSet()
         bundledCacheDir.listFiles()?.filter { it.name !in wanted }?.forEach { it.delete() }
-        return ready(spec, bundledCacheDir, ModelAvailability.Origin.BUNDLED)
+        return ready(kept, bundledCacheDir, ModelAvailability.Origin.BUNDLED)
+    }
+
+    /** Makes sure [name] is in the cache with the right hash. Returns a problem, or null. */
+    private fun cacheBundled(
+        name: String,
+        sha256: String,
+    ): String? {
+        val cached = File(bundledCacheDir, name)
+        if (cached.isFile && Sha256.of(cached).equals(sha256, ignoreCase = true)) return null
+        return copyVerified(name, sha256, cached)
     }
 
     /** Copies [name] from the assets into [target]. Returns a problem, or null on success. */
@@ -143,7 +171,14 @@ class ModelStore(
         spec: ModelSpec,
         dir: File,
         origin: ModelAvailability.Origin,
-    ) = ModelAvailability.Ready(spec, File(dir, spec.detector.file), File(dir, spec.genderClassifier.file), origin)
+    ) = ModelAvailability.Ready(
+        spec,
+        File(dir, spec.detector.file),
+        File(dir, spec.genderClassifier.file),
+        origin,
+        spec.faceDetector?.let { File(dir, it.file) },
+        spec.faceGender?.let { File(dir, it.file) },
+    )
 
     companion object {
         /** Asset folder of bundled models. The build fetches them there (decision 0029). */

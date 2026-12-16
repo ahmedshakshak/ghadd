@@ -1,6 +1,9 @@
 package com.ghadd.core.detection.fake
 
 import com.ghadd.core.detection.Detection
+import com.ghadd.core.detection.FaceDetection
+import com.ghadd.core.detection.FaceDetector
+import com.ghadd.core.detection.FaceGenderClassifier
 import com.ghadd.core.detection.GenderClassifier
 import com.ghadd.core.detection.GenderResult
 import com.ghadd.core.detection.PersonDetector
@@ -50,6 +53,52 @@ class FakeGenderClassifier(
         check(!closed) { "classifier is closed" }
         classified.add(box)
         return answer(box)
+    }
+
+    override fun close() {
+        closed = true
+    }
+}
+
+/** Test double. Answers with [answer] for each person box; records the boxes it saw. */
+class FakeFaceDetector(
+    var answer: (BoundingBox) -> FaceDetection? = { null },
+) : FaceDetector {
+    val searched = ArrayList<BoundingBox>()
+
+    var closed: Boolean = false
+        private set
+
+    override fun detect(
+        frame: PixelFrame,
+        person: BoundingBox,
+    ): FaceDetection? {
+        check(!closed) { "face detector is closed" }
+        searched.add(person)
+        return answer(person)
+    }
+
+    override fun close() {
+        closed = true
+    }
+}
+
+/** Test double. Answers with [answer] for each face box; records the boxes it saw. */
+class FakeFaceGenderClassifier(
+    var answer: (BoundingBox) -> GenderResult = { GenderResult.UNKNOWN },
+) : FaceGenderClassifier {
+    val classified = ArrayList<BoundingBox>()
+
+    var closed: Boolean = false
+        private set
+
+    override fun classify(
+        frame: PixelFrame,
+        face: BoundingBox,
+    ): GenderResult {
+        check(!closed) { "face gender classifier is closed" }
+        classified.add(face)
+        return answer(face)
     }
 
     override fun close() {

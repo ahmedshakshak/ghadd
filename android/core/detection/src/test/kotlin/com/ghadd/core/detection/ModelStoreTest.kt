@@ -123,4 +123,66 @@ class ModelStoreTest {
         val result = ModelStore(tmp.newFolder("dl"), source, tmp.newFolder("cache")).load()
         assertTrue((result as ModelAvailability.Missing).reason.contains("gender.tflite is absent"))
     }
+
+    private val faceDetectorBytes = "face detector weights".encodeToByteArray()
+    private val faceGenderBytes = "face gender weights".encodeToByteArray()
+
+    private fun faceManifest(faceGenderSha: String = sha(faceGenderBytes)) =
+        modelsJson(
+            detector = detectorJson(sha = sha(detectorBytes)),
+            classifier = embeddingClassifierJson(sha = sha(classifierBytes)),
+            faceDetector = faceDetectorJson(sha = sha(faceDetectorBytes)),
+            faceGender = faceGenderJson(sha = faceGenderSha),
+        )
+
+    private fun bundledWithFaces(manifest: String = faceManifest()) =
+        bundled(manifest).apply {
+            files["face_detector.tflite"] = faceDetectorBytes
+            files["face_gender.tflite"] = faceGenderBytes
+        }
+
+    @Test
+    fun `face models load with the rest`() {
+        val dl = tmp.newFolder("dl")
+        writeDownloaded(dl, faceManifest())
+        File(dl, "face_detector.tflite").writeBytes(faceDetectorBytes)
+        File(dl, "face_gender.tflite").writeBytes(faceGenderBytes)
+        val result = ModelStore(dl, bundled(), tmp.newFolder("cache")).load() as ModelAvailability.Ready
+        assertTrue(result.spec.hasFacePath)
+        assertEquals(File(dl, "face_detector.tflite"), result.faceDetectorFile)
+        assertEquals(File(dl, "face_gender.tflite"), result.faceGenderFile)
+    }
+
+    @Test
+    fun `a bad face model turns only the face path off`() {
+        val dl = tmp.newFolder("dl")
+        writeDownloaded(dl, faceManifest())
+        File(dl, "face_detector.tflite").writeBytes(faceDetectorBytes)
+        File(dl, "face_gender.tflite").writeText("tampered")
+        val result = ModelStore(dl, bundled(), tmp.newFolder("cache")).load() as ModelAvailability.Ready
+        assertEquals(ModelAvailability.Origin.DOWNLOADED, result.origin)
+        assertFalse(result.spec.hasFacePath)
+        assertEquals(null, result.faceDetectorFile)
+        assertTrue(result.spec.faceProblem!!.contains("face_gender.tflite: sha256 mismatch"))
+    }
+
+    @Test
+    fun `bundled face models are cached next to the others`() {
+        val cache = tmp.newFolder("cache")
+        val result = ModelStore(tmp.newFolder("dl"), bundledWithFaces(), cache).load() as ModelAvailability.Ready
+        assertTrue(result.spec.hasFacePath)
+        assertEquals(setOf("yolo11n.tflite", "gender.tflite", "face_detector.tflite", "face_gender.tflite"), cache.list()!!.toSet())
+    }
+
+    @Test
+    fun `a missing bundled face model is dropped and not cached`() {
+        val cache = tmp.newFolder("cache")
+        File(cache, "face_detector.tflite").writeText("left from an older version")
+        val source = bundledWithFaces()
+        source.files.remove("face_gender.tflite")
+        val result = ModelStore(tmp.newFolder("dl"), source, cache).load() as ModelAvailability.Ready
+        assertFalse(result.spec.hasFacePath)
+        assertTrue(result.spec.faceProblem!!.contains("face_gender.tflite is absent"))
+        assertEquals(setOf("yolo11n.tflite", "gender.tflite"), cache.list()!!.toSet())
+    }
 }

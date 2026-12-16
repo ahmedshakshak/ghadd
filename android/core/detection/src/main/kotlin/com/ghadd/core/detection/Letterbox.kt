@@ -84,12 +84,18 @@ class TensorInput(
 
 /**
  * Fills a [TensorInput] from a frame region with letterbox and bilinear sampling.
- * Padding is gray 114, as in Ultralytics. Reuses its index tables between calls.
+ * Padding is [padColor] (R, G, B), gray 114 by default as in Ultralytics. Reuses its index tables
+ * between calls.
  */
 class Preprocessor(
     private val normalize: ModelSpec.Normalize,
     private val quantization: ModelSpec.Quantization?,
+    private val padColor: IntArray = intArrayOf(PAD, PAD, PAD),
 ) {
+    init {
+        require(padColor.size == 3 && padColor.all { it in 0..255 }) { "padColor needs 3 values in 0..255" }
+    }
+
     private val invStd = FloatArray(3) { 1f / normalize.std[it] }
     private var x0 = IntArray(0)
     private var x1 = IntArray(0)
@@ -126,9 +132,9 @@ class Preprocessor(
         val levelR = floatLevels[0]
         val levelG = floatLevels[1]
         val levelB = floatLevels[2]
-        val padR = levelR[PAD]
-        val padG = levelG[PAD]
-        val padB = levelB[PAD]
+        val padR = levelR[padColor[0]]
+        val padG = levelG[padColor[1]]
+        val padB = levelB[padColor[2]]
         val pixels = frame.pixels
         val stride = frame.width
         val contentLeft = letterbox.padLeft
@@ -175,7 +181,7 @@ class Preprocessor(
         require(letterbox.size == input.size) { "letterbox and input sizes differ" }
         val size = input.size
         prepareTables(frame, letterbox, size)
-        val padPixel = (PAD shl 16) or (PAD shl 8) or PAD
+        val padPixel = (padColor[0] shl 16) or (padColor[1] shl 8) or padColor[2]
         val pixels = frame.pixels
         val stride = frame.width
         var index = 0
@@ -277,7 +283,7 @@ class Preprocessor(
     }
 
     companion object {
-        /** Letterbox padding gray level, as in Ultralytics. */
+        /** Default letterbox padding gray level, as in Ultralytics. */
         const val PAD = 114
     }
 }
