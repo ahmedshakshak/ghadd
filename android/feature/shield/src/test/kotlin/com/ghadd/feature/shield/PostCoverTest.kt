@@ -80,4 +80,14 @@ class PostCoverTest {
         assertEquals(PostMove.FOLLOWED, post.follow(box(800f, 1800f), maxJump))
         assertEquals(box(800f, 1800f), post.box)
     }
+
+    @Test
+    fun `a view gone from the list's edge takes the post's cover with it`() {
+        // Decision 0049: the view the cover follows reached the top of the list, then left it.
+        val post = cover(box(200f, 900f), viewBounds = box(200f, 700f))
+        assertEquals(PostMove.GONE, post.follow(null, maxJump))
+        // Entering at the bottom, then recycled for other content.
+        val entering = cover(box(2000f, 2400f))
+        assertEquals(PostMove.GONE, entering.follow(box(200f, 300f), maxJump))
+    }
 }

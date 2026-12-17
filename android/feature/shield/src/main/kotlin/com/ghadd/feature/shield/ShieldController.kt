@@ -19,7 +19,9 @@ import com.ghadd.core.policy.FrameMiss
 import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.RiskEvaluator
 import com.ghadd.core.policy.RiskEvent
+import com.ghadd.core.policy.RiskReason
 import com.ghadd.core.policy.SponsoredFrame
+import com.ghadd.core.policy.SponsoredLabel
 import com.ghadd.core.policy.UiNode
 import com.ghadd.feature.shield.report.CaptureEntry
 import com.ghadd.feature.shield.report.DebugSink
@@ -227,9 +229,31 @@ internal class ShieldController(
     /** Decision 0049: one cover per Sponsored post on screen, at the post's own frame, in place of the window's. */
     private val posts = ArrayList<PostCover>()
 
+    /**
+     * Decision 0049: Sponsored posts a check saw, by key. They are not covered again. The value is
+     * when a tree read first missed the post, or [ON_SCREEN].
+     */
+    private val checkedPosts = HashMap<PostKey, Long>()
+
+    /** Decision 0049: Sponsored posts on screen that no check saw yet, by key, with [capturesStarted] when a tree read found each. */
+    private val pendingPosts = HashMap<PostKey, Long>()
+
+    /** Decision 0049: the keys of the Sponsored labels the last tree read found on screen. Null: a post with no key. */
+    private var sponsoredKeys: List<PostKey?> = emptyList()
+
+    /** Captures started so far. A check saw the covers raised before its capture started (decision 0049). */
+    private var capturesStarted = 0L
+
+    /** Decision 0049: why the cover-first shroud rose, and [capturesStarted] then. */
+    private var coverFirstReason: RiskReason? = null
+    private var coverFirstAfter = 0L
+
     /** Decision 0049: what the last frame line in the debug log said, and when. */
     private var frameNoteKey: String? = null
     private var frameNoteAt = Long.MIN_VALUE / 2
+
+    /** Decision 0049: when the last chain line went to the debug log. */
+    private var chainNoteAt = Long.MIN_VALUE / 2
 
     /** A cover-first shroud timed out unchecked. No new one in this window until a check succeeds. */
     private var coverLapsed = false
@@ -377,6 +401,7 @@ internal class ShieldController(
         if (peopleWereOn && !peopleOn) forgetPeople()
         // Decision 0049: a mode or a switch that ends Sponsored cover-first ends the post covers.
         if (risk?.sponsoredFrames.isNullOrEmpty()) posts.clear()
+        if (risk?.sponsoredLabels.isNullOrEmpty()) sponsoredKeys = emptyList()
         if (!holeOn && adCover != null) {
             resetCloseButtons()
             adCover?.onCloseButton(null)
@@ -392,7 +417,7 @@ internal class ShieldController(
         setPatches(emptyList())
         heldFrames = emptyMap()
         clearAnchors()
-        posts.clear()
+        forgetPosts()
         coverFirst = false
         coverDeadlineJob?.cancel()
     }
@@ -496,9 +521,9 @@ internal class ShieldController(
             measuredScrollers.clear()
             clearUnknownScroll()
             motion = FrameMotion.NONE
-            // Decision 0049: another app's posts. In the same app they are covered first below, and
-            // the tree read the window change asks for keeps them or drops them.
-            posts.clear()
+            // Decision 0049: another app's posts. In the same app, posts no check saw are covered first
+            // below; the tree read the window change asks for keeps them or drops them.
+            forgetPosts()
         } else {
             // Another screen of the same app: boxes from the last frame cannot be placed in it.
             motion = motion.then(FrameMotion.unknown(null))
@@ -573,8 +598,8 @@ internal class ShieldController(
         noteScroll(container, atMillis)
         if (dx != null && dy != null && (dx != 0 || dy != 0)) onKnownScroll(dx, dy, container) else onUnknownScroll(container)
         requestAnchorRefresh()
-        // Decision 0049: post covers are set again from the tree while the feed scrolls.
-        if (posts.isNotEmpty()) requestTree(atMillis)
+        // Decision 0049: while a Sponsored post is on screen, the tree is read as the feed scrolls.
+        if (posts.isNotEmpty() || sponsoredKeys.isNotEmpty()) requestTree(atMillis)
         if (onScreenChange(structural = true, atMillis, motion = true)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
     }
 
@@ -947,8 +972,9 @@ internal class ShieldController(
 
     /**
      * Decision 0049: reads the views of the Sponsored posts, at most [MAX_POST_READS], and moves
-     * their covers with them. A post that left the list loses its cover. A covered post whose view is
-     * lost keeps its cover where it is until the tree read it asks for; a shown one is forgotten.
+     * their covers with them. A post that left the list loses its cover in the same round, also when
+     * its view left from the list's edge. A covered post whose view is lost inside the list keeps its
+     * cover where it is until the tree read it asks for; a shown one is forgotten.
      */
     private suspend fun refreshPosts() {
         val picked = posts.filter { !it.lost }.take(MAX_POST_READS)
@@ -958,24 +984,26 @@ internal class ShieldController(
         if (epoch != startEpoch || !running) return
         val maxJump = platform.screenBounds.height * MAX_JUMP_SHARE
         var changed = false
-        var lost = false
+        var unsure = false
         for ((i, post) in picked.withIndex()) {
             if (post !in posts) continue
             val before = post.box
             when (post.follow(bounds[i], maxJump)) {
                 PostMove.FOLLOWED -> if (post.box != before) changed = true
                 PostMove.LOST -> {
-                    lost = true
+                    unsure = true
                     if (!post.covered) posts.remove(post)
                     changed = true
                 }
                 PostMove.GONE -> {
+                    // A tree read confirms it: a post still partly on screen is found again.
+                    unsure = true
                     posts.remove(post)
                     changed = true
                 }
             }
         }
-        if (lost) requestTree(uptime())
+        if (unsure) requestTree(uptime())
         if (changed) render()
     }
 
@@ -1014,7 +1042,7 @@ internal class ShieldController(
         cancelPatchTimers()
         clearUnknownScroll()
         clearAnchors()
-        posts.clear()
+        forgetPosts()
         adCover = null
         setPatches(emptyList())
         show(OverlayScene.EMPTY)
@@ -1059,14 +1087,18 @@ internal class ShieldController(
         if (structural && adCover == null && !coverLapsed) {
             // Cover first, then check (decision 0009): the shroud goes up on the event, before any
             // capture. Also while models load or are missing: fail closed (decision 0036).
-            if (!coverFirst && riskIsHigh()) {
+            if (!coverFirst && coverFirstDue()) {
                 coverFirst = true
+                coverFirstReason = risk?.assess(clock.nowMillis())?.reason
+                coverFirstAfter = capturesStarted
+                if (coverFirstReason == RiskReason.SPONSORED_POST) noteWindow("covered") { sponsoredKeys.filter { it !in checkedPosts } }
                 raised = true
             }
-            // Decision 0049: each Sponsored post on screen is covered first too, at its own frame.
+            // Decision 0049: posts on screen that no check saw are covered first too, at their own frames.
+            // A checked post is not in the list: it is not covered again.
             for (post in posts) {
                 if (!post.covered) {
-                    post.covered = true
+                    post.cover(capturesStarted)
                     raised = true
                 }
             }
@@ -1170,21 +1202,81 @@ internal class ShieldController(
                 if (!coverFirstUp()) return@launch
                 warn("cover-first shroud lifted unchecked after ${failClosedMillis()} ms", null)
                 coverFirst = false
-                revealPosts()
+                // Not checked: once checks work, a structural change covers these posts again.
+                for (post in posts) post.reveal()
+                posts.removeAll { it.lost }
                 coverLapsed = true
                 render()
             }
     }
 
-    /** Decision 0049: the post covers go. A post whose view was lost is forgotten: its cover followed nothing. */
-    private fun revealPosts() {
-        for (post in posts) post.covered = false
-        posts.removeAll { it.lost }
+    /**
+     * Decision 0049: the check of capture [captureNo] saw every Sponsored post that a tree read found
+     * before that capture started. Those posts are checked: they are not covered again while they
+     * stay on screen.
+     */
+    private fun markChecked(captureNo: Long) {
+        val each = pendingPosts.entries.iterator()
+        while (each.hasNext()) {
+            val (key, foundAt) = each.next()
+            if (foundAt < captureNo) {
+                checkedPosts[key] = ON_SCREEN
+                each.remove()
+            }
+        }
+    }
+
+    /**
+     * Decision 0049: the check of capture [captureNo] reveals each post covered before that capture
+     * started, also while the feed scrolls. A post with a key is checked, and goes from the list. One
+     * with no key stays, to be covered again on a structural change. People in a post keep their covers.
+     */
+    private fun revealPosts(captureNo: Long) {
+        val each = posts.iterator()
+        while (each.hasNext()) {
+            val post = each.next()
+            val key = post.key
+            val seen = if (key != null) key in checkedPosts else captureNo > post.coveredAfter
+            if (!seen) continue
+            if (post.covered) notePost(key, "revealed")
+            post.reveal()
+            if (key != null || post.lost) each.remove()
+        }
+    }
+
+    /**
+     * Decision 0049: the window is covered for Sponsored labels only, and the check of a capture that
+     * started after it rose saw every post on screen. It need not wait for the feed to stop.
+     */
+    private fun sponsoredCoverSeen(captureNo: Long): Boolean {
+        if (!coverFirst || coverFirstReason != RiskReason.SPONSORED_POST || captureNo <= coverFirstAfter) return false
+        val now = risk?.assess(clock.nowMillis()) ?: return false
+        if (now.level == RiskLevel.HIGH && now.reason != RiskReason.SPONSORED_POST) return false
+        return sponsoredKeys.all { it != null && it in checkedPosts }
+    }
+
+    /** Decision 0049: forgets every Sponsored post: the covers, and which posts a check saw. */
+    private fun forgetPosts() {
+        posts.clear()
+        checkedPosts.clear()
+        pendingPosts.clear()
+        sponsoredKeys = emptyList()
     }
 
     private fun failClosedMillis(): Long = (settings?.closeButtonDelay ?: CloseButtonDelay.THIRTY).seconds * 1_000L
 
     private fun riskIsHigh(): Boolean = risk?.assess(clock.nowMillis())?.level == RiskLevel.HIGH
+
+    /**
+     * Risk is HIGH, so a structural change covers the window first. Decision 0049: Sponsored labels
+     * alone do so only while a post on screen is unchecked, or has no key.
+     */
+    private fun coverFirstDue(): Boolean {
+        val now = risk?.assess(clock.nowMillis()) ?: return false
+        if (now.level != RiskLevel.HIGH) return false
+        if (now.reason != RiskReason.SPONSORED_POST) return true
+        return sponsoredKeys.isEmpty() || sponsoredKeys.any { it == null || it !in checkedPosts }
+    }
 
     /** Why a full-screen ad is not covered: the user's switch, or a build that may not cover ads (0011). */
     private fun adCoverOffReason(): SkipReason = if (adCoverAllowed) SkipReason.AD_COVER_OFF else SkipReason.AD_COVER_NOT_ALLOWED
@@ -1254,6 +1346,7 @@ internal class ShieldController(
         uncheckedSince = null
         changesUnderShroud = false
         val captureStart = uptime()
+        val captureNo = ++capturesStarted
         noteCapture()
         val window = if (apiLevel >= MIN_WINDOW_CAPTURE_API) windowId else null
         val shroudAtCapture = shroudReason()
@@ -1331,7 +1424,7 @@ internal class ShieldController(
         }
         if (!running || epoch != startEpoch) return CaptureOutcome.DONE
         onAnalyzed(analysis, captureStart)
-        apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud })
+        apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud }, captureNo)
         if (analysis.times.finishedAtNanos > 0L) {
             metrics.record(ShieldMetric.STAGE_OVERLAY, nanosToMillis(System.nanoTime() - analysis.times.finishedAtNanos))
         }
@@ -1392,12 +1485,16 @@ internal class ShieldController(
             .map { it.box }
     }
 
-    /** [measureFrom]: event time of the oldest change this check covers, if the user could see it. */
+    /**
+     * [measureFrom]: event time of the oldest change this check covers, if the user could see it.
+     * [captureNo]: the number of this check's capture, from [capturesStarted].
+     */
     private fun apply(
         analysis: FrameAnalysis,
         startGeneration: Long,
         settings: FilterSettings,
         measureFrom: Long?,
+        captureNo: Long,
     ) {
         val shownBefore = patches.mapTo(HashSet()) { it.trackId }
         heldValid = true
@@ -1433,11 +1530,13 @@ internal class ShieldController(
             }
         adCover?.let { checkAd(it, analysis, settings) }
         coverLapsed = false
-        if (startGeneration == generation) {
+        // Decision 0049: this check saw the Sponsored posts on screen when its capture started.
+        markChecked(captureNo)
+        if (coverFirst && (startGeneration == generation || sponsoredCoverSeen(captureNo))) {
+            if (coverFirstReason == RiskReason.SPONSORED_POST) noteWindow("revealed") { sponsoredKeys }
             coverFirst = false
-            // Decision 0049: the same check reveals the Sponsored posts. People in them keep their covers.
-            revealPosts()
         }
+        revealPosts(captureNo)
         // Checks work. If newer changes still wait under the shroud, restart its unchecked timer.
         if (coverFirstUp()) coverFirstSince = clock.nowMillis()
         scheduleCoverDeadline()
@@ -1577,7 +1676,7 @@ internal class ShieldController(
         val scrollsBefore = scrolls
         val snapshot = withContext(treeDispatcher) { platform.snapshotTree() } ?: return CaptureOutcome.DONE
         if (!running || snapshot.packageName != foregroundPackage) return CaptureOutcome.DONE
-        val wasHigh = riskIsHigh()
+        val wasDue = coverFirstDue()
         val hadAdSignal = risk?.adSignalHint == true
         // Decision 0049: the walk also finds each Sponsored post's frame, inside the draw area.
         val area = drawArea(platform.appArea)
@@ -1604,8 +1703,8 @@ internal class ShieldController(
             treeCloseButton = button
             if (button != null || glyphCloseButton == null) ad.onCloseButton(button ?: glyphCloseButton)
         }
-        if (!wasHigh && riskIsHigh() && adCover == null) {
-            // A Sponsored label or a Reel just appeared: cover now, check, then reveal.
+        if (!wasDue && coverFirstDue() && adCover == null) {
+            // A Sponsored label no check saw, or a Reel, just appeared: cover now, check, then reveal.
             if (onScreenChange(structural = true, since)) metrics.record(ShieldMetric.COVER_AFTER_CHECK, uptime() - since)
         } else if (newPosts) {
             // Decision 0049: a Sponsored post just appeared: its own cover now, then a check. Other posts stay as they are.
@@ -1619,17 +1718,21 @@ internal class ShieldController(
     }
 
     /**
-     * Decision 0049: matches the frames of this tree read to the post covers. A post seen before
-     * keeps its state; while the list scrolls ([moving]) it keeps where its view moved it, since the
-     * tree read is older. A new post is covered first. A post whose label is gone loses its cover.
-     * Frames whose views the shield cannot follow cover the window instead. True when a new post was covered.
+     * Decision 0049: matches the frames of this tree read to the post covers. A post a check saw is
+     * not covered again. An unchecked post seen before keeps its state; while the list scrolls
+     * ([moving]) it keeps where its view moved it, since the tree read is older. A new post is covered
+     * first. A post whose label is gone loses its cover. Frames whose views the shield cannot follow
+     * cover the window instead. True when a new post was covered.
      */
     private fun syncPosts(moving: Boolean): Boolean {
         val risk = risk ?: return false
+        val keys = syncKeys(risk.sponsoredLabels)
         val frames = risk.sponsoredFrames
         val views = frames.map { platform.anchorOf(it.view) }
-        if (views.any { it == null }) risk.rejectSponsoredFrames(FrameMiss.NO_VIEW)
+        val blind = views.indexOfFirst { it == null }
+        if (blind >= 0) risk.rejectSponsoredFrames(FrameMiss.NO_VIEW, frames[blind].label)
         noteFrames(risk.sponsoredFrames, risk.frameMiss)
+        risk.frameMiss?.let { noteChain(it, risk.missLabel) }
         if (risk.sponsoredFrames.isEmpty()) {
             posts.clear()
             return false
@@ -1637,14 +1740,29 @@ internal class ShieldController(
         val next = ArrayList<PostCover>(frames.size)
         var added = false
         for ((i, frame) in frames.withIndex()) {
+            val key = keys[frame.label]
+            if (key != null && key in checkedPosts) continue
             val view = views[i]!!
-            val old = posts.firstOrNull { p -> p !in next && (p.view.anchor == view || p.box.iou(frame.bounds) >= SAME_POST_IOU) }
+            val old =
+                posts.firstOrNull { p ->
+                    p !in next &&
+                        if (key !=
+                            null
+                        ) {
+                            p.key == key
+                        } else {
+                            p.key == null && (p.view.anchor == view || p.box.iou(frame.bounds) >= SAME_POST_IOU)
+                        }
+                }
             val anchored = Anchored(view, frame.view.boundsInScreen)
             when {
                 old == null -> {
                     val cover = !coverLapsed && adCover == null
-                    next.add(PostCover(anchored, frame.bounds, frame.list, covered = cover))
-                    if (cover) added = true
+                    next.add(PostCover(anchored, frame.bounds, frame.list, key, capturesStarted, covered = cover))
+                    if (cover) {
+                        added = true
+                        notePost(key, "covered")
+                    }
                 }
                 // Its view moved it since this tree was read: keep that.
                 moving && !old.lost && old.view.anchor == view -> next.add(old)
@@ -1657,6 +1775,72 @@ internal class ShieldController(
         posts.clear()
         posts.addAll(next)
         return added
+    }
+
+    /**
+     * Decision 0049: the key of each Sponsored label on screen. A checked post stays checked while
+     * tree reads find it. Off screen for more than [FORGET_POST_MILLIS], it is forgotten: back on
+     * screen, it is a new post. A new post waits for a check.
+     */
+    private fun syncKeys(labels: List<SponsoredLabel>): Map<SponsoredLabel, PostKey?> {
+        val keys = labels.associateWith(::keyOf)
+        sponsoredKeys = keys.values.toList()
+        val now = uptime()
+        val onScreen = keys.values.filterNotNullTo(HashSet())
+        val each = checkedPosts.entries.iterator()
+        while (each.hasNext()) {
+            val entry = each.next()
+            val goneSince = entry.value
+            when {
+                goneSince != ON_SCREEN && now - goneSince > FORGET_POST_MILLIS -> each.remove()
+                entry.key in onScreen -> entry.setValue(ON_SCREEN)
+                goneSince == ON_SCREEN -> entry.setValue(now)
+            }
+        }
+        for (key in onScreen) if (key !in checkedPosts) pendingPosts.getOrPut(key) { capturesStarted }
+        pendingPosts.keys.retainAll(onScreen)
+        return keys
+    }
+
+    /**
+     * Decision 0049: a post's key: its label's view and its sponsor's name. A reused list row keeps its
+     * views but shows another sponsor. Null when neither is known.
+     */
+    private fun keyOf(label: SponsoredLabel): PostKey? {
+        val view = platform.anchorOf(label.node)
+        return if (view == null && label.sponsor == null) null else PostKey(view, label.sponsor)
+    }
+
+    /** Decision 0049, debug mode: a post's key when its cover first goes up, and when a check reveals it. */
+    private fun notePost(
+        key: PostKey?,
+        what: String,
+    ) {
+        if (debug?.recording == true) note("sponsored post $what: ${key ?: "?"}")
+    }
+
+    /** Decision 0049, debug mode: the keys of the posts on screen when the window is covered for them, and when revealed. */
+    private fun noteWindow(
+        what: String,
+        keys: () -> List<PostKey?>,
+    ) {
+        if (debug?.recording == true) note("sponsored window $what: ${keys().joinToString(", ") { it?.toString() ?: "?" }}")
+    }
+
+    /**
+     * Decision 0049, debug mode: why a label has no frame, with its ancestors from the list down and
+     * the list's rows. Ids, classes and bounds; no text but the label. At most every 2 s.
+     */
+    private fun noteChain(
+        miss: FrameMiss,
+        label: SponsoredLabel?,
+    ) {
+        val sink = debug?.takeIf { it.recording } ?: return
+        if (label == null) return
+        val now = uptime()
+        if (now - chainNoteAt < SkipLog.EVERY_MILLIS) return
+        chainNoteAt = now
+        sink.note("sponsored chain ${miss.label} ${label.describe()}")
     }
 
     /**
@@ -1790,7 +1974,7 @@ internal class ShieldController(
             epoch++
             setPatches(emptyList())
             clearAnchors()
-            posts.clear()
+            forgetPosts()
             heldFrames = emptyMap()
             heldValid = false
             show(OverlayScene.EMPTY)
@@ -2248,6 +2432,12 @@ internal class ShieldController(
 
         /** Decision 0049: Sponsored post views read per round: every post (at most 4, `SponsoredFrames.MAX_POSTS`). */
         const val MAX_POST_READS = 4
+
+        /** Decision 0049: a checked Sponsored post off screen for longer than this is forgotten. */
+        const val FORGET_POST_MILLIS = 3_000L
+
+        /** Decision 0049: a checked post that the last tree read found on screen. */
+        private const val ON_SCREEN = Long.MAX_VALUE
 
         /** Decision 0049: a frame this alike a post cover's is the same post, also when its view changed. */
         const val SAME_POST_IOU = 0.5f

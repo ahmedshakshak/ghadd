@@ -11,8 +11,22 @@ internal enum class PostMove {
     /** The view is gone, or was reused for other content: the cover cannot follow it any more. */
     LOST,
 
-    /** The post left the list: no part of it shows. */
+    /** The post left the list: no part of it shows, or the view it followed left at the list's edge. */
     GONE,
+}
+
+/**
+ * Decision 0049: tells Sponsored posts apart: the label's view and the sponsor's name. A list row
+ * reused for another ad keeps its views but shows another sponsor, so it gets another key.
+ */
+internal data class PostKey(
+    val label: ViewAnchor?,
+    val sponsor: String?,
+) {
+    /** For the debug log: hashes only, no text. */
+    override fun toString(): String = "${hex(label)}/${hex(sponsor)}"
+
+    private fun hex(part: Any?): String = part?.let { "%08x".format(it.hashCode()) } ?: "-"
 }
 
 /**
@@ -25,9 +39,19 @@ internal class PostCover(
     view: Anchored,
     frame: BoundingBox,
     list: BoundingBox,
-    /** Covered first. The check of the newest change reveals it, as the window's cover-first (decision 0009). */
-    var covered: Boolean,
+    /** Null: the post cannot be told apart from others. Each structural change then covers it again. */
+    val key: PostKey? = null,
+    coveredAfter: Long = 0L,
+    covered: Boolean,
 ) {
+    /** Covered first, until the check of a capture that started after it went up. */
+    var covered: Boolean = covered
+        private set
+
+    /** Captures started before the cover last went up. */
+    var coveredAfter: Long = coveredAfter
+        private set
+
     var view: Anchored = view
         private set
 
@@ -52,6 +76,16 @@ internal class PostCover(
         markOpen()
     }
 
+    /** Covers the post first again. [capturesStarted]: the captures started so far. */
+    fun cover(capturesStarted: Long) {
+        covered = true
+        coveredAfter = capturesStarted
+    }
+
+    fun reveal() {
+        covered = false
+    }
+
     /** A tree read found the post again, at [frame], with [view] to follow. */
     fun resync(
         view: Anchored,
@@ -67,8 +101,9 @@ internal class PostCover(
 
     /**
      * The view's visible [bounds] now, or null when it is gone. A move of more than [maxJump] is a
-     * reused view. A move the list does not explain is the view changing size: the cover then
-     * covers both places until the next tree read.
+     * reused view. A view gone from the list's edge left the list, and its post with it. A move the
+     * list does not explain is the view changing size: the cover then covers both places until the
+     * next tree read.
      */
     fun follow(
         bounds: BoundingBox?,
@@ -77,6 +112,7 @@ internal class PostCover(
         if (lost) return PostMove.LOST
         val old = view.bounds
         if (bounds == null || bounds.area <= 0f || !view.follow(bounds, maxJump)) {
+            if (atListEdge(old)) return PostMove.GONE
             lost = true
             return PostMove.LOST
         }
@@ -106,6 +142,14 @@ internal class PostCover(
         box = BoundingBox(l, t, r, b)
         return PostMove.FOLLOWED
     }
+
+    /** [b] touches the list's leading or trailing edge, where views leave it. */
+    private fun atListEdge(b: BoundingBox): Boolean =
+        if (list.height >= list.width) {
+            b.top <= list.top + EDGE_PX || b.bottom >= list.bottom - EDGE_PX
+        } else {
+            b.left <= list.left + EDGE_PX || b.right >= list.right - EDGE_PX
+        }
 
     /** A side at the list's edge is cut by the list: the post goes on beyond it. */
     private fun markOpen() {
