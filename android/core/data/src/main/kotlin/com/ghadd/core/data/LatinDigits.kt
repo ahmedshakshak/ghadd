@@ -18,7 +18,11 @@ object LatinDigits {
         if (locale.language != "ar" || locale.getUnicodeLocaleType("nu") == "latn") {
             locale
         } else {
-            Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("nu", "latn").build()
+            Locale
+                .Builder()
+                .setLocale(locale)
+                .setUnicodeLocaleKeyword("nu", "latn")
+                .build()
         }
 
     /** [locales] with Latin digits for each Arabic locale, or null when nothing changes. */
