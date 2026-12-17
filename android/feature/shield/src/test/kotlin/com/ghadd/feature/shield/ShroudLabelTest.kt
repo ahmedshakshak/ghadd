@@ -83,22 +83,40 @@ class ShroudLabelTest {
         assertEquals(1055f, a!!.top)
     }
 
-    /** Both languages have every label, with the same placeholders, and no label names screen content. */
+    /** Both languages have every label, and no label names screen content. The countdowns are plurals (decision 0050). */
     @Test
     fun `English and Arabic labels match`() {
-        val en = labels(File("src/main/res/values/strings.xml"))
-        val ar = labels(File("src/main/res/values-ar/strings.xml"))
-        assertEquals(8, en.size)
-        assertEquals(en.keys, ar.keys)
-        for ((key, text) in en) {
-            assertEquals(key, text.contains("%1\$d"), ar.getValue(key).contains("%1\$d"))
+        val en = File("src/main/res/values/strings.xml").readText()
+        val ar = File("src/main/res/values-ar/strings.xml").readText()
+        assertEquals(6, labels(en).size)
+        assertEquals(labels(en).keys, labels(ar).keys)
+        assertTrue(labels(en).values.none { it.contains('%') })
+        assertTrue(labels(ar).values.none { it.contains('%') })
+        assertTrue(labels(ar).values.all { text -> text.any { it in '؀'..'ۿ' } })
+        val countdowns = setOf("shield_label_edges_open_in", "shield_label_ad_ends_in")
+        assertEquals(countdowns, plurals(en).keys)
+        assertEquals(countdowns, plurals(ar).keys)
+        for (key in countdowns) {
+            assertEquals(setOf("one", "other"), plurals(en).getValue(key).keys)
+            assertEquals(setOf("zero", "one", "two", "few", "many", "other"), plurals(ar).getValue(key).keys)
         }
-        assertTrue(ar.values.all { text -> text.any { it in '؀'..'ۿ' } })
-        assertEquals("تنفتح الحواف بعد 24 ث", String.format(java.util.Locale.ROOT, ar.getValue("shield_label_edges_open_in"), 24))
+        val edges = plurals(ar).getValue("shield_label_edges_open_in")
+        assertEquals("تنكشف الحواف بعد 24 ثانية", String.format(java.util.Locale.ROOT, edges.getValue("many"), 24))
+        assertEquals("تنكشف الحواف بعد 5 ثوانٍ", String.format(java.util.Locale.ROOT, edges.getValue("few"), 5))
     }
 
-    private fun labels(file: File): Map<String, String> =
+    private fun labels(xml: String): Map<String, String> =
         Regex("""<string name="(shield_label_[a-z_]+)">([^<]*)</string>""")
-            .findAll(file.readText())
+            .findAll(xml)
             .associate { it.groupValues[1] to it.groupValues[2] }
+
+    private fun plurals(xml: String): Map<String, Map<String, String>> =
+        Regex("""<plurals name="(shield_label_[a-z_]+)">(.*?)</plurals>""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(xml)
+            .associate { block ->
+                block.groupValues[1] to
+                    Regex("""<item quantity="([a-z]+)">([^<]*)</item>""")
+                        .findAll(block.groupValues[2])
+                        .associate { it.groupValues[1] to it.groupValues[2] }
+            }
 }

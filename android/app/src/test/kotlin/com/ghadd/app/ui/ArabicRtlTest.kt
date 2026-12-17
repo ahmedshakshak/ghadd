@@ -29,7 +29,7 @@ class ArabicRtlTest {
     @Test
     fun `app name and onboarding use Arabic and a right-to-left layout`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        assertEquals("غضّ: حارس البصر", context.getString(R.string.app_name))
+        assertEquals("غضّ", context.getString(R.string.app_name))
         assertEquals(android.view.View.LAYOUT_DIRECTION_RTL, context.resources.configuration.layoutDirection)
         val vm = OnboardingViewModel(FakeSettingsStore(), FakeAppPrefs(), InMemoryProtectionController(), FakeShieldStatus())
         compose.setContent {
@@ -38,7 +38,7 @@ class ArabicRtlTest {
         compose.onNodeWithText("العربية").assertIsSelected()
         compose.onNodeWithText("النساء").performClick()
         compose.onNodeWithText("متابعة").assertIsDisplayed().performClick()
-        compose.onNodeWithText("احجب المواقع الضارة").assertIsDisplayed()
-        compose.onNodeWithText("أوافق، شغّله").assertIsDisplayed()
+        compose.onNodeWithText("حجب المواقع الضارة").assertIsDisplayed()
+        compose.onNodeWithText("الموافقة والتشغيل").assertIsDisplayed()
     }
 }

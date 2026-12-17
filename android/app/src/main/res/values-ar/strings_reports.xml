@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_reports_switch">ساعد في تحسين الكشف: احتفظ بآخر دقيقة للتقارير</string>
-    <string name="settings_reports_switch_desc">يحتفظ بآخر دقيقة من لقطات الشاشة ونصوصها وملاحظات الكشف على هذا الهاتف. لا تُحفظ كلمات المرور. لا يغادر شيء هاتفك إلا إذا شاركت تقريرًا. إيقافه يحذف كل شيء.</string>
+    <string name="settings_reports_switch">المساعدة في تحسين الكشف: الاحتفاظ بآخر دقيقة للتقارير</string>
+    <string name="settings_reports_switch_desc">يحتفظ على هذا الهاتف بآخر دقيقة من لقطات الشاشة ونصوصها وملاحظات الكشف، دون كلمات المرور. ولا يغادر شيء هاتفك إلا إذا شاركت تقريرًا. وإيقافه يحذف كل شيء.</string>
     <plurals name="settings_reports_count">
         <item quantity="zero">لا تقارير محفوظة</item>
         <item quantity="one">تقرير محفوظ واحد</item>
@@ -12,12 +12,12 @@
     </plurals>
 
     <string name="reports_title">التقارير</string>
-    <string name="reports_intro">بعد أن يخطئ الدرع مباشرةً، اضغط «أبلغ عن خطأ». يحفظ غضّ آخر دقيقة في تقرير. تبقى التقارير على هذا الهاتف وتُحذف بعد 24 ساعة. زر «مشاركة» يرسل التقرير ملفًا مضغوطًا إلى التطبيق الذي تختاره.</string>
-    <string name="reports_off">فعّل أولًا «ساعد في تحسين الكشف» من الإعدادات. بعدها يحتفظ غضّ بآخر دقيقة للتقرير.</string>
-    <string name="reports_report_miss">أبلغ عن خطأ</string>
+    <string name="reports_intro">عندما يخطئ ستر الشاشة، يكفي الضغط على «الإبلاغ عن خطأ» مباشرةً، فيحفظ غضّ آخر دقيقة في تقرير. تبقى التقارير على هذا الهاتف وتُحذف بعد 24 ساعة. وزر «مشاركة» يرسل التقرير ملفًا مضغوطًا (zip) عبر أي تطبيق.</string>
+    <string name="reports_off">يلزم أولًا تفعيل «المساعدة في تحسين الكشف» من الإعدادات، وبعدها يحتفظ غضّ بآخر دقيقة للتقرير.</string>
+    <string name="reports_report_miss">الإبلاغ عن خطأ</string>
     <string name="reports_note_label">ما الخطأ الذي حدث؟ (اختياري)</string>
     <string name="reports_saved">التقارير المحفوظة</string>
-    <string name="reports_none">لا تقارير بعد</string>
+    <string name="reports_none">لا توجد تقارير بعد</string>
     <string name="reports_item_title">%1$s · %2$s</string>
     <plurals name="reports_item_captures">
         <item quantity="zero">لا فحوص للشاشة</item>
@@ -27,16 +27,16 @@
         <item quantity="many">%d فحصًا للشاشة</item>
         <item quantity="other">%d فحص للشاشة</item>
     </plurals>
-    <string name="reports_save_note">احفظ الملاحظة</string>
+    <string name="reports_save_note">حفظ الملاحظة</string>
     <string name="reports_share">مشاركة</string>
-    <string name="reports_share_title">أرسل التقرير عبر</string>
+    <string name="reports_share_title">إرسال التقرير عبر</string>
     <string name="reports_delete">حذف</string>
 
-    <string name="diag_report_hint">يحفظ آخر دقيقة في تقرير. أضف ملاحظة وشاركه من «التقارير».</string>
+    <string name="diag_report_hint">يحفظ آخر دقيقة في تقرير، ويمكن إضافة ملاحظة إليه ومشاركته من «التقارير».</string>
 
     <string name="notif_reports_channel">تقارير الكشف</string>
     <string name="notif_reports_title">يحتفظ بآخر دقيقة للتقارير</string>
-    <string name="notif_reports_text">اضغط «أبلغ عن خطأ» بعد أن يخطئ الدرع مباشرةً.</string>
+    <string name="notif_reports_text">عند خطأ ستر الشاشة، يكفي الضغط على «الإبلاغ عن خطأ» مباشرةً.</string>
     <string name="notif_report_saved_title">حُفظ التقرير</string>
-    <string name="notif_report_saved_text">اضغط لإضافة ملاحظة أو لمشاركته. يُحذف بعد 24 ساعة.</string>
+    <string name="notif_report_saved_text">بالضغط هنا يمكن إضافة ملاحظة أو مشاركة التقرير. ويُحذف بعد 24 ساعة.</string>
 </resources>

@@ -208,7 +208,10 @@
     <string name="warn_old_android_body">Cover-first needs Android 14. On this phone the shield works like Blur after it shows: content may show for a moment before it is hidden.</string>
     <string name="settings_delay">Show an ad\'s close button after</string>
     <string name="settings_delay_body">A covered ad shows its edges again, so you can close it. Ghadd never taps for you.</string>
-    <string name="settings_delay_seconds">%1$d s</string>
+    <plurals name="settings_delay_seconds">
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
+    </plurals>
     <!-- Advanced shield settings (decision 0047) -->
     <string name="settings_advanced">Advanced</string>
     <string name="settings_advanced_title">Advanced shield settings</string>
@@ -275,7 +278,10 @@
     <string name="lists_refreshing">Updating</string>
     <string name="lists_update_failed">The update failed. Check your connection.</string>
     <string name="lists_updated_short">Updated %1$s</string>
-    <string name="lists_domains_count">%1$s domains</string>
+    <plurals name="lists_domains_count">
+        <item quantity="one">%1$s domain</item>
+        <item quantity="other">%1$s domains</item>
+    </plurals>
     <string name="lists_license">License: %1$s</string>
     <string name="lists_apps_title">Block single apps</string>
     <string name="lists_apps_body">Stops the app from going online. It still opens, but loads nothing.</string>

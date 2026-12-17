@@ -35,12 +35,12 @@ class AdvancedShieldArabicTest {
         val settings = FakeSettingsStore(FilterSettings(GenderTarget.WOMEN, coverAds = false))
         val vm = SettingsViewModel(settings, shield = FakeShieldStatus(true))
         compose.setContent { GhaddTheme { AdvancedShieldScreen(vm, onBack = {}) } }
-        compose.onNodeWithText("إعدادات الدرع المتقدّمة").assertIsDisplayed()
+        compose.onNodeWithText("إعدادات متقدّمة لستر الشاشة").assertIsDisplayed()
         compose.onNodeWithText("إخفاء الأشخاص").assertIsDisplayed()
-        compose.onNodeWithText("تغطية الإعلانات بملء الشاشة").assertIsDisplayed()
+        compose.onNodeWithText("تغطية إعلانات ملء الشاشة").assertIsDisplayed()
         compose.onNodeWithTag(HIDE_PEOPLE_TAG).performClick()
-        compose.onNodeWithText("لن يفعل الدرع شيئًا").assertIsDisplayed()
-        compose.onNodeWithText("أوقف الدرع مؤقتًا").assertIsDisplayed()
-        compose.onNodeWithText("أبقِه يعمل").performClick()
+        compose.onNodeWithText("لن يفعل ستر الشاشة شيئًا").assertIsDisplayed()
+        compose.onNodeWithText("إيقاف مؤقت").assertIsDisplayed()
+        compose.onNodeWithText("إبقاؤه يعمل").performClick()
     }
 }

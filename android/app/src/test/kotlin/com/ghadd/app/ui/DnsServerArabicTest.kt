@@ -54,11 +54,11 @@ class DnsServerArabicTest {
         text("يستخدم غضّ الآن Cloudflare").assertIsDisplayed()
         text("الافتراضي").assertIsSelected()
         text("خادمك الخاص").performClick()
-        text("يرى هذا الخادم كل استعلام مسموح به").assertIsDisplayed()
+        text("يرى هذا الخادم كل طلب مسموح به").assertIsDisplayed()
         compose.onNodeWithTag(DNS_ADDRESS_TAG).performTextReplacement("https://dns.example.com/dns-query")
         compose.onNodeWithTag(DNS_SAVE_TAG).assertIsDisplayed().performClick()
         compose.waitForIdle()
-        text("رفض الخادم استعلام الاختبار.").assertIsDisplayed()
+        text("رفض الخادم طلب الاختبار.").assertIsDisplayed()
         text("لم يتغيّر إعدادك.").assertIsDisplayed()
     }
 

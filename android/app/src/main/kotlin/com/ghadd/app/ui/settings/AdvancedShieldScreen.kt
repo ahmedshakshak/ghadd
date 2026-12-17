@@ -11,6 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ghadd.app.R
@@ -135,7 +136,7 @@ private fun AdsGroup(
                 options = CloseButtonDelay.entries,
                 selected = s.closeButtonDelay,
                 onSelect = viewModel::setCloseButtonDelay,
-                label = { stringResource(R.string.settings_delay_seconds, it.seconds) },
+                label = { pluralStringResource(R.plurals.settings_delay_seconds, it.seconds, it.seconds) },
                 wide = true,
                 enabled = parts,
                 modifier = Modifier.padding(vertical = 4.dp),

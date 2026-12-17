@@ -2,11 +2,11 @@
 <!-- Shield v1: wrong-cover feedback, diagnostics, keep running (decisions 0035, 0036). -->
 <resources>
     <!-- Home: wrong-cover feedback -->
-    <string name="wrong_cover_noted">سُجّلت الملاحظة على هذا الهاتف فقط. لم تُحفَظ أي صورة ولم تُرسَل. إذا تكررت الأغطية الخاطئة في %1$s، فاجعل الدرع يتجاهله.</string>
+    <string name="wrong_cover_noted">سُجّلت الملاحظة على هذا الهاتف فقط، ولم تُحفظ أي صورة ولم تُرسَل. وإذا تكرر الخطأ في %1$s، فالأفضل استثناؤه من ستر الشاشة.</string>
 
     <!-- Diagnostics -->
     <string name="diag_title">التشخيص</string>
-    <string name="diag_intro">تبقى هذه الأرقام على هذا الهاتف، ولا يرسلها غضّ أبدًا. تُصفَّر الأزمنة عند إعادة تشغيل الدرع.</string>
+    <string name="diag_intro">تبقى هذه الأرقام على هذا الهاتف، ولا يرسلها غضّ أبدًا. وتُصفَّر الأوقات عند إعادة تشغيل ستر الشاشة.</string>
     <string name="diag_section_latency">زمن التغطية</string>
     <string name="diag_metric_cover_first">التغطية المسبقة: من الحدث إلى الغطاء</string>
     <string name="diag_metric_cover_after_check">التغطية بعد الفحص: من الحدث إلى الغطاء</string>
@@ -17,19 +17,19 @@
     <string name="diag_stage_frame">تصغير اللقطة للنماذج</string>
     <string name="diag_stage_preprocess">تجهيز مدخل كاشف الأشخاص</string>
     <string name="diag_stage_detector">كاشف الأشخاص</string>
-    <string name="diag_stage_classifier">فحص الجنس، لكل شخص</string>
+    <string name="diag_stage_classifier">تمييز الجنس، لكل شخص</string>
     <string name="diag_stage_overlay">من النتيجة إلى الغطاء على الشاشة</string>
-    <string name="diag_metric_values">p50: %1$s. p95: %2$s. العينات: %3$d.</string>
+    <string name="diag_metric_values">‏p50: %1$s. p95: %2$s. العينات: %3$d.</string>
     <string name="diag_millis">%1$d ملّي ثانية</string>
     <string name="diag_no_value">لا يوجد</string>
     <string name="diag_budget_ok">الحد المسموح: p95 حتى %1$d ملّي ثانية. ضمن الحد.</string>
     <string name="diag_budget_over">الحد المسموح: p95 حتى %1$d ملّي ثانية. تجاوز الحد.</string>
-    <string name="diag_section_wrong">الأغطية الخاطئة التي أبلغت عنها</string>
+    <string name="diag_section_wrong">التغطيات الخاطئة التي أبلغت عنها</string>
     <string name="diag_wrong_none">لا شيء بعد.</string>
     <string name="diag_wrong_count">%1$s: %2$d</string>
     <string name="diag_refresh">تحديث</string>
     <string name="diag_clear_wrong">مسح الأعداد</string>
-    <string name="diag_section_scroll">الأغطية أثناء التمرير</string>
+    <string name="diag_section_scroll">التغطية أثناء التمرير</string>
     <string name="diag_scroll_intro">كيف تحركت الأغطية مع صورها بين الفحوص. التأخر هو مقدار ما ظهر من الصورة خارج غطائها لحظة التقاط الشاشة أثناء التمرير. الصفر أفضل.</string>
     <string name="diag_scroll_moved">الأغطية عند الفحوص: %1$d تحركت مع عنصرها، و%2$d بمسافة التمرير، و%3$d بالسرعة المقيسة، و%4$d لم تتحرك.</string>
     <string name="diag_scroll_lag">التأخر: المتوسط %1$s، و p50 %2$s، و p95 %3$s. العينات: %4$d.</string>
@@ -39,73 +39,73 @@
     <string name="diag_px">%1$d بكسل</string>
     <string name="diag_millis_decimal">%1$s ملّي ثانية</string>
     <string name="diag_section_developer">عرض المطوّر</string>
-    <string name="diag_show_detections">إظهار ما يكتشفه الدرع</string>
-    <string name="diag_show_detections_hint">يحيط كل شخص يجده الدرع بإطار، مع إجابة النموذج: F أو M ودرجة الثقة، ثم face (الوجه) أو body (الجسم) لمصدر الإجابة، أو ? قبل الإجابة. الكهرماني: مخفي. الأزرق: ظاهر. للاختبار فقط.</string>
+    <string name="diag_show_detections">إظهار ما يكتشفه ستر الشاشة</string>
+    <string name="diag_show_detections_hint">يحيط كل شخص يكتشفه ستر الشاشة بإطار، مع إجابة النموذج: F أو M ودرجة الثقة، ثم face (الوجه) أو body (الجسم) لمصدر الإجابة، أو ? قبل الإجابة. الكهرماني: مخفي. الأزرق: ظاهر. للاختبار فقط.</string>
 
     <!-- Keep the shield running -->
     <string name="settings_keep_running">إبقاء غضّ يعمل</string>
-    <string name="settings_keep_running_desc">امنع هاتفك من إغلاقه</string>
+    <string name="settings_keep_running_desc">منع الهاتف من إغلاقه</string>
     <string name="keep_title">إبقاء غضّ يعمل</string>
-    <string name="keep_intro">بعض الهواتف توقف التطبيقات العاملة في الخلفية لتوفير البطارية، وقد يتوقف المرشّح أو الدرع بذلك دون تنبيه. تساعد هذه الخطوات على إبقائهما يعملان.</string>
-    <string name="keep_shield_title">درع الشاشة: البطارية</string>
+    <string name="keep_intro">بعض الهواتف توقف التطبيقات العاملة في الخلفية لتوفير البطارية، فقد يتوقف حجب المواقع أو ستر الشاشة دون تنبيه. وهذه الخطوات تساعد على إبقائهما يعملان.</string>
+    <string name="keep_shield_title">ستر الشاشة: البطارية</string>
     <string name="keep_battery_ok">لا يقيّد أندرويد استهلاك غضّ للبطارية.</string>
     <string name="keep_battery_limited">قد يوقف أندرويد غضّ لتوفير البطارية.</string>
-    <string name="keep_battery_steps">في القائمة اختر «كل التطبيقات»، ثم ابحث عن غضّ واختر «عدم التحسين».</string>
-    <string name="keep_battery_action">فتح تحسين البطارية</string>
+    <string name="keep_battery_steps">في القائمة: اختيار «جميع التطبيقات»، ثم «غضّ»، ثم «عدم تحسين».</string>
+    <string name="keep_battery_action">فتح «تحسين البطارية»</string>
     <string name="keep_brand_title">خطوات لهواتف %1$s</string>
     <string name="keep_brand_other_title">خطوات لهاتفك</string>
-    <string name="keep_brand_hint">تختلف أسماء القوائم بين طرازات الهواتف وإصداراتها. إن لم تجد خطوة فتجاوزها.</string>
+    <string name="keep_brand_hint">تختلف أسماء القوائم بين الهواتف وإصداراتها. وإذا لم تظهر خطوة ما، فلا بأس بتخطّيها.</string>
     <string name="keep_more_help">مزيد من المساعدة على dontkillmyapp.com</string>
-    <string name="keep_stopped_title">إذا ظل الدرع يتوقف</string>
-    <string name="keep_stopped_body">يعرض غضّ إشعارًا حين يتوقف الدرع. اضغط عليه، ثم أوقف غضّ وأعد تفعيله من إعدادات إمكانية الوصول.</string>
+    <string name="keep_stopped_title">إذا ظل ستر الشاشة يتوقف</string>
+    <string name="keep_stopped_body">يعرض غضّ إشعارًا حين يتوقف ستر الشاشة. وبالضغط عليه تُفتح إعدادات «إمكانية الوصول»، وفيها يُوقَف غضّ ثم يُفعَّل من جديد.</string>
 
     <string name="brand_xiaomi">شاومي وريدمي وبوكو</string>
     <string name="brand_samsung">سامسونج</string>
     <string name="brand_huawei">هواوي وهونر</string>
     <string name="brand_oppo">أوبو وريلمي</string>
-    <string name="brand_vivo">فيفو وآي كيو أو أو</string>
-    <string name="brand_oneplus">ون بلس</string>
+    <string name="brand_vivo">فيفو وiQOO</string>
+    <string name="brand_oneplus">وان بلس</string>
 
     <string-array name="keep_steps_xiaomi">
-        <item>افتح الإعدادات، ثم التطبيقات، ثم إدارة التطبيقات، ثم غضّ.</item>
-        <item>فعّل «التشغيل التلقائي».</item>
-        <item>اضغط «موفر البطارية»، ثم اختر «بلا قيود».</item>
-        <item>افتح التطبيقات الأخيرة، واضغط مطوّلًا على بطاقة غضّ، ثم اضغط القفل.</item>
+        <item>فتح «الإعدادات»، ثم «التطبيقات»، ثم «إدارة التطبيقات»، ثم «غضّ».</item>
+        <item>تفعيل «التشغيل التلقائي».</item>
+        <item>الضغط على «موفّر البطارية»، ثم اختيار «بلا قيود».</item>
+        <item>فتح «التطبيقات الأخيرة»، ثم الضغط مطوّلًا على بطاقة غضّ، ثم الضغط على رمز القفل.</item>
     </string-array>
     <string-array name="keep_steps_samsung">
-        <item>افتح الإعدادات، ثم التطبيقات، ثم غضّ، ثم البطارية. اختر «غير مقيّد».</item>
-        <item>افتح الإعدادات، ثم البطارية، ثم «حدود الاستخدام في الخلفية».</item>
-        <item>أزِل غضّ من «التطبيقات الخاملة» و«التطبيقات الخاملة بعمق».</item>
-        <item>أضِف غضّ إلى «التطبيقات التي لا تخمل أبدًا».</item>
+        <item>فتح «الإعدادات»، ثم «التطبيقات»، ثم «غضّ»، ثم «البطارية»، واختيار «غير مقيّد».</item>
+        <item>فتح «الإعدادات»، ثم «البطارية»، ثم «حدود الاستخدام في الخلفية».</item>
+        <item>إزالة غضّ من «التطبيقات الخاملة» و«التطبيقات الخاملة بعمق».</item>
+        <item>إضافة غضّ إلى «التطبيقات التي لا تخمل أبدًا».</item>
     </string-array>
     <string-array name="keep_steps_huawei">
-        <item>افتح الإعدادات، ثم البطارية، ثم «تشغيل التطبيقات».</item>
-        <item>ابحث عن غضّ وأوقف «الإدارة التلقائية».</item>
-        <item>فعّل «التشغيل التلقائي» و«التشغيل الثانوي» و«العمل في الخلفية».</item>
+        <item>فتح «الإعدادات»، ثم «البطارية»، ثم «تشغيل التطبيقات».</item>
+        <item>البحث عن غضّ، وإيقاف «الإدارة التلقائية».</item>
+        <item>تفعيل «التشغيل التلقائي» و«التشغيل الثانوي» و«العمل في الخلفية».</item>
     </string-array>
     <string-array name="keep_steps_oppo">
-        <item>افتح الإعدادات، ثم التطبيقات، ثم إدارة التطبيقات، ثم غضّ.</item>
-        <item>اضغط «استخدام البطارية»، وفعّل «السماح بالنشاط في الخلفية» و«السماح بالتشغيل التلقائي».</item>
-        <item>افتح التطبيقات الأخيرة، واضغط القائمة على بطاقة غضّ، ثم اختر «قفل».</item>
+        <item>فتح «الإعدادات»، ثم «التطبيقات»، ثم «إدارة التطبيقات»، ثم «غضّ».</item>
+        <item>الضغط على «استخدام البطارية»، وتفعيل «السماح بالنشاط في الخلفية» و«السماح بالتشغيل التلقائي».</item>
+        <item>فتح «التطبيقات الأخيرة»، ثم الضغط على القائمة في بطاقة غضّ، واختيار «قفل».</item>
     </string-array>
     <string-array name="keep_steps_vivo">
-        <item>افتح الإعدادات، ثم البطارية، ثم «إدارة استهلاك الطاقة في الخلفية».</item>
-        <item>ابحث عن غضّ واختر «عدم التقييد».</item>
-        <item>افتح الإعدادات، ثم التطبيقات، ثم «التشغيل التلقائي»، وفعّل غضّ.</item>
+        <item>فتح «الإعدادات»، ثم «البطارية»، ثم «إدارة استهلاك الطاقة في الخلفية».</item>
+        <item>البحث عن غضّ، واختيار «عدم التقييد».</item>
+        <item>فتح «الإعدادات»، ثم «التطبيقات»، ثم «التشغيل التلقائي»، وتفعيل غضّ.</item>
     </string-array>
     <string-array name="keep_steps_oneplus">
-        <item>افتح الإعدادات، ثم التطبيقات، ثم إدارة التطبيقات، ثم غضّ.</item>
-        <item>اضغط «استخدام البطارية»، وفعّل «السماح بالنشاط في الخلفية».</item>
-        <item>افتح التطبيقات الأخيرة، واضغط القائمة على بطاقة غضّ، ثم اختر «قفل».</item>
+        <item>فتح «الإعدادات»، ثم «التطبيقات»، ثم «إدارة التطبيقات»، ثم «غضّ».</item>
+        <item>الضغط على «استخدام البطارية»، وتفعيل «السماح بالنشاط في الخلفية».</item>
+        <item>فتح «التطبيقات الأخيرة»، ثم الضغط على القائمة في بطاقة غضّ، واختيار «قفل».</item>
     </string-array>
     <string-array name="keep_steps_other">
-        <item>افتح الإعدادات، ثم التطبيقات، ثم غضّ، ثم البطارية.</item>
-        <item>اختر «غير مقيّد»، أو أوقف تحسين البطارية لغضّ.</item>
+        <item>فتح «الإعدادات»، ثم «التطبيقات»، ثم «غضّ»، ثم «البطارية».</item>
+        <item>اختيار «غير مقيّد»، أو إيقاف «تحسين البطارية» لغضّ.</item>
     </string-array>
 
     <!-- Notification when the shield stops -->
-    <string name="notif_shield_channel">حالة درع الشاشة</string>
-    <string name="notif_shield_stopped_title">توقف درع الشاشة</string>
-    <string name="notif_shield_stopped_text">أوقفه هاتفك، وغالبًا ما يكون ذلك لتوفير البطارية. اضغط لإعادة تفعيله من إعدادات إمكانية الوصول.</string>
-    <string name="notif_shield_keep_running">إبقاؤه يعمل</string>
+    <string name="notif_shield_channel">حالة ستر الشاشة</string>
+    <string name="notif_shield_stopped_title">توقف ستر الشاشة</string>
+    <string name="notif_shield_stopped_text">أوقفه الهاتف، غالبًا لتوفير البطارية. وبالضغط هنا تُفتح إعدادات «إمكانية الوصول» لتفعيله من جديد.</string>
+    <string name="notif_shield_keep_running">منع توقفه</string>
 </resources>

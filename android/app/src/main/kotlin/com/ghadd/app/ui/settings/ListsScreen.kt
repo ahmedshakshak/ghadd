@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -265,7 +266,13 @@ fun ListSourcesScreen(
         if (state.firstRun) Body(stringResource(R.string.lists_first_run))
         (state.groups.flatMap { it.items } + state.observe).forEach { item ->
             SectionTitle(listNameRes(item.id)?.let { stringResource(it) } ?: item.id)
-            Hint(stringResource(R.string.lists_domains_count, NumberFormat.getIntegerInstance().format(item.count)))
+            Hint(
+                pluralStringResource(
+                    R.plurals.lists_domains_count,
+                    item.count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                    NumberFormat.getIntegerInstance(uiLocale()).format(item.count),
+                ),
+            )
             Hint(stringResource(R.string.lists_license, isolate(item.license)))
             Hint(isolate(item.attribution))
         }
