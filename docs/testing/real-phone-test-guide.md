@@ -36,19 +36,20 @@ An app installed with adb does not get this block.
 
 ## 3. Set up
 
-1. Open Ghadd. Read each disclosure screen.
-2. Choose whom to hide.
-3. Tap "Start the filter". Accept the VPN dialog and the notification permission.
-4. Turn on the shield in Accessibility settings.
+1. Open Ghadd. Choose the language and whom to hide: Women, Men or All people.
+2. Read the site filter screen. Tap "Agree and turn on". Accept the notification permission and the VPN dialog.
+3. Read the screen shield screen. Tap "Agree and open settings".
+4. Turn on Ghadd in Accessibility settings. Ghadd comes back to the front.
 5. Make Ghadd the always-on VPN: Android Settings, then Network, then VPN, then the gear next to Ghadd, then "Always-on VPN". Leave "Block connections without VPN" off for this test.
-6. In Ghadd, open Settings, then "Keep the shield running". Do the steps for your phone maker.
+6. In Ghadd, open Settings, then "Keep Ghadd running". Do the steps for your phone maker.
 7. Set Android's Private DNS to Automatic or Off.
+8. Open Settings, then "Help improve detection". It is on in test builds. Leave it on, so "Report a miss" works.
 
 ## 4. Checklist
 
 Use the phone as normal. Also do each check below at least once. Mark each one as OK or write what happened.
 
-### Domain filter
+### Site filter
 
 | # | Do this | Expected |
 | --- | --- | --- |
@@ -66,14 +67,14 @@ Use the phone as normal. Also do each check below at least once. Mark each one a
 
 | # | Do this | Expected |
 | --- | --- | --- |
-| S1 | Browse image pages in Chrome | Target people are hidden; others may also be hidden |
-| S2 | Scroll the Instagram feed and Reels | Covers follow the photos; nothing stays over text after you stop |
+| S1 | Browse image pages in Chrome | Target people are hidden; others may also be hidden. A wrong label may show for a moment |
+| S2 | Scroll the Instagram or Facebook feed and Reels | Covers follow the photos in every app; nothing stays over text after you stop |
 | S3 | Scroll YouTube Shorts and a TikTok-style feed | The start of each video is covered first (Android 14+) |
 | S4 | Find a Sponsored post on Instagram or Facebook | It is covered first, then shown if safe |
-| S5 | Play a free game with full-screen ads | The ad is covered first; the close button stays reachable; the four corners open after 5 s; edges uncover after your delay (default 30 s). With "Help improve detection" on, `adb logcat -s GhaddDebug` shows an `ad x …` line per check |
+| S5 | Play a free game with full-screen ads | The ad is covered first ("Checking this ad…") and shown after 3 safe checks, at least 2 s in. If a person is found, it stays covered ("An ad is playing. It stays covered until it ends."). Ways out: a gap over the ad's own X, the four corners 5 s after the ad opened, the edges after your delay (default 30 s), Android's Back. Ghadd presses nothing. With "Help improve detection" on, `adb logcat -s GhaddDebug` shows an `ad x …` line per check |
 | S6 | Pull down the notification shade over a covered picture | The shade has no cover on it |
 | S7 | Type with the keyboard over a page with people | Covers still work |
-| S8 | Open a banking app with the shield on | It opens. If not, try "Pause shield" on Home, and note the app name |
+| S8 | Open a banking app with the shield on | It opens. If not, tap Pause next to Screen shield on Home, and note the app name |
 | S9 | Tap "Let the shield ignore <app>" on Home, then Undo | The app is ignored, then filtered again |
 
 ### Robustness
@@ -82,9 +83,9 @@ Use the phone as normal. Also do each check below at least once. Mark each one a
 | --- | --- | --- |
 | R1 | Restart the phone | The filter comes back on by itself |
 | R2 | Leave the phone idle overnight, with battery saver on | The filter and the shield are still on in the morning |
-| R3 | Pause the filter for 15 minutes, then tap Resume | Sites are filtered again at once |
-| R4 | Start another VPN app (for example a work VPN) | Ghadd shows "Another VPN is on". It does not stop the other VPN |
-| R5 | Stop the other VPN, then tap "Start protection" | The filter comes back |
+| R3 | Pause the Site filter for 15 minutes, then tap "Turn back on" | Sites are filtered again at once |
+| R4 | Start another VPN app (for example a work VPN) | Ghadd shows "Another VPN app is on". It does not stop the other VPN |
+| R5 | Stop the other VPN, then tap "Use Ghadd's filter" | The filter comes back |
 
 ## 5. Measure
 
@@ -95,17 +96,17 @@ Use the phone as normal. Also do each check below at least once. Mark each one a
 
 ## 6. Record wrong covers and misses
 
-Do not take screenshots of people. The shield never saves pictures, and this test should not either. Write one line per case instead.
+Do not take screenshots of people. With "Help improve detection" on, Ghadd keeps the last minute on the phone for a report (decision 0046). It sends nothing by itself. Share a report yourself only if you want to.
 
-- **Wrong cover** (a person you did not choose to hide is hidden): tap "A cover in <app> was wrong" on Home. Also write a line.
-- **Miss** (a person you chose to hide is visible): write the app, whether it was a flash or stayed visible, and any of these tags: veiled, back view, small, partly visible, drawing or cartoon, video, ad.
+- **Wrong cover** (a person you did not choose to hide is hidden): tap "Wrong cover?" on Home. Also write a line.
+- **Miss** (a person you chose to hide is visible): tap "Report a miss" in the notification Ghadd shows while "Help improve detection" is on, or in Diagnostics. Add a note and share it from Reports. Write the app, whether it was a flash or stayed visible, and any of these tags: veiled, back view, small, partly visible, drawing or cartoon, video, ad.
 
-These lines become the evaluation set for the next model (handover step 11).
+These cases become the evaluation set for the next model (handover, next steps).
 
 ## 7. If something breaks
 
-- **No internet:** tap "Stop protection" on Home, or switch off the VPN in Android settings. Write down what stopped working.
-- **Covers stuck on screen:** tap "Pause shield" on Home. If that does not help, switch Ghadd off in Accessibility settings.
+- **No internet:** tap Pause next to Site filter on Home, or switch off the VPN in Android settings. Write down what stopped working.
+- **Covers stuck on screen:** tap Pause next to Screen shield on Home. If that does not help, switch Ghadd off in Accessibility settings.
 - **Crash:** write down the time. With adb, save the logs:
 
 ```bash
@@ -136,7 +137,7 @@ Copy this, fill it in, and send it back (or save it as `docs/testing/<date>-phon
 # Phone test: <model>, Android <version>, <skin>
 
 - Days tested:
-- Whom to hide: Women / Men / Both / All people
+- Whom to hide: Women / Men / All people
 - Shield mode: Blur / Smart Strict / Strict everywhere
 - Always-on VPN: yes / no
 

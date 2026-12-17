@@ -382,15 +382,15 @@ Play shows only `<b>`, `<i>` and `<br>`. If the console shows the tags as text, 
 
 **Why the design is defensible:**
 
-- The shield never taps, skips or mutes an ad, and never closes one on its own. Only the user closes it: with the ad's own Close button (the gap in the cover), or with Android's own Back (decision 0014). The shield performs no accessibility actions.
+- The shield never taps, skips or mutes an ad, and never closes one on its own. Only the user closes it: with the ad's own Close button (a gap in the cover over it, or a corner that opens 5 seconds after the ad starts), after the edges open once the user's chosen delay has passed, or with Android's own Back (decision 0014). The shield performs no accessibility actions.
 - The cover is an overlay for a short check. The app does not block, remove or change the ad. It only draws over it.
-- The reveal step is real: an ad with nobody to hide is uncovered after a short check of about 2 seconds (decision 0014, item 23). The cover stays only on a flagged ad, until it ends, with the Close button reachable.
+- The reveal step is real: an ad with nobody to hide is uncovered after a short check of about 2 seconds (decision 0014, item 23). The cover stays only on a flagged ad, until it ends, with a way out for the user.
 - The `play` build ships no ad-network block lists. The one "observe" list never blocks (decision 0027).
 - The purpose is to protect the user's own gaze, not to remove ads. The listing says so, and does not say "ad blocker".
 
-**What to show a reviewer:** the video clip at 1:05 to 1:15: cover, check, reveal if safe, the Close button gap, and the user closing the ad with its own button. Put this sentence in the notes to the reviewer:
+**What to show a reviewer:** the video clip at 1:05 to 1:15: cover, check, reveal if safe, the gap over the ad's own Close button, and the user closing the ad with it. Put this sentence in the notes to the reviewer:
 
-> The shield covers a full-screen ad for a short time so the person-detector can check it before the user sees it. The ad is not blocked, skipped, closed or changed. The ad is revealed after a short check of about 2 seconds that finds nobody the user chose to hide. If such a person appears, the ad stays covered until it ends, and its Close button stays reachable. The user always closes ads themselves, with the ad's own close button or Android's own Back. The shield never taps, scrolls, types or performs any action.
+> The shield covers a full-screen ad for a short time so the person-detector can check it before the user sees it. The ad is not blocked, skipped, closed or changed. The ad is revealed after a short check of about 2 seconds that finds nobody the user chose to hide. If such a person appears, the ad stays covered until it ends, and the user can still reach its Close button. The user always closes ads themselves, with the ad's own close button or Android's own Back. The shield never taps, scrolls, types or performs any action.
 
 **Signs of a problem:** a policy email naming "Device and Network Abuse" or "Accessibility API", an update rejected after the first release, or a request to remove the declaration.
 
