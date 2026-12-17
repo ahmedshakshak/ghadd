@@ -86,6 +86,7 @@ class ShieldControllerTest {
             frame: PixelFrame,
         ): CaptureResult {
             captures.add(windowId)
+            fullScreenAllowed.add(allowFullScreen)
             log.add("capture")
             gate?.await()
             if (captureMillis > 0) delay(captureMillis)
@@ -131,6 +132,14 @@ class ShieldControllerTest {
             anchorReads++
             return views[anchor as FakeView]
         }
+
+        /** Decision 0049: the view of a tree node, for a Sponsored post's cover to follow. */
+        val nodeViews = HashMap<UiNode, FakeView>()
+
+        override fun anchorOf(node: UiNode): ViewAnchor? = nodeViews[node]
+
+        /** Whether each capture may fall back to the whole display. */
+        val fullScreenAllowed = ArrayList<Boolean>()
 
         /** Item 25: what Android's window list names as the front app; null while it cannot be read. */
         var front: FrontApp? = null
@@ -2517,5 +2526,410 @@ class ShieldControllerTest {
                 h.controller.onWindowChanged(app, "MainActivity", 8, true)
                 advanceUntilIdle()
             }
+        }
+
+    // Decision 0049: a Sponsored post is covered at its own frame, not the window. A Facebook-like
+    // feed below a 200 px top bar that reports scrolls with no distance; each post is 1,000 px: a
+    // header with its label ("Sponsored" or a time), then a photo.
+
+    private val facebook = "com.facebook.katana"
+    private val fbMain = "com.facebook.katana.activity.FbMainTabActivity"
+    private val fbFeed = BoundingBox(0f, 200f, 1080f, 2400f)
+
+    /** The feed the fake platform shows. Each post has a view the shield can follow, unless [followable] is false. */
+    private inner class Feed(
+        val h: Harness,
+        val scrollable: Boolean = true,
+        val followable: Boolean = true,
+    ) {
+        private val views = ArrayList<FakeView>()
+        private val tops = ArrayList<Float>()
+        private val labels = ArrayList<String>()
+
+        fun add(
+            top: Float,
+            label: String = "Sponsored",
+        ): FakeView {
+            val view = FakeView("post${views.size}")
+            views.add(view)
+            tops.add(top)
+            labels.add(label)
+            publish()
+            return view
+        }
+
+        fun label(
+            view: FakeView,
+            label: String,
+        ) {
+            labels[views.indexOf(view)] = label
+            publish()
+        }
+
+        /** The content moves up by [dy] pixels, as a scroll down the feed does. */
+        fun scroll(dy: Float) {
+            for (i in tops.indices) tops[i] -= dy
+            publish()
+        }
+
+        private fun publish() {
+            h.platform.nodeViews.clear()
+            val posts =
+                views.indices.map { i ->
+                    val node = post(tops[i], labels[i])
+                    if (followable) h.platform.nodeViews[node] = views[i]
+                    h.platform.views[views[i]] = node.boundsInScreen.takeIf { it.area > 0f }
+                    node
+                }
+            val list = SnapshotNode(null, null, null, null, false, fbFeed, posts, isScrollable = scrollable)
+            val bar = SnapshotNode("Facebook", null, null, null, false, BoundingBox(0f, 0f, 1080f, 200f), emptyList())
+            h.platform.tree = TreeSnapshot(facebook, SnapshotNode(null, null, null, null, false, screen, listOf(bar, list)))
+        }
+
+        private fun post(
+            top: Float,
+            label: String,
+        ): SnapshotNode {
+            val tag = SnapshotNode(label, null, null, null, false, visible(top + 80f, top + 120f), emptyList())
+            val header = SnapshotNode(null, null, null, null, false, visible(top, top + 150f), listOf(tag))
+            val photo = SnapshotNode(null, null, null, null, false, visible(top + 150f, top + 1_000f), emptyList())
+            return SnapshotNode(null, null, null, null, false, visible(top, top + 1_000f), listOf(header, photo))
+        }
+
+        /** Android gives visible bounds: cut by the list, empty off it. */
+        private fun visible(
+            top: Float,
+            bottom: Float,
+        ) = OverlayLayout.intersect(BoundingBox(0f, top, 1080f, bottom), fbFeed) ?: BoundingBox(0f, 0f, 0f, 0f)
+    }
+
+    private fun TestScope.fbHarness(
+        scrollable: Boolean = true,
+        followable: Boolean = true,
+    ): Pair<Harness, Feed> {
+        val h = harness()
+        h.sink.recording = true
+        h.detector.detections = emptyList()
+        h.start(settings(mode = ShieldMode.SMART_STRICT))
+        return h to Feed(h, scrollable, followable)
+    }
+
+    private fun Harness.postBoxes() = platform.scene.posts.map { it.bounds }
+
+    @Test
+    fun `a sponsored post is covered at its own frame, not the window, until its check`() =
+        runTest {
+            val (h, feed) = fbHarness()
+            feed.add(200f, label = "2h")
+            feed.add(1_200f)
+            h.platform.gate = CompletableDeferred()
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceTimeBy(300)
+            val post =
+                h.platform.scene.posts
+                    .single()
+            assertEquals(BoundingBox(0f, 1200f, 1080f, 2200f), post.bounds)
+            assertEquals(ShroudReason.POST, post.reason)
+            assertEquals(ShroudLabel(LabelText.CHECKING_FOR_YOU), post.label)
+            assertNull("nothing veils the rest of the window", h.platform.scene.shroud)
+            assertTrue("${h.sink.notes}", h.sink.notes.contains("sponsored frame (0,1200 1080x1000)"))
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceUntilIdle()
+            assertTrue(
+                "revealed by the check of the newest change",
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+            assertNull(h.platform.scene.shroud)
+            // A capture under a post cover never falls back to the display: it would see our cover.
+            assertTrue(h.sink.entries.any { it.shroudAtCapture == ShroudReason.POST })
+            assertTrue(h.platform.fullScreenAllowed.contains(false))
+        }
+
+    @Test
+    fun `a post's cover follows the feed while it scrolls`() =
+        runTest {
+            val (h, feed) = fbHarness()
+            feed.add(1_200f)
+            h.platform.gate = CompletableDeferred()
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceTimeBy(300)
+            for (step in 1..3) {
+                feed.scroll(200f)
+                h.controller.onScrolled(facebook, dx = 0, dy = 0, container = fbFeed)
+                advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+                assertEquals(listOf(BoundingBox(0f, 1200f - 200f * step, 1080f, 2200f - 200f * step)), h.postBoxes())
+            }
+            assertNull(h.platform.scene.shroud)
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceUntilIdle()
+            assertTrue(
+                "the settle check reveals it",
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `a post entering at the bottom is covered down to the list's edge`() =
+        runTest {
+            val (h, feed) = fbHarness()
+            feed.add(2_300f)
+            h.platform.gate = CompletableDeferred()
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceTimeBy(300)
+            assertEquals(listOf(BoundingBox(0f, 2300f, 1080f, 2400f)), h.postBoxes())
+            feed.scroll(500f)
+            h.controller.onScrolled(facebook, dx = 0, dy = 0, container = fbFeed)
+            advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+            assertEquals(listOf(BoundingBox(0f, 1800f, 1080f, 2400f)), h.postBoxes())
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a post's cover goes when the post scrolls away or its label goes`() =
+        runTest {
+            val (h, feed) = fbHarness()
+            feed.add(1_200f)
+            h.platform.gate = CompletableDeferred()
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceTimeBy(300)
+            assertEquals(1, h.platform.scene.posts.size)
+            // Up past the top bar, a little at a time, until it is off the list.
+            repeat(4) {
+                feed.scroll(600f)
+                h.controller.onScrolled(facebook, dx = 0, dy = 0, container = fbFeed)
+                advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+            }
+            advanceTimeBy(ShieldController.TREE_INTERVAL_MILLIS + 100)
+            assertTrue(
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+            assertNull(h.platform.scene.shroud)
+
+            val next = feed.add(800f)
+            h.controller.onContentChanged(facebook, 7, structural = false) { true }
+            advanceTimeBy(ShieldController.TREE_INTERVAL_MILLIS + 100)
+            assertEquals(listOf(BoundingBox(0f, 800f, 1080f, 1800f)), h.postBoxes())
+            // The label goes: the post is no ad any more.
+            feed.label(next, "2h")
+            h.controller.onContentChanged(facebook, 7, structural = false) { true }
+            advanceTimeBy(ShieldController.TREE_INTERVAL_MILLIS + 100)
+            assertTrue(
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+            assertNull(h.platform.scene.shroud)
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `each post is revealed by a check, and a new post is covered alone`() =
+        runTest {
+            val (h, feed) = fbHarness()
+            feed.add(200f)
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceUntilIdle()
+            assertTrue(
+                "the first post was checked and shown",
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+
+            h.platform.gate = CompletableDeferred()
+            feed.add(1_200f)
+            // A text-only change: the shown post is not covered again; the new one is.
+            h.controller.onContentChanged(facebook, 7, structural = false) { true }
+            advanceTimeBy(300)
+            assertEquals(listOf(BoundingBox(0f, 1200f, 1080f, 2200f)), h.postBoxes())
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceUntilIdle()
+            assertTrue(
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+
+            // A structural change covers every post on screen first, as it covered the window before.
+            h.platform.gate = CompletableDeferred()
+            h.controller.onContentChanged(facebook, 7, structural = true) { true }
+            assertEquals(listOf(BoundingBox(0f, 200f, 1080f, 1200f), BoundingBox(0f, 1200f, 1080f, 2200f)), h.postBoxes())
+            assertNull(h.platform.scene.shroud)
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceUntilIdle()
+            assertTrue(
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `another screen of the app covers its posts first, and the tree read keeps or drops them`() =
+        runTest {
+            val (h, feed) = fbHarness()
+            feed.add(1_200f)
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceUntilIdle()
+            assertTrue(
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+            h.platform.gate = CompletableDeferred()
+            // Back from comments to the feed: the post is covered on the window event, before any read.
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            assertEquals(listOf(BoundingBox(0f, 1200f, 1080f, 2200f)), h.postBoxes())
+            // A screen of the app with no Sponsored label: its tree read drops the post cover.
+            h.platform.tree = TreeSnapshot(facebook, node(text = "Comments"))
+            h.controller.onWindowChanged(facebook, "com.facebook.katana.activity.CommentsActivity", 8, true)
+            advanceTimeBy(300)
+            assertTrue(
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a full-screen ad still covers the window, and the post covers go with the old screen`() =
+        runTest {
+            val (h, feed) = fbHarness()
+            feed.add(1_200f)
+            h.platform.gate = CompletableDeferred()
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceTimeBy(300)
+            assertEquals(1, h.platform.scene.posts.size)
+            h.controller.onWindowChanged(facebook, adActivity, 8, true)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertTrue(
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+            advanceTimeBy(300)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertTrue(
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            // The ad's screen closes: its checks stop.
+            h.controller.onWindowChanged(app, "MainActivity", 9, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `with no scrolling list, or no view to follow, the window is covered as before`() =
+        runTest {
+            for ((reason, scrollable, followable) in listOf(Triple("no list", false, true), Triple("no view", true, false))) {
+                val (h, feed) = fbHarness(scrollable, followable)
+                feed.add(1_200f)
+                h.platform.gate = CompletableDeferred()
+                h.controller.onWindowChanged(facebook, fbMain, 7, true)
+                advanceTimeBy(300)
+                assertEquals(
+                    reason,
+                    ShroudReason.COVER_FIRST,
+                    h.platform.scene.shroud
+                        ?.reason,
+                )
+                assertEquals(
+                    reason,
+                    ShroudLabel(LabelText.CHECKING_FOR_YOU),
+                    h.platform.scene.shroud
+                        ?.label,
+                )
+                assertTrue(
+                    reason,
+                    h.platform.scene.posts
+                        .isEmpty(),
+                )
+                assertTrue("${h.sink.notes}", h.sink.notes.contains("sponsored frame none: $reason"))
+                h.platform.gate!!.complete(Unit)
+                h.platform.gate = null
+                advanceUntilIdle()
+                assertNull(reason, h.platform.scene.shroud)
+            }
+        }
+
+    @Test
+    fun `strict everywhere still covers the window, and the sponsored switch still turns post covers off`() =
+        runTest {
+            val strict = harness()
+            strict.detector.detections = emptyList()
+            strict.start(settings(mode = ShieldMode.STRICT_EVERYWHERE))
+            Feed(strict).add(1_200f)
+            strict.platform.gate = CompletableDeferred()
+            strict.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceTimeBy(300)
+            assertEquals(
+                ShroudReason.COVER_FIRST,
+                strict.platform.scene.shroud
+                    ?.reason,
+            )
+            assertTrue(
+                strict.platform.scene.posts
+                    .isEmpty(),
+            )
+            strict.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+
+            val off = harness()
+            off.detector.detections = emptyList()
+            off.start(settings(mode = ShieldMode.SMART_STRICT).copy(coverFirstSponsored = false))
+            Feed(off).add(1_200f)
+            off.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceTimeBy(300)
+            assertTrue(off.platform.scenes.none { it.posts.isNotEmpty() || it.shroud != null })
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `failed captures keep a post covered until the close-button delay, then lift it`() =
+        runTest {
+            val (h, feed) = fbHarness()
+            feed.add(1_200f)
+            h.platform.result = CaptureResult.FAILED
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceTimeBy(1_000)
+            assertEquals(1, h.platform.scene.posts.size)
+            val captures = h.platform.captures.size
+            advanceTimeBy(5_000)
+            assertTrue("failed captures are retried", h.platform.captures.size > captures)
+            advanceTimeBy(CloseButtonDelay.THIRTY.seconds * 1_000L)
+            assertTrue(
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+            // Lapsed: a change does not cover it again until a check works.
+            h.controller.onContentChanged(facebook, 7, structural = true) { true }
+            assertTrue(
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
+            h.platform.result = CaptureResult.CAPTURED
+            advanceUntilIdle()
+            assertTrue(
+                "a working check covers nothing old",
+                h.platform.scene.posts
+                    .isEmpty(),
+            )
         }
 }

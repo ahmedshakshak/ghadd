@@ -1,5 +1,6 @@
 package com.ghadd.core.policy
 
+import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.RiskLevel
 
 /**
@@ -16,11 +17,17 @@ sealed interface RiskEvent {
         val className: String,
     ) : RiskEvent
 
-    /** The element tree of the front window after a content change. */
+    /**
+     * The element tree of the front window after a content change. With an [area], each Sponsored
+     * post gets a frame of its own (decision 0049). [scrollers] are views that sent scroll events.
+     */
     data class TreeSnapshot(
         override val timeMillis: Long,
         val packageName: String,
         val root: UiNode,
+        /** The front window inside the app area, where covers may be drawn. Null: no frames. */
+        val area: BoundingBox? = null,
+        val scrollers: List<BoundingBox> = emptyList(),
     ) : RiskEvent
 
     /** The user scrolled. From `TYPE_VIEW_SCROLLED`. On a Reels or Shorts player this starts the next video. */

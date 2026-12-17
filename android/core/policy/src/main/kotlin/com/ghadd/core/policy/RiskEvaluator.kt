@@ -10,7 +10,9 @@ import com.ghadd.core.model.ShieldMode
  * the start of a Reel or Short. A recent DNS ad lookup is a hint only: it stays NORMAL and makes
  * the shield check sooner, never cover the whole window (phone review item 15c). The user can
  * switch each trigger off (decision 0047). With [hidePeople] off only a full-screen ad raises risk,
- * in every mode. Without [adCoverAllowed] an ad window and a Sponsored label are hints too. Not thread-safe.
+ * in every mode. Without [adCoverAllowed] an ad window and a Sponsored label are hints too. A
+ * Sponsored post with a frame of its own raises no window-wide risk: [sponsoredFrames] (decision 0049).
+ * Not thread-safe.
  */
 class RiskEvaluator(
     private val rules: AdRules,
@@ -42,6 +44,24 @@ class RiskEvaluator(
     /** The ad SDK window in front, or null. Tracked in every mode, for the ad cover. */
     var currentAdScreen: AdScreenMatch? = null
         private set
+
+    /** Decision 0049: the last walk gave every Sponsored label on screen a frame, so the window is not covered for them. */
+    private var sponsoredFramed = false
+    private var frames: List<SponsoredFrame> = emptyList()
+
+    /** Decision 0049: why the last walk found no frame for a Sponsored label; the window is then covered. */
+    var frameMiss: FrameMiss? = null
+        private set
+
+    /**
+     * Decision 0049: each Sponsored post on screen at its own frame, while they are a trigger. The
+     * shield covers these posts first instead of the window. Empty when a label has no frame.
+     */
+    val sponsoredFrames: List<SponsoredFrame>
+        get() = if (framesOn) frames else emptyList()
+
+    private val framesOn: Boolean
+        get() = adCoverAllowed && coverFirstSponsored && smartTriggersMatter && sponsoredOnScreen && sponsoredFramed
 
     private val coverFirstSupported: Boolean get() = apiLevel >= MIN_COVER_FIRST_API
     private val smartTriggersMatter: Boolean get() = hidePeople && mode == ShieldMode.SMART_STRICT && coverFirstSupported
@@ -81,7 +101,7 @@ class RiskEvaluator(
             !coverFirstSupported -> normal(RiskReason.COVER_FIRST_UNSUPPORTED)
             mode == ShieldMode.STRICT_EVERYWHERE -> high(RiskReason.STRICT_EVERYWHERE, null)
             adCoverOn && currentAdScreen != null -> high(RiskReason.AD_SCREEN, null)
-            adCoverAllowed && coverFirstSponsored && sponsoredOnScreen -> high(RiskReason.SPONSORED_POST, null)
+            adCoverAllowed && coverFirstSponsored && sponsoredOnScreen && !sponsoredFramed -> high(RiskReason.SPONSORED_POST, null)
             coverFirstShortVideoStart && nowMillis < shortVideoUntil -> high(RiskReason.SHORT_VIDEO_START, shortVideoUntil)
             adSignalHint -> normal(RiskReason.AD_HINT)
             nowMillis < dnsHintUntil -> RiskAssessment(RiskLevel.NORMAL, RiskReason.DNS_AD_HINT, dnsHintUntil)
@@ -106,15 +126,33 @@ class RiskEvaluator(
         if (!checkSponsored && !checkShortVideo) return
         var sponsored = false
         var shortVideo = false
-        walk(event.root, MAX_TREE_NODES) { node ->
-            if (checkSponsored && !sponsored) sponsored = isSponsored(pkg, node)
+        // Decision 0049: frames come from the same walk, so it goes on to find every label.
+        val found = event.area?.takeIf { checkSponsored && adCoverAllowed }?.let { SponsoredFrames(it, event.scrollers) }
+        walkWithAncestors(event.root, MAX_TREE_NODES) { node, ancestors ->
+            if (checkSponsored && (!sponsored || found?.done == false) && isSponsored(pkg, node)) {
+                sponsored = true
+                found?.add(node, ancestors)
+            }
             if (checkShortVideo && !shortVideo) shortVideo = rules.isShortVideoNode(pkg, node)
-            (sponsored || !checkSponsored) && (shortVideo || !checkShortVideo)
+            (sponsored || !checkSponsored) && (found == null || found.done) && (shortVideo || !checkShortVideo)
         }
         sponsoredOnScreen = sponsored
+        sponsoredFramed = found != null && found.miss == null
+        frames = if (sponsoredFramed) found!!.frames else emptyList()
+        frameMiss = found?.miss
         val wasShortVideo = onShortVideo
         shortVideoInTree = shortVideo
         if (!wasShortVideo && onShortVideo) startShortVideo(event.timeMillis)
+    }
+
+    /**
+     * Decision 0049: the shield cannot use the frames (it cannot follow a post's view). The window
+     * is covered for the Sponsored labels until the next walk.
+     */
+    fun rejectSponsoredFrames(reason: FrameMiss) {
+        sponsoredFramed = false
+        frames = emptyList()
+        frameMiss = reason
     }
 
     private fun isSponsored(
@@ -134,6 +172,9 @@ class RiskEvaluator(
         shortVideoWindow = false
         shortVideoInTree = false
         sponsoredOnScreen = false
+        sponsoredFramed = false
+        frames = emptyList()
+        frameMiss = null
         shortVideoUntil = Long.MIN_VALUE
     }
 

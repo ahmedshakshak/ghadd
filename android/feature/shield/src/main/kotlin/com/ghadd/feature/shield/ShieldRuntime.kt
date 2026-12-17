@@ -29,6 +29,7 @@ import com.ghadd.core.detection.litert.DetectionModels
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.Clock
+import com.ghadd.core.policy.UiNode
 import com.ghadd.feature.shield.report.AccessibilityTextReader
 import com.ghadd.feature.shield.report.DebugRecorder
 import com.ghadd.feature.shield.report.ScreenText
@@ -464,7 +465,14 @@ internal class ShieldRuntime(
     }
 
     override fun render(scene: OverlayScene) {
-        if (debug) Log.d(TAG, "render ${scene.style} patches ${scene.patches.map { it.box }} shroud ${scene.shroud?.reason}")
+        if (debug) {
+            Log.d(
+                TAG,
+                "render ${scene.style} patches ${scene.patches.map {
+                    it.box
+                }} shroud ${scene.shroud?.reason} posts ${scene.posts.map { it.bounds }}",
+            )
+        }
         renderer.render(scene)
     }
 
@@ -616,6 +624,8 @@ internal class ShieldRuntime(
         return partly?.let { AnchorHit(NodeAnchor(it), AccessibilityAnchorTree.bounds(it)) }
     }
 
+    override fun anchorOf(node: UiNode): ViewAnchor? = ((node as? SnapshotNode)?.handle as? AccessibilityNodeInfo)?.let(::NodeAnchor)
+
     override fun anchorBounds(anchor: ViewAnchor): BoundingBox? {
         val a = anchor as? NodeAnchor ?: return null
         val node = a.node
@@ -740,6 +750,11 @@ private class NodeAnchor(
     val node: AccessibilityNodeInfo,
 ) : ViewAnchor {
     val className: String? = node.className?.toString()
+
+    /** Decision 0049: two anchors of one view are equal; Android compares the node's view and window. */
+    override fun equals(other: Any?): Boolean = other is NodeAnchor && other.node == node
+
+    override fun hashCode(): Int = node.hashCode()
 }
 
 /** Item 16: reads `AccessibilityNodeInfo` for [AnchorFinder]. Anchor thread only. */

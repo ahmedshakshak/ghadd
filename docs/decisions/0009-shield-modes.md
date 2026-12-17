@@ -1,6 +1,6 @@
 # 0009. Shield modes: Blur, Smart Strict (default), Strict everywhere (beta)
 
-- **Status:** Accepted (amended 2026-12-16: DNS ad hints check sooner, no cover)
+- **Status:** Accepted (amended 2026-12-16: DNS ad hints check sooner, no cover; amended by 0049, 2026-12-17: a Sponsored post is covered at its own frame, not the window)
 - **Date:** 2026-12-15
 - **Type:** Business
 - **Affects:** `core:model` (`ShieldMode`), `core:policy` (`RiskEvaluator`), `feature:shield`, `app` settings

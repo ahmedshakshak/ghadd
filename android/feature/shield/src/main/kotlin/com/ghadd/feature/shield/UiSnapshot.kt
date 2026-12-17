@@ -15,6 +15,12 @@ internal class SnapshotNode(
     override val isClickable: Boolean,
     override val boundsInScreen: BoundingBox,
     override val children: List<UiNode>,
+    override val isScrollable: Boolean = false,
+    /**
+     * Decision 0049: the platform's node it was copied from, so a cover can follow the view
+     * ([ShieldPlatform.anchorOf]). Null where nodes are recycled (Android 11 and 12).
+     */
+    val handle: Any? = null,
 ) : UiNode
 
 /** Reads one kind of tree node. Lets the copy logic run in JVM tests with fake nodes. */
@@ -103,6 +109,9 @@ internal object AccessibilityNodeReader : NodeReader<AccessibilityNodeInfo> {
                 isClickable = node.isClickable,
                 boundsInScreen = boxOf(rect),
                 children = children,
+                isScrollable = node.isScrollable,
+                // Android 13+ no longer recycles nodes, so one stays valid after the copy.
+                handle = node.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
             )
         }
     }
