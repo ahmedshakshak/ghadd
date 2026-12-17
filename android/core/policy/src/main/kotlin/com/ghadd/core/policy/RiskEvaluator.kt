@@ -8,7 +8,9 @@ import com.ghadd.core.model.ShieldMode
  *
  * Triggers, strongest first: a full-screen ad window, a Sponsored label on screen,
  * the start of a Reel or Short. A recent DNS ad lookup is a hint only: it stays NORMAL and makes
- * the shield check sooner, never cover the whole window (phone review item 15c). Not thread-safe.
+ * the shield check sooner, never cover the whole window (phone review item 15c). The user can
+ * switch each trigger off (decision 0047). With [hidePeople] off only a full-screen ad raises risk,
+ * in every mode. Not thread-safe.
  */
 class RiskEvaluator(
     private val rules: AdRules,
@@ -16,6 +18,18 @@ class RiskEvaluator(
     /** `Build.VERSION.SDK_INT`. */
     private val apiLevel: Int,
 ) {
+    /** Off: the shield hides nobody, so nothing is covered first but a full-screen ad (decision 0047). */
+    var hidePeople = true
+
+    /** Off: a full-screen ad window is no trigger. Strict everywhere still covers every change. */
+    var coverAds = true
+
+    /** Off: a Sponsored label is no trigger, and trees are not read for it. */
+    var coverFirstSponsored = true
+
+    /** Off: the start of a Reel or Short is no trigger, and trees are not read for it. */
+    var coverFirstShortVideoStart = true
+
     private var packageName: String? = null
     private var shortVideoWindow = false
     private var shortVideoInTree = false
@@ -28,7 +42,7 @@ class RiskEvaluator(
         private set
 
     private val coverFirstSupported: Boolean get() = apiLevel >= MIN_COVER_FIRST_API
-    private val smartTriggersMatter: Boolean get() = mode == ShieldMode.SMART_STRICT && coverFirstSupported
+    private val smartTriggersMatter: Boolean get() = hidePeople && mode == ShieldMode.SMART_STRICT && coverFirstSupported
     private val onShortVideo: Boolean get() = shortVideoWindow || shortVideoInTree
 
     fun onEvent(event: RiskEvent): RiskAssessment {
@@ -42,17 +56,20 @@ class RiskEvaluator(
     }
 
     /** True while a DNS ad lookup is recent, in every mode: the shield then checks changes sooner. */
-    fun adHintActive(nowMillis: Long): Boolean = nowMillis < dnsHintUntil
+    fun adHintActive(nowMillis: Long): Boolean = hidePeople && nowMillis < dnsHintUntil
 
     /** The risk at [nowMillis]. Call it again later: timed triggers end without new events. */
     fun assess(nowMillis: Long): RiskAssessment =
         when {
+            !hidePeople && !coverFirstSupported -> normal(RiskReason.COVER_FIRST_UNSUPPORTED)
+            // The mode is about hiding people; with nobody to hide only the ad cover is left.
+            !hidePeople -> if (coverAds && currentAdScreen != null) high(RiskReason.AD_SCREEN, null) else normal(RiskReason.PEOPLE_OFF)
             mode == ShieldMode.BLUR -> normal(RiskReason.BLUR_MODE)
             !coverFirstSupported -> normal(RiskReason.COVER_FIRST_UNSUPPORTED)
             mode == ShieldMode.STRICT_EVERYWHERE -> high(RiskReason.STRICT_EVERYWHERE, null)
-            currentAdScreen != null -> high(RiskReason.AD_SCREEN, null)
-            sponsoredOnScreen -> high(RiskReason.SPONSORED_POST, null)
-            nowMillis < shortVideoUntil -> high(RiskReason.SHORT_VIDEO_START, shortVideoUntil)
+            coverAds && currentAdScreen != null -> high(RiskReason.AD_SCREEN, null)
+            coverFirstSponsored && sponsoredOnScreen -> high(RiskReason.SPONSORED_POST, null)
+            coverFirstShortVideoStart && nowMillis < shortVideoUntil -> high(RiskReason.SHORT_VIDEO_START, shortVideoUntil)
             nowMillis < dnsHintUntil -> RiskAssessment(RiskLevel.NORMAL, RiskReason.DNS_AD_HINT, dnsHintUntil)
             else -> normal(RiskReason.NONE)
         }
@@ -70,8 +87,8 @@ class RiskEvaluator(
         // Window changes decide the front app; a stale snapshot of another app is dropped.
         if (event.packageName != packageName || !smartTriggersMatter) return
         val pkg = event.packageName
-        val checkSponsored = rules.hasSponsoredRules(pkg)
-        val checkShortVideo = rules.hasShortVideoRules(pkg)
+        val checkSponsored = coverFirstSponsored && rules.hasSponsoredRules(pkg)
+        val checkShortVideo = coverFirstShortVideoStart && rules.hasShortVideoRules(pkg)
         if (!checkSponsored && !checkShortVideo) return
         var sponsored = false
         var shortVideo = false

@@ -21,6 +21,42 @@ class FilterSettingsTest {
         assertEquals(false, settings.showDetections)
     }
 
+    /** Decision 0047: every part of the shield is on by default, as before the Advanced screen. */
+    @Test
+    fun `advanced shield parts are all on by default`() {
+        val settings = FilterSettings(genderTarget = GenderTarget.WOMEN)
+        assertEquals(true, settings.hidePeople)
+        assertEquals(true, settings.coverAds)
+        assertEquals(AdWithNobody.SHOW, settings.adWithNobody)
+        assertEquals(true, settings.adCloseHole)
+        assertEquals(true, settings.adCornerPeek)
+        assertEquals(true, settings.coverFirstSponsored)
+        assertEquals(true, settings.coverFirstShortVideoStart)
+    }
+
+    @Test
+    fun `settings stored before the advanced shield parts existed load unchanged`() {
+        val old =
+            """{"genderTarget":"MEN","shieldMode":"STRICT_EVERYWHERE","closeButtonDelay":"TEN",""" +
+                """"shieldAllowlist":["com.example.bank"],"hideSensitivity":0.8,"hideSensitivityChosen":true,"keepReports":true}"""
+        val settings = Json.decodeFromString(FilterSettings.serializer(), old)
+        assertEquals(
+            FilterSettings(
+                genderTarget = GenderTarget.MEN,
+                shieldMode = ShieldMode.STRICT_EVERYWHERE,
+                closeButtonDelay = CloseButtonDelay.TEN,
+                shieldAllowlist = setOf("com.example.bank"),
+                hideSensitivity = 0.8f,
+                hideSensitivityChosen = true,
+                keepReports = true,
+            ),
+            settings,
+        )
+        assertEquals(true, settings.hidePeople)
+        assertEquals(true, settings.coverAds)
+        assertEquals(AdWithNobody.SHOW, settings.adWithNobody)
+    }
+
     @Test
     fun `settings stored before hideSensitivity existed still load with the default`() {
         // Phone review 2026-12-16, item 4 (decision 0044).
@@ -94,6 +130,12 @@ class FilterSettingsTest {
                 hideSensitivity = 0.85f,
                 showDetections = true,
                 keepReports = false,
+                hidePeople = false,
+                adWithNobody = AdWithNobody.KEEP_COVERED,
+                adCloseHole = false,
+                adCornerPeek = false,
+                coverFirstSponsored = false,
+                coverFirstShortVideoStart = false,
             )
         val json = Json.encodeToString(FilterSettings.serializer(), settings)
         assertEquals(settings, Json.decodeFromString(FilterSettings.serializer(), json))

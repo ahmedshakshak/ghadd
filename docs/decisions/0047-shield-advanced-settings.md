@@ -1,0 +1,57 @@
+# 0047. Advanced shield settings: the user chooses the shield's parts
+
+- **Status:** Accepted
+- **Date:** 2026-12-17
+- **Type:** Business
+- **Affects:** `core:model` (`FilterSettings`, `AdWithNobody`), `core:policy` (`RiskEvaluator`, `AdCoverController`), `feature:shield` (`ShieldController`, `FrameAnalyzer`, `SkipLog`), `android/app` (Settings, Advanced shield settings, Home). Refines 0009, 0011, 0014 and 0021.
+
+## Context
+
+The screen shield does several jobs at once: it hides people, covers full-screen ads, and covers first at risky moments. Ahmed wants users to choose the parts. For example, a user may want only the ad cover and no person hiding. Ahmed approved the list below on 2026-12-16.
+
+## Decision
+
+A new screen: **Settings, Screen shield, Advanced** ("Advanced shield settings"), in English and Arabic, grouped by feature like the other Settings screens (0045). Every part is on by default, so nothing changes for current users. Settings saved by older builds load with every part on.
+
+| Row | Default | What it does |
+| --- | --- | --- |
+| Hide people | On | Off: the shield hides no person. |
+| Cover full-screen ads | On | Off: a full-screen ad is a screen like any other. People in it are still hidden by the chosen mode. |
+| When an ad has nobody to hide | Show it | "Show it" is option B (0014): the ad shows after its settle checks; once anyone in it needs hiding, it stays covered. "Keep it covered to the end" never shows it. |
+| Hole over the ad's X | On | The four-corner X search and the cut-out over a close button (0014, item 27). Off: no X search, no element-tree read for Close, no cut-out. |
+| Corner peek after 5 s | On | The corners open after 5 s, never over a hidden person (item 27). Off: they stay closed. |
+| Show an ad's close button after | 30 s | Moved here from the main Settings screen. Same values and behaviour (0014). |
+| Sponsored posts | On | Smart Strict covers first when a Sponsored label shows (0009, 0021). |
+| Start of Reels and Shorts | On | Smart Strict covers first when a Reel or Short starts (0009, 0021). |
+
+Rules:
+
+1. **Both off is refused.** The shield would then do nothing. If the user turns off Hide people while Cover full-screen ads is off, or the other way round, the app does not save it. A dialog says "The shield would do nothing" and offers "Pause the shield" (the pause until the user turns it back on, 0045) or "Keep it on". The switch stays on.
+2. **Hide people off, Cover ads on.** Nothing checks for people, so every full-screen ad stays covered until it ends, as with "Keep it covered to the end". The X hole, the corner peek and the delay still apply. Outside a covered ad the shield takes no screenshots and runs no models. Under an ad cover it captures only for the X search, and runs no model. The mode does not apply: ads are covered in every mode, also Blur.
+3. **Hide people off, in the app.** "Who to hide", "Sensitivity", "How the shield hides", "Apps that block screenshots" and the risky-moment rows are dimmed, not hidden, with the note "Needs Hide people". Home's shield row says "On. Covers full-screen ads." instead of whom it hides.
+4. **Cover ads off.** `RiskEvaluator` raises no HIGH for an ad window, and no ad cover starts. Strict everywhere still covers every change first: that is the mode, not the ad feature.
+5. **Risky moments** apply only in "Cover risky moments first" (Smart Strict). In the other modes the rows are dimmed with a note. When a switch is off, the shield also stops reading element trees for that trigger.
+6. **Both ways out off.** With the X hole and the corner peek off, the open edges after the delay and Android's own Back remain.
+7. **No actions.** The shield still performs no accessibility actions.
+8. **Debug mode** logs a `GhaddDebug` line when a part is skipped because it is off, rate-limited like the other skip lines: `skip people_off`, `ad_cover_off`, `x_hole_off`, `corner_peek_off`, `sponsored_off`, `short_video_off`.
+
+Two cases the approved list did not name, decided the same way:
+
+- **Blur after it shows** never covered ads (0009). With Hide people on, the ad rows stay dimmed with a note in that mode.
+- **Android 11 to 13** cannot cover first (0005, 0009), so no ad is covered there. The ad and risky-moment rows are dimmed with "Needs Android 14 or newer". Hide people cannot go off on those phones: the shield would do nothing, so rule 1 applies.
+
+## Consequences
+
+- A user can run an ads-only shield. It costs less battery: no screenshots outside ads.
+- A user who switches parts off is less protected. The defaults stay the safest choice.
+- With "Keep it covered to the end", the Play reviewer may see an ad with nobody in it covered for its whole length (0011). This is the user's choice, not the default.
+- More settings combinations to test. Unit tests cover each rule: `FilterSettingsTest`, `SettingsRepositoryTest`, `RiskEvaluatorTest`, `AdCoverControllerTest`, `ShieldControllerTest`, `SettingsViewModelTest`, `AdvancedShieldScreenTest`, `HomeScreenTest`.
+- Emulator (2026-12-17, Android 14 image, the item 27 test app with Vungle's activity name): defaults kept the ad with a portrait covered; with Hide people off, a photo screen got no cover and the ad stayed covered with its X cut out and no model run; with Cover ads off, only the person in the ad was covered.
+- Arabic wording needs a native review, like the rest of 0045.
+
+## Alternatives considered
+
+- **A switch for the text on covers:** Ahmed said no. Cover labels stay as they are (0014, 0029).
+- **Hide the rows that do nothing now:** the user would not see why a setting disappeared. Dimmed rows with a note explain it.
+- **Allow both parts off:** a shield that does nothing still holds the accessibility service. Pausing is clearer, and Home then says it is paused.
+- **Keep the close-button delay on the main Settings screen:** it only matters for ads, so it sits with the other ad rows.

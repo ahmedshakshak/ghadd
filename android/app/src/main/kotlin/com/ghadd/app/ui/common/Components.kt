@@ -30,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -208,15 +209,21 @@ fun Hint(
     text: String,
     modifier: Modifier = Modifier,
     textAlign: TextAlign? = null,
+    enabled: Boolean = true,
 ) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.dimmedUnless(enabled),
         textAlign = textAlign,
         modifier = modifier,
     )
 }
+
+/** Material's look for a control that cannot be used now: the same colour at 38%. */
+fun Color.dimmedUnless(enabled: Boolean): Color = if (enabled) this else copy(alpha = DISABLED_ALPHA)
+
+private const val DISABLED_ALPHA = 0.38f
 
 @Composable
 fun BulletList(items: List<String>) {
@@ -231,7 +238,7 @@ fun BulletList(items: List<String>) {
     }
 }
 
-/** One radio option with a title and an optional description. */
+/** One radio option with a title and an optional description. [enabled] false shows it dimmed and inert. */
 @Composable
 fun RadioRow(
     selected: Boolean,
@@ -239,25 +246,29 @@ fun RadioRow(
     title: String,
     modifier: Modifier = Modifier,
     description: String? = null,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
-            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
+            .selectable(selected = selected, enabled = enabled, onClick = onSelect, role = Role.RadioButton)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (description != null) Hint(description)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = LocalContentColor.current.dimmedUnless(enabled))
+            if (description != null) Hint(description, enabled = enabled)
         }
     }
 }
 
-/** One switch with a title and optional lines below it. */
+/**
+ * One switch with a title and optional lines below it. [enabled] false shows it dimmed and inert;
+ * [note] then says why, at full strength.
+ */
 @Composable
 fun SwitchRow(
     checked: Boolean,
@@ -265,21 +276,24 @@ fun SwitchRow(
     title: String,
     modifier: Modifier = Modifier,
     details: List<String> = emptyList(),
+    enabled: Boolean = true,
+    note: String? = null,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
-            .toggleable(value = checked, onValueChange = onChange, role = Role.Switch)
+            .toggleable(value = checked, enabled = enabled, onValueChange = onChange, role = Role.Switch)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            details.forEach { Hint(it) }
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = LocalContentColor.current.dimmedUnless(enabled))
+            details.forEach { Hint(it, enabled = enabled) }
+            if (note != null) Hint(note)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -294,24 +308,25 @@ fun NavRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary.dimmedUnless(enabled))
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = LocalContentColor.current.dimmedUnless(enabled))
             if (value != null) Hint(value)
         }
-        Icon(GhaddIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+        Icon(GhaddIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.outline.dimmedUnless(enabled))
     }
 }
 
@@ -363,6 +378,7 @@ fun <T> Segmented(
     label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     wide: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val shape = RoundedCornerShape(18.dp)
     Row(
@@ -380,7 +396,7 @@ fun <T> Segmented(
                     .then(if (wide) Modifier.weight(1f) else Modifier)
                     .heightIn(min = MinTouchTarget)
                     .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                    .selectable(selected = on, onClick = { onSelect(option) }, role = Role.RadioButton)
+                    .selectable(selected = on, enabled = enabled, onClick = { onSelect(option) }, role = Role.RadioButton)
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -388,7 +404,10 @@ fun <T> Segmented(
                     label(option),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    color =
+                        (if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface).dimmedUnless(
+                            enabled,
+                        ),
                 )
             }
         }

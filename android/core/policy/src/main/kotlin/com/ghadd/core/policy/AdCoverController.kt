@@ -52,11 +52,17 @@ sealed interface CoverState {
  * check covers it again, also after a reveal, and keeps it covered until the ad ends: a later safe
  * check never lifts it. Rewarded ads show a countdown instead of uncovering edges. After
  * [PEEK_AFTER_MILLIS] the corners open (item 27). Never taps anything. Not thread-safe.
+ *
+ * Decision 0047: with [keepCovered] the ad is flagged from the start, so it stays covered until it
+ * ends: the user chose "Keep it covered to the end", or Hide people is off and nothing checks for
+ * people. With [cornerPeek] off the corners never open.
  */
 class AdCoverController(
     private val clock: Clock,
     private val closeButtonDelay: CloseButtonDelay,
     rewarded: Boolean = false,
+    keepCovered: Boolean = false,
+    private val cornerPeek: Boolean = true,
 ) {
     private val startedAt = clock.nowMillis()
 
@@ -65,7 +71,7 @@ class AdCoverController(
     private var closeButton: BoundingBox? = null
     private var safeInARow = 0
     private var revealed = false
-    private var flagged = false
+    private var flagged = keepCovered
     private var ended = false
     private var rewardedEndsAt: Long? = if (rewarded) startedAt + MAX_REWARDED_MILLIS else null
 
@@ -79,10 +85,13 @@ class AdCoverController(
      * it is covered, and stay open until it ends, so the user can find a Close button no check found.
      * The shield keeps a corner closed while a hidden person reaches into it.
      */
-    val cornersOpen: Boolean get() = isCovered && clock.nowMillis() - startedAt >= PEEK_AFTER_MILLIS
+    val cornersOpen: Boolean get() = cornerPeek && cornersDue
 
     /** Item 27: when the corners open, while the ad is covered and they are still closed; else null. */
-    val cornersOpenAtMillis: Long? get() = if (isCovered && !cornersOpen) startedAt + PEEK_AFTER_MILLIS else null
+    val cornersOpenAtMillis: Long? get() = if (cornerPeek && isCovered && !cornersOpen) startedAt + PEEK_AFTER_MILLIS else null
+
+    /** The corners would be open now if the user had not switched the corner peek off (decision 0047). */
+    val cornersDue: Boolean get() = isCovered && clock.nowMillis() - startedAt >= PEEK_AFTER_MILLIS
 
     private val isCovered: Boolean get() = !ended && (flagged || !revealed)
 

@@ -31,7 +31,9 @@ class AdCoverControllerTest {
     private fun cover(
         delay: CloseButtonDelay = CloseButtonDelay.THIRTY,
         rewarded: Boolean = false,
-    ) = AdCoverController(clock, delay, rewarded)
+        keepCovered: Boolean = false,
+        cornerPeek: Boolean = true,
+    ) = AdCoverController(clock, delay, rewarded, keepCovered, cornerPeek)
 
     private fun at(offsetMillis: Long) {
         clock.now = START + offsetMillis
@@ -326,6 +328,51 @@ class AdCoverControllerTest {
         at(5_000)
         assertTrue(ad.state is RewardedCountdown)
         assertTrue(ad.cornersOpen)
+    }
+
+    // Decision 0047: the user chose how ads are covered.
+
+    /** "Keep it covered to the end", or Hide people off: nothing checks for people, nothing reveals. */
+    @Test
+    fun `an ad kept covered to the end is never shown, and says so from the start`() {
+        val ad = cover(keepCovered = true)
+        assertTrue(ad.isFlagged)
+        assertFalse(ad.isSettling)
+        assertEquals(Covered, ad.state)
+        settleSafe(ad)
+        repeat(5) { ad.onChecked(CheckResult.SAFE) }
+        at(10_000)
+        assertEquals(Covered, ad.state)
+        // The ways out stay: the hole over a found X, the corners, then the edges after the delay.
+        ad.onCloseButton(button)
+        assertEquals(CloseButtonCutout(button), ad.state)
+        assertTrue(ad.cornersOpen)
+        ad.onCloseButton(null)
+        at(30_000)
+        assertEquals(EdgesUncovered, ad.state)
+        ad.onAdEnded()
+        assertEquals(Ended, ad.state)
+    }
+
+    @Test
+    fun `a rewarded ad kept covered still counts down`() {
+        val ad = cover(rewarded = true, keepCovered = true)
+        at(1_000)
+        assertEquals(RewardedCountdown(MAX_REWARDED_MILLIS - 1_000), ad.state)
+    }
+
+    @Test
+    fun `with the corner peek off the corners never open, and the shield can still tell when they would`() {
+        val ad = cover(cornerPeek = false)
+        assertNull(ad.cornersOpenAtMillis)
+        assertFalse(ad.cornersDue)
+        at(5_000)
+        assertFalse(ad.cornersOpen)
+        assertTrue(ad.cornersDue)
+        assertNull(ad.cornersOpenAtMillis)
+        at(30_000)
+        assertEquals(EdgesUncovered, ad.state)
+        assertFalse(ad.cornersOpen)
     }
 
     private companion object {

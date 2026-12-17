@@ -406,7 +406,12 @@ private fun ShieldRow(
         title = stringResource(R.string.home_shield),
         status =
             when (status) {
-                ShieldRowStatus.ON -> state.choice?.let { stringResource(it.onLabel()) } ?: stringResource(R.string.status_on)
+                ShieldRowStatus.ON ->
+                    when {
+                        // Decision 0047: say what is on when the shield hides nobody.
+                        !state.hidePeople -> stringResource(R.string.home_shield_on_ads)
+                        else -> state.choice?.let { stringResource(it.onLabel()) } ?: stringResource(R.string.status_on)
+                    }
                 ShieldRowStatus.LOADING -> stringResource(R.string.home_shield_loading)
                 ShieldRowStatus.PAUSED -> pausedText(state.shieldPausedUntil)
                 ShieldRowStatus.NOT_SET_UP -> stringResource(R.string.feature_not_set_up)

@@ -6,6 +6,7 @@ import com.ghadd.core.detection.PersonDetector
 import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.detection.fake.FakeGenderClassifier
 import com.ghadd.core.detection.fake.FakePersonDetector
+import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
@@ -2206,5 +2207,241 @@ class ShieldControllerTest {
                 h.platform.gate!!.complete(Unit)
                 advanceUntilIdle()
             }
+        }
+
+    // Decision 0047: Advanced shield settings. The user switches parts of the shield off.
+
+    @Test
+    fun `with hide people off nothing is captured or covered outside ads, in every mode`() =
+        runTest {
+            for (mode in ShieldMode.entries) {
+                val h = harness()
+                h.sink.recording = true
+                h.start(settings(mode = mode).copy(hidePeople = false))
+                h.controller.onWindowChanged(app, "MainActivity", 7, true)
+                h.controller.onContentChanged(app, 7, structural = true) { true }
+                h.controller.onScrolled(app, 0, 100, null)
+                h.controller.onAdHint("ads.example")
+                advanceTimeBy(5_000)
+                assertTrue(mode.name, h.platform.captures.isEmpty())
+                assertEquals(mode.name, 0, h.detector.calls)
+                assertTrue(mode.name, h.platform.scenes.all { it.patches.isEmpty() && it.shroud == null })
+                assertTrue("${h.sink.notes}", h.sink.notes.contains("skip people_off $app"))
+                // Events that start no capture are expected now: the shield does not try to heal.
+                assertEquals(0, h.platform.frontReads)
+            }
+        }
+
+    @Test
+    fun `switching hide people off removes the covers at once`() =
+        runTest {
+            val h = harness()
+            val on = settings(mode = ShieldMode.SMART_STRICT)
+            h.start(on)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(1, h.platform.scene.patches.size)
+            h.controller.updateSettings(on.copy(hidePeople = false))
+            assertTrue(
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
+            val captures = h.platform.captures.size
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            assertEquals(captures, h.platform.captures.size)
+        }
+
+    @Test
+    fun `with hide people off a full-screen ad stays covered to the end, in every mode, and only its X is searched`() =
+        runTest {
+            for (mode in ShieldMode.entries) {
+                val h = harness()
+                h.platform.density = 2.625f
+                h.platform.textured = true
+                h.detector.detections = emptyList()
+                h.start(settings(mode = mode).copy(hidePeople = false))
+                h.controller.onWindowChanged(app, adActivity, 7, true)
+                runCurrent()
+                assertEquals(
+                    mode.name,
+                    ShroudLabel(LabelText.AD_STAYS_COVERED, LabelNote.EDGES_OPEN_IN, 30),
+                    h.platform.scene.shroud!!
+                        .label,
+                )
+                advanceTimeBy(6_000)
+                assertEquals(
+                    mode.name,
+                    ShroudReason.AD,
+                    h.platform.scene.shroud
+                        ?.reason,
+                )
+                assertTrue(mode.name, h.platform.captures.isNotEmpty())
+                assertEquals("no model runs", 0, h.detector.calls)
+                // The X search still works: a found X gets its hole.
+                h.platform.paint = { drawCloseButton(it, cx = 500, cy = 60) }
+                h.controller.onContentChanged(app, 7, structural = true) { true }
+                advanceTimeBy(1_100)
+                assertTrue(
+                    mode.name,
+                    h.platform.scene.shroud!!
+                        .cutouts
+                        .any { it.left < 1000f && 1000f < it.right && it.top < 120f && 120f < it.bottom },
+                )
+                h.controller.onWindowChanged(app, "MainActivity", 8, true)
+                advanceUntilIdle()
+                assertNull(h.platform.scene.shroud)
+            }
+        }
+
+    @Test
+    fun `with hide people and the X hole off a covered ad takes no screenshot`() =
+        runTest {
+            val h = harness()
+            h.sink.recording = true
+            h.start(settings(mode = ShieldMode.SMART_STRICT).copy(hidePeople = false, adCloseHole = false))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(6_000)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertTrue(h.platform.captures.isEmpty())
+            assertTrue("${h.sink.notes}", h.sink.notes.contains("skip x_hole_off $app"))
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `keep it covered to the end keeps an ad with nobody in it covered`() =
+        runTest {
+            val h = harness()
+            h.platform.textured = true
+            h.detector.detections = emptyList()
+            h.start(settings(mode = ShieldMode.SMART_STRICT).copy(adWithNobody = AdWithNobody.KEEP_COVERED))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(6_000)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertEquals(
+                LabelText.AD_STAYS_COVERED,
+                h.platform.scene.shroud!!
+                    .label!!
+                    .text,
+            )
+            // People are still checked under it, as in any covered ad.
+            assertTrue(h.detector.calls > 0)
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `with cover ads off a full-screen ad is not covered, and people in it are hidden as usual`() =
+        runTest {
+            val h = harness()
+            h.sink.recording = true
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT).copy(coverAds = false))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(6_000)
+            assertTrue(h.platform.scenes.none { it.shroud != null })
+            assertNull(h.controller.coveredAdWindow)
+            assertEquals(1, h.platform.scene.patches.size)
+            assertTrue("${h.sink.notes}", h.sink.notes.contains("skip ad_cover_off $app"))
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `with cover ads off strict everywhere still covers each change of the ad first`() =
+        runTest {
+            val h = harness()
+            h.start(settings(mode = ShieldMode.STRICT_EVERYWHERE).copy(coverAds = false))
+            h.platform.gate = CompletableDeferred()
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            runCurrent()
+            assertEquals(
+                ShroudReason.COVER_FIRST,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertNull(h.controller.coveredAdWindow)
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `with the X hole off no corner is searched and no close button gets a hole`() =
+        runTest {
+            val h = harness()
+            h.sink.recording = true
+            h.platform.textured = true
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            val close = BoundingBox(980f, 60f, 1060f, 140f)
+            h.platform.tree = TreeSnapshot(app, node(children = listOf(node(text = "Close", clickable = true, bounds = close))))
+            h.platform.density = 2.625f
+            h.platform.paint = { drawCloseButton(it, cx = 500, cy = 60) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT).copy(adCloseHole = false, adCornerPeek = false))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            repeat(3) {
+                h.controller.onContentChanged(app, 7, structural = true) { true }
+                advanceTimeBy(1_000)
+            }
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertTrue(
+                h.platform.scene.shroud!!
+                    .cutouts
+                    .isEmpty(),
+            )
+            assertTrue("${h.sink.notes}", h.sink.notes.none { it.startsWith("ad x ") || it.startsWith("ad tree ") })
+            assertTrue("${h.sink.notes}", h.sink.notes.contains("skip x_hole_off $app"))
+            // Both ways off: the edges after the delay remain.
+            advanceTimeBy(30_000)
+            assertEquals(
+                OverlayLayout.edgesUncovered(screen),
+                h.platform.scene.shroud!!
+                    .bounds,
+            )
+            assertTrue(
+                h.platform.scene.shroud!!
+                    .cutouts
+                    .isEmpty(),
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `with the corner peek off the corners of a covered ad stay closed`() =
+        runTest {
+            val h = harness()
+            h.sink.recording = true
+            h.platform.textured = true
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT).copy(adCornerPeek = false))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(8_000)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertTrue(
+                h.platform.scene.shroud!!
+                    .cutouts
+                    .isEmpty(),
+            )
+            assertTrue("${h.sink.notes}", h.sink.notes.contains("skip corner_peek_off $app"))
+            assertTrue("${h.sink.notes}", h.sink.notes.none { it.startsWith("ad corners open") })
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
         }
 }

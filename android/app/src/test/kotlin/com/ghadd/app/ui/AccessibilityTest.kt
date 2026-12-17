@@ -35,6 +35,8 @@ import com.ghadd.app.ui.home.HomeScreen
 import com.ghadd.app.ui.home.HomeViewModel
 import com.ghadd.app.ui.onboarding.OnboardingScreen
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
+import com.ghadd.app.ui.settings.AdvancedShieldScreen
+import com.ghadd.app.ui.settings.HIDE_PEOPLE_TAG
 import com.ghadd.app.ui.settings.ListsScreen
 import com.ghadd.app.ui.settings.ListsViewModel
 import com.ghadd.app.ui.settings.SENSITIVITY_TAG
@@ -107,7 +109,27 @@ class AccessibilityTest {
         listsRow.assertHasClickAction().assertHeightIsAtLeast(48.dp)
         val role = listsRow.fetchSemanticsNode().config[SemanticsProperties.Role]
         assertEquals(androidx.compose.ui.semantics.Role.Button, role)
+        compose
+            .onNodeWithText("Advanced")
+            .performScrollTo()
+            .assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp)
+    }
+
+    /** Decision 0047: the Advanced screen has headings, switches TalkBack names as switches, and big targets. */
+    @Test
+    fun `advanced shield settings headings, switches and sizes`() {
+        val vm = SettingsViewModel(settings)
+        compose.setContent { GhaddTheme { AdvancedShieldScreen(vm, onBack = {}) } }
+        assertTrue(heading("Advanced shield settings"))
+        assertTrue(heading("FULL-SCREEN ADS"))
+        assertTrue(heading("When an ad has nobody to hide"))
+        assertTrue(heading("COVER FIRST AT RISKY MOMENTS"))
+        val hidePeople = compose.onNodeWithTag(HIDE_PEOPLE_TAG)
+        hidePeople.assertHeightIsAtLeast(48.dp)
+        assertEquals(androidx.compose.ui.semantics.Role.Switch, hidePeople.fetchSemanticsNode().config[SemanticsProperties.Role])
         compose.onNodeWithText("10 s").performScrollTo().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Sponsored posts").performScrollTo().assertHeightIsAtLeast(48.dp)
     }
 
     @Test

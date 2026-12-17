@@ -56,6 +56,7 @@ class ViewModelFactory(
                     container.languageSetting,
                     container.systemEnvironment.sdkInt,
                     container.debugReports,
+                    container.shieldStatus,
                 )
             ListsViewModel::class.java ->
                 ListsViewModel(container.settingsStore, container.listCatalog, container.distribution, container.adListsAllowed)

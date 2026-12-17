@@ -47,6 +47,8 @@ internal data class AnalysisRequest(
     val shiftRegion: BoundingBox? = null,
     /** Item 27: screen pixels per dp. The corner X search measures in dp. */
     val density: Float = 1f,
+    /** Decision 0047: false when Hide people is off. No model runs; only the corner X search, if asked. */
+    val detectPeople: Boolean = true,
 )
 
 /** Debug reports (decision 0046): one tracked person in one frame, hidden or shown. Screen pixels. */
@@ -159,6 +161,7 @@ internal class FrameAnalyzer(
             epoch = request.epoch
             sameFrames.forget()
         }
+        if (!request.detectPeople) return glyphsOnly(frame, request)
         // A frame identical to the last one gives the same detections and crops: skip the models.
         val unchanged = sameFrames.matchesLast(frame)
         // Item 24: the frames measure a scroll the app reported without a distance.
@@ -268,6 +271,15 @@ internal class FrameAnalyzer(
             logs,
             shift,
         )
+    }
+
+    /** Decision 0047: Hide people is off. No detector, tracker or classifier: only the corner X search. */
+    private fun glyphsOnly(
+        frame: PixelFrame,
+        request: AnalysisRequest,
+    ): FrameAnalysis {
+        val glyph = if (request.findCloseGlyph && !frame.includesOverlay) corners.search(frame, request.density) else null
+        return FrameAnalysis(hidden = emptyList(), people = 0, glyphs = glyph)
     }
 
     /**

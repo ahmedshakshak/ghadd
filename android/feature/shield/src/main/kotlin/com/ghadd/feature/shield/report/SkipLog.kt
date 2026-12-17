@@ -1,6 +1,9 @@
 package com.ghadd.feature.shield.report
 
-/** Item 25: why a screen event started no capture. [label] is the word in the debug log. */
+/**
+ * Item 25: why a screen event started no capture, or which part of the shield the user switched off
+ * (decision 0047). [label] is the word in the debug log.
+ */
 internal enum class SkipReason(
     val label: String,
 ) {
@@ -42,6 +45,24 @@ internal enum class SkipReason(
 
     /** Android allows about 3 captures a second; the next one waits. */
     RATE_LIMIT("rate_limit"),
+
+    /** Hide people is off (decision 0047): no screenshot and no model outside a covered ad. */
+    PEOPLE_OFF("people_off"),
+
+    /** Cover full-screen ads is off: a full-screen ad window is not covered as a whole. */
+    AD_COVER_OFF("ad_cover_off"),
+
+    /** The hole over an ad's X is off: no X search, no element-tree read for it, no cut-out. */
+    X_HOLE_OFF("x_hole_off"),
+
+    /** The corner peek is off: the corners of a covered ad stay closed. */
+    CORNER_PEEK_OFF("corner_peek_off"),
+
+    /** Cover first at Sponsored posts is off: no tree read for the label. */
+    SPONSORED_OFF("sponsored_off"),
+
+    /** Cover first at the start of Reels and Shorts is off: no tree read for the player. */
+    SHORT_VIDEO_OFF("short_video_off"),
 }
 
 /**
