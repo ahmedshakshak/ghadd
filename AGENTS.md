@@ -41,7 +41,7 @@ These files are contracts between components. Change them only with a decision r
 
 - New filter categories: add to `blocklists/lists.yaml`; no code change needed.
 - New ad SDKs or Sponsored labels: add to `ad_rules.json`; no code change needed.
-- New detection models: implement the `Detector` / `GenderClassifier` interfaces in `android/core/detection`.
+- New detection models: implement the `PersonDetector` / `FaceDetector` / `GenderClassifier` interfaces in `android/core/detection`.
 - New platforms or features: new Gradle module under `feature/`, depending only on `core:*` modules.
 
 ## 6. Build flavors and store policy

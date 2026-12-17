@@ -771,9 +771,9 @@ footer.end{padding:24px 0 40px;color:#52615F;font-size:13px}
               <div class="rrow"><span class="radio"></span><div><div class="t">All people</div><div class="d">The safest choice. Ghadd does not guess gender.</div></div></div>
             </div>
             <div class="blk">
-              <div class="bt">Sensitivity <small>Balanced</small></div>
-              <div class="track" role="slider" aria-label="Sensitivity" aria-valuetext="Balanced"><span class="st"></span><span class="st"></span><span class="st"></span><span class="st"></span><span class="st"></span><span class="thumb"></span></div>
-              <div class="slabels"><span>Hide more</span><span>Hide less</span></div>
+              <div class="bt">Sensitivity <small>Hides more</small></div>
+              <div class="track" role="slider" aria-label="Sensitivity" aria-valuetext="Hides more"><span class="st"></span><span class="st"></span><span class="st"></span><span class="st"></span><span class="st"></span><span class="thumb" style="inset-inline-start:75%"></span></div>
+              <div class="slabels"><span>Hide less</span><span>Hide more</span></div>
               <p class="hint" style="margin-top:6px">Hiding more catches more people, but also covers more by mistake.</p>
             </div>
             <div class="lrow"><div class="m"><div class="t">Apps the shield ignores</div><div class="d">2 apps</div></div><svg class="ic chev flip"><use href="#i-chev"/></svg></div>
@@ -789,7 +789,7 @@ footer.end{padding:24px 0 40px;color:#52615F;font-size:13px}
         <div class="handle"></div>
       </div>
       <ul class="notes">
-        <li>Sensitivity (item 4): five stops, 50, 60, 70, 80 and 90%. Default is the middle, Balanced (70%). No number shown.</li>
+        <li>Sensitivity (item 4): five stops, 90, 80, 70, 60 and 50%, from Hide less to Hide more. Default is 60%, one stop from the Hide more end. No number shown. (Changed after the phone review, items 13 and 17.)</li>
         <li>Sensitivity hides when "All people" is chosen. It has no effect there.</li>
         <li>"How the shield hides" is today's Shield mode: Blur after it shows, Cover risky moments first (recommended), Cover every change first (beta).</li>
         <li>"Apps the shield ignores" is the third row, not hidden under "More" (item 5).</li>
@@ -946,7 +946,7 @@ footer.end{padding:24px 0 40px;color:#52615F;font-size:13px}
         <tr><td>1</td><td>Three gender choices</td><td>Women, Men, All people</td><td>1, 11</td></tr>
         <tr><td>2</td><td>Shield accuracy</td><td>Not UI. Sensitivity and "Wrong cover?" support it. The debug view sits under About</td><td>5, 11, 12</td></tr>
         <tr><td>3</td><td>No shield on the launcher</td><td>Not UI. The logic fix is enough</td><td>-</td></tr>
-        <tr><td>4</td><td>Sensitivity, default 70%</td><td>Slider, Hide more to Hide less, Balanced in the middle, one sentence</td><td>11</td></tr>
+        <tr><td>4</td><td>Sensitivity, default 60%</td><td>Slider, Hide less to Hide more, one sentence</td><td>11</td></tr>
         <tr><td>5</td><td>Undo "ignore this app"</td><td>Link on each Home row, Undo · Manage bar, third row in Settings, ignored apps on top</td><td>5, 11, 15</td></tr>
         <tr><td>6</td><td>Block single apps</td><td>The plain line and the "close and open it again" hint</td><td>14</td></tr>
         <tr><td>7</td><td>Settings order</td><td>Grouped by feature, as you chose. Recent activity last</td><td>11, 12</td></tr>
