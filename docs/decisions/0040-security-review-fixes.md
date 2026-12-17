@@ -30,7 +30,7 @@ The security review of 2026-12-16 (`docs/testing/2026-12-16-review-security.md`)
 - `core:detection` copies LiteRT's `LICENSE` and `THIRD_PARTY_NOTICE.txt` out of its AAR into generated assets. The APK carries LiteRT's native code (Abseil, XNNPACK, FlatBuffers and more), so it carries these notices too. The LiteRT notices are 2 MB of text, about 360 KB compressed in the APK.
 - The app ships the Apache-2.0 text (`assets/licenses/Apache-2.0.txt`).
 - The app build writes `licenses/libraries.tsv` from each variant's runtime classpath: every external module with its license. A table in `app/build.gradle.kts` maps dependency groups to licenses. A new group fails the build until someone checks its license and adds it (AGENTS.md, section 7). Today every group is Apache-2.0.
-- About shows the model credits: YOLO11n (AGPL-3.0), TinyCLIP ViT-8M/16 (MIT), Open Images V7 and COCO 2017 (CC BY). A new "Open-source licenses" screen lists the libraries and shows each full text.
+- About shows the model credits: YOLO11n (AGPL-3.0), TinyCLIP ViT-8M/16 (MIT; ViT-39M/16 since decision 0043), Open Images V7 and COCO 2017 (CC BY). A new "Open-source licenses" screen lists the libraries and shows each full text.
 - No license plugin: Google's `oss-licenses-plugin` needs a Play Services library, and AboutLibraries would add a plugin and a UI library for one list.
 
 ### 4. Signing secrets only where they sign (amends 0037)
