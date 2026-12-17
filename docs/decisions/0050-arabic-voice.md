@@ -95,7 +95,7 @@ One term for each idea, in the app, the notifications, the disclosures, the stor
 - The Arabic store listing, the F-Droid text, changelog 1 and the feature graphic use the new title and terms. Section 3 of `play-disclosures.md` was rebuilt from the new strings. The English did not change.
 - The Play demo video needs a new take only if it shows Arabic.
 - The Arabic store screenshots were retaken.
-- The Arabic part of `docs/store/privacy-policy.md` still uses the old terms. It needs the same rewrite before it is hosted.
+- The Arabic part of `docs/store/privacy-policy.md` follows this voice too (2026-12-17). The English did not change.
 - Follow-up: check the Samsung labels on a Samsung phone.
 
 ## Alternatives considered
