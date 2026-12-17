@@ -154,7 +154,7 @@ class HomeViewModel(
                 shieldIgnoredApps = s?.shieldAllowlist?.size ?: 0,
                 lastApp = last,
                 lastAppIgnored = last != null && s?.shieldAllowlist.orEmpty().contains(last.packageName),
-                dnsServerFailing = details.dnsServerFailing,
+                dnsServerFailing = details.dnsServerFailing && s?.dnsServer != null,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState(loading = true))
 

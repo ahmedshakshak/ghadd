@@ -110,6 +110,7 @@ class HomeScreenTest {
     /** Decision 0048: the user's own DNS server keeps failing. A calm line in the teal row, not amber. */
     @Test
     fun `a failing dns server gets a calm line and a link, and the filter stays on`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, dnsServer = "https://dns.example.com/dns-query")
         show(VpnDetails(listsLoaded = 3, dnsServerFailing = true))
         compose.onNodeWithText("You are protected").assertIsDisplayed()
         compose.onNodeWithText("On. Blocks harmful sites.").assertIsDisplayed()

@@ -10,8 +10,11 @@ import com.ghadd.core.dns.RecordData
 import com.ghadd.core.model.DnsServerUrl
 import com.ghadd.core.model.DnsServerUrlCheck
 import com.ghadd.core.model.DnsServerUrlProblem
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -285,6 +288,33 @@ class UserDnsServerTest {
         assertEquals(listOf(false, true), failing)
         selector.use(null)
         assertEquals(listOf(false, true, false), failing)
+    }
+
+    @Test
+    fun `after the filter stops a late failure reports nothing`() {
+        val gate = CompletableDeferred<Unit>()
+        val slowFailure =
+            object : ConnectedUpstream {
+                override suspend fun exchange(query: ByteArray): ByteArray {
+                    gate.await()
+                    throw IOException("down")
+                }
+
+                override suspend fun warmUp(force: Boolean) = Unit
+
+                override fun onNetworkChanged() = Unit
+            }
+        val selector = UpstreamSelector(FakeConnected(fallback), cache, stats, { slowFailure }, { failing += it }, { nanos })
+        selector.use(URL)
+        runBlocking {
+            val pending = List(UserServerUpstream.FAILURES_TO_REST) { async(Dispatchers.IO) { selector.answer(query) } }
+            delay(100)
+            selector.close()
+            gate.complete(Unit)
+            assertTrue(pending.awaitAll().all { it.standIn })
+        }
+        assertEquals(listOf(false), failing)
+        assertFalse("a closed selector uses the default servers", runBlocking { selector.answer(query) }.standIn)
     }
 
     // Bootstrap: the user's server name resolves over the default DoH servers.

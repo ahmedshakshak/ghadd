@@ -186,6 +186,7 @@ class GhaddVpnService : VpnService() {
         fun stop() {
             pause.cancel()
             jobs.forEach { it.cancel() }
+            upstream.close()
             privateDns.stop()
             if (wakeRegistered) unregisterReceiver(wake)
             wakeRegistered = false

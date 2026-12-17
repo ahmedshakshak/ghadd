@@ -190,6 +190,13 @@ internal class UpstreamSelector(
         return true
     }
 
+    /** The filter stopped. A late answer from the user's server then reports nothing. */
+    @Synchronized
+    fun close() {
+        chosen = null
+        known.complete(Unit)
+    }
+
     /** Opens the connections ahead of the next lookups. The default servers stay warm: they stand in, and they resolve the user's server. */
     suspend fun warmUp(force: Boolean) {
         coroutineScope {
