@@ -224,6 +224,79 @@ class RiskEvaluatorTest {
         assertRisk(high(RiskReason.AD_SCREEN), risk.assess(2))
     }
 
+    // Decision 0047: the user switches parts of the shield off.
+
+    @ParameterizedTest
+    @EnumSource(value = ShieldMode::class, names = ["SMART_STRICT", "STRICT_EVERYWHERE"])
+    fun `with cover ads off an ad window is no trigger, but strict everywhere still covers every change`(mode: ShieldMode) {
+        val risk = evaluator(mode).apply { coverAds = false }
+        val expected = if (mode == ShieldMode.STRICT_EVERYWHERE) high(RiskReason.STRICT_EVERYWHERE) else normal()
+        assertRisk(expected, risk.onEvent(adWindow))
+        // The ad window is still known, for the debug log.
+        assertEquals("AdMob", risk.currentAdScreen?.sdk)
+        risk.coverAds = true
+        val back = if (mode == ShieldMode.STRICT_EVERYWHERE) RiskReason.STRICT_EVERYWHERE else RiskReason.AD_SCREEN
+        assertEquals(back, risk.assess(1).reason)
+    }
+
+    @Test
+    fun `with sponsored posts off a sponsored label is no trigger and the tree is not walked for it`() {
+        val risk = evaluator().apply { coverFirstSponsored = false }
+        risk.onEvent(WindowChanged(0, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        assertRisk(normal(), risk.onEvent(TreeSnapshot(10, INSTAGRAM, sponsoredTree)))
+        risk.coverFirstSponsored = true
+        assertRisk(high(RiskReason.SPONSORED_POST), risk.onEvent(TreeSnapshot(20, INSTAGRAM, sponsoredTree)))
+        risk.coverFirstSponsored = false
+        assertRisk(normal(), risk.assess(30))
+    }
+
+    @Test
+    fun `with the start of reels and shorts off a new short video is no trigger`() {
+        val risk = evaluator().apply { coverFirstShortVideoStart = false }
+        assertRisk(normal(), risk.onEvent(WindowChanged(1_000, TIKTOK, "com.ss.android.ugc.aweme.main.MainActivity")))
+        assertRisk(normal(), risk.onEvent(Scrolled(2_000, TIKTOK)))
+        risk.onEvent(WindowChanged(3_000, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        assertRisk(normal(), risk.onEvent(TreeSnapshot(3_100, INSTAGRAM, reelsTree)))
+        // A sponsored label still counts: the two switches are separate.
+        assertRisk(high(RiskReason.SPONSORED_POST), risk.onEvent(TreeSnapshot(3_200, INSTAGRAM, sponsoredTree)))
+    }
+
+    @Test
+    fun `with both risky moments off smart strict reads no tree`() {
+        val risk =
+            evaluator().apply {
+                coverFirstSponsored = false
+                coverFirstShortVideoStart = false
+            }
+        val counting = CountingNode()
+        risk.onEvent(TreeSnapshot(0, INSTAGRAM, counting))
+        assertEquals(0, counting.childReads)
+        assertRisk(high(RiskReason.AD_SCREEN), risk.onEvent(WindowChanged(10, GAME, "com.google.android.gms.ads.AdActivity")))
+    }
+
+    @ParameterizedTest
+    @EnumSource(ShieldMode::class)
+    fun `with hide people off only a full-screen ad raises risk, in every mode`(mode: ShieldMode) {
+        val risk = evaluator(mode).apply { hidePeople = false }
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.assess(0))
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(WindowChanged(0, TIKTOK, "com.ss.android.ugc.aweme.main.MainActivity")))
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(DnsAdDomain(100, "ads.example")))
+        assertFalse(risk.adHintActive(200))
+        risk.onEvent(WindowChanged(300, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        val counting = CountingNode()
+        risk.onEvent(TreeSnapshot(400, INSTAGRAM, counting))
+        assertEquals(0, counting.childReads, "no tree walk for sponsored posts or reels")
+        assertRisk(high(RiskReason.AD_SCREEN), risk.onEvent(WindowChanged(500, GAME, "com.google.android.gms.ads.AdActivity")))
+        risk.coverAds = false
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.assess(600))
+    }
+
+    @Test
+    fun `with hide people off android 11 to 13 still cover nothing`() {
+        val risk = evaluator(api = 33).apply { hidePeople = false }
+        assertRisk(normal(RiskReason.COVER_FIRST_UNSUPPORTED), risk.onEvent(adWindow))
+    }
+
     @Test
     fun `shipped rules flag an admob interstitial`() {
         val risk = RiskEvaluator(AdRulesFixture.shipped(), ShieldMode.SMART_STRICT, 34)

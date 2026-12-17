@@ -53,6 +53,9 @@ enum class RiskReason {
     SPONSORED_POST,
     SHORT_VIDEO_START,
     DNS_AD_HINT,
+
+    /** The user switched Hide people off (decision 0047). Only a full-screen ad raises risk. */
+    PEOPLE_OFF,
 }
 
 data class RiskAssessment(
