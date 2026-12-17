@@ -71,7 +71,7 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 - **Gender accuracy**: the shared TinyCLIP 39M encoder is right on about 95% of body crops, and faces add to that (0043). A reveal needs two agreeing confident votes; one target vote at the user's sensitivity (default 0.60) keeps a person hidden (0042, 0044). Expect over-hiding of the non-target gender, some misses, and brief wrong-gender labels.
 - **Time to cover**: Android allows about 3 screenshots per second, so covers follow scrolling by anchors, per-frame refresh and scroll shift between captures (0039). Check it on more phones.
 - **Reviews**: findings and fixes are in `docs/testing/2026-12-16-review-*.md`; not verified on a device: VPN takeover rules (0041), boot restore, lock screen behaviour, the DoH race and resolver resets (0028).
-- **Play policy**: cover-first for ads may be read as "interfering with ads" (fallback in decision 0011). Accessibility use needs a declaration form, a video and an in-app disclosure; never declare `isAccessibilityTool`.
+- **Play policy**: cover-first for ads, and most of all the ads-only mode, may be read as "interfering with ads". The fallback switch is `AD_COVER_ALLOWED` (decision 0011, amended 2026-12-17). Accessibility use needs a declaration form, a video and an in-app disclosure; never declare `isAccessibilityTool`.
 - **Android 17 Advanced Protection Mode** revokes accessibility access for non-accessibility tools; detect and explain.
 - **3 fps capture cap**: brief flashes possible while scrolling in Blur mode.
 - **Detection accuracy**: body-only gender ~81% on public benchmarks; plan for over-hiding and a "hide all people" option.

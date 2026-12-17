@@ -8,7 +8,7 @@ Companion files:
 - `docs/store/privacy-policy.md`: the policy to host and link in the listing.
 - `docs/store/release-checklist.md`: the order of the steps.
 
-Facts used here come from the code and decisions on 2026-12-16 (0007, 0011, 0013, 0023, 0026, 0027, 0028, 0029, 0031, 0045). Re-check them against the code before you submit.
+Facts used here come from the code and decisions on 2026-12-17 (0007, 0011, 0013, 0023, 0026, 0027, 0028, 0029, 0031, 0045, 0047). Re-check them against the code before you submit.
 
 Contents:
 
@@ -49,9 +49,13 @@ Play Console path: Policy and programs, App content, VpnService.
 
 **Core functionality (paste):**
 
-> Ghadd: Gaze Guard is a content filter that people install on their own phone to guard their gaze. It works like a parental-control filter, but the adult who installs it controls it for themselves. The app uses VpnService to receive DNS lookups only. It blocks website names found in block lists stored on the phone (adult, gambling, dating, malware and filter-bypass sites), and rewrites search engines to their safe-search addresses. The rest of the device traffic does not enter the tunnel.
+> Ghadd: Gaze Guard is a self-managed content filter that people install on their own phone to guard their gaze. The adult who installs it sets it up and controls it. No one else controls it. The app uses VpnService to receive DNS lookups only. It blocks website names found in block lists stored on the phone (adult, gambling, dating, malware and filter-bypass sites), and rewrites search engines to their safe-search addresses. The rest of the device traffic does not enter the tunnel.
 
-**Which VpnService use applies:** device-level filtering of network traffic as a content filter, in the parental-control family of uses. It is not a tunnel to a remote server, so it does not fall under the "VPN app" definition that needs a VPN server. The declaration says so plainly: the app has no server, and the VPN does not hide the user's IP address.
+**Which VpnService use applies:** a self-managed content filter, in the parental-control and device-security (firewall) family of allowed uses.
+
+- The VpnService policy (https://support.google.com/googleplay/android-developer/answer/12564964) allows parental control and device security, for example a firewall. Ghadd filters DNS lookups on the device as those apps do.
+- Ghadd is not a parental-control lock. It has no PIN, and no other person controls it. The listing says so (section 7). The declaration names the same kind of filter, set up by the user for themselves.
+- It is not a tunnel to a remote server, so the "VPN app" definition that needs a VPN server does not apply. The declaration says so plainly: the app has no server, and the VPN does not hide the user's IP address.
 
 **What traffic enters the tunnel:**
 
@@ -74,7 +78,7 @@ Play Console path: Policy and programs, App content, VpnService.
 | Is VPN the core functionality? | Yes: the site filter |
 | Does the app encrypt traffic to a remote server? | No remote tunnel. Allowed DNS lookups use DNS over HTTPS to a public resolver. |
 | Does the app collect or share personal data through the VPN? | See section 5. Describe the DNS lookups truthfully. |
-| Does the app change ads, insert ads, or block ads in other apps? | No. The `play` build ships no ad-network lists (decision 0007). It has one small "observe" list (about 50 ad-SDK domains) that never blocks: it only warns the shield (decision 0027). |
+| Does the app change ads, insert ads, or block ads in other apps? | No. The VPN does not touch ads. The `play` build ships no ad-network lists (decision 0007). It has one small "observe" list (about 50 ad-SDK domains) that never blocks: it only warns the shield (decision 0027). The screen shield's ad cover is not a VPN feature. Section 3 declares it, and section 8 explains it. |
 | Does the app route traffic to hide the user's identity or location? | No. Say it in the listing: it does not hide your IP address. |
 
 **In-app disclosure:** the VPN disclosure screen with **Agree** and **Not now**, before the system prompt (decision 0026). Text: `docs/store/play-disclosures.md`, section 1.
@@ -94,7 +98,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 **Core functionality that needs the API (paste):**
 
-> Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot` and `takeScreenshotOfWindow`), find people in them with a model that runs on the device, and draw an overlay (`TYPE_ACCESSIBILITY_OVERLAY`) that blurs or covers those people. It reads the class names and labels of on-screen elements (for example Close, Skip, Sponsored) only to decide when to check sooner, and to leave a gap over a Close button so the user can close an ad. The service performs no actions: it never taps, scrolls, types or sends Back or Home. Only if the user switches on "Help improve detection" in Settings, the app keeps the last minute of scaled-down screenshots, the screen text (password fields left out) and detection notes in its private storage, so the user can report a detection mistake. A report leaves the device only when the user shares it through Android's share sheet.
+> Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot` and `takeScreenshotOfWindow`), find people in them with a model that runs on the device, and draw an overlay (`TYPE_ACCESSIBILITY_OVERLAY`) that blurs or covers those people. It reads the class names and labels of on-screen elements (for example Close, Skip, Sponsored) only to decide when to check sooner, and to leave a gap over a Close button so the user can close an ad. It covers a full-screen ad while it checks the ad for people, and keeps it covered if a person in it needs hiding. The user can also choose to hide no people and only cover full-screen ads; each full-screen ad then stays covered until it closes. While an ad is covered, the screenshot is also searched for the ad's close button (X), so the cover can leave a gap over it. The service performs no actions: it never taps, scrolls, types or sends Back or Home. Only if the user switches on "Help improve detection" in Settings, the app keeps the last minute of scaled-down screenshots, the screen text (password fields left out) and detection notes in its private storage, so the user can report a detection mistake. A report leaves the device only when the user shares it through Android's share sheet.
 
 **Why the API is needed:** no other Android API shows the content of other apps' screens without asking for screen-recording consent in every session. The overlay must sit above other apps.
 
@@ -111,11 +115,23 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 **Data the service reads:**
 
 - Screenshots, up to three per second and only after the screen changes. Each is checked in memory and discarded. While "Help improve detection" is on, a scaled-down copy is kept for about a minute (decision 0046).
+- While a full-screen ad is covered, each screenshot is also searched at its four corners for the ad's close button (X) (decision 0014). The user can switch this search off ("Hole over the ad's X").
 - Class names, view ids and short labels of on-screen elements, to find Close, Skip and Sponsored.
 - While "Help improve detection" is on only: the text of the window in front, at most once a second, for the same rolling minute. Password fields are never read.
 - The foreground app's package name, to apply the user's list of apps the shield ignores.
 
-- The user can switch parts of the shield off in Settings → Screen shield → Advanced (decision 0047): hiding people, covering full-screen ads, the hole over an ad's X, the corner peek, and covering first on Sponsored posts or at the start of Reels and Shorts. All are on by default. With hiding people off, the shield takes screenshots only while a full-screen ad is covered.
+**Parts the user can switch off, and the ads-only mode (decision 0047):**
+
+- In Settings → Screen shield → Advanced the user can switch parts of the shield off. The parts: hiding people, covering full-screen ads, the hole over an ad's X, the corner peek, covering first on Sponsored posts, and covering first at the start of Reels and Shorts. All are on by default.
+- The ads-only mode is one combination: Hide people off, Cover full-screen ads on. It is off by default. The user gets it only by switching Hide people off. It ships on Play too (decision 0011, amended 2026-12-17).
+- In the ads-only mode the shield hides no person and runs no detection model.
+- It covers each full-screen ad from the moment the ad's window opens until that window closes. No check uncovers it, because no person check runs. This is the same in every mode, also "Blur after it shows".
+- It needs Android 14 or later. On older phones Hide people cannot go off.
+- A full-screen ad is a window whose class name is on the ad rules list (`ad_rules.json`), for example AdMob's `AdActivity`. The shield covers no other screen in this mode.
+- The shield takes screenshots only while a full-screen ad is covered. It uses them only to find the ad's close button (X). With the hole over the X also off, it takes no screenshots at all.
+- The user still has every way out: the gap over the ad's close button, the corners that open after 5 seconds, the edges that open after the user's delay, and Android's own Back.
+- The shield does not block, skip, mute, close or change the ad. The ad runs under the cover. The shield performs no accessibility actions.
+- Section 8 explains the review risk of this mode, and what to tell the reviewer.
 
 **What the service does not do:**
 
@@ -146,6 +162,8 @@ Record on a phone with Android 14 or later. Use screen recording with no voice. 
 | 1:25 to 1:30 | End card: "No screenshot or screen text leaves the phone, unless the user shares a report." | |
 
 If the video must be shorter, drop the pause shot and keep the shots from 0:05 to 1:15.
+
+The video shows the default settings. If the reviewer asks to see the ads-only mode, record a short extra clip. Open Advanced and switch Hide people off. Open a full-screen test ad: it stays covered, with the gap over its close button. The user closes it with that button.
 
 ## 4. Foreground service declarations
 
@@ -249,7 +267,7 @@ Expected result: the lowest rating (Everyone, PEGI 3, and the matching local rat
 
 If the form asks whether the app appeals to children, answer No. The app has no child-directed themes or characters.
 
-**Ads.** The app contains no ads. It does not block ads in other apps in the `play` build. It covers a full-screen ad only for a short check (section 8).
+**Ads.** The app contains no ads. It does not block ads in other apps in the `play` build. The screen shield draws a cover over full-screen ads on the screen (sections 3 and 8). By default it covers an ad for a check of about 2 seconds. It keeps the ad covered until it ends when a person in it needs hiding. The user can also keep every ad covered to its end: "Keep it covered to the end", or the ads-only mode.
 
 **Other App content forms:** Data safety (section 5), Advertising ID (not used), Government (no), Financial (none), Health (none).
 
@@ -389,22 +407,50 @@ Play shows only `<b>`, `<i>` and `<br>`. If the console shows the tags as text, 
 - The reveal step is real: an ad with nobody to hide is uncovered after a short check of about 2 seconds (decision 0014, item 23). The cover stays only on a flagged ad, until it ends, with a way out for the user.
 - The `play` build ships no ad-network block lists. The one "observe" list never blocks (decision 0027).
 - The purpose is to protect the user's own gaze, not to remove ads. The listing says so, and does not say "ad blocker".
+- The ads-only mode is off by default. The user gets it only by switching Hide people off in Advanced.
+
+**The highest risk: the ads-only mode.** Decision 0047 lets the user switch Hide people off and keep Cover full-screen ads on (section 3). It ships on Play too, as an accepted risk (decisions 0007 and 0011, amended 2026-12-17).
+
+- Every full-screen ad stays covered until its window closes. No check uncovers it.
+- No person check runs, so the cover is not part of a check for people. A reviewer can read the mode as an ad blocker.
+- The Device and Network Abuse policy (https://support.google.com/googleplay/android-developer/answer/9888379) counts interference with another app's ads as a violation. It names no exception for a choice the user makes.
+- "Keep it covered to the end" (decision 0047) gives the same result for an ad with nobody in it, with Hide people on. It is also off by default.
+- If Play objects to ad covering, the fallback below removes the ads-only mode with the rest of the ad cover.
 
 **What to show a reviewer:** the video clip at 1:05 to 1:15: cover, check, reveal if safe, the gap over the ad's own Close button, and the user closing the ad with it. Put this sentence in the notes to the reviewer:
 
 > The shield covers a full-screen ad for a short time so the person-detector can check it before the user sees it. The ad is not blocked, skipped, closed or changed. The ad is revealed after a short check of about 2 seconds that finds nobody the user chose to hide. If such a person appears, the ad stays covered until it ends, and the user can still reach its Close button. The user always closes ads themselves, with the ad's own close button or Android's own Back. The shield never taps, scrolls, types or performs any action.
 
-**Signs of a problem:** a policy email naming "Device and Network Abuse" or "Accessibility API", an update rejected after the first release, or a request to remove the declaration.
+Tell the reviewer about the ads-only mode too. Do not wait for them to find it. Put this paragraph after the sentence above:
 
-**Fallback plan (decision 0011).** In the `play` build, ad signals only make the shield scan sooner. The shield covers only when it detects a person. The switch must be small and inside `play`, not a second code path.
+> In Settings, Screen shield, Advanced, the user can switch off hiding people and keep only the ad cover. It is off by default. Users choose it when they do not want to see ad images at all, for the same reason as the rest of the app. Each full-screen ad then stays covered until it closes. A second option, "Keep it covered to the end", does the same while hiding people stays on. The ad is not blocked, skipped, closed, muted or changed, and the app does not block its network traffic. The user closes it with the ad's own close button, through a gap in the cover, or with Android's own Back.
+
+If the reviewer asks to see it, record the extra clip in section 3.
+
+**Signs of a problem:** a policy email naming "Device and Network Abuse" or "Accessibility API", an update rejected after the first release, a rejection that names ad covering or the ads-only mode, or a request to remove the declaration.
+
+**Fallback plan (decision 0011).** The switch is the BuildConfig boolean `AD_COVER_ALLOWED`, one per flavor, in `android/app/build.gradle.kts`. It is true in both flavors. The Gradle property `-Pghadd.adCoverAllowed=false` builds a flavor with it false, for tests.
+
+With the switch false:
+
+- The shield covers no whole full-screen ad, and covers no Sponsored post first.
+- Ad signals only make the shield check sooner: DNS hints, ad windows and Sponsored labels.
+- The shield covers only the people it detects.
+- Hide people stays on, so the ads-only mode is gone. Advanced hides the ad rows and the Sponsored row.
+- Home and Settings never say that the shield covers full-screen ads.
+- The stored settings do not change.
+- The switch removes all ad covering on Play. It cannot remove only the ads-only mode.
+
+To try it before a rejection: `cd android && ./gradlew assemblePlayDebug -Pghadd.adCoverAllowed=false` (release checklist, section A).
 
 Steps if Play rejects or warns:
 
 1. Do not argue in the first reply. Read the exact policy line quoted.
-2. Ship the fallback in the next `play` build. The APK channel is unaffected: it keeps cover-first.
-3. Update the video, the disclosure text (`play-disclosures.md`) and the listing line "covers full-screen ads". Remove the cover-first claims for Play.
-4. Resubmit. Keep the in-app text and the listing in step.
-5. Tell users in the changelog that the Play version covers ads only after it finds a person, and that the APK covers first.
+2. In `android/app/build.gradle.kts`, change the default of `AD_COVER_ALLOWED` in the `play` flavor from `true` to `false`. Keep `true` in the `apk` flavor: the APK channel keeps the ad cover.
+3. Build the `play` release. Test it on a phone (release checklist, section A).
+4. Update the video, the disclosure text (`play-disclosures.md`) and the listing line about full-screen ads. Remove the cover-first ad claims for Play. The app's own screens already follow the switch.
+5. Resubmit. Keep the in-app text and the listing in step.
+6. Tell users in the changelog that the Play version does not cover full-screen ads; it covers the people in them. The APK still covers ads first.
 
 **Other review risks, in order:**
 
@@ -412,4 +458,4 @@ Steps if Play rejects or warns:
 2. VPN declaration: reviewers may expect a VPN server. The text says plainly: local DNS filter, no server, no IP hiding.
 3. Data safety mismatch: the form, the policy, the in-app text and the listing must say the same about DNS lookups.
 4. Android 17 Advanced Protection Mode revokes accessibility for non-accessibility tools. The app detects it and explains. Tell the reviewer in the notes.
-5. Closed testing: a new personal developer account may need a closed test with a set number of testers for 14 days before production access (the rule was 12 testers when this was written). Check the account type in the console and plan time for it (see the release checklist).
+5. Closed testing: a personal developer account created after 13 November 2023 must run a closed test before production. At least 12 testers must be opted in for 14 days (https://support.google.com/googleplay/android-developer/answer/14151465). Check the account type in the console. Plan at least two weeks for it (see the release checklist).

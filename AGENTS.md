@@ -48,6 +48,7 @@ These files are contracts between components. Change them only with a decision r
 
 - `play`: Google Play build. Must never ship ad-network blocklists (decision 0007).
 - `apk`: GitHub Releases / F-Droid build. Ad-network lists enabled.
+- Both cover full-screen ads. `AD_COVER_ALLOWED` is the Play fallback switch, true in both flavors (decision 0011).
 - Anything that touches store policy (Accessibility, VPN, ads) needs a decision record.
 
 ## 7. Style

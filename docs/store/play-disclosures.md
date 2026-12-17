@@ -136,11 +136,12 @@ Buttons: "Agree and open settings" and "Not now".
 
 **Core functionality that needs the API (short description):**
 
-Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot`), find people in them with an on-device model, and draw an overlay that blurs or covers those people. It reads the labels and class names of on-screen elements (for example Close, Skip, Sponsored) to decide when to check sooner, and to leave a gap over a Close button so the user can close an ad. The service performs no actions: it never taps, scrolls, types or sends Back or Home.
+Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot`), find people in them with an on-device model, and draw an overlay that blurs or covers those people. It reads the labels and class names of on-screen elements (for example Close, Skip, Sponsored) to decide when to check sooner, and to leave a gap over a Close button so the user can close an ad. It covers a full-screen ad while it checks the ad for people, and keeps it covered if a person in it needs hiding. The user can also choose to hide no people and only cover full-screen ads; each full-screen ad then stays covered until it closes. While an ad is covered, the screenshot is also searched for the ad's close button (X). The service performs no actions: it never taps, scrolls, types or sends Back or Home.
 
 **Why the API is needed:** Android offers no other way to see other apps' screens without asking for screen recording consent in every session. The overlay must sit above other apps.
 
-- The user can switch parts of the shield off in Settings → Screen shield → Advanced (decision 0047): hiding people, covering full-screen ads, the hole over an ad's X, the corner peek, and covering first on Sponsored posts or at the start of Reels and Shorts. All are on by default. With hiding people off, the shield takes screenshots only while a full-screen ad is covered.
+- The user can switch parts of the shield off in Settings → Screen shield → Advanced (decision 0047): hiding people, covering full-screen ads, the hole over an ad's X, the corner peek, and covering first on Sponsored posts or at the start of Reels and Shorts. All are on by default.
+- One combination is the ads-only mode: Hide people off, Cover full-screen ads on. It is off by default, and it ships on Play too. The shield then hides no person and runs no model. It covers each full-screen ad until the ad's window closes. It takes screenshots only while a full-screen ad is covered, and only to find the ad's X. The full text is in `docs/store/play-console.md`, section 3.
 
 **What the service does not do:**
 
