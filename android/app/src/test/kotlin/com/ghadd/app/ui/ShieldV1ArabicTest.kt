@@ -25,9 +25,9 @@ class ShieldV1ArabicTest {
         val vm = KeepRunningViewModel({ false }, OemBrand.XIAOMI, FakeAppPrefs())
         compose.setContent { GhaddTheme { KeepRunningScreen(vm, onBack = {}) } }
         compose.onNodeWithText("إبقاء غضّ يعمل").assertIsDisplayed()
-        compose.onNodeWithText("مرشّح المواقع: شبكة VPN التي تعمل دائمًا").assertIsDisplayed()
+        compose.onNodeWithText("حجب المواقع: شبكة VPN قيد التشغيل دائمًا").assertIsDisplayed()
         compose.onNodeWithText("خطوات لهواتف شاومي وريدمي وبوكو").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("فعّل «التشغيل التلقائي».").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("فتح تحسين البطارية").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("تفعيل «التشغيل التلقائي».").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("فتح «تحسين البطارية»").performScrollTo().assertIsDisplayed()
     }
 }

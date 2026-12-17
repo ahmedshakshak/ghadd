@@ -282,8 +282,8 @@ internal class OverlayRenderer(
             val seconds = label.seconds ?: 0
             return when (label.note) {
                 LabelNote.CLOSE_BUTTON -> context.getString(R.string.shield_label_close_button)
-                LabelNote.EDGES_OPEN_IN -> context.getString(R.string.shield_label_edges_open_in, seconds)
-                LabelNote.AD_ENDS_IN -> context.getString(R.string.shield_label_ad_ends_in, seconds)
+                LabelNote.EDGES_OPEN_IN -> context.resources.getQuantityString(R.plurals.shield_label_edges_open_in, seconds, seconds)
+                LabelNote.AD_ENDS_IN -> context.resources.getQuantityString(R.plurals.shield_label_ad_ends_in, seconds, seconds)
                 null -> null
             }
         }

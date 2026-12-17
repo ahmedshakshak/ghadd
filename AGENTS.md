@@ -55,4 +55,5 @@ These files are contracts between components. Change them only with a decision r
 
 - Kotlin: official Kotlin style, ktlint. Go: gofmt, go vet. Python: ruff.
 - Write docs in plain language: short sentences, no jargon without an explanation.
+- Every new Arabic string follows decision 0050: its voice, gender-neutral forms, glossary, Latin digits and plurals.
 - License: AGPL-3.0. Every new dependency must be AGPL-compatible; note its license in the decision record.

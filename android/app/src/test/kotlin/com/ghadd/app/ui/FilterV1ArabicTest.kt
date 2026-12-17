@@ -26,9 +26,9 @@ class FilterV1ArabicTest {
     fun `bypass screen is in Arabic`() {
         val state = IgnoreListUiState(loading = false, ignored = listOf(AppEntry("com.example.bank", "Bank")))
         compose.setContent { GhaddTheme { FilterBypassContent(state, {}, {}, { _, _ -> }) } }
-        compose.onNodeWithText("تطبيقات يتجاهلها المرشّح").assertIsDisplayed()
+        compose.onNodeWithText("التطبيقات المستثناة من الحجب").assertIsDisplayed()
         compose.onNodeWithText("Bank").assertIsDisplayed()
-        compose.onNodeWithText("أوقف التجاهل").assertIsDisplayed()
+        compose.onNodeWithText("إلغاء الاستثناء").assertIsDisplayed()
     }
 
     @Test
@@ -39,6 +39,6 @@ class FilterV1ArabicTest {
         }
         compose.onNodeWithText("محجوب").assertIsDisplayed()
         compose.onNodeWithText("www.bad.example").assertIsDisplayed()
-        compose.onNodeWithText("اسمح بهذا الموقع دائمًا").assertIsDisplayed()
+        compose.onNodeWithText("السماح بهذا الموقع دائمًا").assertIsDisplayed()
     }
 }

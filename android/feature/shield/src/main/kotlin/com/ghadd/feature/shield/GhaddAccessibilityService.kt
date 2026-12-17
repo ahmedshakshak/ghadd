@@ -1,9 +1,11 @@
 package com.ghadd.feature.shield
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.content.Intent
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import com.ghadd.core.data.LatinDigits
 
 /**
  * The screen shield's entry point (decision 0005). The system creates it once the user turns it on
@@ -12,6 +14,11 @@ import android.view.accessibility.AccessibilityEvent
  */
 class GhaddAccessibilityService : AccessibilityService() {
     private var runtime: ShieldRuntime? = null
+
+    /** Arabic keeps Latin digits in the cover labels (decision 0050). */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LatinDigits.wrap(base))
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
