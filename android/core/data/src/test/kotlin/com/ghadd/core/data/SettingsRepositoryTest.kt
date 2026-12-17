@@ -5,6 +5,7 @@ import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.model.YouTubeRestriction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -116,6 +117,34 @@ class SettingsRepositoryTest {
             assertEquals(true, loaded.adCornerPeek)
             assertEquals(true, loaded.coverFirstSponsored)
             assertEquals(true, loaded.coverFirstShortVideoStart)
+        }
+
+    @Test
+    fun fileWrittenBeforeTheDnsServerChoiceLoadsWithTheDefaultServer() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Decision 0048: an older build saved no dnsServer field.
+            tmp.root.resolve("old.json").writeText(
+                """{"settings":{"genderTarget":"MEN","youTubeRestriction":"STRICT","listOverrides":{"hagezi-pro":true}}}""",
+            )
+            val loaded = repo("old.json").settings.first()!!
+            assertEquals(
+                FilterSettings(
+                    GenderTarget.MEN,
+                    youTubeRestriction = YouTubeRestriction.STRICT,
+                    listOverrides = mapOf("hagezi-pro" to true),
+                ),
+                loaded,
+            )
+            assertNull(loaded.dnsServer)
+        }
+
+    @Test
+    fun aChosenDnsServerIsStored() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = repo()
+            repo.set(FilterSettings(GenderTarget.WOMEN))
+            repo.update { it.copy(dnsServer = "https://dns.example.com/dns-query") }
+            assertEquals("https://dns.example.com/dns-query", repo.settings.first()!!.dnsServer)
         }
 
     @Test

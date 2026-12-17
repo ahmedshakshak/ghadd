@@ -97,6 +97,11 @@ data class FilterSettings(
     val coverFirstSponsored: Boolean = true,
     /** Smart Strict covers first when a Reel or Short starts (decision 0009). */
     val coverFirstShortVideoStart: Boolean = true,
+    /**
+     * The user's own DNS-over-HTTPS server for allowed lookups, in [DnsServerUrl] normal form
+     * (decision 0048). Null uses the default: Cloudflare, with Quad9 as the fallback (decision 0028).
+     */
+    val dnsServer: String? = null,
 ) {
     /** The user's choice, else the build's default: true for test builds only (decision 0046). */
     fun keepsReports(testBuild: Boolean): Boolean = keepReports ?: testBuild
