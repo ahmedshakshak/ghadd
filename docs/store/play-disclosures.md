@@ -22,7 +22,7 @@ Ghadd checks website names on your phone. It blocks adult, gambling and similar 
 - Sets up a local VPN on your phone. Android shows a key icon.
 - Only DNS lookups enter it: the website names your phone asks for. Other traffic does not.
 - Checks each name against block lists stored on your phone. It blocks adult, gambling, dating, malware and filter-bypass sites.
-- Sends allowed lookups, encrypted, to Cloudflare (1.1.1.1), and also to Quad9 (9.9.9.10) when Cloudflare is slow or down. Both see the names and your IP address. Blocked names never leave your phone.
+- Sends allowed lookups, encrypted, to Cloudflare (1.1.1.1), and also to Quad9 (9.9.9.10) when Cloudflare is slow or down. You can choose your own DNS-over-HTTPS server instead. Then Cloudflare and Quad9 get only your server's name and the lookups it does not answer. These servers see the names and your IP address. Blocked names never leave your phone.
 - Downloads new block lists from GitHub. GitHub sees your IP address. No setting or identifier is sent.
 
 **What it never does**
@@ -83,7 +83,7 @@ Buttons: "Agree and open settings" and "Not now".
 - ينشئ شبكة VPN محلية على هاتفك. ويعرض أندرويد أيقونة مفتاح.
 - لا يدخلها إلا استعلامات DNS: أسماء المواقع التي يسأل عنها هاتفك. أما بقية البيانات فلا تدخلها.
 - يقارن كل اسم بقوائم حجب محفوظة على هاتفك. يحجب مواقع المحتوى الإباحي والقمار والمواعدة والبرمجيات الخبيثة وتجاوز المرشّح.
-- يرسل الاستعلامات المسموح بها مشفّرة إلى Cloudflare (‏1.1.1.1)، وإلى Quad9 (‏9.9.9.10) أيضًا عندما يكون Cloudflare بطيئًا أو متعطّلًا. يرى الخادمان الأسماء وعنوان IP الخاص بك. أما الأسماء المحجوبة فلا تغادر هاتفك أبدًا.
+- يرسل الاستعلامات المسموح بها مشفّرة إلى Cloudflare (‏1.1.1.1)، وإلى Quad9 (‏9.9.9.10) أيضًا عندما يكون Cloudflare بطيئًا أو متعطّلًا. ويمكنك أن تختار بدلًا منهما خادم DNS عبر HTTPS خاصًّا بك. وحينها لا يصل إلى Cloudflare و Quad9 إلا اسم خادمك والاستعلامات التي لا يجيب عنها. ترى هذه الخوادم الأسماء وعنوان IP الخاص بك. أما الأسماء المحجوبة فلا تغادر هاتفك أبدًا.
 - ينزّل قوائم الحجب الجديدة من GitHub. يرى GitHub عنوان IP الخاص بك. ولا يُرسَل أي إعداد أو معرّف.
 
 **ما الذي لا يفعله أبدًا**
@@ -167,6 +167,7 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 
 - The app does not collect, store or share browsing history.
 - Allowed DNS lookups go, encrypted (DNS over HTTPS), to Cloudflare (`cloudflare-dns.com`) in place of the network's DNS. They also go to Quad9 without its threat filter (`dns10.quad9.net`) when Cloudflare is slow or down. Both resolvers see the queried names and the device IP address. Cloudflare's and Quad9's own privacy policies apply to that traffic (decision 0028).
+- The user can choose their own DNS-over-HTTPS server in Settings instead (decision 0048). Allowed lookups then go, encrypted, to that server. Cloudflare and Quad9 then get only that server's name and the lookups it does not answer. The app offers no list of servers.
 - Blocked names are answered on the device and are never sent to any resolver.
 - The app sends no client subnet (ECS) with these lookups.
 - The app downloads block lists from GitHub. GitHub sees the device IP address. No setting or identifier is sent.
@@ -188,7 +189,7 @@ Superseded for submission by `docs/store/play-console.md`, section 5 (decision 0
 | Can users ask for data deletion? | Not applicable: no data is collected |
 | Account required? | No |
 
-Settings (who to hide, how the shield hides, the apps each part ignores) stay on the device. Note on lookups: allowed DNS lookups reach Cloudflare, and also Quad9 when Cloudflare is slow or down, as DNS lookups reach the network's resolver without the app (decision 0028). Check whether the "No" in the first row still fits Play's definition of sharing before submitting.
+Settings (who to hide, how the shield hides, the apps each part ignores) stay on the device. Note on lookups: allowed DNS lookups reach Cloudflare, and also Quad9 when Cloudflare is slow or down, or a DNS-over-HTTPS server the user chooses, as DNS lookups reach the network's resolver without the app (decisions 0028, 0048). Check whether the "No" in the first row still fits Play's definition of sharing before submitting.
 
 ## 7. Permissions and queries
 
