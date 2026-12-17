@@ -17,6 +17,7 @@ import com.ghadd.app.ui.common.RowDivider
 import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.choiceLabel
 import com.ghadd.app.ui.common.description
+import com.ghadd.app.ui.theme.ThemeChoice
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.YouTubeRestriction
 
@@ -103,6 +104,29 @@ fun YouTubeScreen(
                     title = stringResource(R.string.settings_youtube_strict),
                     description = stringResource(R.string.settings_youtube_strict_desc),
                 )
+            }
+        }
+    }
+}
+
+/** "Appearance": the phone's setting, light or dark (decision 0045, amended). */
+@Composable
+fun AppearanceScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.state.collectAsState()
+    ScreenScaffold(stringResource(R.string.settings_appearance), stringResource(R.string.navigate_up), onBack) {
+        GroupCard {
+            Column(Modifier.selectableGroup()) {
+                ThemeChoice.entries.forEachIndexed { index, choice ->
+                    if (index > 0) RowDivider()
+                    RadioRow(
+                        selected = state.theme == choice,
+                        onSelect = { viewModel.setTheme(choice) },
+                        title = stringResource(choice.label),
+                    )
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.ghadd.app
 
 import android.app.Application
+import androidx.appcompat.app.AppCompatDelegate
 import com.ghadd.app.work.FilterCheckScheduler
 import com.ghadd.app.work.ListRefreshWorker
 import com.ghadd.core.data.SettingsRepository
@@ -45,6 +46,8 @@ class GhaddApp :
 
     override fun onCreate() {
         super.onCreate()
+        // Before the first screen, so the stored look holds after a restart.
+        AppCompatDelegate.setDefaultNightMode(container.appPrefs.state.value.themeChoice.nightMode)
         // Before anything else: Android can start the always-on VPN service right after boot.
         VpnController.configure(container.vpnDependencies)
         // Android may have killed the process with the filter on, and it does not restart the

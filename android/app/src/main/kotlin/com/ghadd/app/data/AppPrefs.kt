@@ -1,6 +1,7 @@
 package com.ghadd.app.data
 
 import android.content.Context
+import com.ghadd.app.ui.theme.ThemeChoice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -13,6 +14,8 @@ data class AppPrefsState(
     val filterSetUp: Boolean = false,
     /** The screen shield was on at least once. Before that, Home says "Not set up" (decision 0045). */
     val shieldSetUp: Boolean = false,
+    /** Dark, light or the phone's setting. Old installs read as the phone's setting. */
+    val themeChoice: ThemeChoice = ThemeChoice.SYSTEM,
 )
 
 interface AppPrefs {
@@ -33,6 +36,7 @@ class SharedPreferencesAppPrefs(
                 onboardingCompleted = prefs.getBoolean(ONBOARDING_DONE, false),
                 filterSetUp = prefs.getBoolean(FILTER_SET_UP, false),
                 shieldSetUp = prefs.getBoolean(SHIELD_SET_UP, false),
+                themeChoice = ThemeChoice.fromStored(prefs.getString(THEME_CHOICE, null)),
             ),
         )
     override val state: StateFlow<AppPrefsState> = flow
@@ -46,6 +50,7 @@ class SharedPreferencesAppPrefs(
             .putBoolean(ONBOARDING_DONE, next.onboardingCompleted)
             .putBoolean(FILTER_SET_UP, next.filterSetUp)
             .putBoolean(SHIELD_SET_UP, next.shieldSetUp)
+            .putString(THEME_CHOICE, next.themeChoice.name)
             .apply()
         flow.value = next
     }
@@ -56,5 +61,6 @@ class SharedPreferencesAppPrefs(
         const val ONBOARDING_DONE = "onboarding_completed"
         const val FILTER_SET_UP = "filter_set_up"
         const val SHIELD_SET_UP = "shield_set_up"
+        const val THEME_CHOICE = "theme_choice"
     }
 }

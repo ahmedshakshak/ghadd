@@ -1,5 +1,6 @@
 package com.ghadd.app.ui
 
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.ghadd.app.AppContainer
@@ -61,6 +62,8 @@ class ViewModelFactory(
                     container.shieldStatus,
                     container.adCoverAllowed,
                     container.protectionController.vpnDetails,
+                    container.appPrefs,
+                    AppCompatDelegate::setDefaultNightMode,
                 )
             DnsServerViewModel::class.java ->
                 DnsServerViewModel(

@@ -2,6 +2,7 @@ package com.ghadd.app.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ghadd.app.data.AppPrefs
 import com.ghadd.app.data.ListCatalog
 import com.ghadd.app.data.SettingsStore
 import com.ghadd.app.integration.COVER_FIRST_MIN_SDK
@@ -13,6 +14,7 @@ import com.ghadd.app.ui.common.withChoice
 import com.ghadd.app.ui.language.AppLanguage
 import com.ghadd.app.ui.language.InMemoryLanguageSetting
 import com.ghadd.app.ui.language.LanguageSetting
+import com.ghadd.app.ui.theme.ThemeChoice
 import com.ghadd.core.blocklist.ListKind
 import com.ghadd.core.blocklist.Manifest
 import com.ghadd.core.model.AdWithNobody
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -36,6 +39,7 @@ data class SettingsUiState(
     /** Null until onboarding saved the first settings. */
     val settings: FilterSettings? = null,
     val language: AppLanguage = AppLanguage.SYSTEM,
+    val theme: ThemeChoice = ThemeChoice.SYSTEM,
     /** Categories with a block list on, in list order. Null before the first download. */
     val enabledCategories: List<String>? = null,
     /** "Help improve detection" (decision 0046): the user's choice, else the build's default. */
@@ -70,6 +74,10 @@ class SettingsViewModel(
     val adCoverAllowed: Boolean = true,
     /** The filter's facts, for the DNS server row (decision 0048). */
     vpnDetails: Flow<VpnDetails> = flowOf(VpnDetails()),
+    /** Where the look is stored. Null in tests that do not care. */
+    private val appPrefs: AppPrefs? = null,
+    /** Applies the night mode to the running app, for example `AppCompatDelegate::setDefaultNightMode`. */
+    private val applyNightMode: (Int) -> Unit = {},
 ) : ViewModel() {
     private val manifest = MutableStateFlow<Manifest?>(null)
     private val testBuild = reports?.testBuild ?: false
@@ -91,11 +99,12 @@ class SettingsViewModel(
             languages.current,
             manifest,
             reports?.reports ?: flowOf(emptyList()),
-            vpnDetails,
-        ) { s, lang, m, saved, details ->
+            combine(vpnDetails, appPrefs?.state?.map { it.themeChoice } ?: flowOf(ThemeChoice.SYSTEM), ::Pair),
+        ) { s, lang, m, saved, (details, theme) ->
             SettingsUiState(
                 s?.withAdCoverAllowed(adCoverAllowed),
                 lang,
+                theme,
                 m?.let { enabledCategories(it, s) },
                 keepReports = s?.keepsReports(testBuild) ?: testBuild,
                 reportCount = saved.size,
@@ -166,6 +175,12 @@ class SettingsViewModel(
     }
 
     fun setLanguage(language: AppLanguage) = languages.set(language)
+
+    /** Stores the look, then applies it. AppCompat recreates the screen at once. */
+    fun setTheme(choice: ThemeChoice) {
+        appPrefs?.update { it.copy(themeChoice = choice) }
+        applyNightMode(choice.nightMode)
+    }
 
     /** "Help improve detection" (decision 0046). Off wipes the buffer and every report. */
     fun setKeepReports(on: Boolean) = change { it.copy(keepReports = on) }

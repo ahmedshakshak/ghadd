@@ -65,6 +65,7 @@ class SettingsNavigation(
     val about: () -> Unit = {},
     val activity: () -> Unit = {},
     val reports: () -> Unit = {},
+    val appearance: () -> Unit = {},
 )
 
 @Composable
@@ -107,6 +108,8 @@ fun SettingsContent(
         GroupLabel(stringResource(R.string.settings_group_app), GhaddIcons.Apps)
         GroupCard {
             LanguageBlock(state.language, viewModel::setLanguage)
+            RowDivider()
+            NavRow(stringResource(R.string.settings_appearance), stringResource(state.theme.label), navigation.appearance)
             RowDivider()
             NavRow(
                 stringResource(R.string.settings_keep_running),

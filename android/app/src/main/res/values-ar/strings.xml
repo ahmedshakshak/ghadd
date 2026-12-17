@@ -269,6 +269,10 @@
     <string name="settings_youtube_moderate_desc">يخفي ما يصنّفه يوتيوب محتوى صريحًا.</string>
     <string name="settings_youtube_strict">صارم</string>
     <string name="settings_youtube_strict_desc">ويُخفي أيضًا كثيرًا من الدروس ومقاطع الأخبار السليمة.</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="appearance_system">حسب إعداد الهاتف</string>
+    <string name="appearance_light">فاتح</string>
+    <string name="appearance_dark">داكن</string>
     <string name="settings_about">حول التطبيق</string>
     <string name="settings_about_desc">الإصدار والخصوصية والتراخيص</string>
     <string name="settings_allowlist">التطبيقات المستثناة من ستر الشاشة</string>

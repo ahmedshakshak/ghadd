@@ -33,6 +33,7 @@ import com.ghadd.app.ui.reports.ReportsViewModel
 import com.ghadd.app.ui.settings.AdvancedShieldScreen
 import com.ghadd.app.ui.settings.AllowlistScreen
 import com.ghadd.app.ui.settings.AllowlistViewModel
+import com.ghadd.app.ui.settings.AppearanceScreen
 import com.ghadd.app.ui.settings.DnsServerScreen
 import com.ghadd.app.ui.settings.DnsServerViewModel
 import com.ghadd.app.ui.settings.ListSourcesScreen
@@ -60,6 +61,7 @@ object Routes {
     const val SHIELD_MODE = "settings/shield-mode"
     const val PROTECTED_SCREENS = "settings/protected-screens"
     const val YOUTUBE = "settings/youtube"
+    const val APPEARANCE = "settings/appearance"
     const val LIST_SOURCES = "settings/lists/sources"
     const val REPORTS = "settings/reports"
     const val ADVANCED = "settings/advanced"
@@ -120,6 +122,7 @@ fun GhaddNavHost(
                     about = { nav.navigate(Routes.ABOUT) },
                     activity = { nav.navigate(Routes.ACTIVITY) },
                     reports = { nav.navigate(Routes.REPORTS) },
+                    appearance = { nav.navigate(Routes.APPEARANCE) },
                 ),
             )
         }
@@ -128,6 +131,7 @@ fun GhaddNavHost(
             Routes.PROTECTED_SCREENS,
         ) { ProtectedScreensScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.ADVANCED) { AdvancedShieldScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.APPEARANCE) { AppearanceScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.YOUTUBE) { YouTubeScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.DNS_SERVER) { DnsServerScreen(viewModel<DnsServerViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.LISTS) {

@@ -1,6 +1,6 @@
 # 0045. UX redesign: first run, Home with per-feature pause, Settings by feature
 
-- **Status:** Accepted (amended 2026-12-16 by phone review items 13 and 17: slider direction, default 0.60; item 12: about credits; Home loading state)
+- **Status:** Accepted (amended 2026-12-16 by phone review items 13 and 17: slider direction, default 0.60; item 12: about credits; Home loading state; 2026-12-17: Appearance setting)
 - **Date:** 2026-12-16
 - **Type:** Business
 - **Affects:** `android/app` (first run, Home, pause sheet, Settings, block lists, ignored apps, Keep Ghadd running, theme, language), `feature:vpn` (`FilterPause`, `FilterIntent`, `VpnState.Paused`, notification), `docs/store/*`, `fastlane/metadata`. Amends 0012 and 0026; refines 0031.
@@ -67,3 +67,5 @@ A part that never ran reads as "Not set up" (`AppPrefs.filterSetUp`, `shieldSetU
 **Amended 2026-12-16 (items 13, 17).** The slider starts at "Hide less" (0.90) and ends at "Hide more" (0.50); stored values keep their meaning. RTL mirrors it. The default is 0.60, one stop from the "Hide more" end ("Hides more"); "Balanced" stays the name of 0.70. About credits are built from the bundled `models.json` and `NOTICE.txt` (item 12).
 
 **Amended 2026-12-16 (loading state).** Home started from a default that read as "Something needs attention" for 1 to 2 seconds. Until settings and the filter and shield states arrive, Home now shows a calm spinner and "Checking your protection…", with no headline, part rows or buttons. `HomeUiState.loading` is true only before the first real state.
+
+**Amended 2026-12-17 (Appearance).** Settings has an Appearance row next to Language: Phone's setting (default), Light or Dark. The choice lives in `AppPrefs`, not in `FilterSettings`. Old installs read as Phone's setting. `GhaddApp` applies it at start with `AppCompatDelegate.setDefaultNightMode`, so it holds after a restart. The shield overlay and the notifications keep their look.

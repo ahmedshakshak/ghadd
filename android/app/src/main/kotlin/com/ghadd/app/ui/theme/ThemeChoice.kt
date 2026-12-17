@@ -1,0 +1,30 @@
+package com.ghadd.app.ui.theme
+
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatDelegate
+import com.ghadd.app.R
+
+/** The app's look (decision 0045, amended). [SYSTEM] follows the phone's dark or light setting. */
+enum class ThemeChoice(
+    /** The AppCompat night mode that gives this look. */
+    val nightMode: Int,
+) {
+    SYSTEM(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM),
+    LIGHT(AppCompatDelegate.MODE_NIGHT_NO),
+    DARK(AppCompatDelegate.MODE_NIGHT_YES),
+    ;
+
+    @get:StringRes
+    val label: Int
+        get() =
+            when (this) {
+                SYSTEM -> R.string.appearance_system
+                LIGHT -> R.string.appearance_light
+                DARK -> R.string.appearance_dark
+            }
+
+    companion object {
+        /** The stored name. A missing or unknown name reads as [SYSTEM]. */
+        fun fromStored(name: String?): ThemeChoice = entries.firstOrNull { it.name == name } ?: SYSTEM
+    }
+}
