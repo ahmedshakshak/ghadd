@@ -31,7 +31,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0025](0025-detection-models.md) | Detection models: YOLO11n and TinyCLIP with a gender head | Technical | Accepted (gender classifier amended by 0043) |
 | [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted (amended by 0040; first run, Home, Settings replaced by 0045) |
 | [0027](0027-observe-only-ad-hints.md) | Observe-only ad hints for the Play build | Policy | Accepted |
-| [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Amended 2026-12-16: pause rule superseded by 0031; refusals, DoH race, serve stale |
+| [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Amended 2026-12-16: pause rule superseded by 0031; refusals, DoH race, serve stale. The user's own server: 0048 |
 | [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Amended by 0036, 0039, 0040, 0046; shroud labels, corner X search; no "Close ad" window (see 0014) |
 | [0030](0030-apk-abi-splits.md) | APK ABI splits; Play uses App Bundles | Technical | Accepted |
 | [0031](0031-pause-behaviour.md) | Pausing the filter and the shield | Technical | Accepted (amended by 0044, 0045) |
