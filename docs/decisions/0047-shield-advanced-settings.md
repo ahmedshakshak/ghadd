@@ -1,6 +1,6 @@
 # 0047. Advanced shield settings: the user chooses the shield's parts
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false)
 - **Date:** 2026-12-17
 - **Type:** Business
 - **Affects:** `core:model` (`FilterSettings`, `AdWithNobody`), `core:policy` (`RiskEvaluator`, `AdCoverController`), `feature:shield` (`ShieldController`, `FrameAnalyzer`, `SkipLog`), `android/app` (Settings, Advanced shield settings, Home). Refines 0009, 0011, 0014 and 0021.
@@ -55,3 +55,22 @@ Two cases the approved list did not name, decided the same way:
 - **Hide the rows that do nothing now:** the user would not see why a setting disappeared. Dimmed rows with a note explain it.
 - **Allow both parts off:** a shield that does nothing still holds the accessibility service. Pausing is clearer, and Home then says it is paused.
 - **Keep the close-button delay on the main Settings screen:** it only matters for ads, so it sits with the other ad rows.
+
+## Amended (2026-12-17): ads-only mode on Play; the rows without ad covering
+
+**Ads-only mode ships on Play too.** Ahmed decided that `play` is the `apk` build in every way except DNS ad blocking (decisions 0007 and 0011, amended).
+
+- Rule 2 (Hide people off, Cover ads on) ships on Play. It is an accepted risk, the highest one for the ad review.
+- `docs/store/play-console.md` section 3 describes it in the declaration. Section 8 says what to tell the reviewer.
+
+**The fallback switch exists.** Decision 0011 (amended) adds the BuildConfig boolean `AD_COVER_ALLOWED`. It is true in both flavors. With it false, the screens change as follows:
+
+- Advanced hides the "Full-screen ads" group and the Sponsored posts row. "Start of Reels and Shorts" stays.
+- These rows are hidden, not dimmed. They never work in such a build, so no note could help the user.
+- Hide people cannot go off, as on Android 11 to 13 (rule 1). The dialog says "This copy of Ghadd does not cover ads".
+- The screens and the shield read the settings with Hide people on and Cover full-screen ads off (`FilterSettings.withAdCoverAllowed`). The stored settings keep the user's choices.
+- The Advanced row in Settings says "Hides people. Does not cover ads.".
+- Home never says "On. Covers full-screen ads.". It says whom the shield hides.
+- "Cover risky moments first" names the start of Reels and Shorts as its example, not full-screen ads.
+- Debug mode logs `skip ad_cover_not_allowed` (rule 8) when an ad window or a Sponsored post is not covered.
+- New strings, English and Arabic: `advanced_both_off_body_no_ads`, `mode_smart_strict_desc_no_ads`. The Arabic needs a native review.
