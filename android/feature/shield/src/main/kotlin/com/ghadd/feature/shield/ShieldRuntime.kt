@@ -144,6 +144,7 @@ internal class ShieldRuntime(
             motionStats = ShieldDiagnostics.motion,
             frames = MotionSwitches.pacer,
             predict = { !MotionSwitches.baseline() },
+            adCoverAllowed = host.adCoverAllowed,
         )
 
     private val screenReceiver =

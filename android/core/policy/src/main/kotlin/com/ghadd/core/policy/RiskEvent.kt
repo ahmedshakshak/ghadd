@@ -56,6 +56,12 @@ enum class RiskReason {
 
     /** The user switched Hide people off (decision 0047). Only a full-screen ad raises risk. */
     PEOPLE_OFF,
+
+    /**
+     * An ad window or a Sponsored label in a build that may not cover ads (decision 0011 fallback).
+     * Like [DNS_AD_HINT]: the shield checks sooner and covers only the people it finds.
+     */
+    AD_HINT,
 }
 
 data class RiskAssessment(

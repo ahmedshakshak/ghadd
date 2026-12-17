@@ -188,6 +188,7 @@ class ShieldControllerTest {
         val scope: TestScope,
         api: Int,
         screenBox: BoundingBox = screen,
+        adCoverAllowed: Boolean = true,
     ) {
         val sink = FakeSink()
         val platform = FakePlatform(screenBox)
@@ -215,6 +216,7 @@ class ShieldControllerTest {
                 homeScreen = { it == launcher },
                 debug = sink,
                 motionStats = motionStats,
+                adCoverAllowed = adCoverAllowed,
             )
 
         fun start(settings: FilterSettings? = settings()) {
@@ -236,7 +238,8 @@ class ShieldControllerTest {
     private fun TestScope.harness(
         api: Int = 34,
         screenBox: BoundingBox = screen,
-    ) = Harness(this, api, screenBox)
+        adCoverAllowed: Boolean = true,
+    ) = Harness(this, api, screenBox, adCoverAllowed)
 
     private fun expanded(box: BoundingBox) = OverlayLayout.patchRect(box, screen)
 
@@ -2443,5 +2446,76 @@ class ShieldControllerTest {
             assertTrue("${h.sink.notes}", h.sink.notes.none { it.startsWith("ad corners open") })
             h.controller.onWindowChanged(app, "MainActivity", 8, true)
             advanceUntilIdle()
+        }
+
+    // Decision 0011 fallback: a build that may not cover ads (AD_COVER_ALLOWED false).
+
+    @Test
+    fun `without ad covering a full-screen ad is checked at once, not covered, and people in it are hidden`() =
+        runTest {
+            val h = harness(adCoverAllowed = false)
+            h.sink.recording = true
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceTimeBy(1_000)
+            val captures = h.platform.captures.size
+            h.controller.onWindowChanged(app, adActivity, 8, true)
+            runCurrent()
+            assertEquals("no debounce: the ad window is a hint", captures + 1, h.platform.captures.size)
+            advanceTimeBy(6_000)
+            assertTrue(h.platform.scenes.none { it.shroud != null })
+            assertNull(h.controller.coveredAdWindow)
+            assertEquals(1, h.platform.scene.patches.size)
+            assertTrue("${h.sink.notes}", h.sink.notes.contains("skip ad_cover_not_allowed $app"))
+            h.controller.onWindowChanged(app, "MainActivity", 9, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `without ad covering stored ads-only settings still hide people and cover no ad`() =
+        runTest {
+            for (mode in ShieldMode.entries) {
+                val h = harness(adCoverAllowed = false)
+                h.platform.textured = true
+                h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+                h.start(settings(mode = mode).copy(hidePeople = false))
+                h.controller.onWindowChanged(app, adActivity, 7, true)
+                advanceTimeBy(6_000)
+                assertNull(mode.name, h.controller.coveredAdWindow)
+                assertTrue(mode.name, h.platform.scenes.none { it.shroud?.reason == ShroudReason.AD })
+                assertTrue(mode.name, h.detector.calls > 0)
+                assertEquals(mode.name, 1, h.platform.scene.patches.size)
+                h.controller.onWindowChanged(app, "MainActivity", 8, true)
+                advanceUntilIdle()
+            }
+        }
+
+    @Test
+    fun `without ad covering a sponsored label makes the shield check, never cover first`() =
+        runTest {
+            val instagram = "com.instagram.android"
+            for (allowed in listOf(true, false)) {
+                val h = harness(adCoverAllowed = allowed)
+                h.sink.recording = true
+                h.detector.detections = emptyList()
+                h.start(settings(mode = ShieldMode.SMART_STRICT))
+                h.controller.onWindowChanged(instagram, "com.instagram.mainactivity.MainActivity", 7, true)
+                advanceTimeBy(1_000)
+                val captures = h.platform.captures.size
+                h.platform.tree = TreeSnapshot(instagram, node(children = listOf(node(text = "Sponsored"))))
+                h.controller.onContentChanged(instagram, 7, structural = true) { true }
+                advanceTimeBy(2_000)
+                val coveredFirst = h.platform.scenes.any { it.shroud?.reason == ShroudReason.COVER_FIRST }
+                assertEquals("allowed $allowed", allowed, coveredFirst)
+                assertTrue("allowed $allowed", h.platform.captures.size > captures)
+                assertEquals(
+                    "${h.sink.notes}",
+                    !allowed,
+                    h.sink.notes.contains("skip ad_cover_not_allowed $instagram"),
+                )
+                h.controller.onWindowChanged(app, "MainActivity", 8, true)
+                advanceUntilIdle()
+            }
         }
 }

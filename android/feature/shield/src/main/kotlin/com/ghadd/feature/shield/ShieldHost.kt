@@ -36,6 +36,12 @@ interface ShieldHost {
     val adHintSource: AdHintSource get() = AdHintSource.NONE
 
     /**
+     * False in a build that may not cover ads (decision 0011 fallback). Ad signals then only make the
+     * shield check sooner, and Hide people stays on.
+     */
+    val adCoverAllowed: Boolean get() = true
+
+    /**
      * Cover screens that block screenshots (`FLAG_SECURE`), such as banking apps and DRM video,
      * instead of leaving them alone (decision 0005). Reads `FilterSettings.coverProtectedScreens`,
      * which is off by default.

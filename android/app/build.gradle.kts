@@ -19,6 +19,9 @@ val abiSplits =
         it.contains("ApkRelease", ignoreCase = true) || it.substringAfterLast(':') == "assembleRelease"
     }
 
+// Decision 0011: the Play fallback switch. -Pghadd.adCoverAllowed=false builds without ad covering, to test it.
+val adCoverAllowedOverride: Boolean? = providers.gradleProperty("ghadd.adCoverAllowed").orNull?.toBooleanStrict()
+
 android {
     namespace = "com.ghadd.app"
     compileSdk {
@@ -35,17 +38,20 @@ android {
     }
 
     // Decision 0007: Play never ships ad-network lists; APK does.
+    // Decision 0011: both cover full-screen ads. Set AD_COVER_ALLOWED false in `play` only if Google rejects it.
     flavorDimensions += "distribution"
     productFlavors {
         create("play") {
             dimension = "distribution"
             buildConfigField("String", "DISTRIBUTION", "\"play\"")
             buildConfigField("boolean", "AD_LISTS_ALLOWED", "false")
+            buildConfigField("boolean", "AD_COVER_ALLOWED", (adCoverAllowedOverride ?: true).toString())
         }
         create("apk") {
             dimension = "distribution"
             buildConfigField("String", "DISTRIBUTION", "\"apk\"")
             buildConfigField("boolean", "AD_LISTS_ALLOWED", "true")
+            buildConfigField("boolean", "AD_COVER_ALLOWED", (adCoverAllowedOverride ?: true).toString())
         }
     }
 
