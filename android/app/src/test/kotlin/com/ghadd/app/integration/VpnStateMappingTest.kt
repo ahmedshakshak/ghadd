@@ -17,6 +17,27 @@ import com.ghadd.feature.vpn.VpnState as FeatureVpnState
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class, sdk = [34])
 class VpnStateMappingTest {
+    /** Decision 0048: the failing DNS server only shows while the filter runs. */
+    @Test
+    fun `a failing dns server is reported only while running`() {
+        val running = FeatureVpnState.Running(listsLoaded = 3).toSnapshot()
+        assertTrue(running.withDnsServerFailing(true).details.dnsServerFailing)
+        assertFalse(running.withDnsServerFailing(false).details.dnsServerFailing)
+        assertFalse(
+            FeatureVpnState
+                .Paused(null)
+                .toSnapshot()
+                .withDnsServerFailing(true)
+                .details.dnsServerFailing,
+        )
+        assertFalse(
+            FeatureVpnState.Stopped
+                .toSnapshot()
+                .withDnsServerFailing(true)
+                .details.dnsServerFailing,
+        )
+    }
+
     @Test
     fun `stopped and starting map one to one`() {
         assertEquals(ProtectionSnapshot(VpnState.STOPPED, VpnDetails()), FeatureVpnState.Stopped.toSnapshot())

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The site filter's DNS server (decision 0048). No presets, and no words about what a server blocks. -->
+<resources>
+    <!-- Settings row -->
+    <string name="settings_dns">DNS server</string>
+    <string name="settings_dns_default">Cloudflare (default)</string>
+    <string name="settings_dns_failing">Cloudflare, until %1$s answers again</string>
+
+    <!-- DNS server screen -->
+    <string name="dns_intro">Ghadd checks each lookup against your block lists first. Only allowed lookups go to the DNS server.</string>
+    <string name="dns_in_use_default">Ghadd uses Cloudflare now, and Quad9 when Cloudflare is slow or down.</string>
+    <string name="dns_in_use_own">Ghadd uses %1$s now.</string>
+    <string name="dns_failing_title">Your server is not answering</string>
+    <string name="dns_failing_body">%1$s did not answer. Ghadd uses Cloudflare and Quad9 until it answers again.</string>
+    <string name="dns_default">Default</string>
+    <string name="dns_default_desc">Cloudflare, and Quad9 when Cloudflare is slow or down.</string>
+    <string name="dns_own">Your own server</string>
+    <string name="dns_own_desc">A DNS-over-HTTPS address.</string>
+    <string name="dns_address_label">Server address</string>
+    <string name="dns_address_example" translatable="false">https://dns.example.com/dns-query</string>
+    <string name="dns_own_privacy">That server sees every allowed lookup and your phone\'s IP address.</string>
+    <string name="dns_check_save">Check and save</string>
+    <string name="dns_checking">Checking…</string>
+    <string name="dns_saved">Saved. Ghadd uses this server now.</string>
+    <string name="dns_kept">Your setting did not change.</string>
+    <string name="dns_error_empty">Enter the server address.</string>
+    <string name="dns_error_https">Use an address that starts with https://.</string>
+    <string name="dns_error_host">Check the server name in the address.</string>
+    <string name="dns_error_port">Check the port number in the address.</string>
+    <string name="dns_error_path">Add the path, for example /dns-query.</string>
+    <string name="dns_error_invalid">This address is not valid.</string>
+    <string name="dns_error_no_answer">The server did not answer within 4 seconds.</string>
+    <string name="dns_error_not_dns">The server answered, but not with DNS. Check the path.</string>
+    <string name="dns_error_refused">The server refused the test lookup.</string>
+
+    <!-- Home, site filter row -->
+    <string name="home_filter_dns_failing">Your DNS server is not answering. Cloudflare answers for now.</string>
+</resources>

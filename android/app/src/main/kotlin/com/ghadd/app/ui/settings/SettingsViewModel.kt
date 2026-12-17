@@ -6,6 +6,7 @@ import com.ghadd.app.data.ListCatalog
 import com.ghadd.app.data.SettingsStore
 import com.ghadd.app.integration.COVER_FIRST_MIN_SDK
 import com.ghadd.app.integration.ShieldStatus
+import com.ghadd.app.integration.VpnDetails
 import com.ghadd.app.shield.DebugReports
 import com.ghadd.app.ui.common.HideChoice
 import com.ghadd.app.ui.common.withChoice
@@ -20,6 +21,7 @@ import com.ghadd.core.model.Distribution
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.YouTubeRestriction
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +41,8 @@ data class SettingsUiState(
     /** "Help improve detection" (decision 0046): the user's choice, else the build's default. */
     val keepReports: Boolean = false,
     val reportCount: Int = 0,
+    /** The user's DNS server keeps failing, so Cloudflare answers for now (decision 0048). */
+    val dnsServerFailing: Boolean = false,
 )
 
 /**
@@ -62,6 +66,8 @@ class SettingsViewModel(
     private val reports: DebugReports? = null,
     /** For "Pause the shield" when the user would switch off every part (decision 0047). */
     private val shield: ShieldStatus? = null,
+    /** The filter's facts, for the DNS server row (decision 0048). */
+    vpnDetails: Flow<VpnDetails> = flowOf(VpnDetails()),
 ) : ViewModel() {
     private val manifest = MutableStateFlow<Manifest?>(null)
     private val testBuild = reports?.testBuild ?: false
@@ -74,13 +80,20 @@ class SettingsViewModel(
     val adsCanBeCovered: Boolean get() = sdkInt >= COVER_FIRST_MIN_SDK
 
     val state: StateFlow<SettingsUiState> =
-        combine(store.settings, languages.current, manifest, reports?.reports ?: flowOf(emptyList())) { s, lang, m, saved ->
+        combine(
+            store.settings,
+            languages.current,
+            manifest,
+            reports?.reports ?: flowOf(emptyList()),
+            vpnDetails,
+        ) { s, lang, m, saved, details ->
             SettingsUiState(
                 s,
                 lang,
                 m?.let { enabledCategories(it, s) },
                 keepReports = s?.keepsReports(testBuild) ?: testBuild,
                 reportCount = saved.size,
+                dnsServerFailing = details.dnsServerFailing,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 

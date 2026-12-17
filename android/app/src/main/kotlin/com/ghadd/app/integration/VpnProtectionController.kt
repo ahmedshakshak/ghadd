@@ -36,13 +36,21 @@ fun FeatureVpnState.toSnapshot(intent: FilterIntent = FilterIntent()): Protectio
             ProtectionSnapshot(if (byOtherVpn) VpnState.REPLACED else VpnState.STOPPED, VpnDetails())
     }
 
+/** Says the user's DNS server keeps failing (decision 0048), only while the filter runs. */
+fun ProtectionSnapshot.withDnsServerFailing(failing: Boolean): ProtectionSnapshot =
+    if (failing && state == VpnState.RUNNING) copy(details = details.copy(dnsServerFailing = true)) else this
+
 /** Production [ProtectionController]. [VpnController] must be configured in `Application.onCreate`. */
 class VpnProtectionController(
     private val context: Context,
     featureState: StateFlow<FeatureVpnState> = VpnController.state,
     intent: Flow<FilterIntent> = VpnController.intentStore(context).state,
+    dnsServerFailing: Flow<Boolean> = VpnController.dnsServerFailing,
 ) : ProtectionController {
-    private val snapshots: Flow<ProtectionSnapshot> = combine(featureState, intent) { state, i -> state.toSnapshot(i) }
+    private val snapshots: Flow<ProtectionSnapshot> =
+        combine(featureState, intent, dnsServerFailing) { state, i, failing ->
+            state.toSnapshot(i).withDnsServerFailing(failing)
+        }
 
     override val vpnState: Flow<VpnState> = snapshots.map { it.state }
     override val vpnDetails: Flow<VpnDetails> = snapshots.map { it.details }

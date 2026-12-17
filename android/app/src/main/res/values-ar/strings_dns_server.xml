@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The site filter's DNS server (decision 0048). No presets, and no words about what a server blocks. -->
+<resources>
+    <!-- Settings row -->
+    <string name="settings_dns">خادم DNS</string>
+    <string name="settings_dns_default">Cloudflare (الافتراضي)</string>
+    <string name="settings_dns_failing">Cloudflare، إلى أن يجيب %1$s من جديد</string>
+
+    <!-- DNS server screen -->
+    <string name="dns_intro">يتحقّق غضّ أولًا من كل استعلام في قوائم الحجب. ولا تُرسَل إلى خادم DNS إلا الاستعلامات المسموح بها.</string>
+    <string name="dns_in_use_default">يستخدم غضّ الآن Cloudflare، ويستخدم Quad9 عندما يكون Cloudflare بطيئًا أو متعطّلًا.</string>
+    <string name="dns_in_use_own">يستخدم غضّ الآن %1$s.</string>
+    <string name="dns_failing_title">خادمك لا يجيب</string>
+    <string name="dns_failing_body">لم يُجب %1$s. يستخدم غضّ Cloudflare و Quad9 إلى أن يجيب من جديد.</string>
+    <string name="dns_default">الافتراضي</string>
+    <string name="dns_default_desc">Cloudflare، و Quad9 عندما يكون Cloudflare بطيئًا أو متعطّلًا.</string>
+    <string name="dns_own">خادمك الخاص</string>
+    <string name="dns_own_desc">عنوان DNS عبر HTTPS.</string>
+    <string name="dns_address_label">عنوان الخادم</string>
+    <string name="dns_own_privacy">يرى هذا الخادم كل استعلام مسموح به، وعنوان IP الخاص بهاتفك.</string>
+    <string name="dns_check_save">تحقّق واحفظ</string>
+    <string name="dns_checking">جارٍ التحقّق…</string>
+    <string name="dns_saved">حُفظ. يستخدم غضّ هذا الخادم الآن.</string>
+    <string name="dns_kept">لم يتغيّر إعدادك.</string>
+    <string name="dns_error_empty">أدخل عنوان الخادم.</string>
+    <string name="dns_error_https">استخدم عنوانًا يبدأ بـ https://&#x200F;.</string>
+    <string name="dns_error_host">تحقّق من اسم الخادم في العنوان.</string>
+    <string name="dns_error_port">تحقّق من رقم المنفذ في العنوان.</string>
+    <string name="dns_error_path">أضف المسار، مثل &#x200E;/dns-query&#x200F;.</string>
+    <string name="dns_error_invalid">هذا العنوان غير صالح.</string>
+    <string name="dns_error_no_answer">لم يُجب الخادم خلال 4 ثوانٍ.</string>
+    <string name="dns_error_not_dns">أجاب الخادم، لكن ليس بـ DNS. تحقّق من المسار.</string>
+    <string name="dns_error_refused">رفض الخادم استعلام الاختبار.</string>
+
+    <!-- Home, site filter row -->
+    <string name="home_filter_dns_failing">خادم DNS الذي اخترته لا يجيب. يجيب Cloudflare في الوقت الحالي.</string>
+</resources>

@@ -94,6 +94,7 @@ class HomeNavigation(
     val openShieldIgnored: () -> Unit = {},
     val openFilterIgnored: () -> Unit = {},
     val openKeepRunning: () -> Unit = {},
+    val openDnsServer: () -> Unit = {},
 )
 
 /**
@@ -356,6 +357,8 @@ private fun FilterRow(
                 FilterStatus.PRIVATE_DNS ->
                     state.privateDnsHost?.let { stringResource(R.string.home_filter_private_dns_say_host, isolate(it)) }
                         ?: stringResource(R.string.home_filter_private_dns_say)
+                // Decision 0048: calm, in the teal row. The filter itself still works.
+                FilterStatus.ON -> if (state.dnsServerFailing) stringResource(R.string.home_filter_dns_failing) else null
                 else -> null
             },
         button =
@@ -374,9 +377,11 @@ private fun FilterRow(
                 else -> null
             },
         links =
-            when (status) {
-                FilterStatus.STOPPED_BY_PHONE -> listOf(why)
-                FilterStatus.NOT_SET_UP -> emptyList()
+            when {
+                status == FilterStatus.STOPPED_BY_PHONE -> listOf(why)
+                status == FilterStatus.NOT_SET_UP -> emptyList()
+                status == FilterStatus.ON && state.dnsServerFailing ->
+                    listOf(ignoredLink, RowLink(stringResource(R.string.settings_dns), navigation.openDnsServer))
                 else -> listOf(ignoredLink)
             },
     )

@@ -57,6 +57,8 @@ class FilterSpeedDiagnosticsTest {
                 tcpResets = 4,
                 portUnreachable = 5,
                 inFlightPeak = 7,
+                userServerAnswers = 40,
+                userServerFallbacks = 2,
             )
         val vm =
             DiagnosticsViewModel(
@@ -72,6 +74,8 @@ class FilterSpeedDiagnosticsTest {
             .assertIsDisplayed()
         text("p50: 38 ms. p95: 210 ms. Answers: 24.").assertIsDisplayed()
         text("Cloudflare: 21. Quad9: 3. Both asked: 6.").assertIsDisplayed()
+        text("Your DNS server").assertIsDisplayed()
+        text("Answered: 40. Cloudflare or Quad9 answered instead: 2.").assertIsDisplayed()
         text("Timeouts: 1. No resolver answered: 1. SERVFAIL sent: 2. Too many at once: 0.").assertIsDisplayed()
         text("TCP resets: 4. ICMP unreachable: 5. Held back by the limit: 0.").assertIsDisplayed()
         text("Most lookups at once: 7. Background refreshes: 9.").assertIsDisplayed()
