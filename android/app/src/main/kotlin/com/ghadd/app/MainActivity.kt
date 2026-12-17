@@ -9,9 +9,15 @@ import androidx.appcompat.app.AppCompatActivity
 import com.ghadd.app.ui.nav.GhaddNavHost
 import com.ghadd.app.ui.nav.Routes
 import com.ghadd.app.ui.theme.GhaddTheme
+import com.ghadd.core.data.LatinDigits
 
 /** AppCompat, so the in-app language also works on Android 11 and 12 (decision 0045). */
 class MainActivity : AppCompatActivity() {
+    /** Arabic keeps Latin digits (decision 0050). */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LatinDigits.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

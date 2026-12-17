@@ -14,6 +14,7 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.ghadd.core.data.LatinDigits
 import com.ghadd.core.dns.SafeSearchFormatException
 import com.ghadd.core.dns.SafeSearchRules
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +58,11 @@ class GhaddVpnService : VpnService() {
     private var retryJob: Job? = null
 
     private var fetchPolicy = ListFetchPolicy()
+
+    /** Arabic keeps Latin digits in the notification (decision 0050). */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LatinDigits.wrap(base))
+    }
 
     private val intentStore: FilterIntentStore get() = VpnController.intentStore(this)
 

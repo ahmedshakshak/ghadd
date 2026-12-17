@@ -12,12 +12,16 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.ghadd.core.data.LatinDigits
 import java.util.Date
 
 /** The persistent notification of [GhaddVpnService], and the notice that the filter stopped (decision 0038). */
 internal class VpnNotifications(
-    private val context: Context,
+    context: Context,
 ) {
+    /** Arabic keeps Latin digits, also in the pause time (decision 0050). */
+    private val context: Context = LatinDigits.wrap(context)
+
     fun createChannel() {
         val channel =
             NotificationChannelCompat

@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.ghadd.app.MainActivity
 import com.ghadd.app.R
+import com.ghadd.core.data.LatinDigits
 
 /**
  * A calm, blame-free notice that the shield stopped (decision 0036). Tapping it opens Android's
@@ -21,9 +22,12 @@ import com.ghadd.app.R
  * that screen instead, which shows the disclosure first (decision 0040).
  */
 class AndroidShieldStoppedNotifier(
-    private val context: Context,
+    context: Context,
     private val shieldDisclosureAccepted: () -> Boolean,
 ) : ShieldStoppedNotifier {
+    /** Arabic keeps Latin digits (decision 0050). */
+    private val context: Context = LatinDigits.wrap(context)
+
     private val manager = NotificationManagerCompat.from(context)
 
     override fun show() {

@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.ghadd.app.GhaddApp
 import com.ghadd.app.MainActivity
 import com.ghadd.app.R
+import com.ghadd.core.data.LatinDigits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,8 +30,11 @@ import kotlinx.coroutines.launch
  * Without the notification permission nothing shows; Diagnostics has the same button.
  */
 class DebugReportNotifier(
-    private val context: Context,
+    context: Context,
 ) {
+    /** Arabic keeps Latin digits (decision 0050). */
+    private val context: Context = LatinDigits.wrap(context)
+
     private val manager = NotificationManagerCompat.from(context)
 
     fun start(
