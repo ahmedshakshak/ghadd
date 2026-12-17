@@ -46,7 +46,7 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 
 | Path | State |
 | --- | --- |
-| `docs/` | Spec index (`README.md`), architecture and contracts, decisions 0001–0048 (index in `decisions/README.md`), competitor research, store and release docs, emulator test reports |
+| `docs/` | Spec index (`README.md`), architecture and contracts, decisions 0001–0050 (index in `decisions/README.md`), competitor research, store and release docs, emulator test reports |
 | `blocklists/` | `lists.yaml` (verified URLs), `safesearch.yaml`, curated drafts (`curated/`, marked "needs review") |
 | `tools/blocklist-compiler/` | Go compiler: `.ghbl` + manifest + `safesearch.json` + per-file release assets (0020, 0034) |
 | `android/core/*` | `model`, `blocklist` (hash, `.ghbl`, matcher), `dns` (packet + DNS codecs, filter engine), `policy` (hide policy, votes, tracker, Smart Strict risk, ad rules, close button and X-shape finder, ad cover controller), `data` (settings, list updates), `detection` (LiteRT YOLO11n person detector, BlazeFace face detector, TinyCLIP 39M gender heads) |
@@ -61,7 +61,7 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 
 1. **Ahmed only**: create the signing key and the four GitHub secrets (`docs/store/signing.md`), then push tag `v1.0.0` (versionName is already 1.0.0). The release workflow signs APKs and builds the AAB.
 2. **Real-phone test, round 2**: Ahmed's first review is done. Check on the phone what is still open: network speed (item 26), the ad close ways out with CapCut ads (item 27), then battery, OEM battery killers and banking apps. Use `docs/testing/real-phone-test-guide.md`. Collect misses and wrong covers with "Report a miss" in the test build (decision 0046); reports leave the phone only when Ahmed shares them.
-3. **Ahmed's review items**: curated drafts (`blocklists/curated/*`: per-app lists, marriage allowlist, never-block, ad-sdk hints), Arabic wording (native review), the Data safety answer (`docs/store/play-console.md`), unverified `ad_rules.json` entries (`docs/architecture/ad-rules-format.md`).
+3. **Ahmed's review items**: curated drafts (`blocklists/curated/*`: per-app lists, marriage allowlist, never-block, ad-sdk hints), the Samsung Arabic labels named in decision 0050 (the rest of the Arabic was reviewed 2026-12-17), the Data safety answer (`docs/store/play-console.md`), unverified `ad_rules.json` entries (`docs/architecture/ad-rules-format.md`).
 4. **Release**: APK on GitHub first, then Play (`docs/store/release-checklist.md`), then F-Droid (`docs/store/fdroid.md`). Host the privacy policy.
 5. **Detection quality**, from reports: misses and brief wrong-gender labels (item 30), small people (item 28, deferred: CPU cost). Rates per threshold are in each models release `report.md` (0042, 0043).
 6. **Later (v2)**: filtered browser and iOS (0015, 0016, 0018).
