@@ -1,4 +1,4 @@
 First release.
-• Domain filter: local DNS-only VPN, block lists, safe search.
+• Site filter: local DNS-only VPN, block lists, safe search.
 • Screen shield: blur or cover people on screen, on your phone only.
 • English and Arabic.

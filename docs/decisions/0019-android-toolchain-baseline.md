@@ -15,7 +15,7 @@ The scaffold pinned versions from mid-2025 (AGP 8.10, Kotlin 2.1, Gradle 8.14) a
 - **Gradle 9.9.4**, pinned by `distributionSha256Sum` in the wrapper.
 - **AGP 9.5** with its **built-in Kotlin**. Android modules do not apply `org.jetbrains.kotlin.android`.
 - **Kotlin 2.5.0**, Compose BOM 2026.12.00.
-- **`compileSdk = 37`** (Android 17), **`targetSdk = 36`**: the level Play requires since August 2026. `minSdk` stays 30 (see 0017).
+- **`compileSdk = 37.2`** (Android 17, minor level 2), **`targetSdk = 36`**: the level Play requires since August 2026. `minSdk` stays 30 (see 0017).
 - **JUnit 6** (Jupiter) for JVM modules; JUnit 4 + Robolectric for Android modules.
 - **OkHttp 5**, with `mockwebserver3` for tests.
 - **ktlint Gradle plugin 15** on every module.

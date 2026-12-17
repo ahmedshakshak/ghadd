@@ -2,7 +2,7 @@
 
 Ghadd: Gaze Guard is a free, open-source (AGPL-3.0) filter for Android, with iOS later. It has two layers:
 
-1. **Domain filter**: a DNS-only VPN on the phone that blocks domains from curated lists and forces safe search.
+1. **Site filter**: a DNS-only VPN on the phone that blocks domains from curated lists and forces safe search.
 2. **Screen shield**: an Accessibility Service that detects people on screen, by gender, and blurs or covers them.
 
 ## Repository layout

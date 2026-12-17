@@ -18,6 +18,7 @@ Start here. Agents: read this, then `AGENTS.md`, then the decisions that affect 
 - [Overview](architecture/overview.md): modules, dependencies, key flows.
 - [Blocklist format](architecture/blocklist-format.md): `.ghbl` binary format and `manifest.json`. A contract.
 - [Blocklist test vectors](architecture/blocklist-test-vectors.json): FNV-1a hashes that Go and Kotlin tests must pass.
+- Golden files for the compiler and Kotlin tests: [`blocklist-golden.txt`](architecture/blocklist-golden.txt) and [`blocklist-golden.ghbl`](architecture/blocklist-golden.ghbl).
 - [Safe-search format](architecture/safesearch-format.md): `safesearch.json` rewrite rules. A contract.
 - [Ad rules format](architecture/ad-rules-format.md): `ad_rules.json` for the shield. A contract.
 - [Model format](architecture/model-format.md): `models.json` and the `.tflite` inputs and outputs. A contract.

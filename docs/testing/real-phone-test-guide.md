@@ -4,7 +4,7 @@ Use Ghadd on your own phone for 3 to 5 days before the release. Find crashes, br
 
 ## 1. Before you start
 
-- You need Android 11 or later. Cover-first (Smart Strict) needs Android 14 or later.
+- You need Android 11 or later. Cover-first ("Cover risky moments first") needs Android 14 or later.
 - Write down the phone model, the Android version and the maker's skin (for example One UI, HyperOS).
 - Install the test APK: `dist/ghadd-1.0.0-arm64-v8a-test.apk`.
   - It is the release build (minified, pinned models), signed with a local test key.
@@ -138,7 +138,7 @@ Copy this, fill it in, and send it back (or save it as `docs/testing/<date>-phon
 
 - Days tested:
 - Whom to hide: Women / Men / All people
-- Shield mode: Blur / Smart Strict / Strict everywhere
+- How the shield hides: Blur / Cover risky moments first / Cover every change first
 - Always-on VPN: yes / no
 
 ## Checklist
