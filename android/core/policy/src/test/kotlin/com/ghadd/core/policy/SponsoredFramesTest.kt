@@ -79,17 +79,94 @@ class SponsoredFramesTest {
         )
     }
 
-    // Instagram-like: one RecyclerView; each post is split into rows (header, media, buttons) with ids.
+    // Instagram, from its view hierarchy (2026-12-17): the feed list (android:id/list) holds Litho rows
+    // with no view id. A photo post is a header row, a photo row, a buttons row and sometimes a 31 px
+    // row. A video post is one row with the video and, over its top, the header; then a buttons row.
+    // The Sponsored text is in `secondary_label`, inside `row_feed_profile_header`.
 
-    private val igList = box(0, 250, 1080, 2214)
+    /** Under the status bar; it runs on under the 3-button bar. */
+    private val igList = box(0, 110, 1080, 2335)
 
-    private fun instagram(vararg rows: UiNode) =
+    private fun ig(vararg rows: UiNode) =
         node(
-            node(*rows, id = "android:id/list", bounds = igList, scrollable = true),
+            node(*rows, id = "android:id/list", cls = "com.instagram.feed.MainFeedRecyclerView", bounds = igList, scrollable = true),
             bounds = box(0, 0, 1080, 2340),
         )
 
+    /** A node as Android reports it: its bounds cut by the list; empty and unseen once off it. */
+    private fun ig(
+        vararg children: UiNode,
+        top: Int,
+        bottom: Int,
+        left: Int = 0,
+        right: Int = 1080,
+        id: String? = null,
+        text: String? = null,
+    ): FakeNode {
+        val shown = SponsoredFrames.clip(box(left, top, right, bottom), igList)
+        return node(*children, text = text, id = id?.let { "$IG:id/$it" }, bounds = shown ?: box(0, 0, 0, 0), visible = shown != null)
+    }
+
     private fun igHeader(
+        top: Int,
+        label: String,
+        name: String,
+    ) = ig(
+        ig(
+            ig(top = top + 29, bottom = top + 108, left = 39, right = 118),
+            top = top,
+            bottom = top + 137,
+            right = 128,
+            id = "feed_header_avatar_tap_target",
+        ),
+        ig(top = top, bottom = top + 66, left = 128, right = 965, id = "row_feed_photo_profile_name", text = name),
+        ig(top = top + 5, bottom = top + 132, left = 965, id = "media_option_button"),
+        ig(top = top + 66, bottom = top + 137, left = 128, right = 965, id = "secondary_label", text = label),
+        top = top,
+        bottom = top + 137,
+        id = "row_feed_profile_header",
+    )
+
+    private fun headerRow(
+        top: Int,
+        label: String = "Sponsored",
+        name: String = "brand",
+    ) = ig(igHeader(top, label, name), top = top, bottom = top + 137)
+
+    private fun photoRow(top: Int) = ig(ig(top = top, bottom = top + 1440, id = "row_feed_photo_imageview"), top = top, bottom = top + 1440)
+
+    private fun buttonsRow(top: Int) =
+        ig(
+            ig(top = top, bottom = top + 121, id = "row_feed_view_group_buttons"),
+            top = top,
+            bottom =
+                top + 253,
+        )
+
+    private fun spacerRow(top: Int) = ig(top = top, bottom = top + 31)
+
+    private fun videoRow(
+        top: Int,
+        label: String = "Sponsored",
+        name: String = "brand",
+    ) = ig(
+        ig(ig(top = top, bottom = top + 1920, id = "media_group"), top = top, bottom = top + 1920, id = "video_container"),
+        igHeader(top, label, name),
+        top = top,
+        bottom = top + 1920,
+    )
+
+    // Rows that carry their own view ids, as the first guess at Instagram's tree had them.
+
+    private val idList = box(0, 250, 1080, 2214)
+
+    private fun idRows(vararg rows: UiNode) =
+        node(
+            node(*rows, id = "android:id/list", bounds = idList, scrollable = true),
+            bounds = box(0, 0, 1080, 2340),
+        )
+
+    private fun idHeader(
         top: Int,
         sponsored: Boolean,
     ) = node(
@@ -99,12 +176,12 @@ class SponsoredFramesTest {
         bounds = box(0, top, 1080, top + 150),
     )
 
-    private fun igMedia(
+    private fun idMedia(
         top: Int,
         bottom: Int,
     ) = node(id = "$IG:id/media_group", bounds = box(0, top, 1080, bottom))
 
-    private fun igButtons(top: Int) = node(id = "$IG:id/row_feed_view_group_buttons", bounds = box(0, top, 1080, top + 130))
+    private fun idButtons(top: Int) = node(id = "$IG:id/row_feed_view_group_buttons", bounds = box(0, top, 1080, top + 130))
 
     @Test
     fun `a Facebook sponsored post gets its own frame and no window cover`() {
@@ -130,40 +207,150 @@ class SponsoredFramesTest {
     }
 
     @Test
-    fun `an Instagram post split into rows takes its rows up to the next header`() {
-        val sponsoredHeader = igHeader(1430, sponsored = true)
+    fun `an Instagram photo post takes its header, photo, buttons and short rows, up to the next header`() {
+        val photo = photoRow(337)
         val root =
-            instagram(
-                igHeader(250, sponsored = false),
-                igMedia(400, 1300),
-                igButtons(1300),
-                sponsoredHeader,
-                igMedia(1580, 2214),
+            ig(
+                buttonsRow(-53),
+                headerRow(200),
+                photo,
+                buttonsRow(1777),
+                spacerRow(2030),
+                headerRow(2061, label = "Paris", name = "friend"),
+                photoRow(2198),
             )
         val risk = evaluator()
         assertEquals(RiskLevel.NORMAL, risk.onEvent(snapshot(IG, root)).level)
         val frame = risk.sponsoredFrames.single()
-        // The media row runs past the list's bottom: the list cuts the post, so it is kept, clipped.
-        assertEquals(box(0, 1430, 1080, 2214), frame.bounds)
-        assertEquals(2, frame.rows)
-        assertSame(sponsoredHeader, frame.view)
+        assertEquals(box(0, 200, 1080, 2061), frame.bounds)
+        assertEquals(4, frame.rows)
+        assertSame(photo, frame.view, "the largest row, the last to leave the list")
+        assertEquals("brand", frame.label.sponsor)
+        assertEquals("Sponsored", frame.label.match)
     }
 
     @Test
-    fun `the rows stop at the next post's header`() {
-        val root =
-            instagram(
-                igHeader(250, sponsored = true),
-                igMedia(400, 1300),
-                igButtons(1300),
-                igHeader(1430, sponsored = false),
-                igMedia(1580, 2214),
-            )
+    fun `an Instagram video post holds its header and video in one row, and takes the buttons row after it`() {
+        val video = videoRow(110)
+        val risk = evaluator()
+        risk.onEvent(snapshot(IG, ig(video, buttonsRow(2030), headerRow(2283, label = "Paris"))))
+        val frame = risk.sponsoredFrames.single()
+        assertEquals(box(0, 110, 1080, 2214), frame.bounds)
+        assertEquals(2, frame.rows)
+        assertSame(video, frame.view)
+        assertEquals("brand", frame.label.sponsor)
+    }
+
+    @Test
+    fun `a video row whose header is far above the screen covers only what shows of its post`() {
+        // Instagram's dump: the row runs from -1788 to 132. Its label is off screen and unseen.
+        val buttons = buttonsRow(132)
+        val root = ig(videoRow(-1788), buttons, headerRow(385, label = "Paris"), photoRow(522))
+        val risk = evaluator()
+        assertEquals(RiskReason.NONE, risk.onEvent(snapshot(IG, root)).reason)
+        val frame = risk.sponsoredFrames.single()
+        assertEquals(box(0, 110, 1080, 385), frame.bounds)
+        assertSame(buttons, frame.view)
+        assertEquals(1, risk.sponsoredLabels.size)
+    }
+
+    @Test
+    fun `two Instagram sponsored posts get two frames, each up to the next header`() {
+        val root = ig(headerRow(110, name = "a"), photoRow(247), buttonsRow(1687), headerRow(1940, name = "b"), photoRow(2077))
+        val risk = evaluator()
+        risk.onEvent(snapshot(IG, root))
+        assertEquals(listOf(box(0, 110, 1080, 1940), box(0, 1940, 1080, 2214)), risk.sponsoredFrames.map { it.bounds })
+        assertEquals(listOf(3, 2), risk.sponsoredFrames.map { it.rows })
+        assertEquals(listOf("a", "b"), risk.sponsoredLabels.map { it.sponsor })
+    }
+
+    @Test
+    fun `a header row scrolled partly off the top starts the frame at the list's edge`() {
+        val root = ig(headerRow(50), photoRow(187), buttonsRow(1627), spacerRow(1880), headerRow(1911, label = "Paris"))
         val risk = evaluator()
         risk.onEvent(snapshot(IG, root))
         val frame = risk.sponsoredFrames.single()
-        assertEquals(box(0, 250, 1080, 1430), frame.bounds)
-        assertEquals(3, frame.rows)
+        assertEquals(box(0, 110, 1080, 1911), frame.bounds)
+        assertEquals(4, frame.rows)
+    }
+
+    @Test
+    fun `a post takes at most 6 rows`() {
+        val rows = (0 until 8).map { i -> ig(top = 247 + i * 100, bottom = 347 + i * 100) }
+        val risk = evaluator()
+        risk.onEvent(snapshot(IG, ig(headerRow(110), *rows.toTypedArray())))
+        assertEquals(box(0, 110, 1080, 747), risk.sponsoredFrames.single().bounds)
+        assertEquals(SponsoredFrames.MAX_ROWS, risk.sponsoredFrames.single().rows)
+    }
+
+    @Test
+    fun `rows with their own view ids still group, up to the next row with that id`() {
+        val media = idMedia(1580, 2214)
+        val sponsoredLast =
+            idRows(idHeader(250, sponsored = false), idMedia(400, 1300), idButtons(1300), idHeader(1430, sponsored = true), media)
+        val risk = evaluator()
+        assertEquals(RiskLevel.NORMAL, risk.onEvent(snapshot(IG, sponsoredLast)).level)
+        val frame = risk.sponsoredFrames.single()
+        // The media row runs past the list's bottom: the list cuts the post, so it is kept, clipped.
+        assertEquals(box(0, 1430, 1080, 2214), frame.bounds)
+        assertEquals(2, frame.rows)
+        assertSame(media, frame.view)
+        val sponsoredFirst =
+            idRows(
+                idHeader(250, sponsored = true),
+                idMedia(400, 1300),
+                idButtons(1300),
+                idHeader(1430, sponsored = false),
+                idMedia(1580, 2214),
+            )
+        risk.onEvent(snapshot(IG, sponsoredFirst))
+        assertEquals(box(0, 250, 1080, 1430), risk.sponsoredFrames.single().bounds)
+        assertEquals(3, risk.sponsoredFrames.single().rows)
+    }
+
+    @Test
+    fun `the sponsor is the first text in the post's header that is no label, else a description`() {
+        val risk = evaluator()
+        risk.onEvent(snapshot(FACEBOOK, facebook(fbPost(1000, 2000))))
+        assertEquals("Page name", risk.sponsoredLabels.single().sponsor)
+        val described =
+            node(
+                node(
+                    node(desc = "Sponsored", bounds = box(160, 1080, 400, 1120)),
+                    node(desc = "  Shop name  ", bounds = box(160, 1030, 600, 1080)),
+                    bounds = box(0, 1000, 1080, 1150),
+                ),
+                node(bounds = box(0, 1150, 1080, 2000)),
+                bounds = box(0, 1000, 1080, 2000),
+            )
+        risk.onEvent(snapshot(FACEBOOK, facebook(described)))
+        assertEquals("Shop name", risk.sponsoredLabels.single().sponsor)
+    }
+
+    @Test
+    fun `a missed frame keeps the label's path from the list down, without text, for the debug log`() {
+        // A header with no rows after it before the next header: 137 px that the list does not cut.
+        val root = ig(headerRow(110, label = "Paris"), photoRow(247), headerRow(1687), headerRow(1824, label = "Paris"))
+        val risk = evaluator()
+        assertEquals(RiskReason.SPONSORED_POST, risk.onEvent(snapshot(IG, root)).reason)
+        assertEquals(FrameMiss.SHORT, risk.frameMiss)
+        val line = risk.missLabel!!.describe()
+        assertTrue(
+            line.startsWith("\"Sponsored\": 0 android:list MainFeedRecyclerView (0,110 1080x2225) scroll > 2 - - (0,1687 1080x137)"),
+            line,
+        )
+        assertTrue(line.contains("> 0 row_feed_profile_header - (0,1687 1080x137) > 3 secondary_label - (128,1753 837x71)"), line)
+        assertTrue(line.endsWith("| rows 4: - (0,110 1080x137); - (0,247 1080x1440); - (0,1687 1080x137); - (0,1824 1080x137)"), line)
+        assertTrue(!line.contains("brand") && !line.contains("Paris"), line)
+    }
+
+    @Test
+    fun `a label Android marks unseen raises no risk without a post on screen`() {
+        val hidden = node(text = "Sponsored", bounds = box(40, 1000, 300, 1050), visible = false)
+        val risk = evaluator()
+        assertEquals(RiskReason.NONE, risk.onEvent(snapshot(FACEBOOK, node(hidden, bounds = box(0, 0, 1080, 2340)))).reason)
+        assertNull(risk.frameMiss)
+        assertEquals(RiskReason.NONE, risk.onEvent(snapshot(FACEBOOK, node(hidden), withArea = false)).reason)
     }
 
     @Test
@@ -254,7 +441,7 @@ class SponsoredFramesTest {
     fun `the start of a Reel still covers the window`() {
         val root =
             node(
-                instagram(igHeader(250, sponsored = true), igMedia(400, 1300)),
+                ig(headerRow(250), photoRow(387)),
                 node(id = "$IG:id/clips_viewer_view_pager", bounds = box(0, 0, 10, 10)),
                 bounds = box(0, 0, 1080, 2340),
             )

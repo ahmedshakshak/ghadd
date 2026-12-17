@@ -19,6 +19,28 @@ interface UiNode {
 
     /** The view scrolls its content, such as a feed list (decision 0049). */
     val isScrollable: Boolean get() = false
+
+    /** Android says the user can see the view. A list row scrolled off keeps its nodes, unseen (decision 0049). */
+    val isVisibleToUser: Boolean get() = true
+}
+
+/** Decision 0049: the first node of [root]'s subtree, [root] included, that [match]es; null after [maxNodes] nodes. Pre-order. */
+internal inline fun firstNode(
+    root: UiNode,
+    maxNodes: Int,
+    match: (UiNode) -> Boolean,
+): UiNode? {
+    val stack = ArrayDeque<UiNode>()
+    stack.addLast(root)
+    var visited = 0
+    while (stack.isNotEmpty() && visited < maxNodes) {
+        val node = stack.removeLast()
+        visited++
+        if (match(node)) return node
+        val children = node.children
+        for (i in children.indices.reversed()) stack.addLast(children[i])
+    }
+    return null
 }
 
 /**

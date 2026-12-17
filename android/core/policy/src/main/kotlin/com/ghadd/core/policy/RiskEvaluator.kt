@@ -12,7 +12,7 @@ import com.ghadd.core.model.ShieldMode
  * switch each trigger off (decision 0047). With [hidePeople] off only a full-screen ad raises risk,
  * in every mode. Without [adCoverAllowed] an ad window and a Sponsored label are hints too. A
  * Sponsored post with a frame of its own raises no window-wide risk: [sponsoredFrames] (decision 0049).
- * Not thread-safe.
+ * A label that scrolled off with its whole post raises none. Not thread-safe.
  */
 class RiskEvaluator(
     private val rules: AdRules,
@@ -49,8 +49,14 @@ class RiskEvaluator(
     private var sponsoredFramed = false
     private var frames: List<SponsoredFrame> = emptyList()
 
+    private var labels: List<SponsoredLabel> = emptyList()
+
     /** Decision 0049: why the last walk found no frame for a Sponsored label; the window is then covered. */
     var frameMiss: FrameMiss? = null
+        private set
+
+    /** Decision 0049: the label [frameMiss] is about, for the debug log. */
+    var missLabel: SponsoredLabel? = null
         private set
 
     /**
@@ -60,8 +66,17 @@ class RiskEvaluator(
     val sponsoredFrames: List<SponsoredFrame>
         get() = if (framesOn) frames else emptyList()
 
-    private val framesOn: Boolean
-        get() = adCoverAllowed && coverFirstSponsored && smartTriggersMatter && sponsoredOnScreen && sponsoredFramed
+    /**
+     * Decision 0049: every Sponsored label on screen, framed or not, while they are a trigger. The
+     * shield tells posts apart by them, and checks each post once.
+     */
+    val sponsoredLabels: List<SponsoredLabel>
+        get() = if (labelsOn) labels else emptyList()
+
+    private val labelsOn: Boolean
+        get() = adCoverAllowed && coverFirstSponsored && smartTriggersMatter && sponsoredOnScreen
+
+    private val framesOn: Boolean get() = labelsOn && sponsoredFramed
 
     private val coverFirstSupported: Boolean get() = apiLevel >= MIN_COVER_FIRST_API
     private val smartTriggersMatter: Boolean get() = hidePeople && mode == ShieldMode.SMART_STRICT && coverFirstSupported
@@ -127,19 +142,25 @@ class RiskEvaluator(
         var sponsored = false
         var shortVideo = false
         // Decision 0049: frames come from the same walk, so it goes on to find every label.
-        val found = event.area?.takeIf { checkSponsored && adCoverAllowed }?.let { SponsoredFrames(it, event.scrollers) }
+        val found =
+            event.area?.takeIf { checkSponsored && adCoverAllowed }?.let { area ->
+                SponsoredFrames(area, event.scrollers) { rules.isSponsoredLabel(pkg, it) }
+            }
         walkWithAncestors(event.root, MAX_TREE_NODES) { node, ancestors ->
-            if (checkSponsored && (!sponsored || found?.done == false) && isSponsored(pkg, node)) {
-                sponsored = true
-                found?.add(node, ancestors)
+            if (checkSponsored && (found != null || !sponsored)) {
+                val match = sponsoredMatch(pkg, node)
+                // A label scrolled off with its whole post raises no risk.
+                if (match != null && (found?.add(node, match, ancestors) ?: shows(node))) sponsored = true
             }
             if (checkShortVideo && !shortVideo) shortVideo = rules.isShortVideoNode(pkg, node)
-            (sponsored || !checkSponsored) && (found == null || found.done) && (shortVideo || !checkShortVideo)
+            found == null && (sponsored || !checkSponsored) && (shortVideo || !checkShortVideo)
         }
         sponsoredOnScreen = sponsored
         sponsoredFramed = found != null && found.miss == null
         frames = if (sponsoredFramed) found!!.frames else emptyList()
+        labels = found?.labels ?: emptyList()
         frameMiss = found?.miss
+        missLabel = found?.missLabel
         val wasShortVideo = onShortVideo
         shortVideoInTree = shortVideo
         if (!wasShortVideo && onShortVideo) startShortVideo(event.timeMillis)
@@ -149,21 +170,29 @@ class RiskEvaluator(
      * Decision 0049: the shield cannot use the frames (it cannot follow a post's view). The window
      * is covered for the Sponsored labels until the next walk.
      */
-    fun rejectSponsoredFrames(reason: FrameMiss) {
+    fun rejectSponsoredFrames(
+        reason: FrameMiss,
+        label: SponsoredLabel? = null,
+    ) {
         sponsoredFramed = false
         frames = emptyList()
         frameMiss = reason
+        missLabel = label
     }
 
-    private fun isSponsored(
+    /** The node's text or description when it is a Sponsored label of [pkg]; else null. */
+    private fun sponsoredMatch(
         pkg: String,
         node: UiNode,
-    ): Boolean {
+    ): String? {
         val text = node.text
-        if (text != null && rules.isSponsoredLabel(pkg, text)) return true
+        if (text != null && rules.isSponsoredLabel(pkg, text)) return text
         val description = node.contentDescription
-        return description != null && rules.isSponsoredLabel(pkg, description)
+        return description?.takeIf { rules.isSponsoredLabel(pkg, it) }
     }
+
+    /** With no draw area to clip to: Android says the user sees the label, and it has a size. */
+    private fun shows(node: UiNode): Boolean = node.isVisibleToUser && node.boundsInScreen.area > 0f
 
     private fun switchPackage(pkg: String) {
         if (pkg == packageName) return
@@ -174,7 +203,9 @@ class RiskEvaluator(
         sponsoredOnScreen = false
         sponsoredFramed = false
         frames = emptyList()
+        labels = emptyList()
         frameMiss = null
+        missLabel = null
         shortVideoUntil = Long.MIN_VALUE
     }
 

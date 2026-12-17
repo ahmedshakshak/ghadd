@@ -1,6 +1,7 @@
 package com.ghadd.core.policy
 
 import com.ghadd.core.model.BoundingBox
+import kotlin.math.roundToInt
 
 /** Decision 0049: one Sponsored post on screen, at its own frame. Screen pixels. */
 data class SponsoredFrame(
@@ -8,11 +9,68 @@ data class SponsoredFrame(
     val bounds: BoundingBox,
     /** The visible part of the list that holds the post, inside the draw area. The post moves inside it. */
     val list: BoundingBox,
-    /** The view the cover follows while the list scrolls: the label's row, or the post's largest row on screen. */
+    /** The view the cover follows while the list scrolls: the post's largest row on screen, the last to leave. */
     val view: UiNode,
+    /** The post's Sponsored label. */
+    val label: SponsoredLabel,
     /** List rows on screen that the post spans. More than 1 where the app splits a post into rows. */
     val rows: Int = 1,
 )
+
+/**
+ * Decision 0049: one Sponsored label on screen. The shield tells posts apart by the label's view
+ * and the sponsor's name, so a list row reused for another ad counts as a new post.
+ */
+class SponsoredLabel(
+    /** The label's node. */
+    val node: UiNode,
+    /** The label text that matched the rules. */
+    val match: String,
+    /** The sponsor's name: the first text in the post's header that is no label. Null when none. */
+    val sponsor: String?,
+    /** For the debug log: the nodes from the list down to the label. With no list, the label's last ancestors. */
+    val path: List<UiNode>,
+    /** Each node's index among its parent's children, for [path]. -1 when unknown. */
+    private val indexes: IntArray,
+    /** The feed list, or null when none holds the label. */
+    val list: UiNode?,
+) {
+    /**
+     * One line for the debug log: [path], then the list's rows. Index, view id, class, bounds and
+     * flags per node. No text but [match].
+     */
+    fun describe(): String =
+        buildString {
+            append('"').append(match).append("\": ")
+            for ((i, n) in path.withIndex()) {
+                if (i > 0) append(" > ")
+                append(indexes[i]).append(' ').append(shortId(n.viewIdResourceName)).append(' ')
+                append(n.className?.substringAfterLast('.') ?: "-").append(' ').append(boxText(n.boundsInScreen))
+                if (n.isScrollable) append(" scroll")
+                if (!n.isVisibleToUser) append(" unseen")
+            }
+            val rows = list?.children ?: return@buildString
+            append(" | rows ").append(rows.size).append(':')
+            for ((i, r) in rows.take(MAX_ROWS_LOGGED).withIndex()) {
+                append(if (i > 0) "; " else " ")
+                append(shortId(r.viewIdResourceName)).append(' ').append(boxText(r.boundsInScreen))
+            }
+        }
+
+    private companion object {
+        /** List rows named in the debug log, at most. */
+        const val MAX_ROWS_LOGGED = 12
+
+        /** `com.app:id/name` as `name`; `android:id/list` as `android:list`. */
+        fun shortId(id: String?): String {
+            if (id == null) return "-"
+            val name = id.substringAfter(":id/")
+            return if (id.startsWith("android:")) "android:$name" else name
+        }
+
+        fun boxText(b: BoundingBox) = "(${b.left.roundToInt()},${b.top.roundToInt()} ${b.width.roundToInt()}x${b.height.roundToInt()})"
+    }
+}
 
 /** Decision 0049: why a Sponsored label on screen has no frame of its own. The shield then covers the window. */
 enum class FrameMiss(
@@ -40,70 +98,93 @@ enum class FrameMiss(
 
 /**
  * Decision 0049: finds the frame of each Sponsored label during the one tree walk of [RiskEvaluator].
- * A label's post is its ancestor that is a direct child of the nearest scrolling ancestor, the feed
- * list. Where an app splits a post into rows, the post also takes the rows after it, up to the next
- * row with the same view id. No class names. Not thread-safe.
+ * A label's row is its ancestor that is a direct child of the nearest scrolling ancestor, the feed
+ * list. Feeds such as Instagram's split one post into rows: a header, the media, the buttons. The
+ * label's outermost ancestor with a view id inside its row marks where a post starts. The post takes
+ * the rows after its row, up to the next row that holds that id. No class names. Not thread-safe.
  */
 internal class SponsoredFrames(
     /** The front window inside the app area: frames are clipped to it. */
     private val area: BoundingBox,
     /** Views that sent scroll events. They count as lists when no ancestor says it scrolls. */
     private val scrollers: List<BoundingBox>,
+    /** True for a Sponsored label of this app: such a text is no sponsor's name. */
+    private val isLabel: (String) -> Boolean,
 ) {
     val frames = ArrayList<SponsoredFrame>(2)
+
+    /** Every Sponsored label on screen, framed or not. One per post where a list holds them. */
+    val labels = ArrayList<SponsoredLabel>(2)
 
     /** Why a label has no frame; null while every label has one. */
     var miss: FrameMiss? = null
         private set
 
-    private val rows = ArrayList<UiNode>(2)
+    /** The label [miss] is about, for the debug log. */
+    var missLabel: SponsoredLabel? = null
+        private set
 
-    /** A label has no frame, so the window is covered: the walk need not look for more labels. */
-    val done: Boolean get() = miss != null
+    /** List rows already in a post. A second label in them belongs to that post. */
+    private val grouped = ArrayList<UiNode>(8)
 
-    /** [label] matched a Sponsored label. [ancestors] are its ancestors, root first. */
+    /**
+     * [label] matched [match]. [ancestors] are its ancestors, root first. True when the label counts:
+     * it shows, or a part of its post does. A label that scrolled off with all of its post raises no risk.
+     */
     fun add(
         label: UiNode,
+        match: String,
         ancestors: List<UiNode>,
-    ) {
-        if (done) return
+    ): Boolean {
         val at = listIndex(ancestors)
         if (at < 0) {
-            miss = FrameMiss.NO_LIST
-            return
+            if (!shows(label, area)) return false
+            fail(FrameMiss.NO_LIST, record(label, match, ancestors, at, ancestors.lastOrNull() ?: label))
+            return true
         }
         val list = ancestors[at]
         val row = ancestors.getOrNull(at + 1) ?: label
-        // Two labels in one post (a text and its parent's description) give one frame.
-        if (rows.any { it === row }) return
-        rows.add(row)
+        // Two labels in one post (a text and its parent's description, or one on the photo) give one frame.
+        if (grouped.any { it === row }) return false
         val listBox = clip(list.boundsInScreen) ?: area
+        val marker = marker(ancestors, at)
+        val group = group(list, row, marker?.viewIdResourceName)
+        grouped.addAll(group)
         var frame: BoundingBox? = null
         var view: UiNode? = null
         var viewArea = 0f
         var shown = 0
-        for (r in group(list, row)) {
+        for (r in group) {
             val b = clip(r.boundsInScreen)?.let { clip(it, listBox) } ?: continue
             shown++
             frame = frame?.let { union(it, b) } ?: b
-            // The label's row is the view to follow; while it is off screen, the post's largest row.
-            if (r === row || (view !== row && b.area > viewArea)) {
+            // The largest row on screen is the last of the post to leave the list.
+            if (view == null || b.area > viewArea) {
                 view = r
                 viewArea = b.area
             }
         }
         if (frame == null || view == null) {
             // Nothing of the post shows. With its label off screen too, there is nothing to cover.
-            if (clip(label.boundsInScreen) != null) miss = FrameMiss.OFF_SCREEN
-            return
+            if (!shows(label, listBox)) return false
+            fail(FrameMiss.OFF_SCREEN, record(label, match, ancestors, at, marker ?: row))
+            return true
         }
-        miss = check(frame, listBox)
+        val sponsored = record(label, match, ancestors, at, marker ?: row)
+        if (miss != null) return true
+        val why = check(frame, listBox) ?: FrameMiss.TOO_MANY.takeIf { frames.size == MAX_POSTS }
+        if (why != null) fail(why, sponsored) else frames.add(SponsoredFrame(frame, listBox, view, sponsored, shown))
+        return true
+    }
+
+    /** The first reason wins: the window is covered for it. */
+    private fun fail(
+        why: FrameMiss,
+        label: SponsoredLabel,
+    ) {
         if (miss != null) return
-        if (frames.size == MAX_POSTS) {
-            miss = FrameMiss.TOO_MANY
-            return
-        }
-        frames.add(SponsoredFrame(frame, listBox, view, shown))
+        miss = why
+        missLabel = label
     }
 
     /** The sanity checks on a post's frame; null when it passes. */
@@ -135,27 +216,82 @@ internal class SponsoredFrames(
         return -1
     }
 
+    /** The label's outermost ancestor inside its row, the row included, that has a view id. Null when none. */
+    private fun marker(
+        ancestors: List<UiNode>,
+        at: Int,
+    ): UiNode? {
+        for (i in at + 1 until ancestors.size) if (ancestors[i].viewIdResourceName != null) return ancestors[i]
+        return null
+    }
+
     /**
-     * [row] and, when it has a view id, the rows after it up to the next row with the same id: some
-     * feeds split each post into a header row, a photo row and a buttons row.
+     * [row] and, with a [marker] id, the rows after it up to the next row that holds a view with that
+     * id: the next post's header. At most [MAX_ROWS] rows.
      */
     private fun group(
         list: UiNode,
         row: UiNode,
+        marker: String?,
     ): List<UiNode> {
-        val id = row.viewIdResourceName ?: return listOf(row)
+        if (marker == null) return listOf(row)
         val siblings = list.children
         val start = siblings.indexOfFirst { it === row }
         if (start < 0) return listOf(row)
-        val out = ArrayList<UiNode>(4)
+        val out = ArrayList<UiNode>(MAX_ROWS)
         out.add(row)
-        for (j in start + 1 until siblings.size) {
+        for (j in start + 1 until minOf(siblings.size, start + MAX_ROWS)) {
             val next = siblings[j]
-            if (next.viewIdResourceName == id) break
+            if (firstNode(next, MAX_ROW_NODES) { it.viewIdResourceName == marker } != null) break
             out.add(next)
         }
         return out
     }
+
+    /** Keeps the label: the path for the debug log, and the sponsor's name from [header]. */
+    private fun record(
+        label: UiNode,
+        match: String,
+        ancestors: List<UiNode>,
+        at: Int,
+        header: UiNode,
+    ): SponsoredLabel {
+        val from = if (at >= 0) at else maxOf(0, ancestors.size - MAX_PATH)
+        val path = ArrayList<UiNode>(ancestors.size - from + 1)
+        for (i in from until ancestors.size) path.add(ancestors[i])
+        path.add(label)
+        val indexes =
+            IntArray(path.size) { i ->
+                val parent = if (i > 0) path[i - 1] else ancestors.getOrNull(from - 1)
+                parent?.children?.indexOfFirst { it === path[i] } ?: -1
+            }
+        val sponsored = SponsoredLabel(label, match, sponsor(header), path, indexes, ancestors.getOrNull(at))
+        labels.add(sponsored)
+        return sponsored
+    }
+
+    /** The first text in [header] that is no label, else the first such description: the sponsor's name. */
+    private fun sponsor(header: UiNode): String? {
+        var name: String? = null
+        firstNode(header, MAX_ROW_NODES) { n ->
+            name = n.text?.let(::nameOf)
+            name != null
+        }
+        if (name != null) return name
+        firstNode(header, MAX_ROW_NODES) { n ->
+            name = n.contentDescription?.let(::nameOf)
+            name != null
+        }
+        return name
+    }
+
+    private fun nameOf(text: String): String? = text.trim().takeIf { it.isNotEmpty() && !isLabel(it) }?.take(MAX_NAME_CHARS)
+
+    /** Android says the user sees [node], and it lies inside [box] and the draw area. */
+    private fun shows(
+        node: UiNode,
+        box: BoundingBox,
+    ): Boolean = node.isVisibleToUser && clip(node.boundsInScreen)?.let { clip(it, box) } != null
 
     private fun clip(box: BoundingBox): BoundingBox? = clip(box, area)
 
@@ -168,6 +304,18 @@ internal class SponsoredFrames(
 
         /** Sponsored posts on screen, at most. More cover the window. */
         const val MAX_POSTS = 4
+
+        /** List rows in one post, at most. Instagram uses 3 or 4. */
+        const val MAX_ROWS = 6
+
+        /** Nodes read in one row to find a post's start or its sponsor, at most. */
+        const val MAX_ROW_NODES = 200
+
+        /** Ancestors kept for the debug log when no list holds the label. */
+        const val MAX_PATH = 12
+
+        /** A sponsor's name is cut to this many characters. */
+        const val MAX_NAME_CHARS = 64
 
         /** A view this alike a view that sent scroll events is that list. */
         const val SAME_LIST_IOU = 0.8f
