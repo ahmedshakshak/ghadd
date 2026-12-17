@@ -50,3 +50,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0044](0044-phone-review-logic-fixes.md) | Phone review fixes: app blocks at once, home screen, sensitivity, developer view | Technical | Amended 2026-12-16: default 0.60; share sheets count as system UI |
 | [0045](0045-ux-redesign.md) | UX redesign: first run, Home with per-feature pause, settings by feature | Business | Amended 2026-12-16: slider direction and default 0.60; about credits from `models.json`; Home loading state |
 | [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Amended 2026-12-16: skip lines in logcat |
+| [0047](0047-shield-advanced-settings.md) | Advanced shield settings: the user chooses the shield's parts | Business | Accepted |
