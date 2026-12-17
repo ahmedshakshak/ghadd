@@ -390,6 +390,7 @@
     <string name="about_license_body">«غضّ» برنامج حر بموجب رخصة غنو العمومية أفيرو، الإصدار 3.0 (AGPL-3.0). ويحق لك استخدامه ودراسته وتعديله ومشاركته.</string>
     <string name="about_source_title">الكود المصدري</string>
     <string name="about_privacy_title">الخصوصية</string>
+    <string name="about_privacy_policy">سياسة الخصوصية</string>
     <string name="about_privacy_body">ليس لغضّ حساب ولا خادم ولا أدوات تحليل. تُنزَّل قوائم الحجب من GitHub، وهو يرى عنوان IP الخاص بك. وتُرسَل طلبات DNS المسموح بها مشفّرةً إلى Cloudflare، وإلى Quad9 أيضًا إذا كان Cloudflare بطيئًا أو معطّلًا، أو إلى خادم DNS عبر HTTPS اخترته أنت. وترى هذه الخوادم أسماء المواقع وعنوان IP الخاص بك. أما لقطات الشاشة ونصوصها فتبقى على هاتفك، إلا إذا شاركت تقريرًا.</string>
     <string name="about_lists_title">مصادر قوائم الحجب</string>
     <string name="about_lists_body">القوائم ليست جزءًا من التطبيق، وتُنزَّل أثناء استخدامه وفق تراخيصها الخاصة.</string>

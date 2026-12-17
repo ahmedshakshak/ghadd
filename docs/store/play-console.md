@@ -29,7 +29,7 @@ Contents:
 | App or game | App | |
 | Free or paid | Free | Decision 0002: no paid tier. This cannot be changed later. |
 | App category | Tools | Not Health, not Lifestyle: it is a device tool |
-| Contact email | Your public support email | Required and shown on the listing |
+| Contact email | ghadd.support@gmail.com | Required and shown on the listing |
 | Privacy policy URL | The hosted `privacy-policy.md` (see the release checklist) | Required: the app uses the VPN and Accessibility APIs |
 | App access | All functionality is available without login or special access | No account exists |
 | Ads | No, the app contains no ads | Decision 0002 and 0007 |
@@ -191,9 +191,9 @@ Check the merged manifest of the `play` release before you submit (`android/app/
 
 ## 5. Data safety form
 
-**Recommended approach: declare the DNS lookups.** The app has no server and keeps nothing, but allowed DNS lookups leave the device and reach Cloudflare (or Quad9), or a DNS-over-HTTPS server the user chooses (decision 0048). The names looked up are web browsing history. Play counts data sent off the device as "collected" unless an exemption applies. The safest truthful answer is to declare it. A form that is stricter than needed cannot get the app removed. A form that hides a data flow can.
+**Decided 2026-12-17 (Ahmed): declare the DNS lookups.** The app has no server and keeps nothing, but allowed DNS lookups leave the device and reach Cloudflare (or Quad9), or a DNS-over-HTTPS server the user chooses (decision 0048). The names looked up are web browsing history. Play counts data sent off the device as "collected" unless an exemption applies. The safest truthful answer is to declare it. A form that is stricter than needed cannot get the app removed. A form that hides a data flow can.
 
-If you prefer the shorter answer ("No data collected or shared"), the text in `docs/store/play-disclosures.md`, section 6, argues for it. That answer depends on a reading of Play's exemptions that Google has not confirmed. This file recommends the cautious answer. Decide once, then update the privacy policy to match.
+The shorter answer ("No data collected or shared") is not used. `docs/store/play-disclosures.md`, section 6, keeps its text only as history. The privacy policy says the same as the rows below: the names go to the resolver as a service provider, are not shared, are not stored, and the VPN is optional.
 
 ### Overview section
 

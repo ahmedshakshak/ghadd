@@ -30,11 +30,17 @@ Order: GitHub APK first, then F-Droid (optional, slow), then Play (decisions 001
 
 ## C. Privacy policy hosting
 
-- [ ] Fill in `<DATE>` and `<CONTACT EMAIL>` in `docs/store/privacy-policy.md`.
-- [ ] Publish it at a stable public URL that needs no login and shows plain text or HTML (not a PDF). Options: GitHub Pages for the repo (`https://ahmedshakshak.github.io/ghadd/privacy/`), or the rendered file on GitHub as a fallback (`https://github.com/ahmedshakshak/ghadd/blob/main/docs/store/privacy-policy.md`). A Pages site is better: Play wants a page about the app, not a source file view. (you)
-- [ ] The Arabic text is on the same page or at a linked URL.
-- [ ] The URL is linked from the app's About screen (an app change, outside this checklist's files), the Play listing, and the README.
+Decision: `docs/decisions/0051-privacy-policy-on-github-pages.md`. The final URL is `https://ahmedshakshak.github.io/ghadd/privacy/`.
+
+- [ ] Turn on GitHub Pages: Settings, Pages, Source "GitHub Actions" (build type "workflow"). (you)
+- [x] The contact email is `ghadd.support@gmail.com`. It is filled in, in English and Arabic.
+- [ ] Push to `main`. The `pages.yml` workflow builds `site/` and the policy with `tools/site/build_site.py`, then deploys.
+- [ ] The build fails on purpose if `<CONTACT EMAIL>` or `<DATE>` ever comes back. No placeholder page can go live.
+- [ ] Open the URL. It needs no login. It shows both languages, English then Arabic.
+- [ ] The app's About screen links to the URL ("Privacy policy"). This is done in the app.
+- [ ] Add the URL to the Play listing and the README.
 - [ ] The text still matches the code and `play-console.md`, section 5.
+- [ ] After any policy edit, change "Last updated" in both languages. Push to deploy again.
 
 ## D. Release 1: GitHub APK
 

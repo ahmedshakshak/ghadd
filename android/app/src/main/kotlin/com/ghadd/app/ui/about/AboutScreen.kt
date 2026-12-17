@@ -41,6 +41,7 @@ fun AboutScreen(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     val sourceUrl = stringResource(R.string.about_source_url)
+    val privacyUrl = stringResource(R.string.about_privacy_url)
     ScreenScaffold(stringResource(R.string.about_title), stringResource(R.string.navigate_up), onBack) {
         Hint(
             stringResource(R.string.about_version, isolate(BuildConfig.VERSION_NAME)),
@@ -61,6 +62,7 @@ fun AboutScreen(
         OutlinedButton(onClick = { context.openUrl(sourceUrl) }) { Text(stringResource(R.string.action_open_source)) }
         SectionTitle(stringResource(R.string.about_privacy_title))
         Body(stringResource(R.string.about_privacy_body))
+        OutlinedButton(onClick = { context.openUrl(privacyUrl) }) { Text(stringResource(R.string.about_privacy_policy)) }
         SectionTitle(stringResource(R.string.about_lists_title))
         Hint(stringResource(R.string.about_lists_body))
         if (state.loaded && state.attributions.isEmpty()) Body(stringResource(R.string.about_lists_none))

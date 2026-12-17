@@ -54,3 +54,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0048](0048-user-dns-server.md) | The user's own DNS-over-HTTPS server for the site filter | Policy | Accepted |
 | [0049](0049-sponsored-post-frame-cover.md) | Sponsored posts: cover the post, not the window | Technical | Accepted (amended: Instagram rows, each post checked once, no sticky covers) |
 | [0050](0050-arabic-voice.md) | Arabic voice, terms, digits and plurals | Business | Accepted (native review 2026-12-17) |
+| [0051](0051-privacy-policy-on-github-pages.md) | Privacy policy on GitHub Pages, data safety declares DNS lookups | Policy | Accepted |
