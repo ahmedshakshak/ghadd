@@ -2270,7 +2270,12 @@ class ShieldControllerTest {
                         .label,
                 )
                 advanceTimeBy(6_000)
-                assertEquals(mode.name, ShroudReason.AD, h.platform.scene.shroud?.reason)
+                assertEquals(
+                    mode.name,
+                    ShroudReason.AD,
+                    h.platform.scene.shroud
+                        ?.reason,
+                )
                 assertTrue(mode.name, h.platform.captures.isNotEmpty())
                 assertEquals("no model runs", 0, h.detector.calls)
                 // The X search still works: a found X gets its hole.
@@ -2297,7 +2302,11 @@ class ShieldControllerTest {
             h.start(settings(mode = ShieldMode.SMART_STRICT).copy(hidePeople = false, adCloseHole = false))
             h.controller.onWindowChanged(app, adActivity, 7, true)
             advanceTimeBy(6_000)
-            assertEquals(ShroudReason.AD, h.platform.scene.shroud?.reason)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
             assertTrue(h.platform.captures.isEmpty())
             assertTrue("${h.sink.notes}", h.sink.notes.contains("skip x_hole_off $app"))
             h.controller.onWindowChanged(app, "MainActivity", 8, true)
@@ -2313,7 +2322,11 @@ class ShieldControllerTest {
             h.start(settings(mode = ShieldMode.SMART_STRICT).copy(adWithNobody = AdWithNobody.KEEP_COVERED))
             h.controller.onWindowChanged(app, adActivity, 7, true)
             advanceTimeBy(6_000)
-            assertEquals(ShroudReason.AD, h.platform.scene.shroud?.reason)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
             assertEquals(
                 LabelText.AD_STAYS_COVERED,
                 h.platform.scene.shroud!!
@@ -2351,7 +2364,11 @@ class ShieldControllerTest {
             h.platform.gate = CompletableDeferred()
             h.controller.onWindowChanged(app, adActivity, 7, true)
             runCurrent()
-            assertEquals(ShroudReason.COVER_FIRST, h.platform.scene.shroud?.reason)
+            assertEquals(
+                ShroudReason.COVER_FIRST,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
             assertNull(h.controller.coveredAdWindow)
             h.platform.gate!!.complete(Unit)
             advanceUntilIdle()
@@ -2374,7 +2391,11 @@ class ShieldControllerTest {
                 h.controller.onContentChanged(app, 7, structural = true) { true }
                 advanceTimeBy(1_000)
             }
-            assertEquals(ShroudReason.AD, h.platform.scene.shroud?.reason)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
             assertTrue(
                 h.platform.scene.shroud!!
                     .cutouts
@@ -2408,7 +2429,11 @@ class ShieldControllerTest {
             h.start(settings(mode = ShieldMode.SMART_STRICT).copy(adCornerPeek = false))
             h.controller.onWindowChanged(app, adActivity, 7, true)
             advanceTimeBy(8_000)
-            assertEquals(ShroudReason.AD, h.platform.scene.shroud?.reason)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
             assertTrue(
                 h.platform.scene.shroud!!
                     .cutouts

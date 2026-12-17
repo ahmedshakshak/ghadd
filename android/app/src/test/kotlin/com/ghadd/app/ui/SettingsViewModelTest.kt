@@ -2,17 +2,20 @@ package com.ghadd.app.ui
 
 import com.ghadd.app.MainDispatcherRule
 import com.ghadd.app.fakes.FakeSettingsStore
+import com.ghadd.app.fakes.FakeShieldStatus
 import com.ghadd.app.ui.common.HideChoice
 import com.ghadd.app.ui.language.AppLanguage
 import com.ghadd.app.ui.language.InMemoryLanguageSetting
 import com.ghadd.app.ui.settings.SENSITIVITY_STOPS
 import com.ghadd.app.ui.settings.SettingsViewModel
 import com.ghadd.app.ui.settings.sensitivityStop
+import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.YouTubeRestriction
+import com.ghadd.feature.shield.ShieldState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -169,5 +172,64 @@ class SettingsViewModelTest {
             )
         assertEquals(listOf("adult", "dating", "ads"), vm.state.value.enabledCategories)
         assertNull("before the first download", SettingsViewModel(store).state.value.enabledCategories)
+    }
+
+    // Decision 0047: Advanced shield settings.
+
+    @Test
+    fun `every advanced part can be switched and is stored`() {
+        vm.setAdWithNobody(AdWithNobody.KEEP_COVERED)
+        vm.setAdCloseHole(false)
+        vm.setAdCornerPeek(false)
+        vm.setCoverFirstSponsored(false)
+        vm.setCoverFirstShortVideoStart(false)
+        vm.setCoverAds(false)
+        val s = store.state.value!!
+        assertEquals(AdWithNobody.KEEP_COVERED, s.adWithNobody)
+        assertFalse(s.adCloseHole)
+        assertFalse(s.adCornerPeek)
+        assertFalse(s.coverFirstSponsored)
+        assertFalse(s.coverFirstShortVideoStart)
+        assertFalse(s.coverAds)
+        assertTrue(s.hidePeople)
+        vm.setCoverAds(true)
+        vm.setHidePeople(false)
+        assertFalse(store.state.value!!.hidePeople)
+        assertTrue(store.state.value!!.coverAds)
+        assertFalse(vm.askPauseInstead.value)
+    }
+
+    @Test
+    fun `hide people and cover ads are never both off, and pause the shield is offered instead`() {
+        val shield = FakeShieldStatus(true)
+        val vm = SettingsViewModel(store, shield = shield)
+        vm.setCoverAds(false)
+        vm.setHidePeople(false)
+        assertTrue(vm.askPauseInstead.value)
+        assertTrue(store.state.value!!.hidePeople)
+        vm.keepOn()
+        assertFalse(vm.askPauseInstead.value)
+        assertEquals(FakeShieldStatus.RUNNING, shield.current.value)
+
+        // The other way round: Hide people off first, then Cover full-screen ads.
+        vm.setCoverAds(true)
+        vm.setHidePeople(false)
+        vm.setCoverAds(false)
+        assertTrue(vm.askPauseInstead.value)
+        assertTrue(store.state.value!!.coverAds)
+        vm.pauseInstead()
+        assertFalse(vm.askPauseInstead.value)
+        assertEquals("paused until the user turns it back on", ShieldState.PausedByUser(null), shield.current.value)
+        assertFalse(store.state.value!!.hidePeople)
+        assertTrue(store.state.value!!.coverAds)
+    }
+
+    @Test
+    fun `on Android 11 to 13 hide people cannot go off, as no ad can be covered`() {
+        val vm = SettingsViewModel(store, sdkInt = 33)
+        assertFalse(vm.adsCanBeCovered)
+        vm.setHidePeople(false)
+        assertTrue(vm.askPauseInstead.value)
+        assertTrue(store.state.value!!.hidePeople)
     }
 }

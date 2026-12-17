@@ -106,6 +106,16 @@ class HomeScreenTest {
         compose.onNodeWithContentDescription("Pause the screen shield").assertIsDisplayed()
     }
 
+    /** Decision 0047: with Hide people off the row says what is on, not whom it hides. */
+    @Test
+    fun `with hide people off the shield row says it covers full-screen ads`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
+        show()
+        compose.onNodeWithText("On. Covers full-screen ads.").assertIsDisplayed()
+        compose.onNodeWithText("On, hiding women.").assertDoesNotExist()
+        compose.onNodeWithText("You are protected").assertIsDisplayed()
+    }
+
     @Test
     fun `pause the shield for an hour, then turn it back on`() {
         show()

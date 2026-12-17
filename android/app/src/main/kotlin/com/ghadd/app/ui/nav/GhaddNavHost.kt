@@ -30,6 +30,7 @@ import com.ghadd.app.ui.onboarding.OnboardingScreen
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
 import com.ghadd.app.ui.reports.ReportsScreen
 import com.ghadd.app.ui.reports.ReportsViewModel
+import com.ghadd.app.ui.settings.AdvancedShieldScreen
 import com.ghadd.app.ui.settings.AllowlistScreen
 import com.ghadd.app.ui.settings.AllowlistViewModel
 import com.ghadd.app.ui.settings.ListSourcesScreen
@@ -59,6 +60,7 @@ object Routes {
     const val YOUTUBE = "settings/youtube"
     const val LIST_SOURCES = "settings/lists/sources"
     const val REPORTS = "settings/reports"
+    const val ADVANCED = "settings/advanced"
 }
 
 @Composable
@@ -107,6 +109,7 @@ fun GhaddNavHost(
                     filterIgnored = { nav.navigate(Routes.FILTER_BYPASS) },
                     shieldMode = { nav.navigate(Routes.SHIELD_MODE) },
                     protectedScreens = { nav.navigate(Routes.PROTECTED_SCREENS) },
+                    advanced = { nav.navigate(Routes.ADVANCED) },
                     youTube = { nav.navigate(Routes.YOUTUBE) },
                     keepRunning = { nav.navigate(Routes.KEEP_RUNNING) },
                     about = { nav.navigate(Routes.ABOUT) },
@@ -119,6 +122,7 @@ fun GhaddNavHost(
         composable(
             Routes.PROTECTED_SCREENS,
         ) { ProtectedScreensScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.ADVANCED) { AdvancedShieldScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.YOUTUBE) { YouTubeScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.LISTS) {
             ListsScreen(viewModel<ListsViewModel>(factory = factory), onBack = {

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ghadd.app.data.ListCatalog
 import com.ghadd.app.data.SettingsStore
+import com.ghadd.app.integration.COVER_FIRST_MIN_SDK
+import com.ghadd.app.integration.ShieldStatus
 import com.ghadd.app.shield.DebugReports
 import com.ghadd.app.ui.common.HideChoice
 import com.ghadd.app.ui.common.withChoice
@@ -12,6 +14,7 @@ import com.ghadd.app.ui.language.InMemoryLanguageSetting
 import com.ghadd.app.ui.language.LanguageSetting
 import com.ghadd.core.blocklist.ListKind
 import com.ghadd.core.blocklist.Manifest
+import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.Distribution
 import com.ghadd.core.model.FilterSettings
@@ -20,6 +23,7 @@ import com.ghadd.core.model.YouTubeRestriction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -56,9 +60,18 @@ class SettingsViewModel(
     /** Android's version, for the note on cover-first (decision 0009). */
     val sdkInt: Int = 34,
     private val reports: DebugReports? = null,
+    /** For "Pause the shield" when the user would switch off every part (decision 0047). */
+    private val shield: ShieldStatus? = null,
 ) : ViewModel() {
     private val manifest = MutableStateFlow<Manifest?>(null)
     private val testBuild = reports?.testBuild ?: false
+
+    /** True while the "The shield would do nothing" dialog shows (decision 0047). */
+    private val nothingLeft = MutableStateFlow(false)
+    val askPauseInstead: StateFlow<Boolean> = nothingLeft.asStateFlow()
+
+    /** Cover-first, and with it the ad cover, needs Android 14 (decisions 0005, 0009). */
+    val adsCanBeCovered: Boolean get() = sdkInt >= COVER_FIRST_MIN_SDK
 
     val state: StateFlow<SettingsUiState> =
         combine(store.settings, languages.current, manifest, reports?.reports ?: flowOf(emptyList())) { s, lang, m, saved ->
@@ -88,6 +101,50 @@ class SettingsViewModel(
     fun setYouTube(level: YouTubeRestriction) = change { it.copy(youTubeRestriction = level) }
 
     fun setCoverProtectedScreens(cover: Boolean) = change { it.copy(coverProtectedScreens = cover) }
+
+    // Advanced shield settings (decision 0047).
+
+    /** Off is refused while nothing else would be left on: the dialog offers a pause instead. */
+    fun setHidePeople(on: Boolean) = changePart { it.copy(hidePeople = on) }
+
+    /** Off is refused while Hide people is off: the dialog offers a pause instead. */
+    fun setCoverAds(on: Boolean) = changePart { it.copy(coverAds = on) }
+
+    fun setAdWithNobody(choice: AdWithNobody) = change { it.copy(adWithNobody = choice) }
+
+    fun setAdCloseHole(on: Boolean) = change { it.copy(adCloseHole = on) }
+
+    fun setAdCornerPeek(on: Boolean) = change { it.copy(adCornerPeek = on) }
+
+    fun setCoverFirstSponsored(on: Boolean) = change { it.copy(coverFirstSponsored = on) }
+
+    fun setCoverFirstShortVideoStart(on: Boolean) = change { it.copy(coverFirstShortVideoStart = on) }
+
+    /** "Pause the shield": the pause until the user turns it back on (decision 0045). Both switches stay on. */
+    fun pauseInstead() {
+        nothingLeft.value = false
+        shield?.pause(null)
+    }
+
+    /** "Keep it on". */
+    fun keepOn() {
+        nothingLeft.value = false
+    }
+
+    /** Applies [transform] unless the shield would then do nothing: no people to hide, no ad it can cover. */
+    private fun changePart(transform: (FilterSettings) -> FilterSettings) {
+        viewModelScope.launch {
+            store.update { current ->
+                val next = transform(current)
+                if (next.hidePeople || (next.coverAds && adsCanBeCovered)) {
+                    next
+                } else {
+                    nothingLeft.value = true
+                    current
+                }
+            }
+        }
+    }
 
     fun setLanguage(language: AppLanguage) = languages.set(language)
 

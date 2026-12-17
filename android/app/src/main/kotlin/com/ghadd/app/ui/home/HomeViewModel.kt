@@ -81,6 +81,8 @@ data class HomeUiState(
     val shieldPausedUntil: Long? = null,
     /** Whom the shield hides, once onboarding saved it. */
     val choice: HideChoice? = null,
+    /** False when the user switched Hide people off: the shield only covers full-screen ads (decision 0047). */
+    val hidePeople: Boolean = true,
     val filterIgnoredApps: Int = 0,
     val shieldIgnoredApps: Int = 0,
     /** The last app the shield watched, for "Let the shield ignore". Null when unknown or not a launcher app. */
@@ -145,6 +147,7 @@ class HomeViewModel(
                 shield = shieldStatus(shieldState, p.shieldSetUp),
                 shieldPausedUntil = (shieldState as? ShieldState.PausedByUser)?.untilMillis,
                 choice = s?.let(HideChoice::of),
+                hidePeople = s?.hidePeople != false,
                 filterIgnoredApps = s?.filterBypassApps?.size ?: 0,
                 shieldIgnoredApps = s?.shieldAllowlist?.size ?: 0,
                 lastApp = last,

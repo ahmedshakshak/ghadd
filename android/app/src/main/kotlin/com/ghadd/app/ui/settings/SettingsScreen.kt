@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -34,13 +35,12 @@ import com.ghadd.app.ui.common.NavRow
 import com.ghadd.app.ui.common.RadioRow
 import com.ghadd.app.ui.common.RowDivider
 import com.ghadd.app.ui.common.ScreenScaffold
-import com.ghadd.app.ui.common.Segmented
 import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.app.ui.common.categoryShortNameRes
 import com.ghadd.app.ui.common.description
+import com.ghadd.app.ui.common.dimmedUnless
 import com.ghadd.app.ui.common.label
 import com.ghadd.app.ui.language.AppLanguage
-import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.YouTubeRestriction
 import kotlin.math.roundToInt
@@ -56,6 +56,7 @@ class SettingsNavigation(
     val filterIgnored: () -> Unit = {},
     val shieldMode: () -> Unit = {},
     val protectedScreens: () -> Unit = {},
+    val advanced: () -> Unit = {},
     val youTube: () -> Unit = {},
     val keepRunning: () -> Unit = {},
     val about: () -> Unit = {},
@@ -149,8 +150,11 @@ private fun ShieldGroup(
     viewModel: SettingsViewModel,
 ) {
     val choice = HideChoice.of(s)
+    // Decision 0047: with Hide people off these rows do nothing. They stay, dimmed, with a note.
+    val people = s.hidePeople
+    val needsPeople = stringResource(R.string.settings_needs_people)
     GroupCard {
-        Block(R.string.settings_who) {
+        Block(R.string.settings_who, enabled = people) {
             Column(Modifier.selectableGroup()) {
                 HideChoice.entries.forEach { option ->
                     RadioRow(
@@ -158,45 +162,57 @@ private fun ShieldGroup(
                         onSelect = { viewModel.setChoice(option) },
                         title = stringResource(option.label()),
                         description = option.description()?.let { stringResource(it) },
+                        enabled = people,
                     )
                 }
             }
+            if (!people) Hint(needsPeople)
         }
         // Sensitivity has no effect when every person is hidden (decision 0044).
         if (choice != HideChoice.ALL) {
             RowDivider()
-            SensitivityBlock(s.hideThreshold, viewModel::setSensitivity)
+            SensitivityBlock(s.hideThreshold, viewModel::setSensitivity, enabled = people, note = needsPeople)
         }
         RowDivider()
         NavRow(stringResource(R.string.settings_allowlist), appsCount(s.shieldAllowlist.size), navigation.shieldIgnored)
         RowDivider()
-        NavRow(stringResource(R.string.settings_mode), stringResource(s.shieldMode.label()), navigation.shieldMode)
-        RowDivider()
-        Block(R.string.settings_delay) {
-            Segmented(
-                options = CloseButtonDelay.entries,
-                selected = s.closeButtonDelay,
-                onSelect = viewModel::setCloseButtonDelay,
-                label = { stringResource(R.string.settings_delay_seconds, it.seconds) },
-                wide = true,
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
-            Hint(stringResource(R.string.settings_delay_body))
-        }
+        NavRow(
+            stringResource(R.string.settings_mode),
+            if (people) stringResource(s.shieldMode.label()) else needsPeople,
+            navigation.shieldMode,
+            enabled = people,
+        )
         RowDivider()
         NavRow(
             stringResource(R.string.settings_protected),
-            stringResource(if (s.coverProtectedScreens) R.string.settings_protected_cover else R.string.settings_protected_leave),
+            if (people) {
+                stringResource(if (s.coverProtectedScreens) R.string.settings_protected_cover else R.string.settings_protected_leave)
+            } else {
+                needsPeople
+            },
             navigation.protectedScreens,
+            enabled = people,
         )
+        RowDivider()
+        NavRow(stringResource(R.string.settings_advanced), stringResource(advancedSummary(s)), navigation.advanced)
     }
 }
 
-/** A titled block inside a group, such as "Who to hide". */
+/** What the Advanced row says is on (decision 0047). The app never saves both parts off. */
+@StringRes
+private fun advancedSummary(s: FilterSettings): Int =
+    when {
+        !s.hidePeople -> R.string.settings_advanced_ads_only
+        !s.coverAds -> R.string.settings_advanced_people_only
+        else -> R.string.settings_advanced_all
+    }
+
+/** A titled block inside a group, such as "Who to hide". [enabled] false dims the title. */
 @Composable
-private fun Block(
+internal fun Block(
     @StringRes title: Int,
     value: String? = null,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
@@ -205,9 +221,16 @@ private fun Block(
                 stringResource(title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
+                color = LocalContentColor.current.dimmedUnless(enabled),
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            if (value != null) Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            if (value != null) {
+                Text(
+                    value,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary.dimmedUnless(enabled),
+                )
+            }
         }
         content()
     }
@@ -218,14 +241,17 @@ private fun Block(
 private fun SensitivityBlock(
     value: Float,
     onChange: (Float) -> Unit,
+    enabled: Boolean = true,
+    note: String? = null,
 ) {
     val stop = sensitivityStop(value)
     val name = stringResource(SENSITIVITY_NAMES[stop])
     val title = stringResource(R.string.settings_sensitivity_slider)
-    Block(R.string.settings_sensitivity, value = name) {
+    Block(R.string.settings_sensitivity, value = name, enabled = enabled) {
         Slider(
             value = stop.toFloat(),
             onValueChange = { onChange(SENSITIVITY_STOPS[it.roundToInt().coerceIn(0, SENSITIVITY_STOPS.lastIndex)]) },
+            enabled = enabled,
             valueRange = 0f..SENSITIVITY_STOPS.lastIndex.toFloat(),
             steps = SENSITIVITY_STOPS.size - 2,
             modifier =
@@ -235,10 +261,11 @@ private fun SensitivityBlock(
                 },
         )
         Row(Modifier.fillMaxWidth()) {
-            Hint(stringResource(R.string.settings_sensitivity_less), Modifier.weight(1f))
-            Hint(stringResource(R.string.settings_sensitivity_more))
+            Hint(stringResource(R.string.settings_sensitivity_less), Modifier.weight(1f), enabled = enabled)
+            Hint(stringResource(R.string.settings_sensitivity_more), enabled = enabled)
         }
-        Hint(stringResource(R.string.settings_sensitivity_hint), Modifier.padding(top = 6.dp))
+        Hint(stringResource(R.string.settings_sensitivity_hint), Modifier.padding(top = 6.dp), enabled = enabled)
+        if (!enabled && note != null) Hint(note)
     }
 }
 
