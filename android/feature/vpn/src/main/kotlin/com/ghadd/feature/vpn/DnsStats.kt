@@ -57,13 +57,18 @@ data class DnsSpeedSummary(
     val inFlightPeak: Int = 0,
     /** Queries answered with SERVFAIL because the in-flight bound was reached. */
     val overloaded: Long = 0,
+    /** Queries the user's own DNS server answered (decision 0048). */
+    val userServerAnswers: Long = 0,
+    /** Queries the user's server did not answer, so Cloudflare or Quad9 answered instead (decision 0048). */
+    val userServerFallbacks: Long = 0,
 ) {
     /** One line for logcat (tag `GhaddDebug`). Counts only, never names. */
     fun logLine(): String =
         "dns queries=$queries local=$local cache=$cacheHits stale=$staleHits upstream=$upstream refresh=$refreshes " +
             "p50=${upstreamP50Millis ?: "-"}ms p95=${upstreamP95Millis ?: "-"}ms primary=$primaryWins secondary=$secondaryWins " +
             "hedged=$hedged timeouts=$timeouts failed=$upstreamFailures servfail=$servfails rst=$tcpResets " +
-            "icmp=$portUnreachable heldBack=$refusalsHeldBack inFlightPeak=$inFlightPeak overloaded=$overloaded"
+            "icmp=$portUnreachable heldBack=$refusalsHeldBack inFlightPeak=$inFlightPeak overloaded=$overloaded " +
+            "userServer=$userServerAnswers userServerFallback=$userServerFallbacks"
 }
 
 /**
@@ -125,6 +130,23 @@ class DnsStats(
             summary.copy(
                 upstreamFailures = summary.upstreamFailures + 1,
                 hedged = summary.hedged + if (hedged) 1 else 0,
+            )
+    }
+
+    /** The user's own server answered after [millis] (decision 0048). Its time joins the upstream percentiles. */
+    @Synchronized
+    fun onUserServerAnswer(millis: Long) {
+        latency.add(millis.coerceAtLeast(0))
+        summary = summary.copy(userServerAnswers = summary.userServerAnswers + 1)
+    }
+
+    /** The default servers answered for the user's server, which failed or is resting. [timeout] when it timed out. */
+    @Synchronized
+    fun onUserServerFallback(timeout: Boolean) {
+        summary =
+            summary.copy(
+                userServerFallbacks = summary.userServerFallbacks + 1,
+                timeouts = summary.timeouts + if (timeout) 1 else 0,
             )
     }
 

@@ -15,11 +15,15 @@ class BootstrapDns(
     override fun lookup(hostname: String): List<InetAddress> = hosts[hostname.lowercase()] ?: fallback.lookup(hostname)
 
     companion object {
-        fun of(endpoints: List<DohEndpoint>): BootstrapDns =
+        fun of(
+            endpoints: List<DohEndpoint>,
+            fallback: Dns = Dns.SYSTEM,
+        ): BootstrapDns =
             BootstrapDns(
                 endpoints.groupBy({ it.host.lowercase() }, { it.bootstrapIps }).mapValues { (_, ips) ->
                     ips.flatten().map(::ipLiteral)
                 },
+                fallback,
             )
 
         /** Parses an IP literal. Never does a DNS lookup. */
