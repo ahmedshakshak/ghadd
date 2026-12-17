@@ -1,6 +1,7 @@
 package com.ghadd.feature.shield
 
 import com.ghadd.core.detection.PixelFrame
+import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
@@ -322,9 +323,15 @@ internal class ShieldController(
 
     private val mode: ShieldMode get() = settings?.shieldMode ?: ShieldMode.SMART_STRICT
 
+    /** Decision 0047: the parts of the shield the user keeps on. All on until settings arrive. */
+    private val peopleOn: Boolean get() = settings?.hidePeople != false
+    private val adsOn: Boolean get() = settings?.coverAds != false
+    private val holeOn: Boolean get() = settings?.adCloseHole != false
+
     /**
      * With no models the shield still covers HIGH-risk screens first (fail closed, decision 0036).
-     * That needs a cover-first mode on Android 14+; otherwise there is nothing to do.
+     * That needs a cover-first mode on Android 14+; otherwise there is nothing to do. With Hide
+     * people off the mode does not apply: only full-screen ads are covered (decision 0047).
      */
     private val running: Boolean
         get() =
@@ -334,18 +341,40 @@ internal class ShieldController(
                 settings != null &&
                 !isAllowlisted(foregroundPackage) &&
                 !onHomeScreen &&
-                (!modelsMissing || (mode != ShieldMode.BLUR && apiLevel >= MIN_WINDOW_CAPTURE_API))
+                (!modelsMissing || ((mode != ShieldMode.BLUR || !peopleOn) && apiLevel >= MIN_WINDOW_CAPTURE_API))
 
     init {
         publishState()
     }
 
     fun updateSettings(new: FilterSettings?) {
+        val peopleWereOn = peopleOn
         settings = new
-        risk?.mode = mode
+        risk?.let {
+            it.mode = mode
+            it.hidePeople = peopleOn
+            it.coverAds = adsOn
+            it.coverFirstSponsored = new?.coverFirstSponsored != false
+            it.coverFirstShortVideoStart = new?.coverFirstShortVideoStart != false
+        }
+        if (peopleWereOn && !peopleOn) forgetPeople()
+        if (!holeOn && adCover != null) {
+            resetCloseButtons()
+            adCover?.onCloseButton(null)
+        }
         updateAdCover()
         refresh()
         requestCapture()
+    }
+
+    /** Decision 0047: Hide people went off. Covers, tracks and a cover-first shroud go at once. */
+    private fun forgetPeople() {
+        epoch++
+        setPatches(emptyList())
+        heldFrames = emptyMap()
+        clearAnchors()
+        coverFirst = false
+        coverDeadlineJob?.cancel()
     }
 
     fun onModelsReady(analyzer: FrameAnalyzer) {
@@ -457,6 +486,7 @@ internal class ShieldController(
         protectedScreen = false
         coverLapsed = false
         risk?.onEvent(RiskEvent.WindowChanged(clock.nowMillis(), packageName, className))
+        if (!adsOn && risk?.currentAdScreen != null) logSkip(packageName, SkipReason.AD_COVER_OFF)
         val adBefore = adCover
         updateAdCover()
         refresh()
@@ -511,6 +541,11 @@ internal class ShieldController(
     ) {
         if (dropped(packageName)) return
         risk?.onEvent(RiskEvent.Scrolled(clock.nowMillis(), packageName))
+        if (!peopleOn) {
+            // Decision 0047: no person covers to move. Under an ad cover a change still asks for the X search.
+            onScreenChange(structural = true, atMillis, motion = true)
+            return
+        }
         scrolls++
         noteScroll(container, atMillis)
         if (dx != null && dy != null && (dx != 0 || dy != 0)) onKnownScroll(dx, dy, container) else onUnknownScroll(container)
@@ -901,7 +936,7 @@ internal class ShieldController(
     fun onAdHint(domain: String) {
         if (!running) return
         risk?.onEvent(RiskEvent.DnsAdDomain(clock.nowMillis(), domain))
-        if (analyzer != null && !systemUiInFront) {
+        if (analyzer != null && !systemUiInFront && checksWanted()) {
             generation++
             scheduler.onScreenChanged(urgent = true)
         }
@@ -927,8 +962,22 @@ internal class ShieldController(
     private fun isAllowlisted(packageName: String?): Boolean =
         packageName != null && (packageName == ownPackage || packageName in settings?.shieldAllowlist.orEmpty())
 
+    /**
+     * Decision 0047: why no screenshot is wanted now, or null when one is. Screenshots hide people,
+     * or find the X of a covered ad. With Hide people off, outside a covered ad nothing is captured.
+     */
+    private fun offReason(): SkipReason? =
+        when {
+            peopleOn -> null
+            !adCovering() -> SkipReason.PEOPLE_OFF
+            !holeOn -> SkipReason.X_HOLE_OFF
+            else -> null
+        }
+
+    private fun checksWanted(): Boolean = offReason() == null
+
     private fun requestCapture(urgent: Boolean = false) {
-        if (running && analyzer != null) {
+        if (running && analyzer != null && checksWanted()) {
             generation++
             scheduler.onScreenChanged(urgent = urgent)
         }
@@ -955,7 +1004,12 @@ internal class ShieldController(
             scheduleCoverDeadline()
         }
         if (shroudUp()) changesUnderShroud = true
-        if (analyzer != null) scheduler.onScreenChanged(settle = motion, urgent = risk?.adHintActive(clock.nowMillis()) == true)
+        val off = offReason()
+        if (off != null) {
+            logSkip(foregroundPackage, off)
+        } else if (analyzer != null) {
+            scheduler.onScreenChanged(settle = motion, urgent = risk?.adHintActive(clock.nowMillis()) == true)
+        }
         return raised
     }
 
@@ -1046,9 +1100,20 @@ internal class ShieldController(
     private fun updateAdCover() {
         val screen = risk?.currentAdScreen
         // No analyzer: the ad stays covered until the close-button delay uncovers its edges (0014, 0036).
-        if (screen != null && running && riskIsHigh()) {
+        // Strict everywhere is HIGH with the ad cover off too: it covers each change instead (decision 0047).
+        if (screen != null && running && adsOn && riskIsHigh()) {
             if (adCover == null || screen != adScreen) {
-                adCover = AdCoverController(clock, settings!!.closeButtonDelay, screen.rewarded)
+                val s = settings!!
+                // Decision 0047: with Hide people off nothing checks the ad for people, so it stays covered.
+                adCover =
+                    AdCoverController(
+                        clock,
+                        s.closeButtonDelay,
+                        screen.rewarded,
+                        keepCovered = !peopleOn || s.adWithNobody == AdWithNobody.KEEP_COVERED,
+                        cornerPeek = s.adCornerPeek,
+                    )
+                if (!holeOn) logSkip(foregroundPackage, SkipReason.X_HOLE_OFF)
                 peekNote = null
                 adScreen = screen
                 adWindow = windowId
@@ -1076,6 +1141,11 @@ internal class ShieldController(
         val analyzer = analyzer ?: return CaptureOutcome.DONE
         // Android 11 to 13 would capture system UI itself. The app is checked when it is back.
         if (!running || systemUiInFront) return CaptureOutcome.DONE
+        val off = offReason()
+        if (off != null) {
+            logSkip(foregroundPackage, off)
+            return CaptureOutcome.DONE
+        }
         stall.onCaptureStarted()
         val startGeneration = generation
         val startEpoch = epoch
@@ -1127,13 +1197,14 @@ internal class ShieldController(
                 epoch = epoch,
                 held = heldBoxes(),
                 // Item 27: every capture under the ad cover is searched, also after the tree found a button (log).
-                findCloseGlyph = adCovering(),
+                findCloseGlyph = adCovering() && holeOn,
                 motion = frameMotion,
                 hideThreshold = settings.hideThreshold,
                 marks = settings.showDetections,
                 record = recorder != null,
                 shiftRegion = shiftRegion(frameMotion),
                 density = platform.density,
+                detectPeople = peopleOn,
             )
         var thumbnail: DebugThumbnail? = null
         val adSettling = adCover?.isSettling == true
@@ -1320,14 +1391,17 @@ internal class ShieldController(
     ) {
         val revealed = ad.state == CoverState.Revealed
         val hideAll = settings.hideAllPeople || settings.genderTarget == GenderTarget.BOTH
-        when {
-            // Item 23: a blank or black frame is the ad loading; it proves nothing.
-            analysis.hidden.isEmpty() -> ad.onChecked(if (frameBlank && !revealed) CheckResult.UNSURE else CheckResult.SAFE)
-            // Once shown, anyone who needs hiding covers the ad again, for good (item 15, option B).
-            revealed || hideAll -> ad.onChecked(CheckResult.FLAGGED)
-            analysis.hidden.any { it.rule == HideRule.TARGET_VOTE || it.settled } -> ad.onChecked(CheckResult.FLAGGED)
-            // A person seen once may still be revealed: one more frame decides.
-            else -> ad.onChecked(CheckResult.UNSURE)
+        // Decision 0047: with Hide people off the check only looks for the X; the ad stays covered.
+        if (peopleOn) {
+            when {
+                // Item 23: a blank or black frame is the ad loading; it proves nothing.
+                analysis.hidden.isEmpty() -> ad.onChecked(if (frameBlank && !revealed) CheckResult.UNSURE else CheckResult.SAFE)
+                // Once shown, anyone who needs hiding covers the ad again, for good (item 15, option B).
+                revealed || hideAll -> ad.onChecked(CheckResult.FLAGGED)
+                analysis.hidden.any { it.rule == HideRule.TARGET_VOTE || it.settled } -> ad.onChecked(CheckResult.FLAGGED)
+                // A person seen once may still be revealed: one more frame decides.
+                else -> ad.onChecked(CheckResult.UNSURE)
+            }
         }
         // While the ad settles and while it shows, check it as often as Android allows (items 15, 23).
         if (!ad.isFlagged) requestCapture(urgent = true)
@@ -1383,11 +1457,16 @@ internal class ShieldController(
     private fun requestTree(atMillis: Long) {
         val pkg = foregroundPackage ?: return
         val rules = rules ?: return
-        val smartTriggers =
-            mode == ShieldMode.SMART_STRICT &&
-                apiLevel >= RiskEvaluator.MIN_COVER_FIRST_API &&
-                (rules.hasSponsoredRules(pkg) || rules.hasShortVideoRules(pkg))
-        if (adCover != null || smartTriggers) {
+        val smart = peopleOn && mode == ShieldMode.SMART_STRICT && apiLevel >= RiskEvaluator.MIN_COVER_FIRST_API
+        // Decision 0047: a trigger the user switched off needs no tree read.
+        val sponsored = smart && rules.hasSponsoredRules(pkg)
+        val shortVideo = smart && rules.hasShortVideoRules(pkg)
+        val sponsoredOn = settings?.coverFirstSponsored != false
+        val shortVideoOn = settings?.coverFirstShortVideoStart != false
+        if (sponsored && !sponsoredOn) logSkip(pkg, SkipReason.SPONSORED_OFF)
+        if (shortVideo && !shortVideoOn) logSkip(pkg, SkipReason.SHORT_VIDEO_OFF)
+        val smartTriggers = (sponsored && sponsoredOn) || (shortVideo && shortVideoOn)
+        if ((adCover != null && holeOn) || smartTriggers) {
             if (treeEventsSince == null) treeEventsSince = atMillis
             treeScheduler.onScreenChanged()
         }
@@ -1401,7 +1480,7 @@ internal class ShieldController(
         val wasHigh = riskIsHigh()
         risk?.onEvent(RiskEvent.TreeSnapshot(clock.nowMillis(), snapshot.packageName, snapshot.root))
         val ad = adCover
-        if (ad != null && closeFinder != null) {
+        if (ad != null && closeFinder != null && holeOn) {
             val screen = platform.screenBounds
             val found = closeFinder.best(snapshot.root, screen.width.toInt(), screen.height.toInt())
             val button = found?.bounds
@@ -1483,7 +1562,11 @@ internal class ShieldController(
         ad: AdCoverController,
         area: BoundingBox,
     ): List<BoundingBox> {
-        if (!ad.cornersOpen) return emptyList()
+        if (!ad.cornersOpen) {
+            // Decision 0047: the user switched the corner peek off.
+            if (ad.cornersDue) logSkip(foregroundPackage, SkipReason.CORNER_PEEK_OFF)
+            return emptyList()
+        }
         val people = patches.mapNotNull { OverlayLayout.patchRect(it.box, area) }
         val peeks = OverlayLayout.cornerPeeks(drawArea(area), PEEK_DP * platform.density, people)
         val line = peeks.withIndex().joinToString(" ") { (i, p) -> if (p != null) Corner.entries[i].code else "-" }
@@ -1818,6 +1901,7 @@ internal class ShieldController(
     /** Item 25: an event of [packageName] should lead to a capture, or shows that the front app is wrong. */
     private fun expectsCapture(packageName: String): Boolean =
         userPause == null &&
+            peopleOn &&
             screenOn &&
             settings != null &&
             analyzer != null &&
@@ -1869,6 +1953,7 @@ internal class ShieldController(
             packageName != foregroundPackage -> SkipReason.NOT_FRONT_APP
             onHomeScreen -> SkipReason.HOME_SCREEN
             isAllowlisted(foregroundPackage) -> SkipReason.APP_IGNORED
+            offReason() != null -> offReason()
             analyzer == null -> if (modelsMissing) SkipReason.MODELS_MISSING else SkipReason.MODELS_LOADING
             scheduler.capturing -> SkipReason.CAPTURE_IN_FLIGHT
             scheduler.rateLimited -> SkipReason.RATE_LIMIT
