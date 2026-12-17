@@ -68,7 +68,7 @@ Taken on the emulator at `wm size 1080x1920` (ratio 1.78). Demo mode: clock 12:0
 | --- | --- | --- |
 | `en-US/images/phoneScreenshots/1..8.png`, `ar/images/phoneScreenshots/1..8.png` | 1080x1920, 24-bit PNG | Order: Home, welcome, block lists, shield settings, advanced shield, pause sheet, VPN disclosure, accessibility disclosure. |
 | `*/images/icon.png` | 512x512, 32-bit PNG, 11 KB | The launcher icon: foreground vector on `#0F5C57`, cropped to the visible 72 of 108 units. Full square. Play adds the mask. |
-| `*/images/featureGraphic.png` | 1024x500, 24-bit PNG, no alpha | Icon and title on `#0F6B64` (theme primary). English "Ghadd: Gaze Guard". Arabic "غضّ: حارس البصر", right to left. |
+| `*/images/featureGraphic.png` | 1024x500, 24-bit PNG, no alpha | Icon and title on `#0F6B64` (theme primary). English "Ghadd: Gaze Guard". Arabic, right to left: "غضّ" large, with "عونك على غضّ البصر" below it (decision 0050). |
 
 ## Notes
 
