@@ -34,6 +34,7 @@
     <string name="mode_smart_strict">تغطية اللحظات الخطرة أولًا</string>
     <string name="mode_smart_strict_choice">تغطية اللحظات الخطرة أولًا (مستحسن)</string>
     <string name="mode_smart_strict_desc">يموّه في الاستخدام العادي. ويغطّي الشاشة أولًا في اللحظات الخطرة، مثل الإعلانات بملء الشاشة.</string>
+    <string name="mode_smart_strict_desc_no_ads">يموّه في الاستخدام العادي. ويغطّي الشاشة أولًا في اللحظات الخطرة، مثل بداية مقاطع Reels وShorts.</string>
     <string name="mode_strict_everywhere">تغطية كل تغيّر أولًا (تجريبي)</string>
     <string name="mode_strict_everywhere_desc">يغطّي كل تغيّر في الشاشة أولًا، ثم يُظهر الأجزاء الآمنة. قد يبدو العرض متقطعًا ويستهلك بطارية أكثر.</string>
 
@@ -236,6 +237,7 @@
     <string name="advanced_both_off_title">لن يفعل الدرع شيئًا</string>
     <string name="advanced_both_off_body">إذا أوقفت «إخفاء الأشخاص» و«تغطية الإعلانات بملء الشاشة» معًا، فلن يفعل الدرع شيئًا. يمكنك إيقاف الدرع مؤقتًا بدلًا من ذلك، حتى تعيد تشغيله.</string>
     <string name="advanced_both_off_body_old">في أندرويد 13 وما قبله لا يستطيع الدرع تغطية الإعلانات، فبدون «إخفاء الأشخاص» لا يفعل شيئًا. يمكنك إيقاف الدرع مؤقتًا بدلًا من ذلك، حتى تعيد تشغيله.</string>
+    <string name="advanced_both_off_body_no_ads">هذه النسخة من غضّ لا تغطّي الإعلانات، فبدون «إخفاء الأشخاص» لا يفعل الدرع شيئًا. يمكنك إيقاف الدرع مؤقتًا بدلًا من ذلك، حتى تعيد تشغيله.</string>
     <string name="advanced_both_off_pause">أوقف الدرع مؤقتًا</string>
     <string name="advanced_both_off_keep">أبقِه يعمل</string>
     <string name="settings_protected">تطبيقات تمنع لقطات الشاشة</string>

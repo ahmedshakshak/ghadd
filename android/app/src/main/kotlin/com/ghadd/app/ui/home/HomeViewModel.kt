@@ -112,6 +112,8 @@ class HomeViewModel(
     private val apps: InstalledApps,
     private val prefs: AppPrefs,
     private val wrongCovers: WrongCoverLog = InMemoryWrongCoverLog(),
+    /** Decision 0011 fallback: false in a build that may not cover ads. Hide people then stays on. */
+    private val adCoverAllowed: Boolean = true,
 ) : ViewModel() {
     /** Turn on and the fixes pass through the disclosures first (decisions 0026, 0040). */
     val disclosures = DisclosureGate(prefs)
@@ -147,7 +149,7 @@ class HomeViewModel(
                 shield = shieldStatus(shieldState, p.shieldSetUp),
                 shieldPausedUntil = (shieldState as? ShieldState.PausedByUser)?.untilMillis,
                 choice = s?.let(HideChoice::of),
-                hidePeople = s?.hidePeople != false,
+                hidePeople = s?.withAdCoverAllowed(adCoverAllowed)?.hidePeople != false,
                 filterIgnoredApps = s?.filterBypassApps?.size ?: 0,
                 shieldIgnoredApps = s?.shieldAllowlist?.size ?: 0,
                 lastApp = last,

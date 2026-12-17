@@ -37,7 +37,7 @@ fun ShieldModeScreen(
                         selected = current == mode,
                         onSelect = { viewModel.setShieldMode(mode) },
                         title = stringResource(mode.choiceLabel()),
-                        description = stringResource(mode.description()),
+                        description = stringResource(mode.description(viewModel.adCoverAllowed)),
                     )
                 }
             }

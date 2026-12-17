@@ -62,6 +62,8 @@ class SettingsViewModel(
     private val reports: DebugReports? = null,
     /** For "Pause the shield" when the user would switch off every part (decision 0047). */
     private val shield: ShieldStatus? = null,
+    /** Decision 0011 fallback: false in a build that may not cover ads. Its ad rows are hidden. */
+    val adCoverAllowed: Boolean = true,
 ) : ViewModel() {
     private val manifest = MutableStateFlow<Manifest?>(null)
     private val testBuild = reports?.testBuild ?: false
@@ -70,13 +72,17 @@ class SettingsViewModel(
     private val nothingLeft = MutableStateFlow(false)
     val askPauseInstead: StateFlow<Boolean> = nothingLeft.asStateFlow()
 
-    /** Cover-first, and with it the ad cover, needs Android 14 (decisions 0005, 0009). */
-    val adsCanBeCovered: Boolean get() = sdkInt >= COVER_FIRST_MIN_SDK
+    /** Cover-first needs Android 14 (decisions 0005, 0009). */
+    val coverFirstSupported: Boolean get() = sdkInt >= COVER_FIRST_MIN_SDK
 
+    /** The ad cover is cover-first, and this build must allow it (decision 0011). */
+    val adsCanBeCovered: Boolean get() = adCoverAllowed && coverFirstSupported
+
+    /** The settings as this build runs them (decision 0011 fallback). Changes still go to the stored ones. */
     val state: StateFlow<SettingsUiState> =
         combine(store.settings, languages.current, manifest, reports?.reports ?: flowOf(emptyList())) { s, lang, m, saved ->
             SettingsUiState(
-                s,
+                s?.withAdCoverAllowed(adCoverAllowed),
                 lang,
                 m?.let { enabledCategories(it, s) },
                 keepReports = s?.keepsReports(testBuild) ?: testBuild,

@@ -62,7 +62,7 @@ class HomeScreenTest {
     private val protection = InMemoryProtectionController(VpnState.RUNNING)
     private var opened = mutableListOf<String>()
 
-    private fun show() {
+    private fun show(adCoverAllowed: Boolean = true) {
         protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 3, alwaysOn = true))
         val vm =
             HomeViewModel(
@@ -74,6 +74,7 @@ class HomeScreenTest {
                 FakeAppPrefs(
                     AppPrefsState(vpnDisclosureAccepted = true, shieldDisclosureAccepted = true, filterSetUp = true, shieldSetUp = true),
                 ),
+                adCoverAllowed = adCoverAllowed,
             )
         compose.setContent {
             GhaddTheme {
@@ -114,6 +115,15 @@ class HomeScreenTest {
         compose.onNodeWithText("On. Covers full-screen ads.").assertIsDisplayed()
         compose.onNodeWithText("On, hiding women.").assertDoesNotExist()
         compose.onNodeWithText("You are protected").assertIsDisplayed()
+    }
+
+    /** Decision 0011 fallback: a build that may not cover ads never says it does, also for stored ads-only settings. */
+    @Test
+    fun `without ad covering the shield row never says it covers full-screen ads`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
+        show(adCoverAllowed = false)
+        compose.onNodeWithText("On, hiding women.").assertIsDisplayed()
+        compose.onNodeWithText("On. Covers full-screen ads.").assertDoesNotExist()
     }
 
     @Test

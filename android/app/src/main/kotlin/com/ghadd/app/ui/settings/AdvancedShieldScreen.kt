@@ -58,7 +58,8 @@ fun AdvancedShieldScreen(
                     modifier = Modifier.testTag(HIDE_PEOPLE_TAG),
                 )
             }
-            AdsGroup(s, viewModel)
+            // Decision 0011 fallback: a build that may not cover ads has no ad rows.
+            if (viewModel.adCoverAllowed) AdsGroup(s, viewModel)
             RiskyMomentsGroup(s, viewModel)
         }
     }
@@ -73,7 +74,7 @@ private fun AdsGroup(
     // The ad cover is cover-first: Android 14 and a cover-first mode, unless Hide people is off.
     val why =
         when {
-            !viewModel.adsCanBeCovered -> R.string.advanced_needs_android_14
+            !viewModel.coverFirstSupported -> R.string.advanced_needs_android_14
             s.hidePeople && s.shieldMode == ShieldMode.BLUR -> R.string.advanced_blur_no_ads
             else -> null
         }
@@ -144,7 +145,7 @@ private fun AdsGroup(
     }
 }
 
-/** Sponsored posts and the start of Reels and Shorts: Smart Strict only (decision 0009). */
+/** Sponsored posts and the start of Reels and Shorts: Smart Strict only (decision 0009). No Sponsored row without ad covering (0011). */
 @Composable
 private fun RiskyMomentsGroup(
     s: FilterSettings,
@@ -152,7 +153,7 @@ private fun RiskyMomentsGroup(
 ) {
     val why =
         when {
-            !viewModel.adsCanBeCovered -> R.string.advanced_needs_android_14
+            !viewModel.coverFirstSupported -> R.string.advanced_needs_android_14
             !s.hidePeople -> R.string.advanced_needs_people
             s.shieldMode != ShieldMode.SMART_STRICT -> R.string.advanced_needs_smart
             else -> null
@@ -161,13 +162,15 @@ private fun RiskyMomentsGroup(
     GroupLabel(stringResource(R.string.advanced_group_risky))
     GroupCard {
         if (why != null) Hint(stringResource(why), Modifier.padding(top = 10.dp))
-        SwitchRow(
-            checked = s.coverFirstSponsored,
-            onChange = viewModel::setCoverFirstSponsored,
-            title = stringResource(R.string.advanced_sponsored),
-            enabled = usable,
-        )
-        RowDivider()
+        if (viewModel.adCoverAllowed) {
+            SwitchRow(
+                checked = s.coverFirstSponsored,
+                onChange = viewModel::setCoverFirstSponsored,
+                title = stringResource(R.string.advanced_sponsored),
+                enabled = usable,
+            )
+            RowDivider()
+        }
         SwitchRow(
             checked = s.coverFirstShortVideoStart,
             onChange = viewModel::setCoverFirstShortVideoStart,
@@ -186,7 +189,11 @@ private fun NothingLeftDialog(viewModel: SettingsViewModel) {
         text = {
             Text(
                 stringResource(
-                    if (viewModel.adsCanBeCovered) R.string.advanced_both_off_body else R.string.advanced_both_off_body_old,
+                    when {
+                        !viewModel.adCoverAllowed -> R.string.advanced_both_off_body_no_ads
+                        !viewModel.coverFirstSupported -> R.string.advanced_both_off_body_old
+                        else -> R.string.advanced_both_off_body
+                    },
                 ),
             )
         },
