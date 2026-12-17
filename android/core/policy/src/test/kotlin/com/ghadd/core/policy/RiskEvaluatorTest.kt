@@ -297,6 +297,62 @@ class RiskEvaluatorTest {
         assertRisk(normal(RiskReason.COVER_FIRST_UNSUPPORTED), risk.onEvent(adWindow))
     }
 
+    // Decision 0011 fallback: a build that may not cover ads (AD_COVER_ALLOWED false).
+
+    private fun noAdCover(mode: ShieldMode = ShieldMode.SMART_STRICT) = RiskEvaluator(rules, mode, 34, adCoverAllowed = false)
+
+    @Test
+    fun `without ad covering an ad window is a hint that makes the shield check sooner`() {
+        val risk = noAdCover()
+        assertRisk(normal(RiskReason.AD_HINT), risk.onEvent(adWindow))
+        assertTrue(risk.adSignalHint)
+        assertTrue(risk.adHintActive(100_000), "lasts while the ad window is in front")
+        assertEquals("AdMob", risk.currentAdScreen?.sdk)
+        assertRisk(normal(), risk.onEvent(WindowChanged(10, GAME, "com.game.MainActivity")))
+        assertFalse(risk.adHintActive(20))
+    }
+
+    @Test
+    fun `without ad covering a sponsored label is a hint, not a cover first`() {
+        val risk = noAdCover()
+        risk.onEvent(WindowChanged(0, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        assertRisk(normal(RiskReason.AD_HINT), risk.onEvent(TreeSnapshot(10, INSTAGRAM, sponsoredTree)))
+        assertTrue(risk.adHintActive(20))
+        // The user's Sponsored switch still decides whether the label is read at all.
+        risk.coverFirstSponsored = false
+        assertRisk(normal(), risk.assess(30))
+        assertFalse(risk.adHintActive(30))
+    }
+
+    @Test
+    fun `without ad covering the start of a reel still covers first, and a dns lookup stays a hint`() {
+        val risk = noAdCover()
+        assertRisk(
+            high(RiskReason.SHORT_VIDEO_START, 1_000 + SHORT_VIDEO_HIGH_MILLIS),
+            risk.onEvent(WindowChanged(1_000, TIKTOK, "com.ss.android.ugc.aweme.main.MainActivity")),
+        )
+        risk.onEvent(DnsAdDomain(5_000, "ads.example"))
+        assertRisk(hint(5_000 + DNS_HINT_MILLIS), risk.assess(5_100))
+    }
+
+    @ParameterizedTest
+    @EnumSource(ShieldMode::class)
+    fun `without ad covering no mode covers a full-screen ad for being an ad`(mode: ShieldMode) {
+        val risk = noAdCover(mode)
+        val expected =
+            when (mode) {
+                ShieldMode.BLUR -> normal(RiskReason.BLUR_MODE)
+                // Strict everywhere covers every change first: the mode, not the ad.
+                ShieldMode.STRICT_EVERYWHERE -> high(RiskReason.STRICT_EVERYWHERE)
+                ShieldMode.SMART_STRICT -> normal(RiskReason.AD_HINT)
+            }
+        assertRisk(expected, risk.onEvent(adWindow))
+        assertTrue(risk.adHintActive(1))
+        // Ads-only settings (decision 0047) cover nothing either.
+        risk.hidePeople = false
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.assess(2))
+    }
+
     @Test
     fun `shipped rules flag an admob interstitial`() {
         val risk = RiskEvaluator(AdRulesFixture.shipped(), ShieldMode.SMART_STRICT, 34)

@@ -46,11 +46,12 @@ fun ShieldMode.label(): Int =
 @StringRes
 fun ShieldMode.choiceLabel(): Int = if (this == ShieldMode.SMART_STRICT) R.string.mode_smart_strict_choice else label()
 
+/** [adCover] false: a build that may not cover ads (decision 0011 fallback) names no ad. */
 @StringRes
-fun ShieldMode.description(): Int =
+fun ShieldMode.description(adCover: Boolean = true): Int =
     when (this) {
         ShieldMode.BLUR -> R.string.mode_blur_desc
-        ShieldMode.SMART_STRICT -> R.string.mode_smart_strict_desc
+        ShieldMode.SMART_STRICT -> if (adCover) R.string.mode_smart_strict_desc else R.string.mode_smart_strict_desc_no_ads
         ShieldMode.STRICT_EVERYWHERE -> R.string.mode_strict_everywhere_desc
     }
 

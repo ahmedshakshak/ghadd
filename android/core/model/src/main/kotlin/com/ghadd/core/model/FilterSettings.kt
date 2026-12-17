@@ -117,6 +117,14 @@ data class FilterSettings(
     fun withEffectiveSensitivity(): FilterSettings =
         if (hideSensitivityChosen || hideSensitivity == DEFAULT_HIDE_SENSITIVITY) this else copy(hideSensitivity = DEFAULT_HIDE_SENSITIVITY)
 
+    /**
+     * These settings as a build runs them (decision 0011 fallback). Without [adCoverAllowed] the
+     * shield covers no full-screen ad, so Hide people stays on. Only for reading: the stored
+     * settings keep the user's choices.
+     */
+    fun withAdCoverAllowed(adCoverAllowed: Boolean): FilterSettings =
+        if (adCoverAllowed) this else copy(hidePeople = true, coverAds = false)
+
     companion object {
         const val MIN_HIDE_SENSITIVITY = 0.50f
         const val MAX_HIDE_SENSITIVITY = 0.90f

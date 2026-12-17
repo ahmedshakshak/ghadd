@@ -33,6 +33,9 @@ class GhaddApp :
             override val events: Flow<DnsEvent> get() = VpnController.events
         }
 
+    /** Decision 0011 fallback: false only in a build that may not cover ads. */
+    override val adCoverAllowed: Boolean get() = container.adCoverAllowed
+
     /** The `ad_rules.json` that came with the lists (decision 0034). The shield also reads its asset. */
     override val adRulesProviders: List<AdRulesProvider> =
         listOf(AdRulesProvider { container.blocklistStore.downloadedAdRules() })

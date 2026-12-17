@@ -50,6 +50,9 @@ class AppContainer(
     /** Decision 0007: false in the `play` flavor. */
     val adListsAllowed: Boolean = BuildConfig.AD_LISTS_ALLOWED
 
+    /** Decision 0011: the Play fallback switch. True in both flavors until Google rejects ad covering. */
+    val adCoverAllowed: Boolean = BuildConfig.AD_COVER_ALLOWED
+
     private val httpClient = OkHttpClient()
 
     /** One repository and one store for the whole process; the VPN service uses the same ones. */

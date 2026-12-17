@@ -34,6 +34,14 @@ class FilterSettingsTest {
         assertEquals(true, settings.coverFirstShortVideoStart)
     }
 
+    /** Decision 0011 fallback: a build without ad covering reads Hide people on and Cover ads off, nothing else. */
+    @Test
+    fun `a build without ad covering reads hide people on and cover ads off`() {
+        val adsOnly = FilterSettings(genderTarget = GenderTarget.WOMEN, hidePeople = false, adCloseHole = false)
+        assertEquals(adsOnly, adsOnly.withAdCoverAllowed(true))
+        assertEquals(adsOnly.copy(hidePeople = true, coverAds = false), adsOnly.withAdCoverAllowed(false))
+    }
+
     @Test
     fun `settings stored before the advanced shield parts existed load unchanged`() {
         val old =

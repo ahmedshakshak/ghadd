@@ -63,6 +63,12 @@ internal enum class SkipReason(
 
     /** Cover first at the start of Reels and Shorts is off: no tree read for the player. */
     SHORT_VIDEO_OFF("short_video_off"),
+
+    /**
+     * This build may not cover ads (decision 0011 fallback): a full-screen ad or a Sponsored post
+     * only makes the shield check sooner.
+     */
+    AD_COVER_NOT_ALLOWED("ad_cover_not_allowed"),
 }
 
 /**

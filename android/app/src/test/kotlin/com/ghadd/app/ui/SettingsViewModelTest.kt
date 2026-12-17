@@ -232,4 +232,23 @@ class SettingsViewModelTest {
         assertTrue(vm.askPauseInstead.value)
         assertTrue(store.state.value!!.hidePeople)
     }
+
+    /** Decision 0011 fallback: a build that may not cover ads (AD_COVER_ALLOWED false). */
+    @Test
+    fun `without ad covering hide people cannot go off, and the stored choices stay`() {
+        val adsOnly = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
+        store.state.value = adsOnly
+        val vm = SettingsViewModel(store, adCoverAllowed = false)
+        assertFalse(vm.adsCanBeCovered)
+        assertTrue("risky moments still work on Android 14", vm.coverFirstSupported)
+        val shown = vm.state.value.settings!!
+        assertTrue(shown.hidePeople)
+        assertFalse(shown.coverAds)
+        vm.setHidePeople(false)
+        assertTrue(vm.askPauseInstead.value)
+        vm.keepOn()
+        vm.setCoverAds(false)
+        assertTrue(vm.askPauseInstead.value)
+        assertEquals("stored settings do not change", adsOnly, store.state.value)
+    }
 }

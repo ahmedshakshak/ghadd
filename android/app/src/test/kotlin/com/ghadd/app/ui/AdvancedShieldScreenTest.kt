@@ -21,6 +21,7 @@ import com.ghadd.app.ui.settings.HIDE_PEOPLE_TAG
 import com.ghadd.app.ui.settings.SettingsNavigation
 import com.ghadd.app.ui.settings.SettingsScreen
 import com.ghadd.app.ui.settings.SettingsViewModel
+import com.ghadd.app.ui.settings.ShieldModeScreen
 import com.ghadd.app.ui.theme.GhaddTheme
 import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.CloseButtonDelay
@@ -51,9 +52,10 @@ class AdvancedShieldScreenTest {
 
     private fun show(
         sdkInt: Int = 34,
+        adCoverAllowed: Boolean = true,
         content: @Composable (SettingsViewModel) -> Unit = { AdvancedShieldScreen(it, onBack = {}) },
     ): SettingsViewModel {
-        val vm = SettingsViewModel(settings, sdkInt = sdkInt, shield = shield)
+        val vm = SettingsViewModel(settings, sdkInt = sdkInt, shield = shield, adCoverAllowed = adCoverAllowed)
         compose.setContent { GhaddTheme { content(vm) } }
         return vm
     }
@@ -192,5 +194,54 @@ class AdvancedShieldScreenTest {
         compose.onNodeWithTag(COVER_ADS_TAG).assertIsNotEnabled()
         assertEquals(2, count("Needs Android 14 or newer."))
         text("Sponsored posts").assertIsNotEnabled()
+    }
+
+    // Decision 0011 fallback: a build that may not cover ads (AD_COVER_ALLOWED false).
+
+    @Test
+    fun `without ad covering the ad rows and the sponsored row are gone`() {
+        show(adCoverAllowed = false)
+        compose.onNodeWithTag(HIDE_PEOPLE_TAG).assertIsOn()
+        compose.onNodeWithTag(COVER_ADS_TAG).assertDoesNotExist()
+        for (row in listOf("Full-screen ads", "When an ad has nobody to hide", "Hole over the ad's X", "Corner peek after 5 s")) {
+            compose.onNodeWithText(row).assertDoesNotExist()
+        }
+        compose.onNodeWithText("Show an ad's close button after").assertDoesNotExist()
+        compose.onNodeWithText("Sponsored posts").assertDoesNotExist()
+        text("Start of Reels and Shorts").assertIsEnabled()
+        assertEquals(0, count("Needs Android 14 or newer."))
+    }
+
+    @Test
+    fun `without ad covering hide people cannot go off, as on android 11 to 13`() {
+        show(adCoverAllowed = false)
+        compose.onNodeWithTag(HIDE_PEOPLE_TAG).performClick()
+        compose.onNodeWithText("The shield would do nothing").assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "This copy of Ghadd does not cover ads, so without Hide people the shield does nothing. " +
+                    "You can pause the shield instead, until you turn it back on.",
+            ).assertIsDisplayed()
+        compose.onNodeWithText("Keep it on").performClick()
+        compose.onNodeWithTag(HIDE_PEOPLE_TAG).assertIsOn()
+        assertEquals(true, settings.state.value!!.hidePeople)
+    }
+
+    @Test
+    fun `without ad covering stored ads-only settings read as hiding people, and stay stored`() {
+        val adsOnly = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
+        settings.state.value = adsOnly
+        show(adCoverAllowed = false) { SettingsScreen(it, SettingsNavigation()) }
+        text("Women").assertIsEnabled()
+        text("How the shield hides").assertIsEnabled()
+        text("Hides people. Does not cover ads.").assertIsDisplayed()
+        assertEquals(adsOnly, settings.state.value)
+    }
+
+    @Test
+    fun `without ad covering how the shield hides names no ad`() {
+        show(adCoverAllowed = false) { ShieldModeScreen(it, onBack = {}) }
+        text("Blurs in normal use. Covers first at risky moments, such as the start of Reels and Shorts.").assertIsDisplayed()
+        compose.onNodeWithText("Blurs in normal use. Covers first at risky moments, such as full-screen ads.").assertDoesNotExist()
     }
 }

@@ -10,11 +10,11 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0004](0004-dns-only-vpn.md) | Android domain filter: in-house DNS-only VPN | Technical | Accepted |
 | [0005](0005-shield-capture-accessibility.md) | Shield capture: Accessibility Service screenshots | Technical | Accepted |
 | [0006](0006-detection-whole-person.md) | Detection: whole-person detector with a gender label | Technical | Accepted (amended by 0043, 0046) |
-| [0007](0007-builds-play-and-apk.md) | Builds: `play` never ships ad-network lists | Policy | Accepted |
+| [0007](0007-builds-play-and-apk.md) | Builds: `play` never ships ad-network lists | Policy | Accepted (confirmed 2026-12-17: no ad blocking on Play, opt-in included) |
 | [0008](0008-youtube-restricted-moderate.md) | YouTube Restricted Mode default: Moderate | Business | Accepted |
 | [0009](0009-shield-modes.md) | Shield modes: Blur, Smart Strict (default), Strict everywhere (beta) | Business | Accepted (amended: DNS ad hints check sooner, no cover) |
 | [0010](0010-default-lists.md) | Default blocklists per build | Business | Accepted |
-| [0011](0011-cover-first-ads-on-play.md) | Cover-first for ads on Play too | Policy | Amended 2026-12-16: a flagged ad stays covered until it ends; settles 2 s first; corner peek and X search; the Close ad button was removed |
+| [0011](0011-cover-first-ads-on-play.md) | Cover-first for ads on Play too | Policy | Amended 2026-12-16: a flagged ad stays covered until it ends; settles 2 s first; corner peek and X search; the Close ad button was removed. Amended 2026-12-17: ads-only mode ships on Play; fallback switch `AD_COVER_ALLOWED` built |
 | [0012](0012-gender-setting.md) | Gender setting: women, men or both | Business | Accepted (amended by 0045) |
 | [0013](0013-no-pin-on-by-default.md) | No PIN or lock; on by default | Business | Accepted |
 | [0014](0014-close-button-reveal.md) | Close button on covered ads | Technical | Amended 2026-12-16: same changes; Ghadd performs no accessibility actions |
@@ -50,4 +50,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0044](0044-phone-review-logic-fixes.md) | Phone review fixes: app blocks at once, home screen, sensitivity, developer view | Technical | Amended 2026-12-16: default 0.60; share sheets count as system UI |
 | [0045](0045-ux-redesign.md) | UX redesign: first run, Home with per-feature pause, settings by feature | Business | Amended 2026-12-16: slider direction and default 0.60; about credits from `models.json`; Home loading state |
 | [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Amended 2026-12-16: skip lines in logcat |
-| [0047](0047-shield-advanced-settings.md) | Advanced shield settings: the user chooses the shield's parts | Business | Accepted |
+| [0047](0047-shield-advanced-settings.md) | Advanced shield settings: the user chooses the shield's parts | Business | Accepted (amended 2026-12-17: ads-only mode on Play; ad rows hidden with `AD_COVER_ALLOWED` off) |

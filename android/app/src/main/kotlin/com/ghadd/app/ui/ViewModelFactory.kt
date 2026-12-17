@@ -46,6 +46,7 @@ class ViewModelFactory(
                     container.installedApps,
                     container.appPrefs,
                     container.shieldV1.wrongCoverLog,
+                    container.adCoverAllowed,
                 )
             SettingsViewModel::class.java ->
                 SettingsViewModel(
@@ -57,6 +58,7 @@ class ViewModelFactory(
                     container.systemEnvironment.sdkInt,
                     container.debugReports,
                     container.shieldStatus,
+                    container.adCoverAllowed,
                 )
             ListsViewModel::class.java ->
                 ListsViewModel(container.settingsStore, container.listCatalog, container.distribution, container.adListsAllowed)

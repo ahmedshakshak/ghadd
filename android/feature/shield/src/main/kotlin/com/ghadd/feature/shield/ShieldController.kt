@@ -146,8 +146,10 @@ internal class ShieldController(
     private val frames: FramePacer = FramePacer.DELAY,
     /** Item 24, layer 3: false turns the prediction off, to measure what it changes. */
     private val predict: () -> Boolean = { true },
+    /** Decision 0011 fallback: false in a build that may not cover ads. Hide people then stays on. */
+    private val adCoverAllowed: Boolean = true,
 ) {
-    private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel) }
+    private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel, adCoverAllowed) }
     private val closeFinder: CloseButtonFinder? = rules?.let(::CloseButtonFinder)
     private val frame = PixelFrame()
     private val scheduler = CaptureScheduler(scope, uptime) { captureAndAnalyze() }
@@ -325,7 +327,7 @@ internal class ShieldController(
 
     /** Decision 0047: the parts of the shield the user keeps on. All on until settings arrive. */
     private val peopleOn: Boolean get() = settings?.hidePeople != false
-    private val adsOn: Boolean get() = settings?.coverAds != false
+    private val adsOn: Boolean get() = adCoverAllowed && settings?.coverAds != false
     private val holeOn: Boolean get() = settings?.adCloseHole != false
 
     /**
@@ -349,7 +351,7 @@ internal class ShieldController(
 
     fun updateSettings(new: FilterSettings?) {
         val peopleWereOn = peopleOn
-        settings = new
+        settings = new?.withAdCoverAllowed(adCoverAllowed)
         risk?.let {
             it.mode = mode
             it.hidePeople = peopleOn
@@ -486,7 +488,7 @@ internal class ShieldController(
         protectedScreen = false
         coverLapsed = false
         risk?.onEvent(RiskEvent.WindowChanged(clock.nowMillis(), packageName, className))
-        if (!adsOn && risk?.currentAdScreen != null) logSkip(packageName, SkipReason.AD_COVER_OFF)
+        if (!adsOn && risk?.currentAdScreen != null) logSkip(packageName, adCoverOffReason())
         val adBefore = adCover
         updateAdCover()
         refresh()
@@ -1097,6 +1099,9 @@ internal class ShieldController(
 
     private fun riskIsHigh(): Boolean = risk?.assess(clock.nowMillis())?.level == RiskLevel.HIGH
 
+    /** Why a full-screen ad is not covered: the user's switch, or a build that may not cover ads (0011). */
+    private fun adCoverOffReason(): SkipReason = if (adCoverAllowed) SkipReason.AD_COVER_OFF else SkipReason.AD_COVER_NOT_ALLOWED
+
     private fun updateAdCover() {
         val screen = risk?.currentAdScreen
         // No analyzer: the ad stays covered until the close-button delay uncovers its edges (0014, 0036).
@@ -1478,7 +1483,13 @@ internal class ShieldController(
         val snapshot = withContext(treeDispatcher) { platform.snapshotTree() } ?: return CaptureOutcome.DONE
         if (!running || snapshot.packageName != foregroundPackage) return CaptureOutcome.DONE
         val wasHigh = riskIsHigh()
+        val hadAdSignal = risk?.adSignalHint == true
         risk?.onEvent(RiskEvent.TreeSnapshot(clock.nowMillis(), snapshot.packageName, snapshot.root))
+        if (!hadAdSignal && risk?.adSignalHint == true) {
+            // Decision 0011 fallback: a Sponsored label only makes the shield check now.
+            logSkip(snapshot.packageName, SkipReason.AD_COVER_NOT_ALLOWED)
+            requestCapture(urgent = true)
+        }
         val ad = adCover
         if (ad != null && closeFinder != null && holeOn) {
             val screen = platform.screenBounds

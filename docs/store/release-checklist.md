@@ -5,7 +5,14 @@ Order: GitHub APK first, then F-Droid (optional, slow), then Play (decisions 001
 ## A. Before any release
 
 - [ ] `main` is green in CI (`ktlintCheck lint test assemblePlayDebug assembleApkDebug`).
-- [ ] The shield passed the real-phone test (handover step 11), including the Play fallback switch for cover-first ads (decision 0011).
+- [ ] The shield passed the real-phone test (handover step 11).
+- [ ] The Play fallback switch works (decision 0011). Build `play` with ad covering off: `cd android && ./gradlew assemblePlayDebug -Pghadd.adCoverAllowed=false`. Install it on a test phone with Android 14 or later, and check:
+  - [ ] A full-screen test ad is not covered. A person in the ad is covered.
+  - [ ] A Sponsored post is not covered first.
+  - [ ] Settings → Screen shield → Advanced shows no ad rows and no Sponsored row. Hide people cannot go off.
+  - [ ] Home says whom the shield hides. It never says "Covers full-screen ads."
+  - [ ] With "Help improve detection" on, logcat (tag `GhaddDebug`) shows `skip ad_cover_not_allowed` for the ad.
+  - [ ] Then install the normal `play` build again. Without the property, both flavors cover ads.
 - [ ] Models are published and `android/core/detection/models.lock.json` names the dated `models-YYYYMMDD` release to ship, with its four sha256 values (decision 0040). The release build fails if they do not match. Their licenses are written down (see `fdroid.md`, section 5).
 - [ ] Block lists are published (`lists-latest` has `play.zip`, `apk.zip`). The `play.zip` holds no ad-network list (decision 0007).
 - [ ] `versionName` and `versionCode` in `android/app/build.gradle.kts` are set for the release (`versionName = "1.0.0"` for tag `v1.0.0`). The release workflow fails if the tag and `versionName` differ. `versionCode` goes up on every release.
@@ -53,7 +60,8 @@ Order: GitHub APK first, then F-Droid (optional, slow), then Play (decisions 001
 
 Account and app:
 
-- [ ] Play Developer account is verified (identity check; a new personal account may need a closed test before production access).
+- [ ] Play Developer account is verified (identity check).
+- [ ] A personal account created after 13 November 2023 needs a closed test first: at least 12 testers opted in for 14 days (`play-console.md`, section 8). Plan at least two weeks.
 - [ ] Create the app: name, default language, free, app (see `play-console.md`, section 1).
 - [ ] Enroll in Play App Signing (`signing.md`, section 5).
 
@@ -74,7 +82,7 @@ Release:
 - [ ] Install from the test track on a real phone and repeat the tests in D.
 - [ ] Promote to production with a staged rollout (for example 20 percent).
 - [ ] Watch the policy status page and your email for review messages.
-- [ ] If cover-first is rejected, follow the fallback plan (`play-console.md`, section 8).
+- [ ] If ad covering is rejected, follow the fallback plan (`play-console.md`, section 8): set `AD_COVER_ALLOWED` to false in the `play` flavor only.
 
 ## G. After launch
 
