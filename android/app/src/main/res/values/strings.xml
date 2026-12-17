@@ -84,7 +84,7 @@
     <string name="disc_vpn_does_1">Sets up a local VPN on your phone. Android shows a key icon.</string>
     <string name="disc_vpn_does_2">Only DNS lookups enter it: the website names your phone asks for. Other traffic does not.</string>
     <string name="disc_vpn_does_3">Checks each name against block lists stored on your phone. It blocks adult, gambling, dating, malware and filter-bypass sites.</string>
-    <string name="disc_vpn_does_4">Sends allowed lookups, encrypted, to Cloudflare (1.1.1.1), and also to Quad9 (9.9.9.10) when Cloudflare is slow or down. Both see the names and your IP address. Blocked names never leave your phone.</string>
+    <string name="disc_vpn_does_4">Sends allowed lookups, encrypted, to Cloudflare (1.1.1.1), and also to Quad9 (9.9.9.10) when Cloudflare is slow or down. You can choose your own DNS-over-HTTPS server instead. Then Cloudflare and Quad9 get only your server\'s name and the lookups it does not answer. These servers see the names and your IP address. Blocked names never leave your phone.</string>
     <string name="disc_vpn_does_5">Downloads new block lists from GitHub. GitHub sees your IP address. No setting or identifier is sent.</string>
     <string name="disc_vpn_never_1">Read pages, messages or passwords.</string>
     <string name="disc_vpn_never_2">Keep or share the sites you visit. Ghadd has no server and no account.</string>
@@ -377,7 +377,7 @@
     <string name="about_source_title">Source code</string>
     <string name="about_source_url" translatable="false">https://github.com/ahmedshakshak/ghadd</string>
     <string name="about_privacy_title">Privacy</string>
-    <string name="about_privacy_body">Ghadd has no account, no server and no analytics. Block lists download from GitHub, which sees your IP address. Allowed DNS lookups go, encrypted, to Cloudflare, and also to Quad9 when Cloudflare is slow or down. Both see the names and your IP address. Screenshots and screen text stay on your phone, unless you share a report.</string>
+    <string name="about_privacy_body">Ghadd has no account, no server and no analytics. Block lists download from GitHub, which sees your IP address. Allowed DNS lookups go, encrypted, to Cloudflare, and also to Quad9 when Cloudflare is slow or down. Or they go to a DNS-over-HTTPS server you choose. These servers see the names and your IP address. Screenshots and screen text stay on your phone, unless you share a report.</string>
     <string name="about_lists_title">Block list sources</string>
     <string name="about_lists_body">The lists are not part of the app. They download at run time under their own licenses.</string>
     <string name="about_lists_none">No lists downloaded yet.</string>

@@ -16,6 +16,7 @@ import com.ghadd.app.ui.keeprunning.KeepRunningViewModel
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
 import com.ghadd.app.ui.reports.ReportsViewModel
 import com.ghadd.app.ui.settings.AllowlistViewModel
+import com.ghadd.app.ui.settings.DnsServerViewModel
 import com.ghadd.app.ui.settings.ListsViewModel
 import com.ghadd.app.ui.settings.SettingsViewModel
 import com.ghadd.feature.vpn.VpnController
@@ -59,6 +60,13 @@ class ViewModelFactory(
                     container.debugReports,
                     container.shieldStatus,
                     container.adCoverAllowed,
+                    container.protectionController.vpnDetails,
+                )
+            DnsServerViewModel::class.java ->
+                DnsServerViewModel(
+                    container.settingsStore,
+                    container.dnsServerChecker,
+                    container.protectionController.vpnDetails,
                 )
             ListsViewModel::class.java ->
                 ListsViewModel(container.settingsStore, container.listCatalog, container.distribution, container.adListsAllowed)

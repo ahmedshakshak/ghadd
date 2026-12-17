@@ -62,8 +62,11 @@ class HomeScreenTest {
     private val protection = InMemoryProtectionController(VpnState.RUNNING)
     private var opened = mutableListOf<String>()
 
-    private fun show(adCoverAllowed: Boolean = true) {
-        protection.emit(VpnState.RUNNING, VpnDetails(listsLoaded = 3, alwaysOn = true))
+    private fun show(
+        details: VpnDetails = VpnDetails(listsLoaded = 3, alwaysOn = true),
+        adCoverAllowed: Boolean = true,
+    ) {
+        protection.emit(VpnState.RUNNING, details)
         val vm =
             HomeViewModel(
                 settings,
@@ -85,6 +88,7 @@ class HomeScreenTest {
                         openShieldIgnored = { opened += "shield-ignored" },
                         openFilterIgnored = { opened += "filter-ignored" },
                         openKeepRunning = { opened += "keep-running" },
+                        openDnsServer = { opened += "dns-server" },
                     ),
                     askVpnPermission = { opened += "vpn" },
                     openAccessibilitySettings = { opened += "accessibility" },
@@ -105,6 +109,25 @@ class HomeScreenTest {
         compose.onNodeWithText("On, hiding women.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Pause the site filter").assertIsDisplayed()
         compose.onNodeWithContentDescription("Pause the screen shield").assertIsDisplayed()
+    }
+
+    /** Decision 0048: the user's own DNS server keeps failing. A calm line in the teal row, not amber. */
+    @Test
+    fun `a failing dns server gets a calm line and a link, and the filter stays on`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, dnsServer = "https://dns.example.com/dns-query")
+        show(VpnDetails(listsLoaded = 3, dnsServerFailing = true))
+        compose.onNodeWithText("You are protected").assertIsDisplayed()
+        compose.onNodeWithText("On. Blocks harmful sites.").assertIsDisplayed()
+        compose.onNodeWithText("Your DNS server is not answering. Cloudflare answers for now.").assertIsDisplayed()
+        click("DNS server")
+        assertEquals(listOf("dns-server"), opened)
+    }
+
+    @Test
+    fun `without a failing dns server there is no line`() {
+        show()
+        compose.onNodeWithText("Your DNS server is not answering. Cloudflare answers for now.").assertDoesNotExist()
+        compose.onNodeWithText("DNS server").assertDoesNotExist()
     }
 
     /** Decision 0047: with Hide people off the row says what is on, not whom it hides. */

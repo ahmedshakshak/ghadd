@@ -19,6 +19,7 @@ class FilterSettingsTest {
         assertEquals(0.60f, settings.hideSensitivity)
         assertEquals(false, settings.hideSensitivityChosen)
         assertEquals(false, settings.showDetections)
+        assertEquals(null, settings.dnsServer)
     }
 
     /** Decision 0047: every part of the shield is on by default, as before the Advanced screen. */
@@ -63,6 +64,27 @@ class FilterSettingsTest {
         assertEquals(true, settings.hidePeople)
         assertEquals(true, settings.coverAds)
         assertEquals(AdWithNobody.SHOW, settings.adWithNobody)
+    }
+
+    /** Decision 0048: settings saved before the DNS server choice use the default servers. */
+    @Test
+    fun `settings stored before the dns server existed load unchanged with the default server`() {
+        val old =
+            """{"genderTarget":"WOMEN","youTubeRestriction":"STRICT","blockedApps":["app-x"],""" +
+                """"allowedDomains":["ok.example"],"filterBypassApps":["com.example.bank"],"coverAds":false}"""
+        val settings = Json.decodeFromString(FilterSettings.serializer(), old)
+        assertEquals(
+            FilterSettings(
+                genderTarget = GenderTarget.WOMEN,
+                youTubeRestriction = YouTubeRestriction.STRICT,
+                blockedApps = setOf("app-x"),
+                allowedDomains = setOf("ok.example"),
+                filterBypassApps = setOf("com.example.bank"),
+                coverAds = false,
+            ),
+            settings,
+        )
+        assertEquals(null, settings.dnsServer)
     }
 
     @Test
@@ -144,6 +166,7 @@ class FilterSettingsTest {
                 adCornerPeek = false,
                 coverFirstSponsored = false,
                 coverFirstShortVideoStart = false,
+                dnsServer = "https://dns.example.com/dns-query",
             )
         val json = Json.encodeToString(FilterSettings.serializer(), settings)
         assertEquals(settings, Json.decodeFromString(FilterSettings.serializer(), json))

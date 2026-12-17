@@ -126,6 +126,45 @@ class DnsQueryHandlerTest {
         assertEquals(RecordData.Cname("forcesafesearch.google.com"), reply.answers[0].data)
     }
 
+    /** Decision 0048: the user's server is back soon, so its stand-in answers must not stay around. */
+    @Test
+    fun aStandInForTheUsersServerIsNotCachedAndHasShortTtls() {
+        upstream.standIn = true
+        upstream.respond = { TestDns.answer(it, 3600) }
+        val reply = ask(TestDns.query("example.org"))
+        assertEquals(DnsQueryHandler.PAUSED_TTL, reply.answers.single().ttl)
+        assertEquals(0, cache.size)
+        assertTrue(step(TestDns.query("example.org")) is Step.Pending)
+
+        val rewrite = ask(TestDns.query("www.google.com"))
+        assertTrue(rewrite.answers.all { it.ttl <= DnsQueryHandler.PAUSED_TTL })
+        assertEquals(0, cache.size)
+    }
+
+    @Test
+    fun aStaleRefreshThatOnlyGotAStandInKeepsTheOldEntry() {
+        upstream.respond = { TestDns.answer(it, 30, "192.0.2.1") }
+        ask(TestDns.query("example.org"))
+        now += 30_000
+        val stale = step(TestDns.query("example.org")) as Step.Reply
+        upstream.standIn = true
+        upstream.respond = { TestDns.answer(it, 300, "203.0.113.9") }
+        runBlocking { handler.refresh(stale.refresh!!) }
+        val again = TestDns.reply((step(TestDns.query("example.org")) as Step.Reply).packet)
+        assertEquals(RecordData.A(TestDns.ipv4("192.0.2.1")), again.answers.single().data)
+    }
+
+    @Test
+    fun anAnswerAskedForBeforeTheCacheWasClearedIsNotStored() {
+        val pending = step(TestDns.query("example.org")) as Step.Pending
+        upstream.respond = {
+            cache.clear()
+            TestDns.answer(it)
+        }
+        runBlocking { handler.resolve(pending) }
+        assertEquals(0, cache.size)
+    }
+
     @Test
     fun cacheHitIsAnsweredWithoutUpstreamAndTtlsCountDown() {
         upstream.respond = { TestDns.answer(it, 300) }

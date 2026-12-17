@@ -10,6 +10,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Dispatcher
+import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -50,6 +51,11 @@ object DohEndpoints {
     val DEFAULT: List<DohEndpoint> = listOf(CLOUDFLARE, QUAD9_UNFILTERED)
 }
 
+/** The server answered, but not with a DNS message: an HTTP error, another content type, or garbage. */
+class NotDnsAnswerException(
+    message: String,
+) : IOException(message)
+
 /**
  * RFC 8484 upstream: POSTs the query as `application/dns-message`. Our app is excluded from the
  * VPN, so these sockets never loop.
@@ -66,7 +72,7 @@ class DohUpstream(
     private val headStartMillis: Long = HEAD_START_MILLIS,
     private val stats: DnsStats = DnsStats(),
     private val ticker: () -> Long = System::nanoTime,
-) : DnsUpstream {
+) : ConnectedUpstream {
     init {
         require(endpoints.isNotEmpty()) { "No DoH endpoint" }
     }
@@ -112,7 +118,7 @@ class DohUpstream(
      * Opens a connection to each endpoint before apps need it, with a query for the root's name
      * servers: it says nothing about the user. At most once a minute unless [force].
      */
-    suspend fun warmUp(force: Boolean = false) {
+    override suspend fun warmUp(force: Boolean) {
         val now = ticker()
         val last = lastWarmUp
         if (!force && last != null && now - last < WARM_UP_EVERY_NANOS) return
@@ -134,7 +140,7 @@ class DohUpstream(
      * The default network changed. Idle connections belong to the old one, where they may hang until
      * a timeout, so they are closed. Connections with requests in flight finish on their own.
      */
-    fun onNetworkChanged() {
+    override fun onNetworkChanged() {
         client.connectionPool.evictAll()
     }
 
@@ -261,14 +267,14 @@ class DohUpstream(
     }
 
     private fun read(response: Response): ByteArray {
-        if (!response.isSuccessful) throw IOException("DoH HTTP ${response.code}")
+        if (!response.isSuccessful) throw NotDnsAnswerException("DoH HTTP ${response.code}")
         val type = response.body.contentType()
-        if (type == null || "${type.type}/${type.subtype}" != DNS_MESSAGE) throw IOException("DoH content type $type")
+        if (type == null || "${type.type}/${type.subtype}" != DNS_MESSAGE) throw NotDnsAnswerException("DoH content type $type")
         val source = response.body.source()
-        if (source.request(MAX_MESSAGE + 1L)) throw IOException("DoH answer too large")
+        if (source.request(MAX_MESSAGE + 1L)) throw NotDnsAnswerException("DoH answer too large")
         val bytes = source.readByteArray()
         // A DNS header with QR set. The tunnel checks the rest; garbage here lets the other endpoint win.
-        if (bytes.size < DNS_HEADER || bytes[2].toInt() and QR_BIT == 0) throw IOException("DoH answer is not a DNS response")
+        if (bytes.size < DNS_HEADER || bytes[2].toInt() and QR_BIT == 0) throw NotDnsAnswerException("DoH answer is not a DNS response")
         return bytes
     }
 
@@ -313,6 +319,17 @@ class DohUpstream(
             val client = configure(base.newBuilder().dns(BootstrapDns.of(endpoints))).build()
             return DohUpstream(client, endpoints.map { it.url.toHttpUrl() }, stats = stats)
         }
+
+        /**
+         * Builds the upstream for the user's own server (decision 0048). It has one endpoint, so it
+         * never races. [dns] resolves its host; an IP-literal host needs no lookup.
+         */
+        internal fun single(
+            base: OkHttpClient,
+            url: HttpUrl,
+            dns: Dns,
+            stats: DnsStats = DnsStats(),
+        ): DohUpstream = DohUpstream(configure(base.newBuilder().dns(dns)).build(), listOf(url), stats = stats)
 
         /**
          * Timeouts and a dispatcher that never queues our queries. OkHttp allows 5 requests per host

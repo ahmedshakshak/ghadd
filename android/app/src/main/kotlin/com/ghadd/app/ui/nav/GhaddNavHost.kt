@@ -33,6 +33,8 @@ import com.ghadd.app.ui.reports.ReportsViewModel
 import com.ghadd.app.ui.settings.AdvancedShieldScreen
 import com.ghadd.app.ui.settings.AllowlistScreen
 import com.ghadd.app.ui.settings.AllowlistViewModel
+import com.ghadd.app.ui.settings.DnsServerScreen
+import com.ghadd.app.ui.settings.DnsServerViewModel
 import com.ghadd.app.ui.settings.ListSourcesScreen
 import com.ghadd.app.ui.settings.ListsScreen
 import com.ghadd.app.ui.settings.ListsViewModel
@@ -61,6 +63,7 @@ object Routes {
     const val LIST_SOURCES = "settings/lists/sources"
     const val REPORTS = "settings/reports"
     const val ADVANCED = "settings/advanced"
+    const val DNS_SERVER = "settings/dns-server"
 }
 
 @Composable
@@ -96,6 +99,7 @@ fun GhaddNavHost(
                     openShieldIgnored = { nav.navigate(Routes.ALLOWLIST) },
                     openFilterIgnored = { nav.navigate(Routes.FILTER_BYPASS) },
                     openKeepRunning = { nav.navigate(Routes.KEEP_RUNNING) },
+                    openDnsServer = { nav.navigate(Routes.DNS_SERVER) },
                 ),
             )
         }
@@ -111,6 +115,7 @@ fun GhaddNavHost(
                     protectedScreens = { nav.navigate(Routes.PROTECTED_SCREENS) },
                     advanced = { nav.navigate(Routes.ADVANCED) },
                     youTube = { nav.navigate(Routes.YOUTUBE) },
+                    dnsServer = { nav.navigate(Routes.DNS_SERVER) },
                     keepRunning = { nav.navigate(Routes.KEEP_RUNNING) },
                     about = { nav.navigate(Routes.ABOUT) },
                     activity = { nav.navigate(Routes.ACTIVITY) },
@@ -124,6 +129,7 @@ fun GhaddNavHost(
         ) { ProtectedScreensScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.ADVANCED) { AdvancedShieldScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.YOUTUBE) { YouTubeScreen(viewModel<SettingsViewModel>(factory = factory)) { nav.popBackStack() } }
+        composable(Routes.DNS_SERVER) { DnsServerScreen(viewModel<DnsServerViewModel>(factory = factory)) { nav.popBackStack() } }
         composable(Routes.LISTS) {
             ListsScreen(viewModel<ListsViewModel>(factory = factory), onBack = {
                 nav.popBackStack()

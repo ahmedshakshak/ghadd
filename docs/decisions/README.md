@@ -51,3 +51,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0045](0045-ux-redesign.md) | UX redesign: first run, Home with per-feature pause, settings by feature | Business | Amended 2026-12-16: slider direction and default 0.60; about credits from `models.json`; Home loading state |
 | [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Amended 2026-12-16: skip lines in logcat |
 | [0047](0047-shield-advanced-settings.md) | Advanced shield settings: the user chooses the shield's parts | Business | Accepted (amended 2026-12-17: ads-only mode on Play; ad rows hidden with `AD_COVER_ALLOWED` off) |
+| [0048](0048-user-dns-server.md) | The user's own DNS-over-HTTPS server for the site filter | Policy | Accepted |

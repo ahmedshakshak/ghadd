@@ -141,6 +141,11 @@ private fun FilterSpeed(dns: DnsSpeedSummary) {
         ),
     )
     SpeedRow(R.string.diag_dns_winner, stringResource(R.string.diag_dns_winner_values, dns.primaryWins, dns.secondaryWins, dns.hedged))
+    // Decision 0048: answers from the user's own server, and the queries Cloudflare or Quad9 answered for it.
+    SpeedRow(
+        R.string.diag_dns_user_server,
+        stringResource(R.string.diag_dns_user_server_values, dns.userServerAnswers, dns.userServerFallbacks),
+    )
     SpeedRow(
         R.string.diag_dns_problems,
         stringResource(R.string.diag_dns_problems_values, dns.timeouts, dns.upstreamFailures, dns.servfails, dns.overloaded),

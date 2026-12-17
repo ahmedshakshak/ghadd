@@ -177,12 +177,17 @@ internal class DnsQueryHandler(
         return PacketCodec.build(step.packet.reply(DnsResponses.servfail(step.query).toByteArray()))
     }
 
-    /** Fetches a stale entry again and stores the answer. A failure keeps the stale entry; nobody waits for it. */
+    /**
+     * Fetches a stale entry again and stores the answer. A failure keeps the stale entry; nobody
+     * waits for it. So does a stand-in answer for the user's server (decision 0048).
+     */
     suspend fun refresh(refresh: Refresh) {
         stats.onRefresh()
         try {
-            val raw = upstream.exchange(refresh.query)
-            cache.put(refresh.key, checked(raw, refresh.question), raw)
+            val generation = cache.generation
+            val answer = upstream.answer(refresh.query)
+            if (answer.standIn) return
+            cache.put(refresh.key, checked(answer.bytes, refresh.question), answer.bytes, generation)
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
@@ -233,20 +238,28 @@ internal class DnsQueryHandler(
 
     private fun toUpstream(step: Step.Pending): Step = step.also { stats.onAnswer(AnswerSource.UPSTREAM) }
 
-    /** Forwards upstream and caches the answer. A CNAME chain that reaches a blocked name is answered as blocked (review 2026-12-16). */
+    /**
+     * Forwards upstream and caches the answer. A CNAME chain that reaches a blocked name is answered
+     * as blocked (review 2026-12-16). A stand-in for the user's server is not cached and gets short
+     * TTLs (decision 0048).
+     */
     private suspend fun forwardUpstream(
         step: Step.Pending,
         onBlock: (Decision.Block) -> Unit,
     ): ByteArray {
         val query = step.query
-        val (response, raw) = exchange(step)
-        cache.put(AnswerCache.keyFor(query), response, raw)
+        val generation = cache.generation
+        val exchanged = exchange(step)
+        val response = exchanged.message
+        val standIn = exchanged.standIn
+        if (!standIn) cache.put(AnswerCache.keyFor(query), response, exchanged.raw, generation)
         val block = step.forwarded?.cnameBlock(response)
         if (block != null) {
             onBlock(block)
             return DnsResponses.block(query, block).toByteArray()
         }
-        return fit(query, response.copy(id = query.id), withId(raw, query.id))
+        if (standIn) return fit(query, shortTtls(response).copy(id = query.id), null)
+        return fit(query, response.copy(id = query.id), withId(exchanged.raw, query.id))
     }
 
     /**
@@ -256,22 +269,29 @@ internal class DnsQueryHandler(
      */
     private suspend fun passThrough(step: Step.Pending): ByteArray {
         val query = step.query
-        val (response, _) = exchange(step)
-        val short =
-            response.copy(
-                id = query.id,
-                answers = response.answers.map(::capTtl),
-                authorities = response.authorities.map(::capTtl),
-                additionals = response.additionals.map { if (it.type == DnsType.OPT) it else capTtl(it) },
-            )
-        return fit(query, short, null)
+        val response = exchange(step).message
+        return fit(query, shortTtls(response).copy(id = query.id), null)
     }
 
-    /** Sends the client's query upstream and checks the answer. Returns it parsed and as raw bytes. */
-    private suspend fun exchange(step: Step.Pending): Pair<DnsMessage, ByteArray> {
+    private fun shortTtls(response: DnsMessage): DnsMessage =
+        response.copy(
+            answers = response.answers.map(::capTtl),
+            authorities = response.authorities.map(::capTtl),
+            additionals = response.additionals.map { if (it.type == DnsType.OPT) it else capTtl(it) },
+        )
+
+    /** An upstream answer, parsed and as raw bytes. */
+    private class Exchanged(
+        val message: DnsMessage,
+        val raw: ByteArray,
+        val standIn: Boolean,
+    )
+
+    /** Sends the client's query upstream and checks the answer. */
+    private suspend fun exchange(step: Step.Pending): Exchanged {
         // RFC 8484 section 4.1: use id 0 so HTTP caches can share answers. The client's id goes back on the reply.
-        val raw = upstream.exchange(withId(step.packet.payload, 0))
-        return checked(raw, step.query.questions.single()) to raw
+        val answer = upstream.answer(withId(step.packet.payload, 0))
+        return Exchanged(checked(answer.bytes, step.query.questions.single()), answer.bytes, answer.standIn)
     }
 
     /** Parses an upstream answer and checks that it answers [question]. */
@@ -292,9 +312,11 @@ internal class DnsQueryHandler(
         target: String,
     ): ByteArray {
         val targetQuestion = targetQuestion(query, target)
-        val raw = upstream.exchange(targetQuery(targetQuestion))
-        val response = checked(raw, targetQuestion)
-        cache.put(AnswerCache.keyFor(targetQuestion), response, raw)
+        val generation = cache.generation
+        val answer = upstream.answer(targetQuery(targetQuestion))
+        val response = checked(answer.bytes, targetQuestion)
+        if (answer.standIn) return fit(query, DnsResponses.rewrite(query, target, shortTtls(response)), null)
+        cache.put(AnswerCache.keyFor(targetQuestion), response, answer.bytes, generation)
         return fit(query, DnsResponses.rewrite(query, target, response), null)
     }
 
@@ -348,7 +370,7 @@ internal class DnsQueryHandler(
         private const val RCODE_NOTIMP = 4
         private const val CLASSIC_UDP_LIMIT = 512
 
-        /** Longest TTL of an answer forwarded while paused, in seconds. */
+        /** Longest TTL of an answer forwarded while paused, or standing in for the user's server, in seconds. */
         const val PAUSED_TTL = 30L
 
         /** Largest DNS payload in one tunnel packet: MTU minus IPv6 and UDP headers. */

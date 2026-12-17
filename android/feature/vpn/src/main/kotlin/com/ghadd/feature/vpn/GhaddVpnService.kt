@@ -23,6 +23,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.IOException
 import kotlin.concurrent.thread
@@ -65,7 +67,7 @@ class GhaddVpnService : VpnService() {
     private inner class Session(
         val holder: FilterHolder,
         val handler: DnsQueryHandler,
-        val upstream: DohUpstream,
+        val upstream: UpstreamSelector,
         val io: CoroutineScope,
         val privateDns: PrivateDnsMonitor,
     ) : PausableTunnel {
@@ -137,6 +139,14 @@ class GhaddVpnService : VpnService() {
         }
 
         /**
+         * Applies the user's DNS server choice to the next query, without a new tunnel (decision
+         * 0048). A change clears the answer cache and opens the new connection.
+         */
+        fun useDnsServer(url: String?) {
+            if (upstream.use(url)) warmUp(force = true)
+        }
+
+        /**
          * The default network changed: drop idle DoH connections of the old one and open new ones.
          * Runs on [io]: closing TLS sockets is network I/O, and this is called on the main thread.
          */
@@ -176,6 +186,7 @@ class GhaddVpnService : VpnService() {
         fun stop() {
             pause.cancel()
             jobs.forEach { it.cancel() }
+            upstream.close()
             privateDns.stop()
             if (wakeRegistered) unregisterReceiver(wake)
             wakeRegistered = false
@@ -311,12 +322,23 @@ class GhaddVpnService : VpnService() {
         val bundled = bundledSafeSearch()
         val holder = FilterHolder(FilterSnapshot.empty(bundled))
         val stats = VpnController.dnsStats
-        val upstream = DohUpstream.create(dependencies.httpClient, dependencies.upstreams, stats)
+        val cache = AnswerCache(clock = System::currentTimeMillis)
+        val http = dependencies.httpClient
+        // The user's server name resolves over the default servers; its own stats stay out of Diagnostics.
+        val bootstrap = DohUpstream.create(http, dependencies.upstreams, DnsStats())
+        val upstream =
+            UpstreamSelector(
+                DohUpstream.create(http, dependencies.upstreams, stats),
+                cache,
+                stats,
+                { UpstreamSelector.serverFor(http, bootstrap, it, dependencies.upstreams) },
+                VpnController::setDnsServerFailing,
+            )
         val handler =
             DnsQueryHandler(
                 holder,
                 upstream,
-                AnswerCache(clock = System::currentTimeMillis),
+                cache,
                 { event ->
                     DnsEventBus.emit(event)
                     VpnController.activityLog.record(event)
@@ -363,6 +385,15 @@ class GhaddVpnService : VpnService() {
                 fetchListsIfNeeded(it)
             }
         started.jobs += scope.launch { reloader.run() }
+        // Straight from the store, not after the lists load, so the first lookups use the chosen server.
+        started.jobs +=
+            scope.launch {
+                dependencies.settings.settings
+                    .map { it?.dnsServer }
+                    .catch { emit(null) }
+                    .distinctUntilChanged()
+                    .collect(started::useDnsServer)
+            }
         started.jobs +=
             scope.launch {
                 // A broken extra button must not take the filter down.
@@ -502,6 +533,7 @@ class GhaddVpnService : VpnService() {
     }
 
     private fun teardown() {
+        VpnController.setDnsServerFailing(false)
         refreshJob?.cancel()
         retryJob?.cancel()
         session?.stop()

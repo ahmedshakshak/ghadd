@@ -34,6 +34,8 @@ data class VpnDetails(
     val alwaysOn: Boolean? = null,
     /** The user wants the filter on, but it is off: Android stopped it (decision 0038). */
     val interrupted: Boolean = false,
+    /** While running: the user's own DNS server keeps failing, so Cloudflare and Quad9 answer for now (decision 0048). */
+    val dnsServerFailing: Boolean = false,
 )
 
 /**

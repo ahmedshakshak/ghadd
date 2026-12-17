@@ -65,6 +65,7 @@ Play Console path: Policy and programs, App content, VpnService.
 **What leaves the device:**
 
 - Allowed DNS lookups go, encrypted (DNS over HTTPS), to Cloudflare (`cloudflare-dns.com`). They also go to Quad9 (`dns10.quad9.net`, without its threat filter) when Cloudflare is slow or down. Both resolvers see the queried names and the device IP address, as the network's own resolver did before.
+- The user can choose their own DNS-over-HTTPS server in Settings instead (decision 0048). Allowed lookups then go, encrypted, to that server. Cloudflare and Quad9 then get only that server's name and the lookups it does not answer. The app offers no list of servers. Plain DNS is not offered.
 - Blocked names are answered on the device and never leave it.
 - No client subnet (ECS) is sent.
 - Block-list downloads come from GitHub Releases. GitHub sees the device IP address and the app's User-Agent. No identifier or setting is sent (decision 0023).
@@ -190,7 +191,7 @@ Check the merged manifest of the `play` release before you submit (`android/app/
 
 ## 5. Data safety form
 
-**Recommended approach: declare the DNS lookups.** The app has no server and keeps nothing, but allowed DNS lookups leave the device and reach Cloudflare (or Quad9). The names looked up are web browsing history. Play counts data sent off the device as "collected" unless an exemption applies. The safest truthful answer is to declare it. A form that is stricter than needed cannot get the app removed. A form that hides a data flow can.
+**Recommended approach: declare the DNS lookups.** The app has no server and keeps nothing, but allowed DNS lookups leave the device and reach Cloudflare (or Quad9), or a DNS-over-HTTPS server the user chooses (decision 0048). The names looked up are web browsing history. Play counts data sent off the device as "collected" unless an exemption applies. The safest truthful answer is to declare it. A form that is stricter than needed cannot get the app removed. A form that hides a data flow can.
 
 If you prefer the shorter answer ("No data collected or shared"), the text in `docs/store/play-disclosures.md`, section 6, argues for it. That answer depends on a reading of Play's exemptions that Google has not confirmed. This file recommends the cautious answer. Decide once, then update the privacy policy to match.
 
@@ -232,6 +233,7 @@ Debug reports (decision 0046) add three optional, user-initiated rows: screensho
 Notes for the "Browsing history" row:
 
 - It is a short-lived, in-memory pass-through of the DNS name. The app stores no history.
+- The user can choose their own DNS-over-HTTPS server (decision 0048). The user types its address. Lookups then go to that server, and Cloudflare and Quad9 get only its name and the lookups it does not answer. Play's guidance does not count a transfer that the user starts and expects as sharing. Keep "Shared: No", and check this before you submit. Every server is DNS over HTTPS, so "encrypted in transit" stays true.
 - If Google answers that a public DNS resolver is a "third party" and the row must be "shared", answer "Shared: Yes" and the purpose "App functionality". Do not argue.
 - Block-list downloads show the device IP address to GitHub. An IP address alone is not a data type on the form. The privacy policy says so.
 
@@ -298,7 +300,7 @@ Rules:
 - Works on your phone only: no account, no ads, no tracking
 - Free and open source (AGPL-3.0), in English and Arabic
 
-**Full description (2776 characters):**
+**Full description (2881 characters):**
 
 ```text
 Ghadd comes from "ghadd al-basar", lowering the gaze (Quran 24:30). It is a free, open-source tool that helps you guard your gaze on your phone. No account. No tracking. No payment.
@@ -312,6 +314,7 @@ It has two layers. Use either one or both.
 • Ghadd does not block ads in other apps.
 • The VPN sees DNS lookups only. A DNS lookup is the question your phone asks to turn a site name into an address. Your other traffic does not pass through Ghadd. This is not a privacy VPN and does not hide your IP address.
 • Allowed lookups go, encrypted, to Cloudflare's public DNS. They also go to Quad9 when Cloudflare is slow or down. Blocked names never leave your phone.
+• You can choose your own DNS-over-HTTPS server.
 
 <b>Screen shield (Accessibility Service)</b>
 • Finds people on your screen with a model that runs on your phone. It blurs or covers the people you chose: women, men, or all people.
@@ -349,7 +352,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 - يعمل على هاتفك فقط: بلا حساب ولا إعلانات ولا تتبّع
 - مجاني ومفتوح المصدر (AGPL-3.0)، بالعربية والإنجليزية
 
-**Full description (2500 characters):**
+**Full description (2602 characters):**
 
 ```text
 اسم «غضّ» مأخوذ من «غضّ البصر» (سورة النور، الآية 30). تطبيق مجاني ومفتوح المصدر يعينك على غضّ بصرك على هاتفك. بلا حساب، وبلا تتبّع، وبلا دفع.
@@ -363,6 +366,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 • لا يحجب غضّ الإعلانات في التطبيقات الأخرى.
 • لا يرى الـVPN إلا استعلامات DNS. استعلام DNS هو السؤال الذي يرسله هاتفك ليحوّل اسم الموقع إلى عنوان. أما بقية بياناتك فلا تمرّ عبر التطبيق. هذه ليست VPN للخصوصية ولا تُخفي عنوان IP الخاص بك.
 • تُرسَل الاستعلامات المسموح بها مشفّرة إلى خادم DNS العام من Cloudflare، وإلى Quad9 أيضًا عندما يكون Cloudflare بطيئًا أو متعطّلًا. أما الأسماء المحجوبة فلا تغادر هاتفك.
+• يمكنك أن تختار خادم DNS عبر HTTPS خاصًّا بك.
 
 <b>درع الشاشة (خدمة إمكانية الوصول)</b>
 • يجد الأشخاص على شاشتك بنموذج يعمل على هاتفك، ثم يموّه أو يغطّي من اخترتهم: النساء أو الرجال أو جميع الأشخاص.

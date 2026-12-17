@@ -90,6 +90,8 @@ data class HomeUiState(
     val lastAppIgnored: Boolean = false,
     /** True until settings and the filter and shield states first arrive, so Home never flashes a false "needs attention". */
     val loading: Boolean = false,
+    /** The user's own DNS server keeps failing, so Cloudflare answers for now (decision 0048). A calm line, not amber. */
+    val dnsServerFailing: Boolean = false,
 ) {
     /** The headline follows one rule: amber wins, then grey, then teal. */
     val headline: Tone
@@ -154,6 +156,7 @@ class HomeViewModel(
                 shieldIgnoredApps = s?.shieldAllowlist?.size ?: 0,
                 lastApp = last,
                 lastAppIgnored = last != null && s?.shieldAllowlist.orEmpty().contains(last.packageName),
+                dnsServerFailing = details.dnsServerFailing && s?.dnsServer != null,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState(loading = true))
 

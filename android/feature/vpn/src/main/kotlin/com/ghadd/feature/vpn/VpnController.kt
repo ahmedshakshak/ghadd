@@ -66,6 +66,14 @@ object VpnController {
             log = { Log.i(DEBUG_TAG, it) },
         )
 
+    private val mutableDnsServerFailing = MutableStateFlow(false)
+
+    /**
+     * True while the user's own DNS server keeps failing, so Cloudflare and Quad9 answer in its place
+     * (decision 0048). False when the filter is off.
+     */
+    val dnsServerFailing: StateFlow<Boolean> = mutableDnsServerFailing.asStateFlow()
+
     @Volatile internal var dependencies: VpnDependencies? = null
         private set
 
@@ -193,6 +201,10 @@ object VpnController {
 
     internal fun setState(state: VpnState) {
         mutableState.value = state
+    }
+
+    internal fun setDnsServerFailing(failing: Boolean) {
+        mutableDnsServerFailing.value = failing
     }
 
     private fun onService(action: (GhaddVpnService) -> Unit) {

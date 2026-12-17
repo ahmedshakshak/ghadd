@@ -1,6 +1,6 @@
 # 0028. VPN routing, DoH upstream, foreground service and cache
 
-- **Status:** Accepted (pause rule superseded by 0031; amended 2026-12-16 for phone review item 26: refusals, upstream race, serve stale, speed counts)
+- **Status:** Accepted (pause rule superseded by 0031; amended 2026-12-16 for phone review item 26: refusals, upstream race, serve stale, speed counts; amended 2026-12-17 by 0048: the user may choose their own DoH server)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:vpn` (`TunnelLoop`, `DnsQueryHandler`, `DohUpstream`, `AnswerCache`, `DnsStats`), `core:dns` (`PacketRefusal`), `app` (consent, notification permission, setup, Diagnostics), Play Console declarations, privacy text

@@ -114,12 +114,17 @@ internal class FakeUpstream(
     /** When set, answers with these bytes instead of [respond], for answers our encoder would not write. */
     @Volatile var respondRaw: ((DnsMessage) -> ByteArray)? = null
 
+    /** When true, every answer stands in for the user's failing server (decision 0048). */
+    @Volatile var standIn = false
+
     override suspend fun exchange(query: ByteArray): ByteArray {
         val message = requireNotNull(DnsMessage.parse(query))
         queries += message
         if (failing) throw IOException("upstream down")
         return respondRaw?.invoke(message) ?: respond(message).toByteArray()
     }
+
+    override suspend fun answer(query: ByteArray): UpstreamAnswer = UpstreamAnswer(exchange(query), standIn)
 }
 
 /**

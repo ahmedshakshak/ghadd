@@ -39,8 +39,10 @@ import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.app.ui.common.categoryShortNameRes
 import com.ghadd.app.ui.common.description
 import com.ghadd.app.ui.common.dimmedUnless
+import com.ghadd.app.ui.common.isolate
 import com.ghadd.app.ui.common.label
 import com.ghadd.app.ui.language.AppLanguage
+import com.ghadd.core.model.DnsServerUrl
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.YouTubeRestriction
 import kotlin.math.roundToInt
@@ -58,6 +60,7 @@ class SettingsNavigation(
     val protectedScreens: () -> Unit = {},
     val advanced: () -> Unit = {},
     val youTube: () -> Unit = {},
+    val dnsServer: () -> Unit = {},
     val keepRunning: () -> Unit = {},
     val about: () -> Unit = {},
     val activity: () -> Unit = {},
@@ -97,6 +100,8 @@ fun SettingsContent(
                 NavRow(stringResource(R.string.settings_bypass), appsCount(s.filterBypassApps.size), navigation.filterIgnored)
                 RowDivider()
                 NavRow(stringResource(R.string.settings_youtube), stringResource(s.youTubeRestriction.label()), navigation.youTube)
+                RowDivider()
+                NavRow(stringResource(R.string.settings_dns), dnsServerSummary(s, state.dnsServerFailing), navigation.dnsServer)
             }
         }
         GroupLabel(stringResource(R.string.settings_group_app), GhaddIcons.Apps)
@@ -320,6 +325,16 @@ private fun listsSummary(categories: List<String>?): String {
     val text = if (more > 0) pluralStringResource(R.plurals.settings_lists_summary, more, shown, more) else shown
     val locale = LocalConfiguration.current.locales[0]
     return text.replaceFirstChar { it.titlecase(locale) }
+}
+
+/** The server Ghadd uses now (decision 0048): Cloudflare, the user's server, or Cloudflare while it fails. */
+@Composable
+private fun dnsServerSummary(
+    s: FilterSettings,
+    failing: Boolean,
+): String {
+    val host = DnsServerUrl.parse(s.dnsServer)?.host ?: return stringResource(R.string.settings_dns_default)
+    return if (failing) stringResource(R.string.settings_dns_failing, isolate(host)) else isolate(host)
 }
 
 @StringRes

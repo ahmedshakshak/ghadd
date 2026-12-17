@@ -100,15 +100,32 @@ internal class AnswerCache(
         )
     }
 
-    /** Stores [message] if it may be cached: NOERROR or NXDOMAIN, not truncated, with a TTL above zero. */
+    /**
+     * Stores [message] if it may be cached: NOERROR or NXDOMAIN, not truncated, with a TTL above zero.
+     * An answer asked for before the last [clear] ([generation] differs) is dropped: it may come from
+     * the server the user just left (decision 0048).
+     */
     @Synchronized
     fun put(
         key: Key,
         message: DnsMessage,
         raw: ByteArray,
+        generation: Long = this.generation,
     ) {
+        if (generation != this.generation) return
         val ttl = cacheTtl(message) ?: return
         entries[key] = Entry(message, raw, clock(), ttl)
+    }
+
+    /** Counts [clear] calls. Read it before asking upstream and pass it to [put]. */
+    @Volatile var generation: Long = 0
+        private set
+
+    /** Forgets every answer, for example after the user chose another DNS server (decision 0048). */
+    @Synchronized
+    fun clear() {
+        entries.clear()
+        generation++
     }
 
     @get:Synchronized

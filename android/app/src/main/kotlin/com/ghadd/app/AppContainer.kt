@@ -26,6 +26,7 @@ import com.ghadd.app.shield.ShieldV1Container
 import com.ghadd.app.ui.ViewModelFactory
 import com.ghadd.app.ui.language.AppCompatLanguageSetting
 import com.ghadd.app.ui.language.LanguageSetting
+import com.ghadd.app.ui.settings.DnsServerChecker
 import com.ghadd.app.work.ListRefreshRunner
 import com.ghadd.app.work.ListRefreshScheduler
 import com.ghadd.app.work.WorkManagerListRefreshScheduler
@@ -33,6 +34,7 @@ import com.ghadd.core.data.BlocklistStore
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.model.Distribution
 import com.ghadd.feature.shield.report.DebugReportStore
+import com.ghadd.feature.vpn.DnsServerCheck
 import com.ghadd.feature.vpn.VpnController
 import com.ghadd.feature.vpn.VpnDependencies
 import kotlinx.coroutines.flow.first
@@ -98,6 +100,9 @@ class AppContainer(
 
     // Integration seam (decision 0026). Previews and tests use InMemoryProtectionController.
     val protectionController: ProtectionController = VpnProtectionController(appContext)
+
+    /** The test lookup before a DNS server address is saved (decision 0048). Our app is outside the VPN. */
+    val dnsServerChecker: DnsServerChecker = DnsServerChecker(DnsServerCheck(httpClient)::check)
 
     /** The in-app language (decision 0045). Read after the first screen exists, so AppCompat has loaded it. */
     val languageSetting: LanguageSetting by lazy { AppCompatLanguageSetting() }
