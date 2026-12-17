@@ -261,7 +261,7 @@
     <string name="settings_youtube_strict">صارم</string>
     <string name="settings_youtube_strict_desc">يخفي أيضًا كثيرًا من الدروس والأخبار غير الضارة.</string>
     <string name="settings_about">حول التطبيق</string>
-    <string name="settings_about_desc">الإصدار والخصوصية والتراخيص والاختبارات</string>
+    <string name="settings_about_desc">الإصدار والخصوصية والتراخيص</string>
     <string name="settings_allowlist">تطبيقات يتجاهلها الدرع</string>
 
     <!-- Block lists and apps -->

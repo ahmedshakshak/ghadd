@@ -262,7 +262,7 @@
     <!-- In both languages, so a user stuck in the wrong one can find it (item 9). -->
     <string name="settings_language" translatable="false">Language / اللغة</string>
     <string name="settings_about">About</string>
-    <string name="settings_about_desc">Version, privacy, licenses, tests</string>
+    <string name="settings_about_desc">Version, privacy, licenses</string>
     <string name="settings_allowlist">Apps the shield ignores</string>
 
     <!-- Block lists and apps -->
