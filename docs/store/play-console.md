@@ -116,13 +116,13 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 - Screenshots, up to three per second and only after the screen changes. Each is checked in memory and discarded. While "Help improve detection" is on, a scaled-down copy is kept for about a minute (decision 0046).
 - While a full-screen ad is covered, each screenshot is also searched at its four corners for the ad's close button (X) (decision 0014). The user can switch this search off ("Hole over the ad's X").
-- Class names, view ids and short labels of on-screen elements, to find Close, Skip and Sponsored.
+- Class names, view ids and short labels of on-screen elements, to find Close, Skip and Sponsored. For a Sponsored post it also reads the bounds of the post and its list, so it covers only that post, not the screen (decision 0049).
 - While "Help improve detection" is on only: the text of the window in front, at most once a second, for the same rolling minute. Password fields are never read.
 - The foreground app's package name, to apply the user's list of apps the shield ignores.
 
 **Parts the user can switch off, and the ads-only mode (decision 0047):**
 
-- In Settings → Screen shield → Advanced the user can switch parts of the shield off. The parts: hiding people, covering full-screen ads, the hole over an ad's X, the corner peek, covering first on Sponsored posts, and covering first at the start of Reels and Shorts. All are on by default.
+- In Settings → Screen shield → Advanced the user can switch parts of the shield off. The parts: hiding people, covering full-screen ads, the hole over an ad's X, the corner peek, covering a Sponsored post first (only the post, not the screen, decision 0049), and covering first at the start of Reels and Shorts. All are on by default.
 - The ads-only mode is one combination: Hide people off, Cover full-screen ads on. It is off by default. The user gets it only by switching Hide people off. It ships on Play too (decision 0011, amended 2026-12-17).
 - In the ads-only mode the shield hides no person and runs no detection model.
 - It covers each full-screen ad from the moment the ad's window opens until that window closes. No check uncovers it, because no person check runs. This is the same in every mode, also "Blur after it shows".

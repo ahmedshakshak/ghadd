@@ -12,7 +12,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0006](0006-detection-whole-person.md) | Detection: whole-person detector with a gender label | Technical | Accepted (amended by 0043, 0046) |
 | [0007](0007-builds-play-and-apk.md) | Builds: `play` never ships ad-network lists | Policy | Accepted (confirmed 2026-12-17: no ad blocking on Play, opt-in included) |
 | [0008](0008-youtube-restricted-moderate.md) | YouTube Restricted Mode default: Moderate | Business | Accepted |
-| [0009](0009-shield-modes.md) | Shield modes: Blur, Smart Strict (default), Strict everywhere (beta) | Business | Accepted (amended: DNS ad hints check sooner, no cover) |
+| [0009](0009-shield-modes.md) | Shield modes: Blur, Smart Strict (default), Strict everywhere (beta) | Business | Accepted (amended: DNS ad hints check sooner, no cover; Sponsored posts covered at their own frame, 0049) |
 | [0010](0010-default-lists.md) | Default blocklists per build | Business | Accepted |
 | [0011](0011-cover-first-ads-on-play.md) | Cover-first for ads on Play too | Policy | Amended 2026-12-16: a flagged ad stays covered until it ends; settles 2 s first; corner peek and X search; the Close ad button was removed. Amended 2026-12-17: ads-only mode ships on Play; fallback switch `AD_COVER_ALLOWED` built |
 | [0012](0012-gender-setting.md) | Gender setting: women, men or both | Business | Accepted (amended by 0045) |
@@ -24,7 +24,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0018](0018-filtered-browser.md) | Filtered browser (v2) | Technical | Accepted |
 | [0019](0019-android-toolchain-baseline.md) | Android toolchain baseline | Technical | Accepted |
 | [0020](0020-blocklist-compiler-go.md) | Blocklist compiler in Go | Technical | Accepted |
-| [0021](0021-shield-policy-and-ad-rules.md) | Shield policy thresholds and ad rules format | Technical | Accepted (reveal rule amended by 0042) |
+| [0021](0021-shield-policy-and-ad-rules.md) | Shield policy thresholds and ad rules format | Technical | Accepted (reveal rule amended by 0042; Sponsored trigger covers the post, 0049) |
 | [0022](0022-dns-filter-answers.md) | DNS filter answers and bypass protection | Technical | Accepted (amended by 0028) |
 | [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted (refined by 0034) |
 | [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted |
@@ -51,3 +51,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0045](0045-ux-redesign.md) | UX redesign: first run, Home with per-feature pause, settings by feature | Business | Amended 2026-12-16: slider direction and default 0.60; about credits from `models.json`; Home loading state |
 | [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Amended 2026-12-16: skip lines in logcat |
 | [0047](0047-shield-advanced-settings.md) | Advanced shield settings: the user chooses the shield's parts | Business | Accepted (amended 2026-12-17: ads-only mode on Play; ad rows hidden with `AD_COVER_ALLOWED` off) |
+| [0049](0049-sponsored-post-frame-cover.md) | Sponsored posts: cover the post, not the window | Technical | Accepted |

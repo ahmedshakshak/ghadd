@@ -1,6 +1,6 @@
 # 0021. Shield policy thresholds and the ad rules format
 
-- **Status:** Accepted (hide policy and re-classification amended by 0042: a reveal needs two agreeing votes)
+- **Status:** Accepted (hide policy and re-classification amended by 0042: a reveal needs two agreeing votes; Sponsored trigger amended by 0049: it covers each post at its own frame, not the window)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:policy`, `feature:shield`, `android/feature/shield/src/main/assets/ad_rules.json`, `docs/architecture/ad-rules-format.md`
