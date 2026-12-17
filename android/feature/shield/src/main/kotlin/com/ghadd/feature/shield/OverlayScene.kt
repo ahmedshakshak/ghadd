@@ -44,10 +44,10 @@ data class Patch(
     val blur: BlurPatch? = null,
 )
 
-/** Why a whole window is covered. */
-enum class ShroudReason { COVER_FIRST, AD, PROTECTED_SCREEN }
+/** Why a whole window, or a Sponsored post ([POST], decision 0049), is covered. */
+enum class ShroudReason { COVER_FIRST, AD, PROTECTED_SCREEN, POST }
 
-/** Covers a whole window, except [cutouts] (decisions 0011, 0014). Screen pixels. */
+/** Covers a whole window, except [cutouts] (decisions 0011, 0014), or one Sponsored post (decision 0049). Screen pixels. */
 data class Shroud(
     val bounds: BoundingBox,
     val reason: ShroudReason,
@@ -127,7 +127,8 @@ object DetectionLabel {
 /**
  * Everything the overlay draws. [marks] are the developer view; empty unless it is on. [veils] hide
  * scrolled content no check has seen yet (item 16): new content entering a list, or a whole list
- * whose scroll could not be measured.
+ * whose scroll could not be measured. [posts] cover Sponsored posts first, each at its own frame
+ * (decision 0049).
  */
 data class OverlayScene(
     val style: HideStyle,
@@ -135,8 +136,9 @@ data class OverlayScene(
     val shroud: Shroud? = null,
     val marks: List<DetectionMark> = emptyList(),
     val veils: List<BoundingBox> = emptyList(),
+    val posts: List<Shroud> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = patches.isEmpty() && shroud == null && marks.isEmpty() && veils.isEmpty()
+    val isEmpty: Boolean get() = patches.isEmpty() && shroud == null && marks.isEmpty() && veils.isEmpty() && posts.isEmpty()
 
     companion object {
         val EMPTY = OverlayScene(HideStyle.BLUR, emptyList(), null)

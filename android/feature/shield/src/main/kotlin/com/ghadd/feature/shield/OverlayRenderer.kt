@@ -91,7 +91,7 @@ internal class OverlayRenderer(
             set(value) {
                 if (field == value) return
                 field = value
-                announce(value.shroud?.label)
+                announce(value.shroud?.label ?: value.posts.firstOrNull()?.label)
                 invalidate()
             }
 
@@ -166,6 +166,8 @@ internal class OverlayRenderer(
                 rect.set(veil)
                 canvas.drawRect(rect, veilPaint)
             }
+            // Decision 0049: Sponsored posts look like the window's cover-first, at their own frames.
+            for (post in current.posts) drawShroud(canvas, post)
             current.shroud?.let { drawShroud(canvas, it) }
             // Developer view last, on top of every cover: outlines and text only (decision 0044).
             for (mark in current.marks) drawMark(canvas, mark)
