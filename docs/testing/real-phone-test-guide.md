@@ -70,7 +70,7 @@ Use the phone as normal. Also do each check below at least once. Mark each one a
 | S1 | Browse image pages in Chrome | Target people are hidden; others may also be hidden. A wrong label may show for a moment |
 | S2 | Scroll the Instagram or Facebook feed and Reels | Covers follow the photos in every app; nothing stays over text after you stop |
 | S3 | Scroll YouTube Shorts and a TikTok-style feed | The start of each video is covered first (Android 14+) |
-| S4 | Find a Sponsored post on Instagram or Facebook | It is covered first, then shown if safe |
+| S4 | Find a Sponsored post on Instagram or Facebook | Only that post is covered first, then shown if safe. The rest of the feed stays visible. The cover moves with the post when you scroll. |
 | S5 | Play a free game with full-screen ads | The ad is covered first ("Checking this ad…") and shown after 3 safe checks, at least 2 s in. If a person is found, it stays covered ("An ad is playing. It stays covered until it ends."). Ways out: a gap over the ad's own X, the four corners 5 s after the ad opened, the edges after your delay (default 30 s), Android's Back. Ghadd presses nothing. With "Help improve detection" on, `adb logcat -s GhaddDebug` shows an `ad x …` line per check |
 | S6 | Pull down the notification shade over a covered picture | The shade has no cover on it |
 | S7 | Type with the keyboard over a page with people | Covers still work |
