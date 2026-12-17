@@ -10,6 +10,7 @@ data class FakeNode(
     override val isClickable: Boolean = false,
     override val boundsInScreen: BoundingBox = BoundingBox(0f, 0f, 1080f, 2400f),
     override val children: List<UiNode> = emptyList(),
+    override val isScrollable: Boolean = false,
 ) : UiNode
 
 fun node(
@@ -19,4 +20,5 @@ fun node(
     id: String? = null,
     clickable: Boolean = false,
     bounds: BoundingBox = BoundingBox(0f, 0f, 1080f, 2400f),
-): FakeNode = FakeNode(text, desc, id, null, clickable, bounds, children.toList())
+    scrollable: Boolean = false,
+): FakeNode = FakeNode(text, desc, id, null, clickable, bounds, children.toList(), scrollable)

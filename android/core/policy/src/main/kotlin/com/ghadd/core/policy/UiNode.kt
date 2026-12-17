@@ -16,22 +16,39 @@ interface UiNode {
     val isClickable: Boolean
     val boundsInScreen: BoundingBox
     val children: List<UiNode>
+
+    /** The view scrolls its content, such as a feed list (decision 0049). */
+    val isScrollable: Boolean get() = false
 }
 
-/** Walks [root] depth-first, pre-order, visiting at most [maxNodes] nodes. Stops early when [visit] returns true. */
-internal inline fun walk(
+/**
+ * Walks [root] depth-first, pre-order, visiting at most [maxNodes] nodes. Stops early when [visit]
+ * returns true. [visit] also gets the node's ancestors: the root first, the parent last. The list
+ * is reused: copy it to keep it.
+ */
+internal inline fun walkWithAncestors(
     root: UiNode,
     maxNodes: Int,
-    visit: (UiNode) -> Boolean,
+    visit: (node: UiNode, ancestors: List<UiNode>) -> Boolean,
 ) {
     val stack = ArrayDeque<UiNode>()
+    val depths = ArrayDeque<Int>()
+    val path = ArrayList<UiNode>()
     stack.addLast(root)
+    depths.addLast(0)
     var visited = 0
     while (stack.isNotEmpty() && visited < maxNodes) {
         val node = stack.removeLast()
+        val depth = depths.removeLast()
         visited++
-        if (visit(node)) return
+        // Pre-order: the nodes on the path deeper than this one belong to subtrees already done.
+        while (path.size > depth) path.removeAt(path.size - 1)
+        if (visit(node, path)) return
+        path.add(node)
         val children = node.children
-        for (i in children.indices.reversed()) stack.addLast(children[i])
+        for (i in children.indices.reversed()) {
+            stack.addLast(children[i])
+            depths.addLast(depth + 1)
+        }
     }
 }
