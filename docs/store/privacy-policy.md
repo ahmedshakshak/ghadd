@@ -1,17 +1,17 @@
 # Privacy policy: Ghadd: Gaze Guard
 
-Draft for hosting. Plain language, English then Arabic. Host it at a stable public URL (see the release checklist) and link it in the app, the Play listing and the F-Droid metadata. Replace `<DATE>` and `<CONTACT EMAIL>` before you publish. Keep it in step with `docs/store/play-console.md`, section 5.
+<!-- Hosting: tools/site/build_site.py renders this file to <https://ahmedshakshak.github.io/ghadd/privacy/>. See docs/store/release-checklist.md, section C. Keep it in step with docs/store/play-console.md, section 5. -->
 
 ---
 
 ## English
 
 **Ghadd: Gaze Guard. Privacy policy.**
-Last updated: `<DATE>`
+Last updated: 17 December 2026
 
 **Short version.** Ghadd has no server, no account, no ads and no analytics. The developer receives no data from your phone, unless you choose to send a report. Your settings stay on your phone. Two things use the network: block-list downloads and encrypted DNS lookups. Both are explained below.
 
-**Who we are.** Ghadd is free software (AGPL-3.0) by Ahmed Shakshak. Source code: https://github.com/ahmedshakshak/ghadd. Contact: `<CONTACT EMAIL>`.
+**Who we are.** Ghadd is free software (AGPL-3.0) by Ahmed Shakshak. Source code: <https://github.com/ahmedshakshak/ghadd>. Contact: ghadd.support@gmail.com.
 
 ### What Ghadd does on your phone
 
@@ -30,9 +30,9 @@ Last updated: `<DATE>`
 
 ### What leaves your phone
 
-1. **DNS lookups.** Lookups for names that are not blocked go, encrypted (DNS over HTTPS), to Cloudflare's public DNS (`cloudflare-dns.com`). When Cloudflare is slow or down, they also go to Quad9's public DNS (`dns10.quad9.net`). These resolvers see the website names you look up and your IP address, as your network's own DNS server did before. Their own privacy policies apply: https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/ and https://quad9.net/privacy/policy/. Ghadd sends no client subnet. Blocked names are answered on your phone and are never sent.
+1. **DNS lookups.** Lookups for names that are not blocked go, encrypted (DNS over HTTPS), to Cloudflare's public DNS (`cloudflare-dns.com`). When Cloudflare is slow or down, they also go to Quad9's public DNS (`dns10.quad9.net`). These resolvers see the website names you look up and your IP address, as your network's own DNS server did before. Their own privacy policies apply: <https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/> and <https://quad9.net/privacy/policy/>. Ghadd sends no client subnet. Blocked names are answered on your phone and are never sent.
 
-   **Your own DNS server (optional).** In Settings, Site filter, DNS server, you can choose a DNS-over-HTTPS server instead. Then allowed lookups go, encrypted, to that server. It sees the website names you look up and your IP address. Its own privacy policy applies. Cloudflare and Quad9 then get only two things. They get your server's name, so Ghadd can reach it, unless you enter an IP address. They also get the lookups your server does not answer. Before Ghadd saves the server, it sends the server one test lookup for `example.com`.
+    **Your own DNS server (optional).** In Settings, Site filter, DNS server, you can choose a DNS-over-HTTPS server instead. Then allowed lookups go, encrypted, to that server. It sees the website names you look up and your IP address. Its own privacy policy applies. Cloudflare and Quad9 then get only two things. They get your server's name, so Ghadd can reach it, unless you enter an IP address. They also get the lookups your server does not answer. Before Ghadd saves the server, it sends the server one test lookup for `example.com`.
 2. **Block-list downloads.** Ghadd downloads updated block lists from GitHub (releases of `ahmedshakshak/ghadd`). GitHub sees your IP address and the app's User-Agent, as any website would. Ghadd sends no identifier, account or setting. GitHub's privacy statement applies.
 3. **Reports you share.** Only when you tap Share on a report (see above). It goes to the app or person you choose, through Android's share sheet.
 
@@ -44,7 +44,9 @@ Your settings (who to hide, how the shield hides, the apps each part ignores, li
 
 ### What we collect
 
-Nothing, unless you send a report. The developer runs no server and receives no data, no crash reports and no analytics. A report you send yourself is the only data the developer can hold. To have it deleted, write to `<CONTACT EMAIL>`. To delete the data held on your phone, switch off "Help improve detection", or uninstall the app.
+Nothing, unless you send a report. The developer runs no server and receives no data, no crash reports and no analytics. A report you send yourself is the only data the developer can hold. To have it deleted, write to ghadd.support@gmail.com. To delete the data held on your phone, switch off "Help improve detection", or uninstall the app.
+
+The website names in your DNS lookups go to the resolver that answers them, as described above. Ghadd sends them only to get the answer. It shares them with no one else and does not store them. The developer never receives them. This is optional: you can decline the VPN.
 
 ### Children
 
@@ -66,11 +68,11 @@ If this policy changes, the new version will be here with a new date, and the ch
 ## العربية
 
 **غضّ: عونك على غضّ البصر. سياسة الخصوصية.**
-آخر تحديث: `<DATE>`
+آخر تحديث: 17 ديسمبر 2026
 
 **باختصار.** ليس لغضّ خادم ولا حساب ولا إعلانات ولا أدوات تحليل. ولا يتلقّى المطوّر أي بيانات من هاتفك، إلا إذا اخترت إرسال تقرير. وتبقى إعداداتك على هاتفك. ويستخدم غضّ الشبكة لأمرين: تنزيل قوائم الحجب، وطلبات DNS المشفّرة، ويأتي شرحهما أدناه.
 
-**من نحن.** «غضّ» برنامج حر (AGPL-3.0) من تطوير أحمد شكشك. الكود المصدري: https://github.com/ahmedshakshak/ghadd. للتواصل: `<CONTACT EMAIL>`.
+**من نحن.** «غضّ» برنامج حر (AGPL-3.0) من تطوير أحمد شكشك. الكود المصدري: <https://github.com/ahmedshakshak/ghadd>. للتواصل: ghadd.support@gmail.com.
 
 ### ما يفعله غضّ على هاتفك
 
@@ -89,9 +91,9 @@ If this policy changes, the new version will be here with a new date, and the ch
 
 ### ما يغادر هاتفك
 
-1. **طلبات DNS.** تُرسَل طلبات الأسماء غير المحجوبة مشفّرةً (DNS عبر HTTPS) إلى خدمة DNS العامة من Cloudflare (`cloudflare-dns.com`). وإذا كان Cloudflare بطيئًا أو معطّلًا، تُرسَل أيضًا إلى خدمة DNS العامة من Quad9 (`dns10.quad9.net`). ويرى هذان الخادمان أسماء المواقع التي يسأل عنها هاتفك وعنوان IP الخاص بك، كما كان يراها خادم DNS في شبكتك من قبل. وتسري على كلٍّ منهما سياسة الخصوصية الخاصة به: https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/ و https://quad9.net/privacy/policy/. ولا يرسل غضّ الشبكة الفرعية للعميل (client subnet). أما الأسماء المحجوبة فيُجاب عنها على هاتفك، ولا تُرسَل أبدًا.
+1. **طلبات DNS.** تُرسَل طلبات الأسماء غير المحجوبة مشفّرةً (DNS عبر HTTPS) إلى خدمة DNS العامة من Cloudflare (`cloudflare-dns.com`). وإذا كان Cloudflare بطيئًا أو معطّلًا، تُرسَل أيضًا إلى خدمة DNS العامة من Quad9 (`dns10.quad9.net`). ويرى هذان الخادمان أسماء المواقع التي يسأل عنها هاتفك وعنوان IP الخاص بك، كما كان يراها خادم DNS في شبكتك من قبل. وتسري على كلٍّ منهما سياسة الخصوصية الخاصة به: <https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/> و <https://quad9.net/privacy/policy/>. ولا يرسل غضّ الشبكة الفرعية للعميل (client subnet). أما الأسماء المحجوبة فيُجاب عنها على هاتفك، ولا تُرسَل أبدًا.
 
-   **خادم DNS الخاص بك (اختياري).** يمكنك بدلًا من ذلك اختيار خادم DNS عبر HTTPS، من «الإعدادات»، ثم «حجب المواقع»، ثم «خادم DNS». وحينها تُرسَل الطلبات المسموح بها مشفّرةً إلى ذلك الخادم. ويرى هذا الخادم أسماء المواقع التي يسأل عنها هاتفك وعنوان IP الخاص بك، وتسري عليه سياسة الخصوصية الخاصة به. ولا يصل إلى Cloudflare وQuad9 حينها إلا أمران. الأول اسم خادمك، ليتمكّن غضّ من الوصول إليه، إلا إذا أدخلت عنوان IP. والثاني الطلبات التي لا يجيب عنها خادمك. وقبل أن يحفظ غضّ الخادم، يرسل إليه طلب اختبار واحدًا عن `example.com`.
+    **خادم DNS الخاص بك (اختياري).** يمكنك بدلًا من ذلك اختيار خادم DNS عبر HTTPS، من «الإعدادات»، ثم «حجب المواقع»، ثم «خادم DNS». وحينها تُرسَل الطلبات المسموح بها مشفّرةً إلى ذلك الخادم. ويرى هذا الخادم أسماء المواقع التي يسأل عنها هاتفك وعنوان IP الخاص بك، وتسري عليه سياسة الخصوصية الخاصة به. ولا يصل إلى Cloudflare وQuad9 حينها إلا أمران. الأول اسم خادمك، ليتمكّن غضّ من الوصول إليه، إلا إذا أدخلت عنوان IP. والثاني الطلبات التي لا يجيب عنها خادمك. وقبل أن يحفظ غضّ الخادم، يرسل إليه طلب اختبار واحدًا عن `example.com`.
 2. **تنزيل قوائم الحجب.** يُنزّل غضّ قوائم الحجب المحدّثة من GitHub (إصدارات المستودع `ahmedshakshak/ghadd`). ويرى GitHub عنوان IP الخاص بك وترويسة User-Agent الخاصة بالتطبيق، كما يراهما أي موقع آخر. ولا يرسل غضّ أي معرِّف أو حساب أو إعداد. ويسري بيان الخصوصية الخاص بـGitHub.
 3. **التقارير التي شاركتها.** فقط إذا ضغطت على «مشاركة» في تقرير (التفاصيل أعلاه). ويذهب التقرير إلى التطبيق أو الشخص الذي اخترته، عبر قائمة المشاركة في أندرويد.
 
@@ -103,7 +105,9 @@ If this policy changes, the new version will be here with a new date, and the ch
 
 ### ما نجمعه
 
-لا شيء، إلا إذا أرسلت تقريرًا. لا يشغّل المطوّر أي خادم، ولا يتلقّى أي بيانات ولا تقارير أعطال ولا بيانات تحليل. والتقرير الذي أرسلته بنفسك هو البيانات الوحيدة التي يمكن أن يحتفظ بها المطوّر. ولطلب حذفه، يمكنك الكتابة إلى `<CONTACT EMAIL>`. ولحذف البيانات المحفوظة على هاتفك، يمكنك إيقاف «المساعدة في تحسين الكشف»، أو إلغاء تثبيت التطبيق.
+لا شيء، إلا إذا أرسلت تقريرًا. لا يشغّل المطوّر أي خادم، ولا يتلقّى أي بيانات ولا تقارير أعطال ولا بيانات تحليل. والتقرير الذي أرسلته بنفسك هو البيانات الوحيدة التي يمكن أن يحتفظ بها المطوّر. ولطلب حذفه، يمكنك الكتابة إلى ghadd.support@gmail.com. ولحذف البيانات المحفوظة على هاتفك، يمكنك إيقاف «المساعدة في تحسين الكشف»، أو إلغاء تثبيت التطبيق.
+
+أسماء المواقع في طلبات DNS تذهب إلى الخادم الذي يجيب عنها، كما سبق شرحه. ولا يرسلها غضّ إلا ليحصل على الإجابة. ولا يشاركها مع أي طرف آخر، ولا يخزّنها، ولا يتلقّاها المطوّر أبدًا. وهذا اختياري: يمكنك رفض شبكة VPN.
 
 ### الأطفال
 
