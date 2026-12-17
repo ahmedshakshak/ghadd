@@ -12,12 +12,12 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0006](0006-detection-whole-person.md) | Detection: whole-person detector with a gender label | Technical | Accepted (amended by 0043, 0046) |
 | [0007](0007-builds-play-and-apk.md) | Builds: `play` never ships ad-network lists | Policy | Accepted |
 | [0008](0008-youtube-restricted-moderate.md) | YouTube Restricted Mode default: Moderate | Business | Accepted |
-| [0009](0009-shield-modes.md) | Shield modes: Blur, Smart Strict (default), Strict everywhere (beta) | Business | Accepted |
+| [0009](0009-shield-modes.md) | Shield modes: Blur, Smart Strict (default), Strict everywhere (beta) | Business | Accepted (amended: DNS ad hints check sooner, no cover) |
 | [0010](0010-default-lists.md) | Default blocklists per build | Business | Accepted |
-| [0011](0011-cover-first-ads-on-play.md) | Cover-first for ads on Play too | Policy | Accepted |
+| [0011](0011-cover-first-ads-on-play.md) | Cover-first for ads on Play too | Policy | Amended 2026-12-16: a flagged ad stays covered until it ends; settles 2 s first; corner peek and X search; the Close ad button was removed |
 | [0012](0012-gender-setting.md) | Gender setting: women, men or both | Business | Accepted (amended by 0045) |
 | [0013](0013-no-pin-on-by-default.md) | No PIN or lock; on by default | Business | Accepted |
-| [0014](0014-close-button-reveal.md) | Close button on covered ads | Technical | Accepted |
+| [0014](0014-close-button-reveal.md) | Close button on covered ads | Technical | Amended 2026-12-16: same changes; Ghadd performs no accessibility actions |
 | [0015](0015-release-plan.md) | Release plan: Prototype, v1, v2 | Business | Accepted |
 | [0016](0016-ios-no-org-account.md) | iOS: no Apple organization account for now | Business | Accepted |
 | [0017](0017-min-sdk-30.md) | `minSdk = 30` (Android 11) | Technical | Accepted |
@@ -25,28 +25,28 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0019](0019-android-toolchain-baseline.md) | Android toolchain baseline | Technical | Accepted |
 | [0020](0020-blocklist-compiler-go.md) | Blocklist compiler in Go | Technical | Accepted |
 | [0021](0021-shield-policy-and-ad-rules.md) | Shield policy thresholds and ad rules format | Technical | Accepted (reveal rule amended by 0042) |
-| [0022](0022-dns-filter-answers.md) | DNS filter answers and bypass protection | Technical | Accepted |
+| [0022](0022-dns-filter-answers.md) | DNS filter answers and bypass protection | Technical | Accepted (amended by 0028) |
 | [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted (refined by 0034) |
 | [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted |
-| [0025](0025-detection-models.md) | Detection models: YOLO11n + TinyCLIP linear head | Technical | Accepted (amended by 0043) |
-| [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted (amended by 0045) |
+| [0025](0025-detection-models.md) | Detection models: YOLO11n and TinyCLIP with a gender head | Technical | Accepted (gender classifier amended by 0043) |
+| [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted (amended by 0040; first run, Home, Settings replaced by 0045) |
 | [0027](0027-observe-only-ad-hints.md) | Observe-only ad hints for the Play build | Policy | Accepted |
-| [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Accepted (pause: see 0031) |
-| [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Accepted (amended by 0036, 0039, 0046) |
+| [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Amended 2026-12-16: pause rule superseded by 0031; refusals, DoH race, serve stale |
+| [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Amended by 0036, 0039, 0040, 0046; shroud labels, corner X search; no "Close ad" window (see 0014) |
 | [0030](0030-apk-abi-splits.md) | APK ABI splits; Play uses App Bundles | Technical | Accepted |
 | [0031](0031-pause-behaviour.md) | Pausing the filter and the shield | Technical | Accepted (amended by 0044, 0045) |
 | [0032](0032-never-block-and-app-bypass.md) | Never-block list and per-app VPN bypass | Technical | Accepted |
 | [0033](0033-dns-activity-log.md) | In-memory DNS activity log with one-tap allow | Technical | Accepted |
 | [0034](0034-ota-rules-and-selective-downloads.md) | Over-the-air ad rules and selective list downloads | Technical | Accepted (amended by 0044) |
 | [0035](0035-shield-performance-budgets.md) | Shield performance budgets | Technical | Accepted |
-| [0036](0036-shield-feedback-and-reliability.md) | Shield feedback and reliability | Technical | Accepted |
-| [0037](0037-release-channels-and-signing.md) | Release channels and signing | Policy | Accepted |
+| [0036](0036-shield-feedback-and-reliability.md) | Shield feedback and reliability | Technical | Amended 2026-12-16: shown ads and DNS hints; the shield never stops without a word |
+| [0037](0037-release-channels-and-signing.md) | Release channels and signing | Policy | Accepted (amended by 0040) |
 | [0038](0038-filter-restore-after-kill.md) | Restore the filter after a process kill | Technical | Accepted (amended by 0041) |
-| [0039](0039-overlay-motion-and-mapping.md) | Overlay motion, coordinate mapping and backend choice | Technical | Accepted |
+| [0039](0039-overlay-motion-and-mapping.md) | Overlay motion, coordinate mapping and backend choice | Technical | Amended 2026-12-16: system UI, system bars, covers follow scrolling in every app |
 | [0040](0040-security-review-fixes.md) | Security review fixes | Technical | Accepted |
-| [0041](0041-review-fixes-vpn-dns-shield.md) | Correctness review fixes: VPN, DNS, shield | Technical | Accepted |
-| [0042](0042-reveal-needs-agreeing-votes.md) | Reveal only on agreeing votes; sticky hide | Technical | Accepted (amended by 0044) |
-| [0043](0043-face-path.md) | Face path; one TinyCLIP 39M encoder for face and body | Technical | Accepted |
-| [0044](0044-phone-review-logic-fixes.md) | Phone review fixes: instant app blocks, launcher, sensitivity, debug view | Technical | Accepted |
-| [0045](0045-ux-redesign.md) | UX redesign: first run, Home with per-feature pause, settings by feature | Business | Accepted |
-| [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Accepted |
+| [0041](0041-review-fixes-vpn-dns-shield.md) | Correctness review fixes: VPN, DNS, shield | Technical | Amended 2026-12-16: shield front app on connect (see 0036) |
+| [0042](0042-reveal-needs-agreeing-votes.md) | Reveal only on agreeing votes; sticky hide | Technical | Amended by 0044: sticky-hide threshold is the user's sensitivity |
+| [0043](0043-face-path.md) | Face path; one TinyCLIP 39M encoder for face and body | Technical | Accepted (numbers from the shipping models run) |
+| [0044](0044-phone-review-logic-fixes.md) | Phone review fixes: app blocks at once, home screen, sensitivity, developer view | Technical | Amended 2026-12-16: default 0.60; share sheets count as system UI |
+| [0045](0045-ux-redesign.md) | UX redesign: first run, Home with per-feature pause, settings by feature | Business | Amended 2026-12-16: slider direction and default 0.60; about credits from `models.json` |
+| [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Amended 2026-12-16: skip lines in logcat |

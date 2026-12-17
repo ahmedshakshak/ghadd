@@ -1,6 +1,6 @@
 # 0045. UX redesign: first run, Home with per-feature pause, Settings by feature
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-16 by phone review items 13 and 17: slider direction, default 0.60; item 12: about credits)
 - **Date:** 2026-12-16
 - **Type:** Business
 - **Affects:** `android/app` (first run, Home, pause sheet, Settings, block lists, ignored apps, Keep Ghadd running, theme, language), `feature:vpn` (`FilterPause`, `FilterIntent`, `VpnState.Paused`, notification), `docs/store/*`, `fastlane/metadata`. Amends 0012 and 0026; refines 0031.
@@ -32,7 +32,7 @@ A part that never ran reads as "Not set up" (`AppPrefs.filterSetUp`, `shieldSetU
 
 **Three gender choices (amends 0012 and 0026).** Women, Men, All people. "Women and men" already hid everyone without a gender check, so a stored `BOTH` reads as All people, with either `hideAllPeople` value. Choosing All people stores `BOTH` with `hideAllPeople = true`. No data migration is needed: the shield treats both the same.
 
-**Sensitivity.** A slider bound to `FilterSettings.hideSensitivity` (0044) with five stops, 0.50 to 0.90, default 0.70 ("Balanced"). Ends read "Hide more" and "Hide less"; no number is shown. Hidden for All people.
+**Sensitivity.** A slider bound to `FilterSettings.hideSensitivity` (0044) with five stops, 0.90 to 0.50, default 0.60 (amended below; "Balanced" is 0.70). Ends read "Hide less" (left) and "Hide more" (right); no number is shown (amended below). Hidden for All people.
 
 **Naming (item 8).** One verb: "Apps the shield ignores", "Apps the filter ignores", "Apps it ignores". "Site filter" replaces "Domain filter". "How the shield hides" replaces "Shield mode" (Blur after it shows, Cover risky moments first, Cover every change first). "Show an ad's close button after" replaces "Close-button delay". The same words are in notifications, disclosures, `docs/store/*` and `fastlane/metadata`.
 

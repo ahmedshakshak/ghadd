@@ -1,6 +1,6 @@
 # 0043. Face path and one TinyCLIP 39M encoder for body and face
 
-- **Status:** Accepted
+- **Status:** Accepted (numbers updated from the shipping models run, 2026-12-16)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `ml/` (`export/config.py`, `export/classifier.py`, `export/face_data.py`, `export/face_gender.py`, `export/face_parity.py`, `export/face_report.py`, `export/package.py`, `export/smoke.py`, `ghadd_ml/blazeface.py`, `ghadd_ml/faces.py`, `ghadd_ml/gender.py`, `eval/fusion.py`, `eval/reveal.py`), `.github/workflows/models.yml`, `docs/architecture/model-format.md`, `android/core/detection`, app licenses screen (`NOTICE.txt`). Amends 0006 and 0025 (the body classifier becomes TinyCLIP ViT-39M/16). Wiring into `core:policy` and `feature:shield` comes later.
