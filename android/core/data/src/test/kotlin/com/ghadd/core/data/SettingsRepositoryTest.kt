@@ -1,5 +1,7 @@
 package com.ghadd.core.data
 
+import com.ghadd.core.model.AdWithNobody
+import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.ShieldMode
@@ -96,6 +98,24 @@ class SettingsRepositoryTest {
             val loaded = repo("old.json").settings.first()
             assertEquals(GenderTarget.MEN, loaded?.genderTarget)
             assertEquals(false, loaded?.coverProtectedScreens)
+        }
+
+    @Test
+    fun fileWrittenBeforeTheAdvancedShieldPartsLoadsWithEveryPartOn() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Decision 0047: an older build saved none of these fields.
+            tmp.root.resolve("old.json").writeText(
+                """{"settings":{"genderTarget":"WOMEN","shieldMode":"SMART_STRICT","closeButtonDelay":"TWENTY"}}""",
+            )
+            val loaded = repo("old.json").settings.first()!!
+            assertEquals(CloseButtonDelay.TWENTY, loaded.closeButtonDelay)
+            assertEquals(true, loaded.hidePeople)
+            assertEquals(true, loaded.coverAds)
+            assertEquals(AdWithNobody.SHOW, loaded.adWithNobody)
+            assertEquals(true, loaded.adCloseHole)
+            assertEquals(true, loaded.adCornerPeek)
+            assertEquals(true, loaded.coverFirstSponsored)
+            assertEquals(true, loaded.coverFirstShortVideoStart)
         }
 
     @Test

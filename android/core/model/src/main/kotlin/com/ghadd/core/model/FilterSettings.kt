@@ -14,6 +14,15 @@ enum class CloseButtonDelay(
 /** YouTube Restricted Mode level (decision 0008). */
 enum class YouTubeRestriction { MODERATE, STRICT }
 
+/** What the shield does with a full-screen ad that has nobody to hide (decisions 0014, 0047). */
+enum class AdWithNobody {
+    /** Show it after the settle checks (option B). Once anyone in it needs hiding, it stays covered. */
+    SHOW,
+
+    /** Keep it covered until it ends. */
+    KEEP_COVERED,
+}
+
 /**
  * Everything the user can change. Defaults follow the decision records.
  * [genderTarget] has no default: onboarding asks for it.
@@ -71,6 +80,23 @@ data class FilterSettings(
      * in test builds. Read it through [keepsReports].
      */
     val keepReports: Boolean? = null,
+    /**
+     * Advanced shield settings (decision 0047). Off: the shield hides no person; it only covers
+     * full-screen ads, if [coverAds] is on. The app never saves both off.
+     */
+    val hidePeople: Boolean = true,
+    /** Off: a full-screen ad is a screen like any other. Strict everywhere still covers every change. */
+    val coverAds: Boolean = true,
+    /** A full-screen ad with nobody to hide: show it, or keep it covered to the end. */
+    val adWithNobody: AdWithNobody = AdWithNobody.SHOW,
+    /** The four-corner X search and the hole over a covered ad's close button (decision 0014). */
+    val adCloseHole: Boolean = true,
+    /** The corners of a covered ad open after 5 s (decision 0014, item 27). */
+    val adCornerPeek: Boolean = true,
+    /** Smart Strict covers first when a Sponsored post shows (decision 0009). */
+    val coverFirstSponsored: Boolean = true,
+    /** Smart Strict covers first when a Reel or Short starts (decision 0009). */
+    val coverFirstShortVideoStart: Boolean = true,
 ) {
     /** The user's choice, else the build's default: true for test builds only (decision 0046). */
     fun keepsReports(testBuild: Boolean): Boolean = keepReports ?: testBuild
