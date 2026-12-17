@@ -170,6 +170,7 @@ internal class UpstreamSelector(
         }
 
     private fun change(url: String?): Boolean {
+        if (url != null && url == chosen?.url) return false
         val server = url?.let(serverFor)
         val next = if (server == null) null else url
         if (next == chosen?.url) return false
@@ -226,7 +227,7 @@ internal class UpstreamSelector(
             return DohUpstream.single(base, server.url.toHttpUrl(), BootstrapDns.of(defaults, DohDns(bootstrap)))
         }
 
-        /** How long a query waits at start for the stored choice, so it never goes to the wrong server. */
+        /** How long a query waits at start for the stored choice, so the first lookups go to the chosen server. */
         const val CHOICE_WAIT_MILLIS = 2_000L
     }
 }
