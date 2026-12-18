@@ -17,14 +17,15 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 
 class HidePolicyTest {
-    /** Votes from answers like "MALE 0.95", one per capture. */
+    /** Votes from answers like "MALE 0.95", one per capture. "MALE 0.97 both 0.95" adds agreeing heads (decision 0053). */
     private fun votes(answers: String): Votes =
         answers
             .split(';')
             .filter { it.isNotBlank() }
             .fold(Votes.NONE) { votes, answer ->
-                val (gender, confidence) = answer.trim().split(' ')
-                votes.add(Gender.valueOf(gender), confidence.toFloat())
+                val parts = answer.trim().split(' ')
+                val agreement = if (parts.size == 4 && parts[2] == "both") parts[3].toFloat() else 0f
+                votes.add(Gender.valueOf(parts[0]), parts[1].toFloat(), agreement = agreement)
             }
 
     @ParameterizedTest(name = "{0}: {1} -> {2}")
@@ -182,6 +183,57 @@ class HidePolicyTest {
         val v = votes(answers.orEmpty())
         assertEquals(rule, HidePolicy.rule(v, target, hideAll))
         assertEquals(rule.decision, HidePolicy.decide(v, target, hideAll))
+    }
+
+    /** Decision 0053: on a track's first capture, a sure face and a sure body for the other label show the person at once. */
+    @ParameterizedTest(name = "{0}: {1} -> {2}")
+    @CsvSource(
+        "WOMEN, MALE 0.97 both 0.95, AGREEING_HEADS",
+        "MEN, FEMALE 0.96 both 0.94, AGREEING_HEADS",
+        // The weaker head decides. The threshold is inclusive.
+        "WOMEN, MALE 0.97 both 0.92, AGREEING_HEADS",
+        "WOMEN, MALE 0.97 both 0.91, NOT_SURE_YET",
+        "WOMEN, MALE 0.97, NOT_SURE_YET",
+        // Both heads sure of the target label: a target vote.
+        "WOMEN, FEMALE 0.97 both 0.95, TARGET_VOTE",
+        "MEN, MALE 0.97 both 0.95, TARGET_VOTE",
+        // A weak answer after it keeps the person shown and provisional.
+        "WOMEN, MALE 0.97 both 0.95; MALE 0.8, AGREEING_HEADS",
+        "WOMEN, MALE 0.97 both 0.95; FEMALE 0.65, AGREEING_HEADS",
+        "WOMEN, MALE 0.97 both 0.95; UNKNOWN 0.0, AGREEING_HEADS",
+        // A second sure vote settles it.
+        "WOMEN, MALE 0.97 both 0.95; MALE 0.93, TWO_SURE_VOTES",
+        "MEN, FEMALE 0.96 both 0.94; FEMALE 0.99, TWO_SURE_VOTES",
+        // A target answer at the threshold hides for good, whatever comes after.
+        "WOMEN, MALE 0.97 both 0.95; FEMALE 0.7, TARGET_VOTE",
+        "WOMEN, MALE 0.97 both 0.95; FEMALE 0.7; MALE 0.99; MALE 0.99, TARGET_VOTE",
+        "MEN, FEMALE 0.96 both 0.94; MALE 0.75, TARGET_VOTE",
+    )
+    fun `agreeing heads show a person after one capture`(
+        target: GenderTarget,
+        answers: String,
+        rule: HideRule,
+    ) {
+        val v = votes(answers)
+        assertEquals(rule, HidePolicy.rule(v, target, hideAllPeople = false, threshold = 0.70f))
+        assertEquals(rule.decision, HidePolicy.decide(v, target, hideAllPeople = false, threshold = 0.70f))
+    }
+
+    @Test
+    fun `agreeing heads never beat all people`() {
+        val agreed = votes("MALE 0.97 both 0.95")
+        assertEquals(HideRule.ALL_PEOPLE, HidePolicy.rule(agreed, GenderTarget.WOMEN, hideAllPeople = true))
+        assertEquals(HideRule.ALL_PEOPLE, HidePolicy.rule(agreed, GenderTarget.BOTH, hideAllPeople = false))
+    }
+
+    @Test
+    fun `votes keep agreeing heads per label, and memory does not pass them on`() {
+        val agreed = Votes.NONE.add(MALE, 0.97f, agreement = 0.95f)
+        assertEquals(Votes(topMale = 0.97f, sureMale = 1, bothMale = 0.95f), agreed)
+        assertEquals("F0 M1@97 both M@95", agreed.toString())
+        assertEquals(Votes(topFemale = 0.96f, sureFemale = 1, bothFemale = 0.94f), Votes.NONE.add(FEMALE, 0.96f, agreement = 0.94f))
+        assertEquals(Votes(topMale = 0.97f), Votes.NONE.inherit(agreed))
+        assertEquals(Votes(topMale = 0.97f, sureMale = 1, bothMale = 0.95f), agreed.inherit(Votes.NONE))
     }
 
     @Test

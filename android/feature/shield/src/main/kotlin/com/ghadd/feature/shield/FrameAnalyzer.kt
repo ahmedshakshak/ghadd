@@ -16,6 +16,7 @@ import com.ghadd.core.policy.HideDecision
 import com.ghadd.core.policy.HidePolicy
 import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.Tracker
+import kotlin.math.min
 
 /** What the main thread asks of one frame. */
 internal data class AnalysisRequest(
@@ -137,7 +138,7 @@ internal class AnalysisTimes(
 
 /**
  * The per-frame pipeline: detector, [Tracker], classifier for tracks that need it, then
- * [com.ghadd.core.policy.HidePolicy] (decisions 0006, 0012, 0021, 0042, 0044).
+ * [com.ghadd.core.policy.HidePolicy] (decisions 0006, 0012, 0021, 0042, 0044, 0053).
  * Runs on the inference thread only; not thread-safe.
  */
 internal class FrameAnalyzer(
@@ -216,7 +217,7 @@ internal class FrameAnalyzer(
                 if (classified == classifierNanos.size) classifierNanos = classifierNanos.copyOf(classified * 2 + 4)
                 classifierNanos[classified++] = nanos
                 val source = sourceOf(result)
-                tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f), source)
+                tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f), source, agreement(result))
                 if (request.record) answer = answerLog(result, source, nanos)
                 answers.add("${track.id} ${track.gender} ${(track.confidence * 100).toInt()}% ${track.source.label} ${track.votes}")
             }
@@ -295,6 +296,17 @@ internal class FrameAnalyzer(
             result == face -> AnswerSource.FACE
             else -> AnswerSource.BODY
         }
+    }
+
+    /**
+     * Decision 0053: the weaker of the face and body answers when a usable face and the body both
+     * give [result]'s label; else 0. A plain classifier has no face, so 0.
+     */
+    private fun agreement(result: GenderResult): Float {
+        val detail = (classifier as? FaceAwareGenderClassifier)?.last ?: return 0f
+        val face = detail.faceGender ?: return 0f
+        if (result.gender == Gender.UNKNOWN || face.gender != result.gender || detail.body.gender != result.gender) return 0f
+        return min(face.confidence, detail.body.confidence).coerceIn(0f, 1f)
     }
 
     private fun answerLog(

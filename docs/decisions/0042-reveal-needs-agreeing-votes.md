@@ -1,6 +1,6 @@
 # 0042. A reveal needs two agreeing votes; a target vote hides for good
 
-- **Status:** Accepted (sticky-hide threshold amended by 0044: the user's sensitivity, default 0.60)
+- **Status:** Accepted (sticky-hide threshold amended by 0044: the user's sensitivity, default 0.60). Amended by 0053 (proposed): agreeing heads on a first capture
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `core:policy` (`HidePolicy`, `Votes`, `Track`, `Tracker`), `feature:shield` (`FrameAnalyzer`, debug log), `ml/eval/reveal.py`, `ml/export` (`classifier.py`, `package.py`, `config.py`). Amends 0021. Changes one re-classification rule of 0039.

@@ -5,8 +5,9 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The classifier's answers for one tracked person, one per capture (decisions 0042, 0044).
- * Kept as the strongest answer per label and counts of sure answers: the hide rule needs nothing else.
+ * The classifier's answers for one tracked person, one per capture (decisions 0042, 0044, 0053).
+ * Kept as the strongest answer per label, counts of sure answers and the first capture's agreeing
+ * heads: the hide rule needs nothing else.
  *
  * [topFemale] and [topMale] only grow. [HidePolicy] compares them with the user's sensitivity, so a
  * person whose strongest target answer reaches it stays hidden for the track's whole life.
@@ -20,6 +21,10 @@ data class Votes(
     val sureFemale: Int = 0,
     /** Captures that gave the man label at least [HidePolicy.REVEAL_VOTE_CONFIDENCE]. */
     val sureMale: Int = 0,
+    /** First capture only: the weaker of the face and body probabilities when both gave the woman label; else 0 (decision 0053). */
+    val bothFemale: Float = 0f,
+    /** First capture only: the weaker of the face and body probabilities when both gave the man label; else 0 (decision 0053). */
+    val bothMale: Float = 0f,
 ) {
     /** Some answer could count for the woman label at the most sensitive setting. */
     val female: Boolean get() = topFemale >= HidePolicy.MIN_TARGET_VOTE
@@ -31,11 +36,14 @@ data class Votes(
      * Adds one answer: [gender] with probability [confidence]. A [Gender.UNKNOWN] answer carries
      * no vote. With [newCapture] false (a second answer for the same capture), only the strongest
      * answers change: a reveal needs answers from different captures.
+     * [agreement] is the weaker of the face and body probabilities for [gender] when both gave it.
+     * Pass it for a track's first capture only, else 0 (decision 0053).
      */
     fun add(
         gender: Gender,
         confidence: Float,
         newCapture: Boolean = true,
+        agreement: Float = 0f,
     ): Votes {
         if (gender == Gender.UNKNOWN) return this
         val pFemale = if (gender == Gender.FEMALE) confidence else 1f - confidence
@@ -46,14 +54,22 @@ data class Votes(
             topMale = if (pMale >= HidePolicy.MIN_TARGET_VOTE) max(topMale, pMale) else topMale,
             sureFemale = sureFemale + if (newCapture && pFemale >= sure) 1 else 0,
             sureMale = sureMale + if (newCapture && pMale >= sure) 1 else 0,
+            bothFemale = if (gender == Gender.FEMALE) max(bothFemale, agreement) else bothFemale,
+            bothMale = if (gender == Gender.MALE) max(bothMale, agreement) else bothMale,
         )
     }
 
-    /** The strongest answers of [other], a person that left where this one appeared. Reveal votes are not passed on. */
+    /** The strongest answers of [other], a person that left where this one appeared. Reveal votes and agreeing heads are not passed on. */
     fun inherit(other: Votes): Votes = copy(topFemale = max(topFemale, other.topFemale), topMale = max(topMale, other.topMale))
 
-    /** For debug logs: sure answers per label, then the strongest answer in percent, as "F1@97 M0". */
-    override fun toString(): String = "F$sureFemale${top(topFemale)} M$sureMale${top(topMale)}"
+    /**
+     * For debug logs: sure answers per label, then the strongest answer in percent, as "F1@97 M0".
+     * Agreeing heads follow as "both M@95" (decision 0053).
+     */
+    override fun toString(): String =
+        "F$sureFemale${top(topFemale)} M$sureMale${top(topMale)}" +
+            (if (bothFemale > 0f) " both F${top(bothFemale)}" else "") +
+            (if (bothMale > 0f) " both M${top(bothMale)}" else "")
 
     private fun top(p: Float): String = if (p > 0f) "@${(p * 100).roundToInt()}" else ""
 

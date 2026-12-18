@@ -454,6 +454,66 @@ class TrackerTest {
         assertEquals((1..40).toList(), tracker.update(boxes).map { it.id })
     }
 
+    /** Decision 0053: a person shown on agreeing heads is provisional. */
+    @Test
+    fun `a provisional track is asked again on each capture until a second sure vote`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.97f, AnswerSource.FACE, agreement = 0.95f)
+        val track = tracker.tracks.single()
+        assertEquals(HideRule.AGREEING_HEADS, track.rule(GenderTarget.WOMEN, false))
+        tracker.update(listOf(box(0f, 0f)))
+        assertTrue(track.needsClassification)
+        // A weak answer keeps the person shown, and the next capture asks again.
+        tracker.classify(1, Gender.MALE, 0.8f, AnswerSource.FACE, agreement = 0.8f)
+        assertEquals(HideRule.AGREEING_HEADS, track.rule(GenderTarget.WOMEN, false))
+        tracker.update(listOf(box(0f, 0f)))
+        assertTrue(track.needsClassification)
+        tracker.classify(1, Gender.MALE, 0.96f)
+        assertEquals(HideRule.TWO_SURE_VOTES, track.rule(GenderTarget.WOMEN, false))
+        // A settled track follows the 0039 rules again: a sure answer and the same box ask nothing.
+        tracker.update(listOf(box(0f, 0f)))
+        assertFalse(track.needsClassification)
+    }
+
+    @Test
+    fun `agreeing heads count on a track's first capture only`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.8f)
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.97f, AnswerSource.FACE, agreement = 0.95f)
+        val track = tracker.tracks.single()
+        assertEquals(Votes(topMale = 0.97f, sureMale = 1), track.votes)
+        assertEquals(HideRule.NOT_SURE_YET, track.rule(GenderTarget.WOMEN, false))
+    }
+
+    @Test
+    fun `a person found again uses agreeing heads on their own first capture, never from memory`() {
+        var now = 0L
+        val tracker = Tracker(clock = { now })
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.97f, AnswerSource.FACE, agreement = 0.95f)
+        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES) { tracker.update(emptyList()) }
+        now += 1_000L
+        val again = tracker.update(listOf(box(5f, 5f))).single()
+        assertEquals(2, again.id)
+        assertEquals(Votes(topMale = 0.97f), again.votes)
+        assertEquals(HideRule.NOT_SURE_YET, again.rule(GenderTarget.WOMEN, false))
+        tracker.classify(2, Gender.MALE, 0.96f, AnswerSource.FACE, agreement = 0.93f)
+        assertEquals(HideRule.AGREEING_HEADS, again.rule(GenderTarget.WOMEN, false))
+    }
+
+    @Test
+    fun `with agreeing heads off the tracker records none`() {
+        val tracker = Tracker(agreeingHeads = false)
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.classify(1, Gender.MALE, 0.97f, AnswerSource.FACE, agreement = 0.95f)
+        val track = tracker.tracks.single()
+        assertEquals(Votes(topMale = 0.97f, sureMale = 1), track.votes)
+        assertEquals(HideRule.NOT_SURE_YET, track.rule(GenderTarget.WOMEN, false))
+    }
+
     @Test
     fun `bad parameters are rejected`() {
         assertThrows<IllegalArgumentException> { Tracker(iouThreshold = 0f) }
@@ -462,5 +522,6 @@ class TrackerTest {
         assertThrows<IllegalArgumentException> { Tracker(rememberLeftMillis = -1L) }
         assertThrows<IllegalArgumentException> { Tracker(inheritIou = 0f) }
         assertThrows<IllegalArgumentException> { Tracker().classify(1, Gender.MALE, 2f) }
+        assertThrows<IllegalArgumentException> { Tracker().classify(1, Gender.MALE, 0.9f, agreement = -0.1f) }
     }
 }

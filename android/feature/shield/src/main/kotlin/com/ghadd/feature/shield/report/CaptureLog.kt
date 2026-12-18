@@ -5,6 +5,7 @@ import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.ShieldMode
+import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.RiskAssessment
 import com.ghadd.feature.shield.AnswerLog
 import com.ghadd.feature.shield.FrameAnalysis
@@ -161,6 +162,8 @@ internal object CaptureLog {
             put("votes", t.votes)
             put("decision", t.rule.decision.name)
             put("rule", t.rule.name)
+            // Decision 0053: shown on agreeing heads, so each new capture checks the person again.
+            put("provisional", t.rule == HideRule.AGREEING_HEADS)
             val a = t.answer
             if (a == null) {
                 put("classifiedNow", false)

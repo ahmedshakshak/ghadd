@@ -38,6 +38,7 @@ class CaptureLogTest {
         answer: AnswerLog?,
         shroudAtCapture: ShroudReason? = null,
         shroud: ShroudReason? = null,
+        rule: HideRule = HideRule.TARGET_VOTE,
     ): CaptureEntry {
         val track =
             TrackLog(
@@ -50,7 +51,7 @@ class CaptureLogTest {
                 confidence = 0.93f,
                 source = AnswerSource.FACE,
                 votes = "F1@93 M0",
-                rule = HideRule.TARGET_VOTE,
+                rule = rule,
                 answer = answer,
             )
         val analysis =
@@ -109,6 +110,7 @@ class CaptureLogTest {
         val p = json["people"]!!.jsonArray.single().jsonObject
         assertEquals("HIDE", p.text("decision"))
         assertEquals("TARGET_VOTE", p.text("rule"))
+        assertFalse(p["provisional"]!!.jsonPrimitive.boolean)
         assertEquals("F1@93 M0", p.text("votes"))
         val answer = p.obj("answer")
         assertEquals("face", answer.text("source"))
@@ -168,6 +170,22 @@ class CaptureLogTest {
                 "votes F1@93 M0 | risk NORMAL NONE shroud none | 120 ms",
             line,
         )
+    }
+
+    /** Decision 0053: a person shown on agreeing heads is provisional, and the log says so. */
+    @Test
+    fun `a person shown on agreeing heads is logged as provisional`() {
+        val agreed = entry(faceAnswer, rule = HideRule.AGREEING_HEADS)
+        val p =
+            CaptureLog
+                .json(agreed, 0L, "x")["people"]!!
+                .jsonArray
+                .single()
+                .jsonObject
+        assertEquals("SHOW", p.text("decision"))
+        assertEquals("AGREEING_HEADS", p.text("rule"))
+        assertTrue(p["provisional"]!!.jsonPrimitive.boolean)
+        assertTrue(CaptureLog.summary(agreed).contains("#3 SHOW AGREEING_HEADS now"))
     }
 
     /** Item 15a: the line showed only the shroud after the check, which hid that the ad was revealed by it. */

@@ -23,6 +23,8 @@ class Tracker(
     private val highConfidence: Float = HIGH_CONFIDENCE,
     private val rememberLeftMillis: Long = REMEMBER_LEFT_MILLIS,
     private val inheritIou: Float = INHERIT_IOU,
+    /** Decision 0053: record agreeing heads on a track's first capture. False gives the 0042 rule alone. */
+    private val agreeingHeads: Boolean = HidePolicy.AGREEING_HEADS_ON,
     /** Monotonic milliseconds. */
     private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
@@ -84,17 +86,24 @@ class Tracker(
         return live
     }
 
-    /** Stores a classifier result for [trackId]. Returns false if the track is gone. */
+    /**
+     * Stores a classifier result for [trackId]. Returns false if the track is gone. [agreement] is the
+     * weaker of the face and body probabilities for [gender] when both gave it, else 0 (decision 0053).
+     */
     fun classify(
         trackId: Int,
         gender: Gender,
         confidence: Float,
         source: AnswerSource = AnswerSource.BODY,
+        agreement: Float = 0f,
     ): Boolean {
         require(confidence in 0f..1f) { "confidence out of range: $confidence" }
+        require(agreement in 0f..1f) { "agreement out of range: $agreement" }
         val track = live.firstOrNull { it.id == trackId } ?: return false
+        // Agreeing heads count on the track's first capture only (decision 0053).
+        val agreed = if (agreeingHeads && track.classifiedAtFrame < 0) agreement else 0f
         // A second answer for the same capture is not a second vote (decision 0042).
-        track.votes = track.votes.add(gender, confidence, newCapture = track.classifiedAtFrame != frame)
+        track.votes = track.votes.add(gender, confidence, newCapture = track.classifiedAtFrame != frame, agreement = agreed)
         track.gender = gender
         track.confidence = confidence
         track.source = source
@@ -201,7 +210,8 @@ class Tracker(
     private fun needsClassification(track: Track): Boolean {
         if (!track.isVisible) return false
         if (track.classifiedAtFrame < 0) return true
-        // Until two sure answers agree, each new capture is asked for a vote (decision 0042).
+        // Until two sure answers agree, each new capture is asked for a vote (decision 0042). This also
+        // checks a person shown on agreeing heads again (decision 0053).
         val votes = track.votes
         if (votes.sureFemale < HidePolicy.REVEAL_VOTES && votes.sureMale < HidePolicy.REVEAL_VOTES) return true
         if (track.confidence < lowConfidence) return true

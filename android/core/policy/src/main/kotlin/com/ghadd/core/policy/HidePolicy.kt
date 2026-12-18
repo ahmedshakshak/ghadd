@@ -18,16 +18,24 @@ enum class HideRule(
     /** Two sure answers for the other label, from different captures: shown. */
     TWO_SURE_VOTES(HideDecision.SHOW),
 
+    /**
+     * The track's first capture: the face and the body both gave the other label, each sure. Shown,
+     * but provisional: each new capture checks the person again (decision 0053).
+     */
+    AGREEING_HEADS(HideDecision.SHOW),
+
     /** Fewer than two sure answers yet: hidden while unsure (lean toward hiding). */
     NOT_SURE_YET(HideDecision.HIDE),
 }
 
 /**
- * Decides whether one tracked person is hidden (decisions 0006, 0012, 0042, 0044).
+ * Decides whether one tracked person is hidden (decisions 0006, 0012, 0042, 0044, 0053).
  * Leans toward hiding. One confident wrong answer must never reveal a person:
  *
- * - A person is shown only when [REVEAL_VOTES] answers from different captures give the
+ * - A person is shown when [REVEAL_VOTES] answers from different captures give the
  *   non-target label at least [REVEAL_VOTE_CONFIDENCE] each.
+ * - Or when, on the track's first capture, the face and the body both give the non-target label
+ *   at least [EARLY_REVEAL_CONFIDENCE]: two heads on two crops agree. Provisional until a second sure vote.
  * - One answer for the target label at the user's threshold ([FilterSettings.hideThreshold],
  *   0.50 to 0.90, default 0.70) or more hides the person for good.
  */
@@ -40,6 +48,12 @@ object HidePolicy {
 
     /** Reveal votes from different captures needed to show a person. So a track seen in fewer frames is hidden. */
     const val REVEAL_VOTES = 2
+
+    /** Lowest probability of the non-target label from both the face and the body for [HideRule.AGREEING_HEADS]. */
+    const val EARLY_REVEAL_CONFIDENCE = 0.92f
+
+    /** False turns [HideRule.AGREEING_HEADS] off: [Tracker] then records no agreeing heads (decision 0053). */
+    const val AGREEING_HEADS_ON = true
 
     /**
      * True when some answer gave [target] at least [threshold]: the person stays hidden for the
@@ -73,7 +87,9 @@ object HidePolicy {
         if (hideAllPeople || target == GenderTarget.BOTH) return HideRule.ALL_PEOPLE
         if (targetVoted(votes, target, threshold)) return HideRule.TARGET_VOTE
         val reveal = if (target == GenderTarget.WOMEN) votes.sureMale else votes.sureFemale
-        return if (reveal >= REVEAL_VOTES) HideRule.TWO_SURE_VOTES else HideRule.NOT_SURE_YET
+        if (reveal >= REVEAL_VOTES) return HideRule.TWO_SURE_VOTES
+        val agreed = if (target == GenderTarget.WOMEN) votes.bothMale else votes.bothFemale
+        return if (agreed >= EARLY_REVEAL_CONFIDENCE) HideRule.AGREEING_HEADS else HideRule.NOT_SURE_YET
     }
 
     fun decide(

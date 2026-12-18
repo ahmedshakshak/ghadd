@@ -1596,7 +1596,7 @@ internal class ShieldController(
     /**
      * Item 15, option B (decisions 0011, 0014): a full-screen ad is covered when its screen opens,
      * then checked. It settles first (item 23): it is revealed only after its first 2 s and 3 checks
-     * in a row with nobody to hide (no one, or only people shown after two sure answers) on frames
+     * in a row with nobody to hide (no one, or only people shown by the hide policy) on frames
      * with content. A person who needs hiding (a target answer, or still unsure after two frames,
      * or anyone under All people) flags it: covered until the ad screen closes, also after a
      * reveal, where any hidden person flags it at once. A check also looks for an unlabeled close button.

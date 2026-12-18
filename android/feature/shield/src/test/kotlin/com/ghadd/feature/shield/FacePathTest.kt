@@ -73,7 +73,7 @@ class FacePathTest {
             val label = DetectionLabel.text(expected.gender, expected.confidence, case.source)
             assertEquals("$case", listOf(DetectionMark(person, label, shown = false)), analysis.marks)
             assertTrue("$case: the answer names its source", analysis.answers.single().contains(" ${case.source.label} "))
-            // One capture never reveals: the person stays hidden whatever the answer.
+            // No case has a sure face and a sure body for the man label, so one capture does not reveal (decision 0053).
             assertEquals("$case", 1, analysis.hidden.size)
         }
     }
