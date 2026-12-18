@@ -257,11 +257,13 @@ class ShieldControllerTest {
         fun summary(metric: ShieldMetric): MetricSummary = metrics.summary().single { it.metric == metric }
     }
 
+    /** These tests check covers and motion, so each new person is covered until checked (decision 0053). */
     private fun settings(
         mode: ShieldMode = ShieldMode.BLUR,
         target: GenderTarget = GenderTarget.WOMEN,
         allowlist: Set<String> = emptySet(),
-    ) = FilterSettings(genderTarget = target, shieldMode = mode, shieldAllowlist = allowlist)
+        safetyCheckFirst: Boolean? = true,
+    ) = FilterSettings(genderTarget = target, shieldMode = mode, shieldAllowlist = allowlist, safetyCheckFirst = safetyCheckFirst)
 
     private fun TestScope.harness(
         api: Int = 34,
@@ -348,6 +350,33 @@ class ShieldControllerTest {
             assertNotNull(scene.patches.single().blur)
             assertNull(scene.shroud)
             assertEquals(ShieldState.Running(ShieldMode.BLUR, modelsReady = true), h.state)
+        }
+
+    /** Decision 0053: Blur after it shows has Safety check first off by default. */
+    @Test
+    fun `in blur after it shows a new person shows while checked, and a target answer blurs them`() =
+        runTest {
+            val h = harness()
+            h.classifier.answer = { GenderResult(Gender.MALE, 0.7f) }
+            h.start(settings(safetyCheckFirst = null))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertTrue(h.platform.scene.patches.isEmpty())
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.9f) }
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            assertNotNull(
+                h.platform.scene.patches
+                    .single()
+                    .blur,
+            )
+            // A cover-first mode covers each new person until checked.
+            val strict = harness()
+            strict.classifier.answer = { GenderResult(Gender.MALE, 0.7f) }
+            strict.start(settings(mode = ShieldMode.SMART_STRICT, safetyCheckFirst = null))
+            strict.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(1, strict.platform.scene.patches.size)
         }
 
     @Test

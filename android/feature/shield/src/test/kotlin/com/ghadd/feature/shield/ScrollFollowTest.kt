@@ -90,7 +90,8 @@ class ScrollFollowTest {
             )
 
         fun start(mode: ShieldMode) {
-            controller.updateSettings(FilterSettings(genderTarget = GenderTarget.WOMEN, shieldMode = mode))
+            // Covers until checked in every mode: this test follows covers (decision 0053).
+            controller.updateSettings(FilterSettings(genderTarget = GenderTarget.WOMEN, shieldMode = mode, safetyCheckFirst = true))
             controller.onModelsReady(FrameAnalyzer(detector, FakeGenderClassifier()))
         }
 
