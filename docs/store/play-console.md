@@ -259,13 +259,13 @@ Notes for the "Browsing history" row:
 | Unrestricted web access | No | The app is not a browser. It filters access. Answer "No" and explain in the notes if asked. |
 | Declares itself for children | No | |
 
-Expected result: the lowest rating (Everyone, PEGI 3, and the matching local ratings). The ratings do not conflict with the adult target audience: the target audience is a separate form.
+Expected result: the lowest rating (Everyone, PEGI 3, and the matching local ratings). Submitted 2026-12-18: Everyone / PEGI 3 / 3+ in every region. The rating and the target audience are separate forms.
 
-**Target audience.** Select 18 and over only. Do not tick any child age group. Reasons:
+**Target audience.** Decided 2026-12-18 (Ahmed): 13 and over (13–15, 16–17, 18 and over). Do not tick any age group under 13. Reasons:
 
-- The app is for adults who guard their own gaze (decision 0013: no PIN, no lock).
-- It is not designed for children, and it does not give parents a lock. A family profile may come later as a new decision.
-- Selecting child age groups would bring in the Families policy and a stricter review.
+- Teens can use Ghadd to guard their own gaze. It has no PIN or lock (decision 0013), so it is not a parental-control app.
+- Under 13 would bring in the full Families policy and a stricter review.
+- With 13–15 ticked, Play asks the app to follow the Families rules when a child uses it: suitable content, no unsuitable ads, child-privacy laws. Ghadd shows no ads, has no account, and only hides content.
 
 If the form asks whether the app appeals to children, answer No. The app has no child-directed themes or characters.
 
