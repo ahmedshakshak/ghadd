@@ -120,6 +120,12 @@ The 39M body head alone hides more than the 8M head did (58.2% against 48.8% for
 - Accuracy on veiled faces is not measured: no permissively licensed veiled-face set exists in the data we use. Open Images has image labels for Hijab and Burqa, but only about a dozen test images with person boxes. FairFace's "Middle Eastern" group is the closest proxy.
 - The shield is not wired yet. The lead swaps `opened.classifier` for `opened.personGender` in `ShieldRuntime`, and the developer view (0044) can show the face box and answers from `FaceAwareGenderClassifier.last`.
 - `NOTICE.txt` carries the MIT notice for TinyCLIP, the full Apache License 2.0 text for BlazeFace, and the FairFace and Open Images credits. The app's licenses screen shows it as before.
+- **Child head benchmark** (2026-12-18, CI only, not shipped): the shield blurs many children. The `child` job tests a fix.
+  - A linear child-or-adult head runs on the shipped `gender.tflite`, on faces cut as the face path cuts them.
+  - Labels come from FairFace's age field: child = 0-2 and 3-9, adult = 10-19 and older.
+  - Training is balanced, half the faces shrunk to 15–60%. The test uses FairFace validation images.
+  - `ml/export/child_data.py` and `ml/export/child_head.py` run it; `ml/eval/child.py` writes the tables.
+  - The head is the CI artifact `child-head`. It is never in `models.json`; the app does not change.
 
 ## Alternatives considered
 

@@ -50,6 +50,15 @@ On the emulator (Chrome, Wikipedia "Marie Curie", target Women, Smart Strict), t
 - "Same answer twice" counts the first view twice. This is the worst case for wrong reveals.
 - `report.md` gets the table on the next models run. The per-crop answers exist only in CI, so this record has no dataset numbers yet.
 
+**Candidate under measurement: "agreeing heads"** (2026-12-18, not decided, `ml/eval/early_reveal.py`):
+
+- One capture may reveal a person. The face head and the body head must both give the non-target label at T or more.
+- It needs a usable face (0043) and no target vote so far. Without a face, the rule above applies.
+- A later target vote still hides the person for good.
+- The models run measures T = 0.90, 0.92, 0.95 and 0.97 on both person-crop sets of 0043.
+- It reports wrong reveals at capture 1 and at any capture, and others shown at captures 1 and 2.
+- The tables open `report.md` and the run summary. The app does not change until Ahmed decides.
+
 ## Consequences
 
 - Emulator, apk debug build: Curie stayed covered in all 16 screenshots, over 5 scroll cycles and 3 address-bar cycles. Her new tracks took over her FEMALE vote and were not classified again.

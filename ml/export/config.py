@@ -135,6 +135,10 @@ REVEAL_VOTE_THRESHOLDS = (0.9, 0.92, 0.95)
 REVEAL_STICKY_THRESHOLDS = (0.5, 0.7, 0.9)
 SHIELD_STICKY = 0.7
 SHIELD_VOTE = 0.92
+# Early reveal with agreeing heads (eval/early_reveal.py): a candidate amendment of 0042, measured only. One capture
+# may reveal when the face head and the body head both give the non-target label at T or more.
+EARLY_REVEAL_THRESHOLDS = (0.9, 0.92, 0.95, 0.97)
+APP_SENSITIVITY = 0.6  # the app's default sticky-hide threshold (0044, amended)
 
 PROMPTS: dict[str, tuple[str, ...]] = {
     "female": (
@@ -228,6 +232,10 @@ FACE_FUSION_GRID = {"minFaceSize": (16.0, 24.0, 32.0, 48.0), "faceSure": (0.9, 0
 WRONG_REVEAL_WEIGHT = 10
 FACE_SIZE_BUCKETS = (16, 24, 32, 48, 64)  # report face accuracy on person crops by face size, in pixels
 
+# Child head benchmark (export/child_data.py, export/child_head.py, eval/child.py): a child-or-adult head on the
+# shipped face encoder. Measured only: it never goes into models.json.
+CHILD_THRESHOLDS = (0.5, 0.7, 0.8, 0.9, 0.95)
+
 
 def face_detector_fragment(name: str) -> dict:
     """The models.json `faceDetector` section without file, sha256 and size."""
@@ -278,6 +286,20 @@ def face_data_key() -> str:
     return "ml-faces-" + digest.hexdigest()[:16]
 
 
+def child_data_key() -> str:
+    """Cache key of the child head data (export/child_data.py): its code, the FairFace pins and the face detector."""
+    import hashlib
+    from dataclasses import asdict
+    from pathlib import Path
+
+    ml = Path(__file__).resolve().parents[1]
+    digest = hashlib.sha256()
+    for file in ("export/child_data.py", "export/face_data.py"):
+        digest.update((ml / file).read_bytes())
+    digest.update(json.dumps(asdict(FACE_DETECTORS[SHIP_FACE_DETECTOR]), sort_keys=True).encode())
+    return "ml-child-" + digest.hexdigest()[:16]
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--candidates"]:
         print(json.dumps(sorted(CANDIDATES)))
@@ -289,3 +311,5 @@ if __name__ == "__main__":
         print(SHIP_FACE_GENDER)
     elif sys.argv[1:] == ["--face-data-key"]:
         print(face_data_key())
+    elif sys.argv[1:] == ["--child-data-key"]:
+        print(child_data_key())

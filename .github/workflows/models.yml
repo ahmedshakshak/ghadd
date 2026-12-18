@@ -5,6 +5,8 @@ name: Models
 # All heavy tools (PyTorch, Ultralytics, LiteRT) and all downloads run here, never on a developer machine.
 # A normal run measures only the shipped models. Run it by hand with compare_candidates to measure every
 # classifier and face candidate too (much slower); report.md otherwise carries the last comparison.
+# Two benchmarks for review open report.md and the run summary; neither ships: early reveal with agreeing heads
+# (package job, eval/early_reveal.py) and a child-or-adult head (child job, export/child_head.py).
 
 on:
   workflow_dispatch:
@@ -272,8 +274,67 @@ jobs:
           path: ml/build/face/${{ matrix.candidate }}/
           if-no-files-found: error
 
+  # Child-or-adult head on the shipped face encoder: a benchmark only, never in models.json. It may fail without
+  # failing the run; package waits for it to end but runs either way. Its summary and artifact `child-head` keep
+  # the result.
+  child:
+    needs: [data, classifier]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: ml/pyproject.toml
+      - name: Install LiteRT runtime
+        run: pip install . pyarrow "ai-edge-litert==2.4.1"
+      - id: plan
+        name: Plan
+        run: echo "key=$(python -m export.config --child-data-key)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ml/data-child
+          key: ${{ steps.plan.outputs.key }}
+      - name: Download FairFace for the child head
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python -m export.child_data --out data-child
+          du -sh data-child/*
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ml/data-child
+          key: ${{ steps.plan.outputs.key }}
+      - name: Get the shipped encoder
+        uses: actions/download-artifact@v8
+        with:
+          name: classifier-${{ needs.data.outputs.ship }}
+          path: ml/build/classifier
+      - name: Train and benchmark the child head
+        run: |
+          python -m export.child_head --data data-child --classifier build/classifier --out build/child
+          cat build/child/child.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Note the failure in the summary
+        if: failure()
+        run: |
+          printf '## Child head benchmark (not shipped)\n\nThe child job failed. See its log.\n' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: child-head
+          path: ml/build/child/
+          if-no-files-found: warn
+
   package:
-    needs: [data, detector, classifier, face_data, face_parity, face_gender]
+    # child is a benchmark: package waits for it but does not need it to pass (see the `if` below).
+    needs: [data, detector, classifier, face_data, face_parity, face_gender, child]
     if: >-
       ${{ !cancelled() && needs.detector.result == 'success' && needs.face_gender.result == 'success'
       && needs.face_parity.result == 'success' }}
@@ -305,6 +366,12 @@ jobs:
         with:
           name: parity-faces
           path: ml/build
+      - name: Get the child head benchmark (optional)
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: child-head
+          path: ml/build/child
       - uses: actions/cache/restore@v6
         with:
           path: ml/data-faces
@@ -312,8 +379,10 @@ jobs:
           fail-on-cache-miss: true
       - name: Write models.json
         run: |
+          # report.md starts with two benchmarks for review: early reveal with agreeing heads, and the child head.
+          # Neither changes models.json; a failure in either leaves a note in report.md instead.
           python -m export.package --detector build/detector --classifiers build/classifier --faces build/face \
-            --face-data data-faces --face-parity build/face-parity.json --out dist/models --time
+            --face-data data-faces --face-parity build/face-parity.json --child build/child --out dist/models --time
           cat dist/models/report.md >> "$GITHUB_STEP_SUMMARY"
           cat dist/models/models.json dist/models/NOTICE.txt
       - uses: actions/cache/restore@v6

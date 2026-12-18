@@ -10,9 +10,11 @@ import datetime as dt
 import json
 import os
 import shutil
+import traceback
+from collections.abc import Callable
 from pathlib import Path
 
-from eval import reveal
+from eval import child, early_reveal, reveal
 from export import config, datasets, face_report
 from ghadd_ml import contract
 
@@ -124,6 +126,36 @@ def sticky_table(answers: reveal.Answers) -> list[str]:
     return lines
 
 
+def guarded(title: str, build: Callable[[], list[str]]) -> list[str]:
+    """A benchmark section, or a short note when it fails. Benchmarks must never block the models."""
+    try:
+        return build()
+    except Exception as error:
+        traceback.print_exc()
+        return ["", f"## {title}", "", f"Not measured: `{type(error).__name__}: {error}`. See the package job log."]
+
+
+def early_reveal_section(pairs: dict[str, tuple[reveal.Answers, dict]], settings: dict) -> list[str]:
+    """Agreeing heads (candidate amendment of 0042) on each person-crop set with face answers."""
+    if not pairs:
+        return ["", f"## {early_reveal.TITLE}", "", "Not measured: no face answers in this run."]
+    return early_reveal.section(
+        {face_report.TITLES[name]: pair for name, pair in pairs.items()},
+        settings,
+        config.EARLY_REVEAL_THRESHOLDS,
+        config.SHIELD_VOTE,
+        config.APP_SENSITIVITY,
+    )
+
+
+def child_section(folder: Path) -> list[str]:
+    """The child head benchmark from the child job (child.md), or a note when the job gave none."""
+    path = folder / "child.md"
+    if not path.is_file():
+        return ["", f"## {child.TITLE}", "", "No result: the child job failed or did not run. See its log."]
+    return ["", *path.read_text().strip("\n").splitlines()]
+
+
 def retime(detector_dir: Path, detector_report: dict, classifiers: dict[Path, dict]) -> None:
     """Times every model again on this one machine, so rows compare fairly. Jobs on other runners vary a lot."""
     from export.litert import latency_ms
@@ -143,6 +175,7 @@ def main() -> None:
     parser.add_argument("--faces", type=Path, default=Path("build/face"), help="face gender candidate folders")
     parser.add_argument("--face-data", type=Path, default=Path("data-faces"), help="face detectors and counts")
     parser.add_argument("--face-parity", type=Path, default=Path("build/face-parity.json"))
+    parser.add_argument("--child", type=Path, default=Path("build/child"), help="child job output (benchmark only)")
     parser.add_argument("--time", action="store_true", help="time all models here (needs ai-edge-litert)")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -176,9 +209,8 @@ def main() -> None:
     body_sets = face_report.body_sets(
         folder / "answers.json", chosen["contract"], folder / "gender.tflite", args.face_data / "portraits"
     )
-    settings, reason = face_report.choose_fusion(
-        face_report.paired(body_sets, face_folder) if face_folder is not None else {}
-    )
+    pairs = face_report.paired(body_sets, face_folder) if face_folder is not None else {}
+    settings, reason = face_report.choose_fusion(pairs)
     ship_detector = face_detectors.get(config.SHIP_FACE_DETECTOR)
     shared_note = ""
     if face_choice is not None and ship_detector is not None:
@@ -227,6 +259,11 @@ def main() -> None:
     lines += [
         f"Shipped: detector `{detector_report['ship']}`, classifier `{config.SHIP_CLASSIFIER}` "
         f"({config.SHIP_CLASSIFIER_HEAD}, {config.CLASSIFIER_PRECISION}).",
+    ]
+    # Benchmarks for review first, so the run summary shows them at the top. Neither changes models.json.
+    lines += guarded(early_reveal.TITLE, lambda: early_reveal_section(pairs, settings))
+    lines += guarded(child.TITLE, lambda: child_section(args.child))
+    lines += [
         "",
         f"## Detector: persons in {datasets.COCO_EVAL_PERSON_IMAGES} COCO val2017 images, "
         f"plus {datasets.COCO_EVAL_EMPTY_IMAGES} without people",
