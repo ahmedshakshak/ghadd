@@ -1,6 +1,7 @@
 package com.ghadd.core.detection
 
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.Gender
 import kotlin.math.min
 
@@ -39,21 +40,42 @@ class FaceBodyFusion(
         if (face.confidence >= fusion.faceSure && body.confidence < fusion.bodySure) return face
         return GenderResult.UNKNOWN
     }
+
+    /**
+     * Face first, stop early (decision 0043, amended): true when [face] gives [stopOn] at least `faceSure`
+     * and at least the highest sensitivity. That answer hides the person for good, so the body head
+     * need not run. A strong body answer for the other label would have made it no answer: skipping
+     * the body can only hide more.
+     */
+    fun stopsEarly(
+        face: GenderResult?,
+        stopOn: Gender?,
+    ): Boolean =
+        face != null &&
+            stopOn != null &&
+            stopOn != Gender.UNKNOWN &&
+            face.gender == stopOn &&
+            face.confidence >= maxOf(fusion.faceSure, FilterSettings.MAX_HIDE_SENSITIVITY)
 }
 
 /** What [FaceAwareGenderClassifier] saw for one person, for debug logs. */
 data class FaceAnswer(
     /** The best face in the person's search region, usable or not. */
     val face: FaceDetection?,
-    val body: GenderResult,
+    /** The body head's answer; null when it did not run because the face answer stopped early. */
+    val body: GenderResult?,
     /** The face model's answer; null when no usable face was found. */
     val faceGender: GenderResult?,
     val combined: GenderResult,
-)
+) {
+    /** True when the face answer decided alone and the body head did not run. */
+    val bodySkipped: Boolean get() = body == null
+}
 
 /**
- * The person classifier with the face path (decision 0043): the body answer, plus the face answer when
- * a usable face is visible in the top of the person box, combined by [FaceBodyFusion]. A drop-in
+ * The person classifier with the face path (decision 0043): the face answer first, when a usable face
+ * is visible in the top of the person box, then the body answer, combined by [FaceBodyFusion]. A sure
+ * face answer for the label that hides the person stops early: the body head does not run. A drop-in
  * [GenderClassifier] for the shield.
  *
  * [close] closes the three parts. Not thread-safe: create, use and close it on one thread.
@@ -73,10 +95,20 @@ class FaceAwareGenderClassifier(
     override fun classify(
         frame: PixelFrame,
         box: BoundingBox,
+    ): GenderResult = classify(frame, box, null)
+
+    override fun classify(
+        frame: PixelFrame,
+        box: BoundingBox,
+        stopOn: Gender?,
     ): GenderResult {
-        val bodyResult = body.classify(frame, box)
         val face = faces.detect(frame, box)
         val faceResult = if (face != null && rule.usable(face, frame)) faceGender.classify(frame, face.box) else null
+        if (faceResult != null && rule.stopsEarly(faceResult, stopOn)) {
+            last = FaceAnswer(face, null, faceResult, faceResult)
+            return faceResult
+        }
+        val bodyResult = body.classify(frame, box)
         val combined = rule.combine(bodyResult, faceResult)
         last = FaceAnswer(face, bodyResult, faceResult, combined)
         return combined

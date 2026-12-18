@@ -46,7 +46,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0040](0040-security-review-fixes.md) | Security review fixes | Technical | Accepted |
 | [0041](0041-review-fixes-vpn-dns-shield.md) | Correctness review fixes: VPN, DNS, shield | Technical | Amended 2026-12-16: shield front app on connect (see 0036) |
 | [0042](0042-reveal-needs-agreeing-votes.md) | Reveal only on agreeing votes; sticky hide | Technical | Amended by 0044: sticky-hide threshold is the user's sensitivity; by 0053 (proposed): agreeing heads on a first capture |
-| [0043](0043-face-path.md) | Face path; one TinyCLIP 39M encoder for face and body | Technical | Accepted (numbers from the shipping models run) |
+| [0043](0043-face-path.md) | Face path; one TinyCLIP 39M encoder for face and body | Technical | Accepted (numbers from the shipping models run; amended 2026-12-18: face first, stop early) |
 | [0044](0044-phone-review-logic-fixes.md) | Phone review fixes: app blocks at once, home screen, sensitivity, developer view | Technical | Amended 2026-12-16: default 0.60; share sheets count as system UI |
 | [0045](0045-ux-redesign.md) | UX redesign: first run, Home with per-feature pause, settings by feature | Business | Amended 2026-12-16: slider direction and default 0.60; about credits from `models.json`; Home loading state; 2026-12-17: Appearance setting; 2026-12-18: real app icons, letter fallback |
 | [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Amended 2026-12-16: skip lines in logcat |

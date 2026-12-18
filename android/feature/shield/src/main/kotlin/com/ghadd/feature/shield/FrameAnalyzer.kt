@@ -76,14 +76,18 @@ internal class TrackLog(
 internal class AnswerLog(
     val result: GenderResult,
     val source: AnswerSource,
-    /** The body head's answer. Null without the face path: then [result] is the body answer. */
+    /** The body head's answer. Null without the face path (then [result] is the body answer), or when [bodySkipped]. */
     val body: GenderResult?,
     /** The best face in the top of the person box, usable or not. */
     val face: FaceDetection?,
     /** The face head's answer; null when no usable face was found. */
     val faceGender: GenderResult?,
     val nanos: Long,
-)
+    /** True when a sure face answer for the target stopped early: the body head did not run (decision 0043). */
+    val bodySkipped: Boolean = false,
+) {
+    val facePath: Boolean get() = body != null || bodySkipped
+}
 
 /**
  * One hidden person. [held] is true when the box came from [AnalysisRequest.held], not from the
@@ -196,6 +200,7 @@ internal class FrameAnalyzer(
         }
         val tracks = tracker.update(boxes)
         val skipClassifier = request.hideAllPeople || request.target == GenderTarget.BOTH
+        val stopOn = targetLabel(request.target)
         val hidden = ArrayList<HiddenPerson>()
         val shown = ArrayList<String>(0)
         val answers = ArrayList<String>(0)
@@ -214,7 +219,7 @@ internal class FrameAnalyzer(
                 !HidePolicy.targetVoted(track.votes, request.target, request.hideThreshold)
             ) {
                 val classifyStart = System.nanoTime()
-                val result = classifier.classify(frame, track.box)
+                val result = classifier.classify(frame, track.box, stopOn)
                 val nanos = System.nanoTime() - classifyStart
                 if (classified == classifierNanos.size) classifierNanos = classifierNanos.copyOf(classified * 2 + 4)
                 classifierNanos[classified++] = nanos
@@ -292,9 +297,10 @@ internal class FrameAnalyzer(
     private fun sourceOf(result: GenderResult): AnswerSource {
         val detail = (classifier as? FaceAwareGenderClassifier)?.last ?: return AnswerSource.BODY
         val face = detail.faceGender ?: return AnswerSource.BODY
+        val body = detail.body?.gender ?: Gender.UNKNOWN
         return when {
             result.gender == Gender.UNKNOWN ->
-                if (face.gender != Gender.UNKNOWN && detail.body.gender != Gender.UNKNOWN) AnswerSource.CONFLICT else AnswerSource.BODY
+                if (face.gender != Gender.UNKNOWN && body != Gender.UNKNOWN) AnswerSource.CONFLICT else AnswerSource.BODY
             result == face -> AnswerSource.FACE
             else -> AnswerSource.BODY
         }
@@ -302,13 +308,14 @@ internal class FrameAnalyzer(
 
     /**
      * Decision 0053: the weaker of the face and body answers when a usable face and the body both
-     * give [result]'s label; else 0. A plain classifier has no face, so 0.
+     * give [result]'s label; else 0. A plain classifier has no face, and a skipped body no answer, so 0.
      */
     private fun agreement(result: GenderResult): Float {
         val detail = (classifier as? FaceAwareGenderClassifier)?.last ?: return 0f
         val face = detail.faceGender ?: return 0f
-        if (result.gender == Gender.UNKNOWN || face.gender != result.gender || detail.body.gender != result.gender) return 0f
-        return min(face.confidence, detail.body.confidence).coerceIn(0f, 1f)
+        val body = detail.body ?: return 0f
+        if (result.gender == Gender.UNKNOWN || face.gender != result.gender || body.gender != result.gender) return 0f
+        return min(face.confidence, body.confidence).coerceIn(0f, 1f)
     }
 
     private fun answerLog(
@@ -317,8 +324,16 @@ internal class FrameAnalyzer(
         nanos: Long,
     ): AnswerLog {
         val detail = (classifier as? FaceAwareGenderClassifier)?.last
-        return AnswerLog(result, source, detail?.body, detail?.face, detail?.faceGender, nanos)
+        return AnswerLog(result, source, detail?.body, detail?.face, detail?.faceGender, nanos, detail?.bodySkipped == true)
     }
+
+    /** The label that hides a person for [target]: a sure face answer for it skips the body head (decision 0043). */
+    private fun targetLabel(target: GenderTarget): Gender? =
+        when (target) {
+            GenderTarget.WOMEN -> Gender.FEMALE
+            GenderTarget.MEN -> Gender.MALE
+            GenderTarget.BOTH -> null
+        }
 
     private fun mostlyInside(
         inner: BoundingBox,
