@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Safety check first (decision 0053), in Advanced shield settings. -->
+<resources>
+    <string name="safety_check">Safety check first</string>
+    <string name="safety_check_desc">Covers each new person until Ghadd checks them. Off: people show while Ghadd checks, and only the people you hide get covered.</string>
+    <string name="safety_check_mode_on">Follows How the shield hides: on in this mode.</string>
+    <string name="safety_check_mode_off">Follows How the shield hides: off in this mode.</string>
+    <string name="safety_check_needs_gender">Needs Women or Men in Who to hide. All people hides everyone at once.</string>
+</resources>

@@ -18,6 +18,7 @@ import com.ghadd.app.fakes.FakeShieldStatus
 import com.ghadd.app.ui.settings.AdvancedShieldScreen
 import com.ghadd.app.ui.settings.COVER_ADS_TAG
 import com.ghadd.app.ui.settings.HIDE_PEOPLE_TAG
+import com.ghadd.app.ui.settings.SAFETY_CHECK_TAG
 import com.ghadd.app.ui.settings.SettingsNavigation
 import com.ghadd.app.ui.settings.SettingsScreen
 import com.ghadd.app.ui.settings.SettingsViewModel
@@ -97,6 +98,43 @@ class AdvancedShieldScreenTest {
         assertEquals(false, s.coverFirstShortVideoStart)
     }
 
+    /** Decision 0053: Safety check first follows the mode until the user flips it. */
+    @Test
+    fun `safety check first is on in cover-first modes and follows the mode until flipped`() {
+        show()
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsOn().assertIsEnabled()
+        text("Safety check first").assertIsDisplayed()
+        text("Follows How the shield hides: on in this mode.").assertIsDisplayed()
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(false, settings.state.value!!.safetyCheckFirst)
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).assertIsOff()
+        assertEquals(0, count("Follows How the shield hides: on in this mode."))
+        // The choice stays when the mode changes.
+        settings.state.value = settings.state.value!!.copy(shieldMode = ShieldMode.STRICT_EVERYWHERE)
+        compose.waitForIdle()
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).assertIsOff()
+    }
+
+    @Test
+    fun `safety check first is off by default in blur after it shows`() {
+        settings.state.value = FilterSettings(GenderTarget.MEN, shieldMode = ShieldMode.BLUR)
+        show()
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsOff()
+        text("Follows How the shield hides: off in this mode.").assertIsDisplayed()
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(true, settings.state.value!!.safetyCheckFirst)
+    }
+
+    @Test
+    fun `safety check first is dimmed under all people, with a note`() {
+        settings.state.value = FilterSettings(GenderTarget.BOTH, hideAllPeople = true)
+        show()
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsNotEnabled()
+        text("Needs Women or Men in Who to hide. All people hides everyone at once.").assertIsDisplayed()
+    }
+
     @Test
     fun `switching off the last part asks first, and Pause the shield pauses it`() {
         settings.state.value = FilterSettings(GenderTarget.WOMEN, coverAds = false)
@@ -134,7 +172,8 @@ class AdvancedShieldScreenTest {
         // An ad is kept covered to the end: there is no person check.
         text("Show it").assertIsNotEnabled()
         text("Keep it covered to the end").assertIsNotEnabled()
-        assertEquals("ad and Reels notes", 2, count("Needs Hide people."))
+        assertEquals("ad, Reels and Safety check first notes", 3, count("Needs Hide people."))
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsNotEnabled()
         // The X hole, the corner peek and the delay still apply.
         text("Hole over the ad's X").assertIsEnabled()
         text("Corner peek after 5 s").assertIsEnabled()

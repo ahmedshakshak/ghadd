@@ -103,6 +103,7 @@ class CaptureLogTest {
         assertEquals("2027-01-15T08:00:00Z", json.text("time"))
         assertEquals("WOMEN", json.obj("settings").text("target"))
         assertEquals(0.7, json.obj("settings")["sensitivity"]!!.jsonPrimitive.double, 1e-6)
+        assertTrue(json.obj("settings")["safetyCheckFirst"]!!.jsonPrimitive.boolean)
         assertEquals("NORMAL", json.obj("risk").text("level"))
         assertEquals("NONE", json.obj("risk").text("reason"))
         assertEquals("detector cpu, classifier cpu", json.text("backend"))

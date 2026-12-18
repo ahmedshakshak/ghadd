@@ -38,6 +38,9 @@ class AdvancedShieldArabicTest {
         compose.onNodeWithText("إعدادات متقدّمة لستر الشاشة").assertIsDisplayed()
         compose.onNodeWithText("إخفاء الأشخاص").assertIsDisplayed()
         compose.onNodeWithText("تغطية إعلانات ملء الشاشة").assertIsDisplayed()
+        // Decision 0053: Safety check first, on in the default mode.
+        compose.onNodeWithText("الفحص قبل الإظهار").assertIsDisplayed()
+        compose.onNodeWithText("يتبع «طريقة الإخفاء»: مفعّل في هذا الوضع.").assertIsDisplayed()
         compose.onNodeWithTag(HIDE_PEOPLE_TAG).performClick()
         compose.onNodeWithText("لن يفعل ستر الشاشة شيئًا").assertIsDisplayed()
         compose.onNodeWithText("إيقاف مؤقت").assertIsDisplayed()

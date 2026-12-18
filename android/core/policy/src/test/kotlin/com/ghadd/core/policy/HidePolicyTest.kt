@@ -6,6 +6,7 @@ import com.ghadd.core.model.Gender
 import com.ghadd.core.model.Gender.FEMALE
 import com.ghadd.core.model.Gender.MALE
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.HideDecision.HIDE
 import com.ghadd.core.policy.HideDecision.SHOW
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -234,6 +235,51 @@ class HidePolicyTest {
         assertEquals(Votes(topFemale = 0.96f, sureFemale = 1, bothFemale = 0.94f), Votes.NONE.add(FEMALE, 0.96f, agreement = 0.94f))
         assertEquals(Votes(topMale = 0.97f), Votes.NONE.inherit(agreed))
         assertEquals(Votes(topMale = 0.97f, sureMale = 1, bothMale = 0.95f), agreed.inherit(Votes.NONE))
+    }
+
+    /** Decision 0053, part 2: with Safety check first off, a person not decided yet shows while checked. */
+    @ParameterizedTest(name = "{0}: {1} -> {2}")
+    @CsvSource(
+        "WOMEN, '', CHECKING",
+        "WOMEN, MALE 0.8, CHECKING",
+        "WOMEN, UNKNOWN 0.0, CHECKING",
+        // A weak target answer below the threshold never covers.
+        "WOMEN, FEMALE 0.65, CHECKING",
+        "MEN, MALE 0.65, CHECKING",
+        // A target answer at the threshold hides for good, as with the switch on.
+        "WOMEN, FEMALE 0.7, TARGET_VOTE",
+        "WOMEN, FEMALE 0.7; MALE 0.99; MALE 0.99, TARGET_VOTE",
+        "MEN, MALE 0.9, TARGET_VOTE",
+        // The reveal rules name themselves as before.
+        "WOMEN, MALE 0.95; MALE 0.93, TWO_SURE_VOTES",
+        "WOMEN, MALE 0.97 both 0.95, AGREEING_HEADS",
+    )
+    fun `with safety check first off a person not decided yet is shown`(
+        target: GenderTarget,
+        answers: String?,
+        rule: HideRule,
+    ) {
+        val v = votes(answers.orEmpty())
+        assertEquals(rule, HidePolicy.rule(v, target, hideAllPeople = false, threshold = 0.70f, safetyCheckFirst = false))
+        assertEquals(rule.decision, HidePolicy.decide(v, target, hideAllPeople = false, threshold = 0.70f, safetyCheckFirst = false))
+    }
+
+    @Test
+    fun `safety check first off never shows all people, and on keeps the old rule`() {
+        assertEquals(HideRule.ALL_PEOPLE, HidePolicy.rule(Votes.NONE, GenderTarget.WOMEN, hideAllPeople = true, safetyCheckFirst = false))
+        assertEquals(HideRule.ALL_PEOPLE, HidePolicy.rule(Votes.NONE, GenderTarget.BOTH, hideAllPeople = false, safetyCheckFirst = false))
+        assertEquals(HideRule.NOT_SURE_YET, HidePolicy.rule(votes("MALE 0.8"), GenderTarget.WOMEN, hideAllPeople = false))
+    }
+
+    @Test
+    fun `the settings overload follows the mode default of safety check first`() {
+        val unsure = votes("MALE 0.8")
+        val smart = FilterSettings(genderTarget = GenderTarget.WOMEN)
+        assertEquals(HIDE, HidePolicy.decide(unsure, smart))
+        assertEquals(SHOW, HidePolicy.decide(unsure, smart.copy(shieldMode = ShieldMode.BLUR)))
+        assertEquals(HIDE, HidePolicy.decide(unsure, smart.copy(shieldMode = ShieldMode.BLUR, safetyCheckFirst = true)))
+        assertEquals(SHOW, HidePolicy.decide(unsure, smart.copy(safetyCheckFirst = false)))
+        assertEquals(HIDE, HidePolicy.decide(votes("FEMALE 0.9"), smart.copy(safetyCheckFirst = false)))
     }
 
     @Test

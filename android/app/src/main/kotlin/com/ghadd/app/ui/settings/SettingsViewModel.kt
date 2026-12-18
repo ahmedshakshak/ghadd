@@ -148,6 +148,9 @@ class SettingsViewModel(
 
     fun setCoverFirstShortVideoStart(on: Boolean) = change { it.copy(coverFirstShortVideoStart = on) }
 
+    /** Decision 0053: a flip is the user's choice, kept whatever the mode. */
+    fun setSafetyCheckFirst(on: Boolean) = change { it.copy(safetyCheckFirst = on) }
+
     /** "Pause the shield": the pause until the user turns it back on (decision 0045). Both switches stay on. */
     fun pauseInstead() {
         nothingLeft.value = false

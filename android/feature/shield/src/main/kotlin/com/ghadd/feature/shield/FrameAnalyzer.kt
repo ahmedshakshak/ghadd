@@ -50,6 +50,8 @@ internal data class AnalysisRequest(
     val density: Float = 1f,
     /** Decision 0047: false when Hide people is off. No model runs; only the corner X search, if asked. */
     val detectPeople: Boolean = true,
+    /** Decision 0053: false shows a person not decided yet while checked ([FilterSettings.safetyCheckFirstEffective]). */
+    val safetyCheckFirst: Boolean = true,
 )
 
 /** Debug reports (decision 0046): one tracked person in one frame, hidden or shown. Screen pixels. */
@@ -226,7 +228,7 @@ internal class FrameAnalyzer(
             // pixels), so it would cover the wrong place.
             val confirmed = track.isVisible
             if (!confirmed && !(motion.isNone && track.missedFrames == 1 && sameFrames.regionStill(track.box))) continue
-            val rule = track.rule(request.target, request.hideAllPeople, request.hideThreshold)
+            val rule = track.rule(request.target, request.hideAllPeople, request.hideThreshold, request.safetyCheckFirst)
             val hide = rule.decision == HideDecision.HIDE
             if (hide) {
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null

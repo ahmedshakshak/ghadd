@@ -54,6 +54,8 @@ internal class CaptureEntry(
     val veils: Int = 0,
     /** Item 24: how covers follow the scroll: the frame shift, the velocity, views not found. Empty when nothing to say. */
     val follow: String = "",
+    /** Decision 0053: Safety check first as the shield ran it. */
+    val safetyCheckFirst: Boolean = true,
 )
 
 /** Builds the log line of one capture: JSON for the report, a short line for logcat. Pure. */
@@ -80,6 +82,7 @@ internal object CaptureLog {
                 put("hideAllPeople", entry.hideAllPeople)
                 put("sensitivity", round(entry.sensitivity))
                 put("mode", entry.mode.name)
+                put("safetyCheckFirst", entry.safetyCheckFirst)
             }
             putJsonObject("risk") {
                 put("level", entry.risk?.level?.name)

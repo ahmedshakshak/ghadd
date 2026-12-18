@@ -1,9 +1,13 @@
-# 0053. Agreeing face and body heads show a new person at once
+# 0053. New people: agreeing heads show them at once; Safety check first
 
-- **Status:** **Proposed**, pending the models CI wrong-reveal numbers for this rule
+- **Status:** **Proposed**, pending the models CI wrong-reveal numbers for part 1. Part 2 approved by Ahmed on 2026-12-18.
 - **Date:** 2026-12-18
 - **Type:** Technical
-- **Affects:** `core:policy` (`HidePolicy`, `HideRule`, `Votes`, `Tracker`), `feature:shield` (`FrameAnalyzer`, `report/CaptureLog`, `ShieldController` doc). Amends 0042 for a track's first capture only.
+- **Affects:** `core:policy` (`HidePolicy`, `HideRule`, `Votes`, `Track`, `Tracker`), `core:model` (`FilterSettings.safetyCheckFirst`), `feature:shield` (`FrameAnalyzer`, `ShieldController`, `report/CaptureLog`), `app` (`AdvancedShieldScreen`, `SettingsViewModel`, `strings_safety_check.xml` in English and Arabic). Amends 0042 for a track's first capture, and 0047 (a new Advanced row).
+
+Part 1 shows a clear non-target person after one capture. Part 2 lets the user choose how a person not decided yet is treated.
+
+# Part 1: agreeing heads
 
 ## Context
 
@@ -39,7 +43,7 @@ The face path (0043) gives two answers per capture: the face head on the face cr
 - Face and body for different labels. The fused answer may still be a sure vote (0043).
 - A later capture of the track. Only the first one counts.
 
-**Order of the rules:** all people, target vote, two sure votes, agreeing heads, not sure yet.
+**Order of the rules:** all people, target vote, two sure votes, agreeing heads, then not sure yet (or checking, part 2).
 
 **Switch:** `HidePolicy.AGREEING_HEADS_ON` (true). It is the `Tracker` default. False means the tracker records no agreeing heads, so every decision is the 0042 decision.
 
@@ -78,3 +82,51 @@ The face path (0043) gives two answers per capture: the face head on the face cr
 - **Cover a provisional person again on a weak answer:** safer by a little, but covers would flicker. 0042 rejected "the last two answers must agree" for that reason.
 - **One sure answer from the face alone:** one head on one crop. The Marie Curie case (0042) shows one confident wrong answer.
 - **A higher single threshold for the fused answer:** still one answer, the rule 0042 forbids.
+
+# Part 2: Safety check first
+
+## Context
+
+Ahmed asked for a switch in Advanced shield settings (2026-12-18). With it off, new people show while Ghadd checks them. In Blur after it shows, people should not be blurred until checked. The cover-first modes should keep covering first. A user who flips the switch keeps that choice.
+
+## Decision
+
+**The switch** (`FilterSettings.safetyCheckFirst`, read through `safetyCheckFirstEffective`):
+
+- On: today's rule. Each new person is covered until checked (`NOT_SURE_YET`). Part 1 still applies.
+- Off: a person not decided yet is shown while checked (`HideRule.CHECKING`, decision SHOW).
+- Off: only a target vote at the user's sensitivity covers a person. It hides them for good, as today.
+- Off: weak or unknown answers never cover.
+- Re-checks are unchanged. A person not decided yet is classified on each changed capture until two sure non-target votes. So a later target vote still covers them.
+- "All people" hides everyone at once, with no check. The switch does nothing there.
+
+**Defaults:** null means "follow How the shield hides".
+
+| How the shield hides | Default |
+| --- | --- |
+| Blur after it shows (`BLUR`) | Off |
+| Cover risky moments first (`SMART_STRICT`) | On |
+| Cover every change first (`STRICT_EVERYWHERE`) | On |
+
+- A flip stores the user's choice. It stays when the mode changes.
+- Settings saved before this field load as null, so they follow the mode.
+
+**Not changed:** the cover-first shroud at risky moments (Smart Strict), and the every-change cover of Strict everywhere. Each covers the screen first, as before. After the check, the switch decides who stays covered.
+
+**Screen:** a row in the first group of Advanced shield settings, under Hide people. English "Safety check first", Arabic «الفحص قبل الإظهار» (0050). While the user has not flipped it, a hint names the mode's default. The row is dimmed under All people ("Needs Women or Men in Who to hide") and with Hide people off ("Needs Hide people.").
+
+**Debug reports:** the `settings` object gets `safetyCheckFirst`. A person shown while checked has the rule `CHECKING`.
+
+## Consequences
+
+- Off: a woman can show for about one check before her cover. That is about 0.3 s, and longer on slow phones (up to about 0.6 s on a mid-range phone, 0043).
+- Off: a woman whose answers stay below the sensitivity, or whose face and body disagree (no answer, 0043), is never covered.
+- Blur after it shows changes for users who never flipped the switch. Before, it blurred each new person until two sure votes. Now it blurs only after a target vote.
+- Off, in a cover-first mode: a full-screen ad check counts a person not decided yet as shown. So the ad can be shown after it settles, unless a target vote comes first.
+- On is the safer choice. The default keeps it in the cover-first modes.
+
+## Alternatives considered
+
+- **One default for every mode:** Ahmed wants Blur after it shows to feel like normal use, and the cover-first modes to stay strict.
+- **Store the value, not an override:** a mode change could then not move the default.
+- **Cover again on a weak target answer when off:** weak answers are near chance, so covers would flicker.

@@ -18,6 +18,7 @@ import com.ghadd.app.R
 import com.ghadd.app.ui.common.Body
 import com.ghadd.app.ui.common.GroupCard
 import com.ghadd.app.ui.common.GroupLabel
+import com.ghadd.app.ui.common.HideChoice
 import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.RadioRow
 import com.ghadd.app.ui.common.RowDivider
@@ -32,6 +33,7 @@ import com.ghadd.core.model.ShieldMode
 const val HIDE_PEOPLE_TAG = "advanced_hide_people"
 const val COVER_ADS_TAG = "advanced_cover_ads"
 const val PAUSE_INSTEAD_TAG = "advanced_pause_instead"
+const val SAFETY_CHECK_TAG = "advanced_safety_check"
 
 /**
  * "Advanced shield settings" (decision 0047): which parts of the screen shield work, grouped by
@@ -58,6 +60,8 @@ fun AdvancedShieldScreen(
                     details = listOf(stringResource(R.string.advanced_hide_people_desc)),
                     modifier = Modifier.testTag(HIDE_PEOPLE_TAG),
                 )
+                RowDivider()
+                SafetyCheckRow(s, viewModel)
             }
             // Decision 0011 fallback: a build that may not cover ads has no ad rows.
             if (viewModel.adCoverAllowed) AdsGroup(s, viewModel)
@@ -144,6 +148,37 @@ private fun AdsGroup(
             Hint(stringResource(R.string.settings_delay_body), enabled = parts)
         }
     }
+}
+
+/**
+ * Decision 0053: cover each new person until checked. Null follows the mode, so the row says which.
+ * All people hides everyone with no check, so the row does nothing there.
+ */
+@Composable
+private fun SafetyCheckRow(
+    s: FilterSettings,
+    viewModel: SettingsViewModel,
+) {
+    val why =
+        when {
+            !s.hidePeople -> R.string.advanced_needs_people
+            HideChoice.of(s) == HideChoice.ALL -> R.string.safety_check_needs_gender
+            else -> null
+        }
+    val details = mutableListOf(stringResource(R.string.safety_check_desc))
+    if (s.safetyCheckFirst == null) {
+        val default = FilterSettings.safetyCheckFirstDefault(s.shieldMode)
+        details.add(stringResource(if (default) R.string.safety_check_mode_on else R.string.safety_check_mode_off))
+    }
+    SwitchRow(
+        checked = s.safetyCheckFirstEffective,
+        onChange = viewModel::setSafetyCheckFirst,
+        title = stringResource(R.string.safety_check),
+        details = details,
+        enabled = why == null,
+        note = why?.let { stringResource(it) },
+        modifier = Modifier.testTag(SAFETY_CHECK_TAG),
+    )
 }
 
 /** Sponsored posts and the start of Reels and Shorts: Smart Strict only (decision 0009). No Sponsored row without ad covering (0011). */

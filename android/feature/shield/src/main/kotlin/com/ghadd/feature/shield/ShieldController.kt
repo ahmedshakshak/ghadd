@@ -1403,6 +1403,7 @@ internal class ShieldController(
                 shiftRegion = shiftRegion(frameMotion),
                 density = platform.density,
                 detectPeople = peopleOn,
+                safetyCheckFirst = settings.safetyCheckFirstEffective,
             )
         var thumbnail: DebugThumbnail? = null
         try {
@@ -1486,6 +1487,7 @@ internal class ShieldController(
             anchoredCovers = anchors.size,
             veils = lastScene?.veils?.size ?: 0,
             follow = followNote(analysis.shift),
+            safetyCheckFirst = settings.safetyCheckFirstEffective,
         )
 
     private fun recordStages(times: AnalysisTimes) {

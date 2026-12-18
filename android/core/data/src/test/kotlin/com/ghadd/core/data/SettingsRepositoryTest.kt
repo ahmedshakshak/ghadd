@@ -174,6 +174,33 @@ class SettingsRepositoryTest {
         }
 
     @Test
+    fun fileWrittenBeforeSafetyCheckFirstFollowsTheMode() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Decision 0053: an older build saved no safetyCheckFirst field.
+            tmp.root.resolve("old.json").writeText("""{"settings":{"genderTarget":"WOMEN","shieldMode":"BLUR"}}""")
+            val loaded = repo("old.json").settings.first()!!
+            assertNull(loaded.safetyCheckFirst)
+            assertEquals(false, loaded.safetyCheckFirstEffective)
+        }
+
+    @Test
+    fun aSafetyCheckFirstChoiceIsStoredAndOutlivesAModeChange() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = repo()
+            repo.set(FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.BLUR))
+            repo.update { it.copy(safetyCheckFirst = true) }
+            repo.update { it.copy(shieldMode = ShieldMode.SMART_STRICT) }
+            repo.update { it.copy(shieldMode = ShieldMode.BLUR) }
+            assertEquals(true, repo.settings.first()!!.safetyCheckFirst)
+            assertTrue(
+                tmp.root
+                    .resolve("s.json")
+                    .readText()
+                    .contains("\"safetyCheckFirst\":true"),
+            )
+        }
+
+    @Test
     fun unknownEnumReadsAsNull() =
         runTest(UnconfinedTestDispatcher()) {
             tmp.root.resolve("bad.json").writeText("""{"settings":{"genderTarget":"NOPE"}}""")

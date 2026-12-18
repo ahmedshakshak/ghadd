@@ -26,6 +26,9 @@ enum class HideRule(
 
     /** Fewer than two sure answers yet: hidden while unsure (lean toward hiding). */
     NOT_SURE_YET(HideDecision.HIDE),
+
+    /** Fewer than two sure answers yet, with Safety check first off: shown while checked (decision 0053). */
+    CHECKING(HideDecision.SHOW),
 }
 
 /**
@@ -38,6 +41,8 @@ enum class HideRule(
  *   at least [EARLY_REVEAL_CONFIDENCE]: two heads on two crops agree. Provisional until a second sure vote.
  * - One answer for the target label at the user's threshold ([FilterSettings.hideThreshold],
  *   0.50 to 0.90, default 0.70) or more hides the person for good.
+ * - With Safety check first off ([FilterSettings.safetyCheckFirstEffective]), a person not decided
+ *   yet is shown while checked. Only a target answer hides them.
  */
 object HidePolicy {
     /** The lowest threshold a user can choose. An answer below it never counts for its label. */
@@ -75,7 +80,8 @@ object HidePolicy {
         target: GenderTarget,
         hideAllPeople: Boolean,
         threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
-    ): HideDecision = rule(votes, target, hideAllPeople, threshold).decision
+        safetyCheckFirst: Boolean = true,
+    ): HideDecision = rule(votes, target, hideAllPeople, threshold, safetyCheckFirst).decision
 
     /** The rule that decides, in the order [decide] applies them. */
     fun rule(
@@ -83,17 +89,23 @@ object HidePolicy {
         target: GenderTarget,
         hideAllPeople: Boolean,
         threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
+        safetyCheckFirst: Boolean = true,
     ): HideRule {
         if (hideAllPeople || target == GenderTarget.BOTH) return HideRule.ALL_PEOPLE
         if (targetVoted(votes, target, threshold)) return HideRule.TARGET_VOTE
         val reveal = if (target == GenderTarget.WOMEN) votes.sureMale else votes.sureFemale
         if (reveal >= REVEAL_VOTES) return HideRule.TWO_SURE_VOTES
         val agreed = if (target == GenderTarget.WOMEN) votes.bothMale else votes.bothFemale
-        return if (agreed >= EARLY_REVEAL_CONFIDENCE) HideRule.AGREEING_HEADS else HideRule.NOT_SURE_YET
+        return when {
+            agreed >= EARLY_REVEAL_CONFIDENCE -> HideRule.AGREEING_HEADS
+            safetyCheckFirst -> HideRule.NOT_SURE_YET
+            else -> HideRule.CHECKING
+        }
     }
 
     fun decide(
         votes: Votes,
         settings: FilterSettings,
-    ): HideDecision = decide(votes, settings.genderTarget, settings.hideAllPeople, settings.hideThreshold)
+    ): HideDecision =
+        decide(votes, settings.genderTarget, settings.hideAllPeople, settings.hideThreshold, settings.safetyCheckFirstEffective)
 }

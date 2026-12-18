@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- الفحص قبل الإظهار (القرار 0053)، في «إعدادات متقدّمة لستر الشاشة». -->
+<resources>
+    <string name="safety_check">الفحص قبل الإظهار</string>
+    <string name="safety_check_desc">يغطّي كل شخص جديد حتى يفحصه غضّ. وعند الإيقاف يظهر الأشخاص أثناء الفحص، ولا يُغطّى إلا من اخترتهم في «من يُخفى».</string>
+    <string name="safety_check_mode_on">يتبع «طريقة الإخفاء»: مفعّل في هذا الوضع.</string>
+    <string name="safety_check_mode_off">يتبع «طريقة الإخفاء»: متوقف في هذا الوضع.</string>
+    <string name="safety_check_needs_gender">يحتاج إلى اختيار «النساء» أو «الرجال» في «من يُخفى». فمع «الجميع» يُخفى كل شخص فورًا.</string>
+</resources>

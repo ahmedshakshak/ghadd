@@ -8,6 +8,7 @@ import com.ghadd.core.detection.fake.FakePersonDetector
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.policy.HideRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -35,6 +36,8 @@ class FrameAnalyzerTest {
         marks: Boolean = false,
     ) = AnalysisRequest(target, hideAll, style, epoch, held, glyph, motion, threshold, marks)
 
+    private fun checkingRequest() = request().copy(safetyCheckFirst = false, record = true)
+
     /** The screen changed: one pixel differs, so the analyzer runs the models again. */
     private fun changed(): PixelFrame = frame.also { it.pixels[0] = it.pixels[0] + 1 }
 
@@ -49,6 +52,31 @@ class FrameAnalyzerTest {
         assertTrue(second.hidden.isEmpty())
         assertEquals(listOf("1 F0 M2@95"), second.shown)
         assertEquals(2, classifier.classified.size)
+    }
+
+    /** Decision 0053, part 2: with Safety check first off, new people show while the shield checks them. */
+    @Test
+    fun `with safety check first off a new person shows while checked, and a target answer hides for good`() {
+        classifier.answer = { GenderResult(Gender.MALE, 0.8f) }
+        val first = analyzer.analyze(frame, checkingRequest())
+        assertTrue(first.hidden.isEmpty())
+        assertEquals(HideRule.CHECKING, first.tracks.single().rule)
+        // A weak target answer does not cover, and the next capture asks again.
+        classifier.answer = { GenderResult(Gender.FEMALE, 0.65f) }
+        assertTrue(analyzer.analyze(changed(), checkingRequest()).hidden.isEmpty())
+        classifier.answer = { GenderResult(Gender.FEMALE, 0.75f) }
+        val target = analyzer.analyze(changed(), checkingRequest())
+        assertEquals(HideRule.TARGET_VOTE, target.hidden.single().rule)
+        classifier.answer = { GenderResult(Gender.MALE, 0.99f) }
+        repeat(3) { assertEquals(1, analyzer.analyze(changed(), checkingRequest()).hidden.size) }
+        assertEquals(3, classifier.classified.size)
+    }
+
+    @Test
+    fun `with safety check first off all people are still hidden at once`() {
+        val all = analyzer.analyze(frame, checkingRequest().copy(target = GenderTarget.BOTH, hideAllPeople = true))
+        assertEquals(HideRule.ALL_PEOPLE, all.hidden.single().rule)
+        assertTrue(classifier.classified.isEmpty())
     }
 
     @Test

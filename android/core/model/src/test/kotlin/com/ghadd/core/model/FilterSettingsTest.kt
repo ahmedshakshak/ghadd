@@ -177,9 +177,29 @@ class FilterSettingsTest {
                 coverFirstSponsored = false,
                 coverFirstShortVideoStart = false,
                 dnsServer = "https://dns.example.com/dns-query",
+                safetyCheckFirst = false,
             )
         val json = Json.encodeToString(FilterSettings.serializer(), settings)
         assertEquals(settings, Json.decodeFromString(FilterSettings.serializer(), json))
+    }
+
+    /** Decision 0053: Safety check first follows the mode until the user flips it. */
+    @Test
+    fun `safety check first follows the mode until the user chooses`() {
+        val unset = FilterSettings(GenderTarget.WOMEN)
+        assertEquals(null, unset.safetyCheckFirst)
+        assertEquals(true, unset.safetyCheckFirstEffective)
+        assertEquals(false, unset.copy(shieldMode = ShieldMode.BLUR).safetyCheckFirstEffective)
+        assertEquals(true, unset.copy(shieldMode = ShieldMode.STRICT_EVERYWHERE).safetyCheckFirstEffective)
+        // A choice stays across a mode change.
+        val off = unset.copy(safetyCheckFirst = false)
+        for (mode in ShieldMode.entries) assertEquals(false, off.copy(shieldMode = mode).safetyCheckFirstEffective)
+        val on = unset.copy(shieldMode = ShieldMode.BLUR, safetyCheckFirst = true)
+        for (mode in ShieldMode.entries) assertEquals(true, on.copy(shieldMode = mode).safetyCheckFirstEffective)
+        // Settings stored before decision 0053 have no such field.
+        val old = Json.decodeFromString(FilterSettings.serializer(), """{"genderTarget":"WOMEN","shieldMode":"BLUR"}""")
+        assertEquals(null, old.safetyCheckFirst)
+        assertEquals(false, old.safetyCheckFirstEffective)
     }
 
     @Test

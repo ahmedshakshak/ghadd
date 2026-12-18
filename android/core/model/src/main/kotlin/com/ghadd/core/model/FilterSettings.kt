@@ -107,9 +107,18 @@ data class FilterSettings(
      * (decision 0048). Null uses the default: Cloudflare, with Quad9 as the fallback (decision 0028).
      */
     val dnsServer: String? = null,
+    /**
+     * "Safety check first" (decision 0053). On: each new person is covered until checked. Off: new
+     * people show while checked, and only a target answer covers them. Null follows [shieldMode].
+     * Read it through [safetyCheckFirstEffective].
+     */
+    val safetyCheckFirst: Boolean? = null,
 ) {
     /** The user's choice, else the build's default: true for test builds only (decision 0046). */
     fun keepsReports(testBuild: Boolean): Boolean = keepReports ?: testBuild
+
+    /** The user's [safetyCheckFirst] choice, else the default of [shieldMode]. */
+    val safetyCheckFirstEffective: Boolean get() = safetyCheckFirst ?: safetyCheckFirstDefault(shieldMode)
 
     /** [hideSensitivity] inside its valid range. A stored value outside it is pulled in, not rejected. */
     val hideThreshold: Float
@@ -139,5 +148,8 @@ data class FilterSettings(
         const val MIN_HIDE_SENSITIVITY = 0.50f
         const val MAX_HIDE_SENSITIVITY = 0.90f
         const val DEFAULT_HIDE_SENSITIVITY = 0.60f
+
+        /** Decision 0053: Blur after it shows checks without covering first. The cover-first modes cover first. */
+        fun safetyCheckFirstDefault(mode: ShieldMode): Boolean = mode != ShieldMode.BLUR
     }
 }

@@ -54,19 +54,24 @@ class Track internal constructor(
 
     val isVisible: Boolean get() = missedFrames == 0
 
-    /** [threshold] is the user's sticky-hide threshold ([FilterSettings.hideThreshold]). */
+    /**
+     * [threshold] is the user's sticky-hide threshold ([FilterSettings.hideThreshold]).
+     * [safetyCheckFirst] is [FilterSettings.safetyCheckFirstEffective] (decision 0053).
+     */
     fun decide(
         target: GenderTarget,
         hideAllPeople: Boolean,
         threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
-    ): HideDecision = HidePolicy.decide(votes, target, hideAllPeople, threshold)
+        safetyCheckFirst: Boolean = true,
+    ): HideDecision = HidePolicy.decide(votes, target, hideAllPeople, threshold, safetyCheckFirst)
 
     /** Why [decide] gives what it gives, for debug logs. */
     fun rule(
         target: GenderTarget,
         hideAllPeople: Boolean,
         threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
-    ): HideRule = HidePolicy.rule(votes, target, hideAllPeople, threshold)
+        safetyCheckFirst: Boolean = true,
+    ): HideRule = HidePolicy.rule(votes, target, hideAllPeople, threshold, safetyCheckFirst)
 
     override fun toString(): String =
         "Track(id=$id, box=$box, seen=$framesSeen, missed=$missedFrames, $gender@$confidence ${source.label}, votes $votes)"
