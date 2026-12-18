@@ -57,3 +57,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0051](0051-privacy-policy-on-github-pages.md) | Privacy policy on GitHub Pages, data safety declares DNS lookups | Policy | Accepted |
 | [0052](0052-settings-guide-sheet.md) | A short guide before Android settings open, per phone maker and Android version | Business | Accepted |
 | [0053](0053-agreeing-heads-early-reveal.md) | New people: agreeing heads show them at once; Safety check first | Technical | Proposed (part 1 pending the models CI wrong-reveal numbers) |
+| [0054](0054-reset-settings-per-feature.md) | Reset settings for the screen shield and the site filter, each on its own | Business | Accepted |

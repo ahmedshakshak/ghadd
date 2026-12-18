@@ -103,6 +103,8 @@ fun SettingsContent(
                 NavRow(stringResource(R.string.settings_youtube), stringResource(s.youTubeRestriction.label()), navigation.youTube)
                 RowDivider()
                 NavRow(stringResource(R.string.settings_dns), dnsServerSummary(s, state.dnsServerFailing), navigation.dnsServer)
+                RowDivider()
+                ResetRow(ResetPart.SITE_FILTER, viewModel::resetSiteFilter)
             }
         }
         GroupLabel(stringResource(R.string.settings_group_app), GhaddIcons.Apps)
@@ -204,6 +206,8 @@ private fun ShieldGroup(
         )
         RowDivider()
         NavRow(stringResource(R.string.settings_advanced), stringResource(advancedSummary(s)), navigation.advanced)
+        RowDivider()
+        ResetRow(ResetPart.SHIELD, viewModel::resetShield)
     }
 }
 

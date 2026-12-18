@@ -120,6 +120,48 @@ data class FilterSettings(
     /** The user's [safetyCheckFirst] choice, else the default of [shieldMode]. */
     val safetyCheckFirstEffective: Boolean get() = safetyCheckFirst ?: safetyCheckFirstDefault(shieldMode)
 
+    /**
+     * "Reset screen shield settings" (decision 0054): every shield setting as a fresh install has it.
+     * Who to hide stays: first run asks for it, so it has no default. [clearLists] also empties
+     * [shieldAllowlist]. The developer view and the reports switch stay.
+     */
+    fun resetShield(clearLists: Boolean): FilterSettings {
+        val fresh = FilterSettings(genderTarget)
+        return copy(
+            shieldMode = fresh.shieldMode,
+            closeButtonDelay = fresh.closeButtonDelay,
+            coverProtectedScreens = fresh.coverProtectedScreens,
+            hideSensitivity = fresh.hideSensitivity,
+            hideSensitivityChosen = fresh.hideSensitivityChosen,
+            hidePeople = fresh.hidePeople,
+            coverAds = fresh.coverAds,
+            adWithNobody = fresh.adWithNobody,
+            adCloseHole = fresh.adCloseHole,
+            adCornerPeek = fresh.adCornerPeek,
+            coverFirstSponsored = fresh.coverFirstSponsored,
+            coverFirstShortVideoStart = fresh.coverFirstShortVideoStart,
+            safetyCheckFirst = fresh.safetyCheckFirst,
+            shieldAllowlist = if (clearLists) fresh.shieldAllowlist else shieldAllowlist,
+        )
+    }
+
+    /**
+     * "Reset site filter settings" (decision 0054): every site filter setting as a fresh install has
+     * it. [clearLists] also empties [filterBypassApps] and [allowedDomains].
+     */
+    fun resetSiteFilter(clearLists: Boolean): FilterSettings {
+        val fresh = FilterSettings(genderTarget)
+        return copy(
+            listOverrides = fresh.listOverrides,
+            blockedApps = fresh.blockedApps,
+            youTubeRestriction = fresh.youTubeRestriction,
+            dnsServer = fresh.dnsServer,
+            recordActivity = fresh.recordActivity,
+            filterBypassApps = if (clearLists) fresh.filterBypassApps else filterBypassApps,
+            allowedDomains = if (clearLists) fresh.allowedDomains else allowedDomains,
+        )
+    }
+
     /** [hideSensitivity] inside its valid range. A stored value outside it is pulled in, not rejected. */
     val hideThreshold: Float
         get() =

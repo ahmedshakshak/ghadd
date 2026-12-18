@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- إعادة الإعدادات، لكل ميزة على حدة (القرار 0054). -->
+<resources>
+    <string name="reset_shield_row">إعادة ضبط إعدادات ستر الشاشة</string>
+    <string name="reset_shield_title">إعادة ضبط إعدادات ستر الشاشة؟</string>
+    <string name="reset_shield_body">تعود «الحساسية» و«طريقة الإخفاء» و«تطبيقات تمنع لقطات الشاشة» وكل الإعدادات المتقدّمة لستر الشاشة إلى قيمها الافتراضية. ويبقى «من يُخفى» كما اخترته.</string>
+    <string name="reset_shield_lists">تُفرَّغ «التطبيقات المستثناة من ستر الشاشة».</string>
+    <string name="reset_filter_row">إعادة ضبط إعدادات حجب المواقع</string>
+    <string name="reset_filter_title">إعادة ضبط إعدادات حجب المواقع؟</string>
+    <string name="reset_filter_body">تعود «قوائم الحجب والتطبيقات» و«الوضع المقيّد في يوتيوب» و«خادم DNS» و«تسجيل النشاط الأخير» إلى قيمها الافتراضية. وتبقى قائمة «النشاط الأخير» كما هي.</string>
+    <string name="reset_filter_lists">تُفرَّغ «التطبيقات المستثناة من الحجب» و«مواقع مسموح بها دائمًا».</string>
+    <string name="reset_lists">مسح قوائمي أيضًا</string>
+    <string name="reset_action">إعادة الضبط</string>
+</resources>

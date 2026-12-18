@@ -151,6 +151,12 @@ class SettingsViewModel(
     /** Decision 0053: a flip is the user's choice, kept whatever the mode. */
     fun setSafetyCheckFirst(on: Boolean) = change { it.copy(safetyCheckFirst = on) }
 
+    /** "Reset screen shield settings" (decision 0054). The shield's pause is not a setting, so it stays. */
+    fun resetShield(clearLists: Boolean) = change { it.resetShield(clearLists) }
+
+    /** "Reset site filter settings" (decision 0054). The Recent activity list stays. */
+    fun resetSiteFilter(clearLists: Boolean) = change { it.resetSiteFilter(clearLists) }
+
     /** "Pause the shield": the pause until the user turns it back on (decision 0045). Both switches stay on. */
     fun pauseInstead() {
         nothingLeft.value = false

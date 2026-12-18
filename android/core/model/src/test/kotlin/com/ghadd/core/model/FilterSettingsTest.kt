@@ -202,6 +202,95 @@ class FilterSettingsTest {
         assertEquals(false, old.safetyCheckFirstEffective)
     }
 
+    /** Every field away from its default. */
+    private val custom =
+        FilterSettings(
+            genderTarget = GenderTarget.MEN,
+            hideAllPeople = false,
+            shieldMode = ShieldMode.BLUR,
+            closeButtonDelay = CloseButtonDelay.TEN,
+            youTubeRestriction = YouTubeRestriction.STRICT,
+            shieldAllowlist = setOf("com.example.bank"),
+            blockedApps = setOf("app-tiktok"),
+            listOverrides = mapOf("hagezi-pro" to true),
+            coverProtectedScreens = true,
+            filterBypassApps = setOf("com.example.car"),
+            allowedDomains = setOf("example.org"),
+            recordActivity = false,
+            hideSensitivity = 0.80f,
+            hideSensitivityChosen = true,
+            showDetections = true,
+            keepReports = true,
+            hidePeople = false,
+            coverAds = false,
+            adWithNobody = AdWithNobody.KEEP_COVERED,
+            adCloseHole = false,
+            adCornerPeek = false,
+            coverFirstSponsored = false,
+            coverFirstShortVideoStart = false,
+            dnsServer = "https://dns.example.com/dns-query",
+            safetyCheckFirst = true,
+        )
+
+    /** Decision 0054: Reset screen shield settings. */
+    @Test
+    fun `resetting the shield restores its defaults and leaves the site filter alone`() {
+        val fresh = FilterSettings(GenderTarget.MEN)
+        val kept = custom.resetShield(clearLists = false)
+        assertEquals(
+            custom.copy(
+                shieldMode = fresh.shieldMode,
+                closeButtonDelay = fresh.closeButtonDelay,
+                coverProtectedScreens = false,
+                hideSensitivity = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
+                hideSensitivityChosen = false,
+                hidePeople = true,
+                coverAds = true,
+                adWithNobody = AdWithNobody.SHOW,
+                adCloseHole = true,
+                adCornerPeek = true,
+                coverFirstSponsored = true,
+                coverFirstShortVideoStart = true,
+                safetyCheckFirst = null,
+            ),
+            kept,
+        )
+        assertEquals(setOf("com.example.bank"), kept.shieldAllowlist)
+        assertEquals(emptySet<String>(), custom.resetShield(clearLists = true).shieldAllowlist)
+        // Who to hide has no default: first run asks for it.
+        val all = custom.copy(genderTarget = GenderTarget.BOTH, hideAllPeople = true).resetShield(clearLists = true)
+        assertEquals(GenderTarget.BOTH, all.genderTarget)
+        assertEquals(true, all.hideAllPeople)
+    }
+
+    /** Decision 0054: Reset site filter settings. */
+    @Test
+    fun `resetting the site filter restores its defaults and leaves the shield alone`() {
+        val kept = custom.resetSiteFilter(clearLists = false)
+        assertEquals(
+            custom.copy(
+                listOverrides = emptyMap(),
+                blockedApps = emptySet(),
+                youTubeRestriction = YouTubeRestriction.MODERATE,
+                dnsServer = null,
+                recordActivity = true,
+            ),
+            kept,
+        )
+        val cleared = custom.resetSiteFilter(clearLists = true)
+        assertEquals(emptySet<String>(), cleared.filterBypassApps)
+        assertEquals(emptySet<String>(), cleared.allowedDomains)
+        assertEquals(setOf("com.example.bank"), cleared.shieldAllowlist)
+    }
+
+    @Test
+    fun `both resets with lists leave only who to hide, the developer view and the reports switch`() {
+        assertEquals(
+            FilterSettings(GenderTarget.MEN, showDetections = true, keepReports = true),
+            custom.resetShield(clearLists = true).resetSiteFilter(clearLists = true),
+        )
+    }
+
     @Test
     fun `debug reports are off in store builds and on in test builds until the user chooses`() {
         val unset = FilterSettings(GenderTarget.WOMEN)

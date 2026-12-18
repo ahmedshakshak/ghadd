@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reset settings, per feature (decision 0054). -->
+<resources>
+    <string name="reset_shield_row">Reset screen shield settings</string>
+    <string name="reset_shield_title">Reset screen shield settings?</string>
+    <string name="reset_shield_body">Sensitivity, How the shield hides, Apps that block screenshots and every advanced shield setting go back to their defaults. Who to hide stays as you chose it.</string>
+    <string name="reset_shield_lists">Empties Apps the shield ignores.</string>
+    <string name="reset_filter_row">Reset site filter settings</string>
+    <string name="reset_filter_title">Reset site filter settings?</string>
+    <string name="reset_filter_body">Block lists and apps, YouTube Restricted Mode, the DNS server and Record recent activity go back to their defaults. The Recent activity list stays.</string>
+    <string name="reset_filter_lists">Empties Apps the filter ignores and the sites you always allow.</string>
+    <string name="reset_lists">Also clear my lists</string>
+    <string name="reset_action">Reset</string>
+</resources>
