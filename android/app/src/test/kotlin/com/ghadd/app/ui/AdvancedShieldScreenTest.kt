@@ -102,7 +102,8 @@ class AdvancedShieldScreenTest {
     @Test
     fun `safety check first is on in cover-first modes and follows the mode until flipped`() {
         show()
-        compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsOn().assertIsEnabled()
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsOn()
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).assertIsEnabled()
         text("Safety check first").assertIsDisplayed()
         text("Follows How the shield hides: on in this mode.").assertIsDisplayed()
         compose.onNodeWithTag(SAFETY_CHECK_TAG).performClick()

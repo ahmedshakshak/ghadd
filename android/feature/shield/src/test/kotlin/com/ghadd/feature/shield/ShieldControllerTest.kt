@@ -361,7 +361,10 @@ class ShieldControllerTest {
             h.start(settings(safetyCheckFirst = null))
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
-            assertTrue(h.platform.scene.patches.isEmpty())
+            assertTrue(
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
             h.classifier.answer = { GenderResult(Gender.FEMALE, 0.9f) }
             h.controller.onContentChanged(app, 7, structural = true) { true }
             advanceUntilIdle()
