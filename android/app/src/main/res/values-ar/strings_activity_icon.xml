@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- تغيير مرحلة الاختبار 2 (2026-12-18): إيقاف تسجيل النشاط الأخير (القرار 0033، بعد تعديله). -->
+<resources>
+    <string name="activity_record">تسجيل النشاط الأخير</string>
+    <string name="activity_record_desc">عند الإيقاف تُمسح القائمة فورًا، ولا يُسجَّل شيء حتى يُفعَّل التسجيل من جديد.</string>
+    <string name="activity_empty_recording_off">التسجيل متوقف، لذا تبقى القائمة فارغة. وحجب المواقع يعمل كالمعتاد.</string>
+    <string name="settings_activity_off">التسجيل متوقف، وحجب المواقع يعمل كالمعتاد.</string>
+</resources>

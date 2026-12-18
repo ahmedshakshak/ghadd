@@ -56,6 +56,11 @@ data class FilterSettings(
      */
     val allowedDomains: Set<String> = emptySet(),
     /**
+     * "Record recent activity" (decision 0033, amended 2026-12-18). Off: the filter adds nothing to
+     * the in-memory log, and switching it off clears the log. On by default.
+     */
+    val recordActivity: Boolean = true,
+    /**
      * How readily the shield keeps a person hidden, for Women or Men (decisions 0042, 0044). One
      * classifier answer that gives the target label at least this probability hides the person for
      * good. From [MIN_HIDE_SENSITIVITY] ("hide more") to [MAX_HIDE_SENSITIVITY] ("hide less").

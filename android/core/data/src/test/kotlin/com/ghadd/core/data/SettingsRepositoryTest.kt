@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -145,6 +146,31 @@ class SettingsRepositoryTest {
             repo.set(FilterSettings(GenderTarget.WOMEN))
             repo.update { it.copy(dnsServer = "https://dns.example.com/dns-query") }
             assertEquals("https://dns.example.com/dns-query", repo.settings.first()!!.dnsServer)
+        }
+
+    @Test
+    fun fileWrittenBeforeTheRecentActivitySwitchLoadsWithRecordingOn() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Decision 0033, amended 2026-12-18: an older build saved no recordActivity field.
+            tmp.root.resolve("old.json").writeText("""{"settings":{"genderTarget":"WOMEN","allowedDomains":["ok.example"]}}""")
+            val loaded = repo("old.json").settings.first()!!
+            assertEquals(true, loaded.recordActivity)
+            assertEquals(setOf("ok.example"), loaded.allowedDomains)
+        }
+
+    @Test
+    fun recentActivitySwitchedOffIsStored() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = repo()
+            repo.set(FilterSettings(GenderTarget.WOMEN))
+            repo.update { it.copy(recordActivity = false) }
+            assertEquals(false, repo.settings.first()!!.recordActivity)
+            assertTrue(
+                tmp.root
+                    .resolve("s.json")
+                    .readText()
+                    .contains("\"recordActivity\":false"),
+            )
         }
 
     @Test

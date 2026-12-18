@@ -154,6 +154,52 @@ class FilterV1ViewModelTest {
     }
 
     @Test
+    fun `recording off clears the log, stores the choice and says so`() {
+        val vm = activity()
+        assertTrue(vm.state.value.recording)
+        vm.setRecording(false)
+        assertFalse(source.recordingOn)
+        assertEquals(1, source.cleared)
+        assertEquals(false, store.state.value!!.recordActivity)
+        assertFalse(vm.state.value.recording)
+        assertTrue(
+            vm.state.value.rows
+                .isEmpty(),
+        )
+        assertEquals(ActivityEmpty.RECORDING_OFF, vm.state.value.empty)
+    }
+
+    @Test
+    fun `while recording is off nothing is added, and on records again`() {
+        val vm = activity()
+        vm.setRecording(false)
+        source.record(SampleActivity.blocked)
+        assertTrue(source.snapshot().isEmpty())
+        assertEquals(ActivityEmpty.RECORDING_OFF, vm.state.value.empty)
+        vm.setRecording(true)
+        assertTrue(source.recordingOn)
+        assertEquals(true, store.state.value!!.recordActivity)
+        assertEquals(ActivityEmpty.NOTHING_YET, vm.state.value.empty)
+        source.record(SampleActivity.blocked)
+        assertEquals(
+            listOf("www.bad.example"),
+            vm.state.value.rows
+                .map { it.name },
+        )
+    }
+
+    @Test
+    fun `recording switched off in settings hides rows even before the log is cleared`() {
+        store.state.value = store.state.value!!.copy(recordActivity = false)
+        val vm = activity()
+        assertTrue(
+            vm.state.value.rows
+                .isEmpty(),
+        )
+        assertEquals(ActivityEmpty.RECORDING_OFF, vm.state.value.empty)
+    }
+
+    @Test
     fun `bypass lists launcher apps and Android Auto and toggles packages`() {
         val apps = SampleData.apps + AppEntry("com.google.android.projection.gearhead", "Android Auto")
         val vm = FilterBypassViewModel(store, FakeBypassCandidates(apps))

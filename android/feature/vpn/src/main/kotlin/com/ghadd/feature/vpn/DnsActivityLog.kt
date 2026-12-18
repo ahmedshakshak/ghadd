@@ -12,14 +12,19 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class DnsActivityLog(
     val capacity: Int = CAPACITY,
+    recording: Boolean = true,
 ) {
     private val ring = arrayOfNulls<DnsEvent>(capacity)
     private var next = 0
     private var size = 0
     private var changes = 0L
+    private var on = recording
     private val mutableVersion = MutableStateFlow(0L)
 
-    /** Changes on every [record] and [clear]. Read [snapshot] again when it does. */
+    /** False while the user switched "Record recent activity" off (decision 0033, amended 2026-12-18). */
+    val recording: Boolean get() = synchronized(this) { on }
+
+    /** Changes on every [record], [clear] and switch-off. Read [snapshot] again when it does. */
     val version: StateFlow<Long> = mutableVersion.asStateFlow()
 
     /**
@@ -30,6 +35,7 @@ class DnsActivityLog(
         if (isReverseLookup(event.queryName)) return
         val tick =
             synchronized(this) {
+                if (!on) return
                 ring[next] = event
                 next = (next + 1) % capacity
                 if (size < capacity) size++
@@ -45,14 +51,26 @@ class DnsActivityLog(
         }
 
     fun clear() {
+        val tick = synchronized(this) { empty() }
+        mutableVersion.value = tick
+    }
+
+    /** Off drops every later event and clears the log at once. On records again from now. */
+    fun setRecording(value: Boolean) {
         val tick =
             synchronized(this) {
-                ring.fill(null)
-                next = 0
-                size = 0
-                ++changes
+                on = value
+                if (value) return
+                empty()
             }
         mutableVersion.value = tick
+    }
+
+    private fun empty(): Long {
+        ring.fill(null)
+        next = 0
+        size = 0
+        return ++changes
     }
 
     companion object {

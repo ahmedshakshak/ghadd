@@ -16,6 +16,7 @@ class FilterSettingsTest {
         assertEquals(false, settings.coverProtectedScreens)
         assertEquals(emptySet<String>(), settings.filterBypassApps)
         assertEquals(emptySet<String>(), settings.allowedDomains)
+        assertEquals(true, settings.recordActivity)
         assertEquals(0.60f, settings.hideSensitivity)
         assertEquals(false, settings.hideSensitivityChosen)
         assertEquals(false, settings.showDetections)
@@ -147,6 +148,14 @@ class FilterSettingsTest {
     }
 
     @Test
+    fun `settings stored before the recent activity switch existed load with recording on`() {
+        val old = """{"genderTarget":"WOMEN","allowedDomains":["example.org"]}"""
+        val settings = Json.decodeFromString(FilterSettings.serializer(), old)
+        assertEquals(true, settings.recordActivity)
+        assertEquals(setOf("example.org"), settings.allowedDomains)
+    }
+
+    @Test
     fun `settings survive a JSON round trip`() {
         val settings =
             FilterSettings(
@@ -157,6 +166,7 @@ class FilterSettingsTest {
                 coverProtectedScreens = true,
                 filterBypassApps = setOf("com.example.bank"),
                 allowedDomains = setOf("example.org"),
+                recordActivity = false,
                 hideSensitivity = 0.85f,
                 showDetections = true,
                 keepReports = false,

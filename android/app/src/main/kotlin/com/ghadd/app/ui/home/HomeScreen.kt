@@ -69,6 +69,7 @@ import com.ghadd.app.ui.common.Emblem
 import com.ghadd.app.ui.common.EmblemTone
 import com.ghadd.app.ui.common.GhaddIcons
 import com.ghadd.app.ui.common.Hint
+import com.ghadd.app.ui.common.LetterTile
 import com.ghadd.app.ui.common.Logo
 import com.ghadd.app.ui.common.MinTouchTarget
 import com.ghadd.app.ui.common.ScreenTitle
@@ -87,6 +88,7 @@ import kotlin.time.Duration
 const val FILTER_ROW_TAG = "home_filter_row"
 const val SHIELD_ROW_TAG = "home_shield_row"
 const val IGNORED_BAR_TAG = "home_ignored_bar"
+const val LAST_APP_TILE_TAG = "home_last_app_tile"
 
 /** Where Home's links lead. Navigation lives in the nav host. */
 class HomeNavigation(
@@ -634,7 +636,11 @@ private fun LastAppCard(
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Hint(stringResource(R.string.home_last_app, name))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LetterTile(app, Modifier.testTag(LAST_APP_TILE_TAG), size = 28.dp)
+            Spacer(Modifier.width(10.dp))
+            Hint(stringResource(R.string.home_last_app, name))
+        }
         if (noted && !state.lastAppIgnored) Hint(stringResource(R.string.wrong_cover_noted, name), Modifier.padding(top = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val color = MaterialTheme.colorScheme.primary
@@ -666,7 +672,11 @@ private fun LastAppCard(
                         color,
                     )
                 }
-                LinkButton(RowLink(stringResource(R.string.home_shield_allow_app, name), actions.ignoreLastApp), color)
+                TextButton(onClick = actions.ignoreLastApp, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    LetterTile(app, Modifier.testTag(LAST_APP_TILE_TAG), size = 20.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.home_shield_allow_app, name), color = color, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }

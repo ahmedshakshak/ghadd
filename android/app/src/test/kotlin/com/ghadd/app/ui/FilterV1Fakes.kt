@@ -14,6 +14,7 @@ class FakeActivitySource(
     private var events = initial
     override val version = MutableStateFlow(0L)
     var cleared = 0
+    var recordingOn = true
 
     override fun snapshot(): List<DnsEvent> = events
 
@@ -23,7 +24,13 @@ class FakeActivitySource(
         version.value++
     }
 
+    override fun setRecording(on: Boolean) {
+        recordingOn = on
+        if (!on) clear()
+    }
+
     fun record(event: DnsEvent) {
+        if (!recordingOn) return
         events = listOf(event) + events
         version.value++
     }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test-phase change 2 (2026-12-18): switch off Recent activity (decision 0033, amended). -->
+<resources>
+    <string name="activity_record">Record recent activity</string>
+    <string name="activity_record_desc">Off clears the list now and records nothing until you switch it back on.</string>
+    <string name="activity_empty_recording_off">Recording is off, so this list stays empty. The site filter still works.</string>
+    <string name="settings_activity_off">Recording is off. The site filter still works.</string>
+</resources>

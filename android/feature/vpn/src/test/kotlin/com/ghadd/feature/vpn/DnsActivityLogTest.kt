@@ -3,7 +3,9 @@ package com.ghadd.feature.vpn
 import com.ghadd.core.dns.DecisionKind
 import com.ghadd.core.dns.DnsEvent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.concurrent.thread
 
@@ -29,6 +31,29 @@ class DnsActivityLogTest {
         log.clear()
         assertNotEquals(afterRecord, log.version.value)
         assertEquals(emptyList<DnsEvent>(), log.snapshot())
+    }
+
+    @Test
+    fun switchingRecordingOffClearsAndStopsRecording() {
+        val log = DnsActivityLog(capacity = 3)
+        log.record(event(1))
+        val before = log.version.value
+        log.setRecording(false)
+        assertFalse(log.recording)
+        assertEquals(emptyList<DnsEvent>(), log.snapshot())
+        assertNotEquals(before, log.version.value)
+        log.record(event(2))
+        assertEquals(emptyList<DnsEvent>(), log.snapshot())
+    }
+
+    @Test
+    fun switchingRecordingBackOnRecordsFromThen() {
+        val log = DnsActivityLog(capacity = 3, recording = false)
+        log.record(event(1))
+        log.setRecording(true)
+        assertTrue(log.recording)
+        log.record(event(2))
+        assertEquals(listOf(2L), log.snapshot().map { it.timestampMillis })
     }
 
     @Test
