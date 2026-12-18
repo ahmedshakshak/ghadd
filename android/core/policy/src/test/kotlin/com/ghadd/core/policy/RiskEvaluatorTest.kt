@@ -140,6 +140,47 @@ class RiskEvaluatorTest {
     }
 
     @Test
+    fun `a hidden reels page under the feed is not a short video`() {
+        val risk = evaluator()
+        risk.onEvent(WindowChanged(0, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        val feed =
+            node(
+                node(desc = "reels tray container"),
+                node(id = "com.instagram.android:id/clips_viewer_view_pager", visible = false),
+            )
+        assertRisk(normal(), risk.onEvent(TreeSnapshot(100, INSTAGRAM, feed)))
+        assertRisk(normal(), risk.onEvent(Scrolled(200, INSTAGRAM)))
+        assertRisk(normal(), risk.onEvent(Scrolled(3_000, INSTAGRAM)))
+    }
+
+    @Test
+    fun `a small reels view is not the player in front`() {
+        val risk = evaluator()
+        risk.onEvent(WindowChanged(0, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        val window = BoundingBox(0f, 0f, 1080f, 2400f)
+        val shelf =
+            node(
+                node(
+                    id = "com.instagram.android:id/clips_video_container",
+                    bounds = BoundingBox(0f, 800f, 1080f, 1300f),
+                ),
+            )
+        assertRisk(normal(), risk.onEvent(TreeSnapshot(100, INSTAGRAM, shelf, window)))
+        assertRisk(normal(), risk.onEvent(Scrolled(200, INSTAGRAM)))
+    }
+
+    @Test
+    fun `a visible full reels player still starts a short video`() {
+        val risk = evaluator()
+        risk.onEvent(WindowChanged(0, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        val window = BoundingBox(0f, 0f, 1080f, 2400f)
+        assertRisk(
+            high(RiskReason.SHORT_VIDEO_START, SHORT_VIDEO_HIGH_MILLIS),
+            risk.onEvent(TreeSnapshot(0, INSTAGRAM, reelsTree, window)),
+        )
+    }
+
+    @Test
     fun `scrolling outside a short video player does nothing`() {
         val risk = evaluator()
         risk.onEvent(WindowChanged(0, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))

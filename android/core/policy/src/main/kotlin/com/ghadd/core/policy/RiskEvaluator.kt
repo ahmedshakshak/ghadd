@@ -1,5 +1,6 @@
 package com.ghadd.core.policy
 
+import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.RiskLevel
 import com.ghadd.core.model.ShieldMode
 
@@ -160,7 +161,7 @@ class RiskEvaluator(
                 // A label scrolled off with its whole post raises no risk.
                 if (match != null && (found?.add(node, match, ancestors) ?: shows(node))) sponsored = true
             }
-            if (checkShortVideo && !shortVideo) shortVideo = rules.isShortVideoNode(pkg, node)
+            if (checkShortVideo && !shortVideo) shortVideo = rules.isShortVideoNode(pkg, node) && showsPlayer(node, event.area)
             found == null && (sponsored || !checkSponsored) && (shortVideo || !checkShortVideo)
         }
         sponsoredOnScreen = sponsored
@@ -202,6 +203,19 @@ class RiskEvaluator(
     /** With no draw area to clip to: Android says the user sees the label, and it has a size. */
     private fun shows(node: UiNode): Boolean = node.isVisibleToUser && node.boundsInScreen.area > 0f
 
+    /**
+     * A Reels or Shorts player counts only while the user sees it and it fills [SHORT_VIDEO_MIN_SHARE]
+     * of the window. Instagram keeps a left Reels page in the tree, hidden, under the feed (2026-12-18 report).
+     */
+    private fun showsPlayer(
+        node: UiNode,
+        area: BoundingBox?,
+    ): Boolean {
+        if (!shows(node)) return false
+        if (area == null || area.area <= 0f) return true
+        return node.boundsInScreen.intersection(area) >= SHORT_VIDEO_MIN_SHARE * area.area
+    }
+
     private fun switchPackage(pkg: String) {
         if (pkg == packageName) return
         packageName = pkg
@@ -234,6 +248,9 @@ class RiskEvaluator(
 
         /** HIGH after a Reel or Short starts: about 6 frames at 3 fps, so its opening seconds are checked first. */
         const val SHORT_VIDEO_HIGH_MILLIS = 2_000L
+
+        /** A Reels or Shorts player smaller than this share of the window is not the player in front. */
+        const val SHORT_VIDEO_MIN_SHARE = 0.5f
 
         /** How long a DNS ad lookup makes the shield check sooner. Ads render within a few seconds of the lookup. */
         const val DNS_HINT_MILLIS = 3_000L

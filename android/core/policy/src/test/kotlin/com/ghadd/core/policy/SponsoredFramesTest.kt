@@ -442,7 +442,7 @@ class SponsoredFramesTest {
         val root =
             node(
                 ig(headerRow(250), photoRow(387)),
-                node(id = "$IG:id/clips_viewer_view_pager", bounds = box(0, 0, 10, 10)),
+                node(id = "$IG:id/clips_viewer_view_pager", bounds = box(0, 110, 1080, 2214)),
                 bounds = box(0, 0, 1080, 2340),
             )
         val risk = evaluator()

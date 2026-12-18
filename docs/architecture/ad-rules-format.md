@@ -63,8 +63,8 @@ All fields are required unless marked optional. Unknown fields make the file inv
 | `sponsored[].labels` | Sponsored labels per language. A node whose text or content description equals one is a Sponsored post. |
 | `shortVideo[].packages` | Apps with Reels or Shorts. A package appears in one entry only. |
 | `shortVideo[].classNames` | Optional. A window of this class is a short-video player. |
-| `shortVideo[].viewIds` | Optional. A node with this view id marks a short-video player. Full form: `package:id/name`. |
-| `shortVideo[].contentDescriptions` | Optional. A node with this content description marks a short-video player. |
+| `shortVideo[].viewIds` | Optional. A node with this view id marks a short-video player while the user sees it and it fills half the window or more (2026-12-18: Instagram keeps a hidden Reels page under the feed). Full form: `package:id/name`. |
+| `shortVideo[].contentDescriptions` | Optional. A node with this content description marks a short-video player, with the same visible-and-large check. |
 | `closeLabels` | Close and skip labels per language. Must have `en`. |
 | `closeSymbols` | Close glyphs with no language, such as `×`. May be empty. |
 | `closeViewIdWords` | Lowercase words. A view id whose name has one as a whole word is a close button. |
