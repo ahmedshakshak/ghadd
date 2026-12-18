@@ -1,8 +1,6 @@
 package com.ghadd.app.ui.common
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,16 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ghadd.app.R
 import com.ghadd.app.data.AppEntry
@@ -187,57 +180,12 @@ private fun AppRow(
     action: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        LetterTile(app)
+        AppIcon(app)
         Spacer(Modifier.width(12.dp))
         Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         action()
     }
 }
-
-/**
- * A coloured tile with the app's first letter, the app's icon in Ghadd. Letters, not app icons: no
- * pictures of people (decisions 0026, 0045). Home's last-app card uses it too. Decorative for TalkBack.
- */
-@Composable
-fun LetterTile(
-    app: AppEntry,
-    modifier: Modifier = Modifier,
-    size: Dp = 34.dp,
-) {
-    val color = TILE_COLORS[(app.packageName.hashCode() and Int.MAX_VALUE) % TILE_COLORS.size]
-    // The letter keeps its share of the tile at every size and font scale.
-    val letterSize = with(LocalDensity.current) { (size * LETTER_SHARE).toSp() }
-    Box(
-        modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * CORNER_SHARE))
-            .background(color)
-            .clearAndSetSemantics {},
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            app.label.take(1).uppercase(),
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = letterSize,
-            lineHeight = letterSize,
-        )
-    }
-}
-
-private const val LETTER_SHARE = 0.47f
-private const val CORNER_SHARE = 0.3f
-
-private val TILE_COLORS =
-    listOf(
-        Color(0xFF5B63B7),
-        Color(0xFF3C8D5A),
-        Color(0xFF4C7FB8),
-        Color(0xFF7A7F86),
-        Color(0xFFC2793A),
-        Color(0xFF3E6F8E),
-        Color(0xFF8E5A9E),
-    )
 
 /** How long "Undo" stays after "Stop ignoring". */
 const val UNDO_MILLIS = 6_000L

@@ -1,6 +1,6 @@
 # 0026. App onboarding, disclosures, settings and languages
 
-- **Status:** Accepted (disclosure gate on Home and Keep running added by 0040; first run, Home, Settings, three choices, language and theme replaced by 0045)
+- **Status:** Accepted (disclosure gate on Home and Keep running added by 0040; first run, Home, Settings, three choices, language and theme replaced by 0045; amended 2026-12-18: app tiles show real app icons)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `android/app`, `docs/store/play-disclosures.md`, Play declarations
@@ -39,3 +39,16 @@ Google Play requires a prominent in-app disclosure before an app asks for the VP
 - **`QUERY_ALL_PACKAGES`:** Play restricts it and the app does not need it.
 - **PIN or lock on Stop:** rejected by 0013.
 - **DI framework (Hilt, Koin):** more build cost than a six-object container needs.
+
+## Amended (2026-12-18): app tiles show the app's own icon
+
+App tiles now show the app's own launcher icon, for example the WhatsApp logo.
+Ghadd reads the icon on the phone from Android's PackageManager. Nothing is downloaded.
+The coloured letter tile stays as the fallback: the app is gone, hidden from Ghadd, or its icon fails to load.
+Home shows them on the "Last app the shield saw" card and in "Let the shield ignore <app>".
+Both "Apps it ignores" lists show them too.
+The icon reuses the `<queries>` launcher entry above. Ghadd still does not hold `QUERY_ALL_PACKAGES`.
+
+- **Why:** Ahmed's choice (change request 1, `docs/testing/2026-12-18-test-phase-change-requests.md`). A real icon is easier to find than a letter.
+- **Accepted risk:** a few app icons show a person. This breaks the "No people imagery" rule above for those apps. The tiles are small, 20 to 34 dp.
+- **Memory:** icons load off the main thread. The last 64 stay in memory, so lists do not load them again.

@@ -63,13 +63,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.ghadd.app.R
 import com.ghadd.app.data.AppEntry
+import com.ghadd.app.ui.common.AppIcon
 import com.ghadd.app.ui.common.Disclosure
 import com.ghadd.app.ui.common.DisclosureGateHost
 import com.ghadd.app.ui.common.Emblem
 import com.ghadd.app.ui.common.EmblemTone
 import com.ghadd.app.ui.common.GhaddIcons
 import com.ghadd.app.ui.common.Hint
-import com.ghadd.app.ui.common.LetterTile
 import com.ghadd.app.ui.common.Logo
 import com.ghadd.app.ui.common.MinTouchTarget
 import com.ghadd.app.ui.common.ScreenTitle
@@ -640,7 +640,7 @@ private fun LastAppCard(
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LetterTile(app, Modifier.testTag(LAST_APP_TILE_TAG), size = 28.dp)
+            AppIcon(app, Modifier.testTag(LAST_APP_TILE_TAG), size = 28.dp)
             Spacer(Modifier.width(10.dp))
             Hint(stringResource(R.string.home_last_app, name))
         }
@@ -676,7 +676,7 @@ private fun LastAppCard(
                     )
                 }
                 TextButton(onClick = actions.ignoreLastApp, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                    LetterTile(app, Modifier.testTag(LAST_APP_TILE_TAG), size = 20.dp)
+                    AppIcon(app, Modifier.testTag(LAST_APP_TILE_TAG), size = 20.dp)
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.home_shield_allow_app, name), color = color, fontWeight = FontWeight.SemiBold)
                 }
