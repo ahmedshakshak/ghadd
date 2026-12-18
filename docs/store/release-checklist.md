@@ -84,7 +84,7 @@ Forms (copy from `play-console.md`):
 
 Release:
 
-- [ ] Upload the AAB from the Release workflow artifacts to an internal or closed test track first.
+- [ ] Upload the AAB from the Release workflow artifacts to an internal or closed test track first. Before the public release, run the Release workflow by hand (Actions, Release, Run workflow). It builds the signed AAB as an artifact and makes no GitHub release.
 - [ ] Install from the test track on a real phone and repeat the tests in D.
 - [ ] Promote to production with a staged rollout (for example 20 percent).
 - [ ] Watch the policy status page and your email for review messages.

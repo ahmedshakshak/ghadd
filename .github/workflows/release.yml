@@ -1,12 +1,15 @@
 name: Release
 
 # Decision 0037. Push a tag like v1.0.0 to build the release.
+# Run it by hand (workflow_dispatch) to build signed artifacts only, with no GitHub release:
+# for example the AAB for a Play closed test before the public release.
 # Signing secrets: GHADD_KEYSTORE_BASE64, GHADD_KEYSTORE_PASSWORD, GHADD_KEY_ALIAS, GHADD_KEY_PASSWORD.
 # Without them the build still runs, but nothing is published (an unsigned APK cannot be installed).
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref }}
@@ -21,12 +24,13 @@ jobs:
     outputs:
       signed: ${{ steps.signing.outputs.signed }}
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ github.event_name == 'push' && github.ref_name || format('manual-{0}', github.run_number) }}
     # Signing secrets reach only "Prepare signing" and the Gradle build, never the third-party
     # setup actions (security review 2026-12-16, decision 0040).
     steps:
       - uses: actions/checkout@v7
       - name: Check the tag against versionName
+        if: github.event_name == 'push'
         run: |
           version_name="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts | head -n 1)"
           if [ "v${version_name}" != "${TAG}" ]; then
@@ -106,7 +110,7 @@ jobs:
 
   publish:
     needs: build
-    if: needs.build.outputs.signed == 'true'
+    if: needs.build.outputs.signed == 'true' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
