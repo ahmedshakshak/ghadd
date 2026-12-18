@@ -94,6 +94,7 @@ Use the phone as normal. Also do each check below at least once. Mark each one a
 - **Battery:** Android Settings, then Battery, then Battery usage. Write down Ghadd's share of the day and that day's screen-on time.
 - **Data:** Android Settings, then Network, then Data usage. Write down Ghadd's use. Expect a few MB per week for list updates.
 - **Feel:** note any lag, choppy scrolling or heat.
+- **Classifier speed variants (weak phones):** run the Models workflow by hand with `speed_variants`. Its `classifier-variants` artifact has `report.md`, `phone-test.md` and one models folder per variant. `phone-test.md` says how to build a test app with a variant. These files are a benchmark; they never ship.
 
 ## 6. Record wrong covers and misses
 

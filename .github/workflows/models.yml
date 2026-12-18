@@ -5,12 +5,18 @@ name: Models
 # All heavy tools (PyTorch, Ultralytics, LiteRT) and all downloads run here, never on a developer machine.
 # A normal run measures only the shipped models. Run it by hand with compare_candidates to measure every
 # classifier and face candidate too (much slower); report.md otherwise carries the last comparison.
+# Run it by hand with speed_variants to export and measure faster versions of the shipped encoder for weak phones.
+# Those are benchmark files only: they never reach models.json or a release, and their jobs never block one.
 
 on:
   workflow_dispatch:
     inputs:
       compare_candidates:
         description: "Also measure every classifier and face gender candidate (slow)"
+        type: boolean
+        default: false
+      speed_variants:
+        description: "Also export and measure the classifier speed variants (benchmark only, slow)"
         type: boolean
         default: false
   push:
@@ -45,6 +51,7 @@ jobs:
       candidates: ${{ steps.plan.outputs.candidates }}
       ship: ${{ steps.plan.outputs.ship }}
       key: ${{ steps.plan.outputs.key }}
+      variants: ${{ steps.plan.outputs.variants }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -61,6 +68,7 @@ jobs:
           fi
           echo "ship=$SHIP" >> "$GITHUB_OUTPUT"
           echo "key=ml-data-$(sha256sum export/datasets.py | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "variants=$(python -m export.config --speed-variants)" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache@v6
         with:
@@ -271,6 +279,166 @@ jobs:
           name: face-gender-${{ matrix.candidate }}
           path: ml/build/face/${{ matrix.candidate }}/
           if-no-files-found: error
+
+  classifier_variants:
+    # Faster versions of the shipped encoder for weak phones (2026-12-18): benchmark files only, never shipped.
+    # One job per variant; a failure shows in its row of the report and blocks nothing.
+    needs: [data, face_data]
+    if: ${{ inputs.speed_variants }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(needs.data.outputs.variants) }}
+    defaults:
+      run:
+        working-directory: ml
+    env:
+      VARIANT: ${{ matrix.variant }}
+      GHADD_SPEED_VARIANTS: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: ml/pyproject.toml
+      - name: Install export tools
+        run: |
+          pip install --extra-index-url "$TORCH_INDEX" ".[export]" pytest
+          python -c "import torch, transformers; print(torch.__version__, transformers.__version__)"
+      - name: Test the variant tools on a tiny model
+        continue-on-error: true
+        run: pytest -v tests/test_speed_variants_heavy.py tests/test_speed_variants.py
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-speed-variants-${{ needs.data.outputs.ship }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: ml/data
+          key: ${{ needs.data.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: ml/data-faces
+          key: ${{ needs.face_data.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Export the variant, train its heads, embed the test sets
+        run: python -m export.variants --variant "$VARIANT" --data data --faces data-faces --out build/variants
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: variant-${{ matrix.variant }}
+          path: ml/build/variants/${{ matrix.variant }}/
+          if-no-files-found: warn
+          retention-days: 30
+
+  classifier_variants_report:
+    # Compares the variants with the shipped gender.tflite and checks why each file does or does not run on a GPU.
+    needs: [data, face_data, detector, classifier, face_gender, package, classifier_variants]
+    if: >-
+      ${{ !cancelled() && inputs.speed_variants && needs.classifier.result == 'success'
+      && needs.face_gender.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: ml
+    env:
+      SHIP: ${{ needs.data.outputs.ship }}
+      FACE_SHIP: ${{ needs.face_data.outputs.ship }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install LiteRT runtime
+        run: pip install . jsonschema "ai-edge-litert==2.4.1"
+      - uses: actions/download-artifact@v8
+        with:
+          name: classifier-${{ needs.data.outputs.ship }}
+          path: ml/build/classifier/${{ needs.data.outputs.ship }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: face-gender-${{ needs.face_data.outputs.ship }}
+          path: ml/build/face/${{ needs.face_data.outputs.ship }}
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: detector
+          path: ml/build/detector
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: models
+          path: ml/build/models
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: variant-*
+          path: ml/build/variants
+      - uses: actions/cache/restore@v6
+        with:
+          path: ml/data
+          key: ${{ needs.data.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: ml/data-faces
+          key: ${{ needs.face_data.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Software Vulkan for LiteRT's GPU accelerator (Mesa lavapipe)
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 vulkan-tools
+          vulkaninfo --summary || true
+      - id: gpu
+        name: GPU checks (analyzer, LiteRT GPU accelerator, op census)
+        run: |
+          python -m export.gpu_check --out build/gpu --variants build/variants \
+            --shipped "build/classifier/$SHIP/gender.tflite" --detector build/detector/detector.tflite \
+            --face-models data-faces/models
+      - name: GPU analyzer from TensorFlow, only when LiteRT's is missing
+        if: steps.gpu.outputs.analyzer != 'ok'
+        continue-on-error: true
+        run: |
+          python -m venv "$RUNNER_TEMP/tf"
+          "$RUNNER_TEMP/tf/bin/pip" install -q tensorflow-cpu
+          "$RUNNER_TEMP/tf/bin/python" -m export.gpu_check --analyzer-only --out build/gpu-tf --variants build/variants \
+            --shipped "build/classifier/$SHIP/gender.tflite" --detector build/detector/detector.tflite \
+            --face-models data-faces/models
+      - name: Write the variants report
+        if: ${{ !cancelled() }}
+        run: |
+          python -m export.variants_report --shipped "build/classifier/$SHIP" --face "build/face/$FACE_SHIP" \
+            --variants build/variants --data data --faces data-faces --gpu build/gpu --gpu-fallback build/gpu-tf \
+            --models build/models --out build/variants-report
+      - name: Keep the GPU check files with the report
+        if: always()
+        run: |
+          mkdir -p build/variants-report
+          if [ -d build/gpu ]; then cp -r build/gpu build/variants-report/; fi
+          if [ -d build/gpu-tf ]; then cp -r build/gpu-tf build/variants-report/; fi
+      - name: Add the report to the run summary
+        if: always()
+        run: |
+          if [ -f build/variants-report/report.md ]; then
+            cat build/variants-report/report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '## Classifier speed variants\n\nNo report: see the job log.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: classifier-variants
+          path: ml/build/variants-report/
+          if-no-files-found: warn
+          retention-days: 30
 
   package:
     needs: [data, detector, classifier, face_data, face_parity, face_gender]

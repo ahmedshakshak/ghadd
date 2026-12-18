@@ -71,6 +71,52 @@ def _float16(content: bytes, target: Path) -> Path:
     return target
 
 
+def static_int8(content: bytes, target: Path, samples: list[np.ndarray], range_method: str = "min_max") -> Path:
+    """int8 weights and activations (w8a8). `samples` calibrate the activation ranges. Input and output stay
+    float: the quantizer adds QUANTIZE and DEQUANTIZE at the graph edges."""
+    from ai_edge_litert.interpreter import Interpreter
+    from litert_quantizer import quantizer, recipe
+
+    interpreter = Interpreter(model_content=bytes(content))
+    signatures = interpreter.get_signature_list()
+    if signatures:
+        key = next(iter(signatures))
+        name = signatures[key]["inputs"][0]
+    else:
+        key, name = "serving_default", interpreter.get_input_details()[0]["name"]
+    params = None if range_method == "min_max" else {"range_method": range_method}
+    qt = quantizer.Quantizer(bytes(content))
+    qt.load_quantization_recipe(recipe.static_wi8_ai8(activation_algorithm_params=params))
+    calibration = qt.calibrate({key: [{name: sample} for sample in samples]})
+    target.parent.mkdir(parents=True, exist_ok=True)
+    qt.quantize(calibration).export_model(str(target), overwrite=True)
+    return target
+
+
+def io_runner(path: Path, threads: int = 4):
+    """Like ghadd_ml.shield.tflite_runner, but also takes models with a quantized input or output."""
+    from ai_edge_litert.interpreter import Interpreter
+
+    interpreter = Interpreter(model_path=str(path), num_threads=threads)
+    interpreter.allocate_tensors()
+    source = interpreter.get_input_details()[0]
+    output = interpreter.get_output_details()[0]
+    in_type, out_type = np.dtype(source["dtype"]), np.dtype(output["dtype"])
+    in_scale, in_zero = source["quantization"]
+    out_scale, out_zero = output["quantization"]
+
+    def run(tensor: np.ndarray) -> np.ndarray:
+        if in_type != np.float32:
+            limits = np.iinfo(in_type)
+            tensor = np.clip(np.round(tensor / in_scale) + in_zero, limits.min, limits.max).astype(in_type)
+        interpreter.set_tensor(source["index"], tensor)
+        interpreter.invoke()
+        value = np.array(interpreter.get_tensor(output["index"]))
+        return value if out_type == np.float32 else (value.astype(np.float32) - out_zero) * out_scale
+
+    return run
+
+
 def tensor_details(path: Path) -> tuple[dict, dict]:
     from ai_edge_litert.interpreter import Interpreter
 
