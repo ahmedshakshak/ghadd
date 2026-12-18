@@ -9,7 +9,7 @@
 **Ghadd: Gaze Guard. Privacy policy.**
 Last updated: 18 December 2026
 
-**Short version.** Ghadd has no server, no account, no ads and no analytics. The developer receives no data from your phone, unless you choose to send a report. Your settings stay on your phone. Two things use the network: block-list downloads and encrypted DNS lookups. Both are explained below.
+**Short version.** Ghadd has no server, no account, no ads and no analytics. The developer receives no data from your phone, unless you choose to send a report. Your settings stay on your phone, unless you send a report. Two things use the network: block-list downloads and encrypted DNS lookups. Both are explained below.
 
 **Who we are.** Ghadd is free software (AGPL-3.0) by Ahmed Shakshak. Source code: <https://github.com/ahmedshakshak/ghadd>. Contact: ghadd.support@gmail.com.
 
@@ -70,7 +70,7 @@ If this policy changes, the new version will be here with a new date, and the ch
 **غضّ: عونك على غضّ البصر. سياسة الخصوصية.**
 آخر تحديث: 18 ديسمبر 2026
 
-**باختصار.** ليس لغضّ خادم ولا حساب ولا إعلانات ولا أدوات تحليل. ولا يتلقّى المطوّر أي بيانات من هاتفك، إلا إذا اخترت إرسال تقرير. وتبقى إعداداتك على هاتفك. ويستخدم غضّ الشبكة لأمرين: تنزيل قوائم الحجب، وطلبات DNS المشفّرة، ويأتي شرحهما أدناه.
+**باختصار.** ليس لغضّ خادم ولا حساب ولا إعلانات ولا أدوات تحليل. ولا يتلقّى المطوّر أي بيانات من هاتفك، إلا إذا اخترت إرسال تقرير. وتبقى إعداداتك على هاتفك، إلا إذا أرسلت تقريرًا. ويستخدم غضّ الشبكة لأمرين: تنزيل قوائم الحجب، وطلبات DNS المشفّرة، ويأتي شرحهما أدناه.
 
 **من نحن.** «غضّ» برنامج حر (AGPL-3.0) من تطوير أحمد شكشك. الكود المصدري: <https://github.com/ahmedshakshak/ghadd>. للتواصل: ghadd.support@gmail.com.
 

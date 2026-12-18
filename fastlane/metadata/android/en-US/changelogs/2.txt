@@ -1,2 +1,6 @@
 • Ads-only mode now also covers Sponsored posts in Instagram and Facebook.
+• A short guide shows what to tap before Android settings open.
+• Recent activity: a switch to stop recording it.
+• Home shows the last app's tile.
+• Reports: the email app is filled in for you, and reports say more about the shield.
 • Fixes reports that lost their screenshots.
