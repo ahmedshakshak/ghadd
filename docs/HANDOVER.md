@@ -59,10 +59,10 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 
 ## 4. Next steps, in order
 
-1. **Ahmed only**: create the signing key and the four GitHub secrets (`docs/store/signing.md`), then push tag `v1.0.0` (versionName is already 1.0.0). The release workflow signs APKs and builds the AAB.
+1. **Play closed test (status 2026-12-18)**: the developer account (personal, "AhmedShakshak") is approved. The app `com.ghadd.app` is set up in Play Console: every App content form, store settings, English and Arabic listings with images. Release 1 (1.0.0) on "Closed testing - Alpha" (178 countries) was submitted for review on 2026-12-18, with the Accessibility declaration and its unlisted demo video. Still open: Ahmed adds 15–20 testers; after 14 days with at least 12 opted in, apply for production access. The signing key and the four GitHub secrets exist; the release workflow can run by hand (no GitHub release) or on tag `v1.0.0`.
 2. **Real-phone test, round 2**: Ahmed's first review is done. Check on the phone what is still open: network speed (item 26), the ad close ways out with CapCut ads (item 27), then battery, OEM battery killers and banking apps. Use `docs/testing/real-phone-test-guide.md`. Collect misses and wrong covers with "Report a miss" in the test build (decision 0046); reports leave the phone only when Ahmed shares them.
 3. **Ahmed's review items**: curated drafts (`blocklists/curated/*`: per-app lists, marriage allowlist, never-block, ad-sdk hints), the Samsung Arabic labels named in decision 0050 (the rest of the Arabic was reviewed 2026-12-17), the Data safety answer (`docs/store/play-console.md`), unverified `ad_rules.json` entries (`docs/architecture/ad-rules-format.md`).
-4. **Release**: APK on GitHub first, then Play (`docs/store/release-checklist.md`), then F-Droid (`docs/store/fdroid.md`). Host the privacy policy.
+4. **Release**: tag `v1.0.0` for the GitHub APK release when Ahmed is ready; Play production after the closed test; then F-Droid (`docs/store/fdroid.md`). The privacy policy is hosted at https://ahmedshakshak.github.io/ghadd/privacy/. Change requests from testing collect in `docs/testing/2026-12-18-test-phase-change-requests.md`.
 5. **Detection quality**, from reports: misses and brief wrong-gender labels (item 30), small people (item 28, deferred: CPU cost). Rates per threshold are in each models release `report.md` (0042, 0043).
 6. **Later (v2)**: filtered browser and iOS (0015, 0016, 0018).
 
