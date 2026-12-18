@@ -55,3 +55,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0049](0049-sponsored-post-frame-cover.md) | Sponsored posts: cover the post, not the window | Technical | Accepted (amended: Instagram rows, each post checked once, no sticky covers; ads-only mode covers posts with no check) |
 | [0050](0050-arabic-voice.md) | Arabic voice, terms, digits and plurals | Business | Accepted (native review 2026-12-17) |
 | [0051](0051-privacy-policy-on-github-pages.md) | Privacy policy on GitHub Pages, data safety declares DNS lookups | Policy | Accepted |
+| [0052](0052-settings-guide-sheet.md) | A short guide before Android settings open, per phone maker and Android version | Business | Accepted |

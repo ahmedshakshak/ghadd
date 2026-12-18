@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- الدليل قبل فتح إعدادات الهاتف (القرار 0052). أسماء قوائم سامسونج بالعربية غير مؤكدة، فتُوصف دون علامات «». -->
+<resources>
+    <string name="guide_open_settings">فتح الإعدادات</string>
+    <string name="guide_open_app_info">فتح معلومات التطبيق</string>
+    <string name="guide_names_hint">قد تختلف أسماء القوائم قليلًا في هاتفك.</string>
+
+    <string name="guide_title_shield">تشغيل ستر الشاشة</string>
+    <string name="guide_title_battery">إزالة قيود البطارية</string>
+    <string name="guide_title_vpn">إبقاء حجب المواقع يعمل دائمًا</string>
+    <string name="guide_title_dns">ضبط DNS الخاص على الوضع التلقائي</string>
+
+    <!-- إمكانية الوصول: سامسونج -->
+    <string name="guide_acc_samsung_installed_apps">الضغط على قسم التطبيقات المثبّتة</string>
+    <string name="guide_acc_samsung_installed_services">الضغط على قسم الخدمات المثبّتة</string>
+    <!-- إمكانية الوصول: بكسل والهواتف الأخرى -->
+    <string name="guide_acc_downloaded_apps">الضغط على «غضّ» في قسم التطبيقات المنزّلة</string>
+    <string name="guide_acc_downloaded_services">الضغط على «غضّ» في قسم الخدمات المنزّلة</string>
+    <string name="guide_acc_use_ghadd">تفعيل مفتاح استخدام غضّ</string>
+
+    <!-- أندرويد 13 وما بعده يمنع المفتاح للتطبيقات المثبّتة من ملف (نسخة APK فقط) -->
+    <string name="guide_restricted_title">هل المفتاح رمادي، ويقول أندرويد إن الإعداد محظور؟</string>
+    <string name="guide_restricted_body">يمنعه أندرويد في التطبيقات المثبّتة من ملف. وللسماح به:</string>
+    <string name="guide_restricted_step_1">إغلاق رسالة أندرويد، ثم الرجوع إلى هنا</string>
+    <string name="guide_restricted_step_2">الضغط على «فتح معلومات التطبيق»، ثم قائمة النقاط الثلاث</string>
+    <string name="guide_restricted_step_3">اختيار السماح بالإعدادات المحظورة، ثم تفعيل غضّ</string>
+
+    <!-- البطارية: بكسل والهواتف الأخرى -->
+    <string name="guide_battery_list_all">الضغط على القائمة في الأعلى، ثم اختيار «جميع التطبيقات»</string>
+    <string name="guide_battery_dont_optimize">اختيار «عدم تحسين»، ثم التأكيد</string>
+    <!-- البطارية: سامسونج، أندرويد 12 وما بعده -->
+    <string name="guide_battery_samsung_tap_battery">الضغط على خيار البطارية</string>
+    <string name="guide_battery_samsung_unrestricted">اختيار الاستخدام دون قيود</string>
+    <!-- البطارية: سامسونج، أندرويد 11 -->
+    <string name="guide_battery_samsung_list_all">الضغط على القائمة في الأعلى، ثم اختيار كل التطبيقات</string>
+    <string name="guide_battery_samsung_switch_off">إيقاف المفتاح بجانب «غضّ»</string>
+
+    <!-- شبكة VPN الدائمة -->
+    <string name="guide_vpn_gear">الضغط على رمز الترس بجانب «غضّ»</string>
+    <string name="guide_vpn_always_on">تفعيل خيار تشغيل شبكة VPN دائمًا</string>
+
+    <!-- DNS الخاص -->
+    <string name="guide_dns_samsung_more">الضغط على إعدادات الاتصال الإضافية</string>
+    <string name="guide_dns_private">الضغط على خيار DNS الخاص</string>
+    <string name="guide_dns_automatic">اختيار الوضع التلقائي</string>
+    <string name="guide_dns_save">حفظ الاختيار</string>
+</resources>

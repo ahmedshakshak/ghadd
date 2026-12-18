@@ -6,13 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.ghadd.app.MainActivity
 import com.ghadd.app.R
+import com.ghadd.app.ui.guide.accessibilitySettingsIntent
 import com.ghadd.core.data.LatinDigits
 
 /**
@@ -43,7 +43,7 @@ class AndroidShieldStoppedNotifier(
                 PendingIntent.getActivity(
                     context,
                     REQUEST_SETTINGS,
-                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    accessibilitySettingsIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     PendingIntent.FLAG_IMMUTABLE,
                 )
             } else {

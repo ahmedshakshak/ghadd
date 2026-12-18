@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import com.ghadd.app.ui.guide.SettingsGuideHost
 import com.ghadd.app.ui.nav.GhaddNavHost
 import com.ghadd.app.ui.nav.Routes
 import com.ghadd.app.ui.theme.GhaddTheme
@@ -31,7 +32,7 @@ class MainActivity : AppCompatActivity() {
             }
         setContent {
             GhaddTheme {
-                GhaddNavHost(container, openRoute)
+                SettingsGuideHost { GhaddNavHost(container, openRoute) }
             }
         }
     }

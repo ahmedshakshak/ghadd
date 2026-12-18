@@ -1,8 +1,5 @@
 package com.ghadd.app.ui.keeprunning
 
-import android.content.Context
-import android.content.Intent
-import android.provider.Settings
 import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
 import androidx.compose.material3.OutlinedButton
@@ -24,9 +21,9 @@ import com.ghadd.app.ui.common.DisclosureGateHost
 import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
-import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.openUrl
-import com.ghadd.app.ui.common.openVpnSettings
+import com.ghadd.app.ui.guide.GuideTopic
+import com.ghadd.app.ui.guide.rememberSettingsOpener
 
 /**
  * "Keep Ghadd running" (decision 0045): one page for both parts. The filter's always-on VPN
@@ -37,7 +34,7 @@ import com.ghadd.app.ui.common.openVpnSettings
 fun KeepRunningScreen(
     viewModel: KeepRunningViewModel,
     onBack: () -> Unit,
-    openAccessibilitySettings: () -> Unit = LocalContext.current.let { context -> { context.openAccessibilitySettings() } },
+    openAccessibilitySettings: () -> Unit = rememberSettingsOpener(GuideTopic.ACCESSIBILITY),
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -46,10 +43,10 @@ fun KeepRunningScreen(
         KeepRunningContent(
             state = state,
             onBack = onBack,
-            onOpenBattery = { context.openBatteryOptimizationSettings() },
+            onOpenBattery = rememberSettingsOpener(GuideTopic.BATTERY),
             onOpenHelp = { context.openUrl(state.brand.helpUrl) },
             onOpenAccessibility = viewModel::requestShieldSettings,
-            onOpenVpnSettings = { context.openVpnSettings() },
+            onOpenVpnSettings = rememberSettingsOpener(GuideTopic.ALWAYS_ON_VPN),
         )
     }
 }
@@ -76,7 +73,6 @@ fun KeepRunningContent(
         SectionTitle(stringResource(R.string.keep_shield_title))
         Body(stringResource(if (state.batteryUnrestricted) R.string.keep_battery_ok else R.string.keep_battery_limited))
         if (!state.batteryUnrestricted) {
-            Hint(stringResource(R.string.keep_battery_steps))
             OutlinedButton(onClick = onOpenBattery) { Text(stringResource(R.string.keep_battery_action)) }
         }
 
@@ -95,18 +91,6 @@ fun KeepRunningContent(
         SectionTitle(stringResource(R.string.keep_stopped_title))
         Body(stringResource(R.string.keep_stopped_body))
         OutlinedButton(onClick = onOpenAccessibility) { Text(stringResource(R.string.action_accessibility_settings)) }
-    }
-}
-
-/**
- * The battery optimization list. Play allows the direct exemption prompt only for some kinds of
- * apps, so Ghadd opens the list and never declares `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (0036).
- */
-private fun Context.openBatteryOptimizationSettings() {
-    try {
-        startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: android.content.ActivityNotFoundException) {
-        // Some phones hide this list. The brand steps below still apply.
     }
 }
 
