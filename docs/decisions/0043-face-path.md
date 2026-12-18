@@ -1,6 +1,6 @@
 # 0043. Face path and one TinyCLIP 39M encoder for body and face
 
-- **Status:** Accepted (numbers updated from the shipping models run, 2026-12-16)
+- **Status:** Accepted (numbers updated from the shipping models run, 2026-12-16). Amended 2026-12-18: face first, stop early
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `ml/` (`export/config.py`, `export/classifier.py`, `export/face_data.py`, `export/face_gender.py`, `export/face_parity.py`, `export/face_report.py`, `export/package.py`, `export/smoke.py`, `ghadd_ml/blazeface.py`, `ghadd_ml/faces.py`, `ghadd_ml/gender.py`, `eval/fusion.py`, `eval/reveal.py`), `.github/workflows/models.yml`, `docs/architecture/model-format.md`, `android/core/detection`, app licenses screen (`NOTICE.txt`). Amends 0006 and 0025 (the body classifier becomes TinyCLIP ViT-39M/16). Wiring into `core:policy` and `feature:shield` comes later.
@@ -134,3 +134,33 @@ The 39M body head alone hides more than the 8M head did (58.2% against 48.8% for
 - **A small CNN trained from scratch on FairFace in CI:** smaller and faster, but CI has only CPUs, and a CLIP encoder trained on millions of web images handles headscarves, make-up and beards better than a model that sees 8,000 faces.
 - **Fusion gates that add no wrong reveal at all:** no grid row met that on the portraits, where the body alone revealed almost no one in the target; the weighted cost makes the trade-off explicit instead.
 - **UTKFace, CelebA, IMDB-WIKI, Adience for training:** their terms forbid commercial use or allow research only.
+
+## Amended (2026-12-18): face first, stop early
+
+Approved by Ahmed on 2026-12-18. On weak phones the encoder runs on the CPU and takes most of each capture's time (see Latency). A person with a usable face costs two encoder runs: the face crop and the body crop.
+
+**The rule** (`FaceAwareGenderClassifier`, `FaceBodyFusion.stopsEarly`):
+
+- The face path runs first: BlazeFace on the top of the person box, then the face head on a usable face.
+- The face head gives the target label (Women: female, Men: male) at `faceSure` or more. Then that is the answer, and the body head does not run.
+- That answer must also reach the highest sensitivity, 0.90 (0044). So it is always a target vote that hides for good (0042).
+- With `faceSure` 0.95 the second check changes nothing. It guards against a later models release with a lower `faceSure`.
+- In every other case the body head runs, and the two answers combine as above. That is: no usable face, an unsure face, or a face for the other label.
+- Agreeing heads (0053) still needs both answers. A skipped body head gives no agreement.
+- All people and "hide all people" classify no one, as before.
+
+**Data path:**
+
+- `GenderClassifier.classify` gets an overload with `stopOn`, the label that hides the person. By default it ignores `stopOn`, so the body-only classifier and the test fakes do not change.
+- `FrameAnalyzer` passes the target's label on each classification.
+- `FaceAnswer.body` is null when the body head did not run (`bodySkipped`).
+- Debug reports: the answer object gets `"bodySkipped"`, and the logcat line says `body skipped`. `classifierMs` drops for these people.
+
+**Why:** a person whom the face already hides needs no body answer. That saves one encoder run, about half of that person's classifier time.
+
+**Risk: a little more over-hiding, never a wrong reveal.**
+
+- Before, a sure target face and a body at `bodySure` or more for the other label gave no answer (a conflict). Now the face answer hides that person for good.
+- In every other case the person gets a target vote, as before.
+- Skipping the body head never shows anyone.
+- `ml/eval` does not simulate the skip, so the tables above do not include it. The extra over-hiding is limited to the conflict case above.

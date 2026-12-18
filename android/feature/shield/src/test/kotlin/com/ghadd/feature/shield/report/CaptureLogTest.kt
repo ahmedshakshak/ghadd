@@ -173,6 +173,40 @@ class CaptureLogTest {
         )
     }
 
+    /** Decision 0043, amended: a sure face answer for the target stopped early, so the body head did not run. */
+    @Test
+    fun `a skipped body head is logged`() {
+        val skipped =
+            AnswerLog(
+                result = GenderResult(Gender.FEMALE, 0.97f),
+                source = AnswerSource.FACE,
+                body = null,
+                face = face,
+                faceGender = GenderResult(Gender.FEMALE, 0.97f),
+                nanos = 20_000_000L,
+                bodySkipped = true,
+            )
+        val answer =
+            CaptureLog
+                .json(entry(skipped), 0L, "x")["people"]!!
+                .jsonArray
+                .single()
+                .jsonObject
+                .obj("answer")
+        assertTrue(answer["bodySkipped"]!!.jsonPrimitive.boolean)
+        assertTrue(answer["facePath"]!!.jsonPrimitive.boolean)
+        assertFalse(answer.containsKey("body"))
+        assertTrue(CaptureLog.summary(entry(skipped)).contains("now F 0.97 face (body skipped, face F 0.97)"))
+        val ran =
+            CaptureLog
+                .json(entry(faceAnswer), 0L, "x")["people"]!!
+                .jsonArray
+                .single()
+                .jsonObject
+                .obj("answer")
+        assertFalse(ran["bodySkipped"]!!.jsonPrimitive.boolean)
+    }
+
     /** Decision 0053: a person shown on agreeing heads is provisional, and the log says so. */
     @Test
     fun `a person shown on agreeing heads is logged as provisional`() {

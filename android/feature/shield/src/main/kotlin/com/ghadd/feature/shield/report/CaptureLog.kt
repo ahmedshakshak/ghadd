@@ -142,12 +142,13 @@ internal object CaptureLog {
     private fun answerText(a: AnswerLog): String {
         val face =
             when {
-                a.body == null -> "no face path"
+                !a.facePath -> "no face path"
                 a.face == null -> "no face"
                 a.faceGender == null -> "face too small or unsure (${round(a.face.score)})"
                 else -> "face ${result(a.faceGender)}"
             }
-        return "${result(a.result)} ${a.source.label} (body ${a.body?.let(::result) ?: result(a.result)}, $face)"
+        val body = if (a.bodySkipped) "skipped" else a.body?.let(::result) ?: result(a.result)
+        return "${result(a.result)} ${a.source.label} (body $body, $face)"
     }
 
     private fun person(t: TrackLog): JsonObject =
@@ -177,8 +178,9 @@ internal object CaptureLog {
                     put("confidence", round(a.result.confidence))
                     put("source", a.source.label)
                     put("ms", millis(a.nanos))
-                    put("facePath", a.body != null)
+                    put("facePath", a.facePath)
                     a.body?.let { put("body", genderJson(it)) }
+                    put("bodySkipped", a.bodySkipped)
                     putJsonObject("face") {
                         put("found", a.face != null)
                         put("usable", a.faceGender != null)

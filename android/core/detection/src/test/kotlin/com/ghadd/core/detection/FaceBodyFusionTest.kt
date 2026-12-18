@@ -90,6 +90,50 @@ class FaceBodyFusionTest {
     }
 
     @Test
+    fun `only a sure face answer for the stop label stops early`() {
+        assertTrue(rule.stopsEarly(female(0.9f), Gender.FEMALE))
+        assertTrue(rule.stopsEarly(male(0.97f), Gender.MALE))
+        assertFalse(rule.stopsEarly(female(0.89f), Gender.FEMALE)) // not sure
+        assertFalse(rule.stopsEarly(male(0.99f), Gender.FEMALE)) // the other label
+        assertFalse(rule.stopsEarly(female(0.99f), null)) // no stop label
+        assertFalse(rule.stopsEarly(null, Gender.FEMALE)) // no usable face
+        assertFalse(rule.stopsEarly(GenderResult.UNKNOWN, Gender.UNKNOWN))
+        // A face answer that stops early always hides for good: it is at least the highest sensitivity.
+        val lowFaceSure = FaceBodyFusion(fusion.copy(faceSure = 0.8f))
+        assertFalse(lowFaceSure.stopsEarly(female(0.85f), Gender.FEMALE))
+        assertTrue(lowFaceSure.stopsEarly(female(0.9f), Gender.FEMALE))
+    }
+
+    @Test
+    fun `a sure face answer for the stop label skips the body head`() {
+        val body = FakeGenderClassifier { male(0.99f) }
+        val faces = FakeFaceDetector { FaceDetection(faceBox, 0.9f) }
+        val classifier = FaceAwareGenderClassifier(body, faces, FakeFaceGenderClassifier { female(0.97f) }, fusion)
+        assertEquals(female(0.97f), classifier.classify(frame, person, Gender.FEMALE))
+        assertTrue(body.classified.isEmpty())
+        val last = classifier.last!!
+        assertTrue(last.bodySkipped)
+        assertNull(last.body)
+        assertEquals(female(0.97f), last.combined)
+        // Without a stop label both heads run, and a strong body for the other label is a conflict.
+        assertEquals(GenderResult.UNKNOWN, classifier.classify(frame, person))
+        assertEquals(listOf(person), body.classified)
+        assertFalse(classifier.last!!.bodySkipped)
+    }
+
+    @Test
+    fun `a face answer that does not stop early runs the body head as before`() {
+        val body = FakeGenderClassifier { male(0.7f) }
+        val faceGender = FakeFaceGenderClassifier { female(0.85f) }
+        val classifier = FaceAwareGenderClassifier(body, FakeFaceDetector { FaceDetection(faceBox, 0.9f) }, faceGender, fusion)
+        assertEquals(GenderResult.UNKNOWN, classifier.classify(frame, person, Gender.FEMALE))
+        faceGender.answer = { male(0.97f) }
+        assertEquals(male(0.97f), classifier.classify(frame, person, Gender.FEMALE))
+        assertEquals(2, body.classified.size)
+        assertEquals(male(0.7f), classifier.last!!.body)
+    }
+
+    @Test
     fun `closing closes every part`() {
         val body = FakeGenderClassifier()
         val faces = FakeFaceDetector()

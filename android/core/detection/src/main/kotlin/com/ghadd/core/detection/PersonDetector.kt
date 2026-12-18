@@ -42,4 +42,14 @@ interface GenderClassifier : Closeable {
         frame: PixelFrame,
         box: BoundingBox,
     ): GenderResult
+
+    /**
+     * As [classify]. [stopOn] is the label that hides the person: a classifier may stop early once it
+     * is sure of it (decision 0043). Null: no early stop.
+     */
+    fun classify(
+        frame: PixelFrame,
+        box: BoundingBox,
+        stopOn: Gender?,
+    ): GenderResult = classify(frame, box)
 }
