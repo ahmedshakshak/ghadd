@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The guide before Android settings open (decision 0052). Menu names are Android's English labels. -->
+<resources>
+    <string name="guide_open_settings">Open settings</string>
+    <string name="guide_open_app_info">Open App info</string>
+    <string name="guide_names_hint">Menu names can differ a little on your phone.</string>
+
+    <string name="guide_title_shield">Turn on the screen shield</string>
+    <string name="guide_title_battery">Remove battery limits</string>
+    <string name="guide_title_vpn">Keep the site filter always on</string>
+    <string name="guide_title_dns">Set Private DNS to Automatic</string>
+
+    <!-- Accessibility: Samsung One UI. Android 11 says services, Android 12+ says apps. -->
+    <string name="guide_acc_samsung_installed_apps">Tap Installed apps</string>
+    <string name="guide_acc_samsung_installed_services">Tap Installed services</string>
+    <!-- Accessibility: Pixel and other phones -->
+    <string name="guide_acc_downloaded_apps">Tap Ghadd under Downloaded apps</string>
+    <string name="guide_acc_downloaded_services">Tap Ghadd under Downloaded services</string>
+    <string name="guide_acc_use_ghadd">Turn on Use Ghadd</string>
+
+    <!-- Android 13+ blocks the switch for apps installed from a file (apk build only). -->
+    <string name="guide_restricted_title">Is the switch grey, with Restricted setting?</string>
+    <string name="guide_restricted_body">Android blocks it for apps installed from a file. To allow it:</string>
+    <string name="guide_restricted_step_1">Tap OK on Android\'s message, then come back here</string>
+    <string name="guide_restricted_step_2">Tap Open App info, then the three-dot menu</string>
+    <string name="guide_restricted_step_3">Choose Allow restricted settings, then switch Ghadd on</string>
+
+    <!-- Battery: Pixel and other phones (battery optimization list) -->
+    <string name="guide_battery_list_all">Tap Not optimized at the top, then choose All apps</string>
+    <string name="guide_battery_dont_optimize">Choose Don\'t optimize, then tap Done</string>
+    <!-- Battery: Samsung, Android 12+ (App info) -->
+    <string name="guide_battery_samsung_tap_battery">Tap Battery</string>
+    <string name="guide_battery_samsung_unrestricted">Choose Unrestricted</string>
+    <!-- Battery: Samsung, Android 11 (battery optimization list) -->
+    <string name="guide_battery_samsung_list_all">Tap Apps not optimized at the top, then choose All</string>
+    <string name="guide_battery_samsung_switch_off">Turn off the switch next to Ghadd</string>
+
+    <!-- Always-on VPN -->
+    <string name="guide_vpn_gear">Tap the gear next to Ghadd</string>
+    <string name="guide_vpn_always_on">Turn on Always-on VPN</string>
+
+    <!-- Private DNS -->
+    <string name="guide_dns_samsung_more">Tap More connection settings</string>
+    <string name="guide_dns_private">Tap Private DNS</string>
+    <string name="guide_dns_automatic">Choose Automatic</string>
+    <string name="guide_dns_save">Tap Save</string>
+</resources>

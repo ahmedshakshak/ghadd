@@ -76,10 +76,11 @@ import com.ghadd.app.ui.common.formatClockTime
 import com.ghadd.app.ui.common.isolate
 import com.ghadd.app.ui.common.onLabel
 import com.ghadd.app.ui.common.openAccessibilitySettings
-import com.ghadd.app.ui.common.openNetworkSettings
 import com.ghadd.app.ui.common.openUrl
 import com.ghadd.app.ui.common.rememberVpnPermissionRequester
 import com.ghadd.app.ui.common.uiLocale
+import com.ghadd.app.ui.guide.GuideTopic
+import com.ghadd.app.ui.guide.rememberSettingsOpener
 import com.ghadd.app.ui.theme.statusColors
 import kotlinx.coroutines.delay
 import kotlin.time.Duration
@@ -107,11 +108,12 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     navigation: HomeNavigation,
     askVpnPermission: () -> Unit = rememberVpnPermissionRequester { granted -> if (granted) viewModel.startProtection() },
-    openAccessibilitySettings: () -> Unit = LocalContext.current.let { context -> { context.openAccessibilitySettings() } },
+    openAccessibilitySettings: () -> Unit = rememberSettingsOpener(GuideTopic.ACCESSIBILITY),
 ) {
     val state by viewModel.state.collectAsState()
     val ignored by viewModel.ignoredBar.collectAsState()
     val context = LocalContext.current
+    val openPrivateDns = rememberSettingsOpener(GuideTopic.PRIVATE_DNS)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     val latestVersionUrl = stringResource(R.string.home_releases_url)
     DisclosureGateHost(
@@ -133,9 +135,10 @@ fun HomeScreen(
                     resumeShield = viewModel::resumeShield,
                     turnOnFilter = viewModel::turnOnFilter,
                     turnOnShield = viewModel::turnOnShield,
-                    openPrivateDns = { context.openNetworkSettings() },
+                    openPrivateDns = openPrivateDns,
                     getLatestVersion = { context.openUrl(latestVersionUrl) },
-                    openAccessibility = openAccessibilitySettings,
+                    // The banking dialog already says what to do: switch Ghadd off. No turn-on guide.
+                    openAccessibility = { context.openAccessibilitySettings() },
                     ignoreLastApp = viewModel::ignoreLastApp,
                     undoIgnore = viewModel::undoIgnore,
                     dismissIgnoredBar = viewModel::dismissIgnoredBar,

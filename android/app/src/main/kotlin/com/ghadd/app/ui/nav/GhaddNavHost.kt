@@ -3,7 +3,6 @@ package com.ghadd.app.ui.nav
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -13,7 +12,6 @@ import com.ghadd.app.ui.about.AboutScreen
 import com.ghadd.app.ui.about.AboutViewModel
 import com.ghadd.app.ui.about.LicensesScreen
 import com.ghadd.app.ui.about.LicensesViewModel
-import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.rememberVpnPermissionRequester
 import com.ghadd.app.ui.diagnostics.DiagnosticsScreen
 import com.ghadd.app.ui.diagnostics.DiagnosticsViewModel
@@ -21,6 +19,8 @@ import com.ghadd.app.ui.filter.ActivityScreen
 import com.ghadd.app.ui.filter.ActivityViewModel
 import com.ghadd.app.ui.filter.FilterBypassScreen
 import com.ghadd.app.ui.filter.FilterBypassViewModel
+import com.ghadd.app.ui.guide.GuideTopic
+import com.ghadd.app.ui.guide.rememberSettingsOpener
 import com.ghadd.app.ui.home.HomeNavigation
 import com.ghadd.app.ui.home.HomeScreen
 import com.ghadd.app.ui.home.HomeViewModel
@@ -80,12 +80,11 @@ fun GhaddNavHost(
     NavHost(nav, startDestination = start) {
         composable(Routes.ONBOARDING) {
             val vm = viewModel<OnboardingViewModel>(factory = factory)
-            val context = LocalContext.current
             val requestVpn = rememberVpnPermissionRequester(vm::onVpnPermissionResult)
             OnboardingScreen(
                 viewModel = vm,
                 requestVpnPermission = requestVpn,
-                openAccessibilitySettings = { context.openAccessibilitySettings() },
+                openAccessibilitySettings = rememberSettingsOpener(GuideTopic.ACCESSIBILITY),
                 onFinished = {
                     container.listRefreshScheduler.refreshNow()
                     nav.navigate(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } }

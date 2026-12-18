@@ -50,7 +50,6 @@
     <string name="keep_shield_title">Screen shield: battery</string>
     <string name="keep_battery_ok">Android does not limit Ghadd\'s battery use.</string>
     <string name="keep_battery_limited">Android may stop Ghadd to save battery.</string>
-    <string name="keep_battery_steps">In the list, choose All apps, find Ghadd, then choose Don\'t optimize.</string>
     <string name="keep_battery_action">Open battery optimization</string>
     <string name="keep_brand_title">Steps for %1$s phones</string>
     <string name="keep_brand_other_title">Steps for your phone</string>

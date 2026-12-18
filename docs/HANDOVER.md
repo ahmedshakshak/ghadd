@@ -46,7 +46,7 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 
 | Path | State |
 | --- | --- |
-| `docs/` | Spec index (`README.md`), architecture and contracts, decisions 0001–0051 (index in `decisions/README.md`), competitor research, store and release docs, emulator test reports |
+| `docs/` | Spec index (`README.md`), architecture and contracts, decisions 0001–0052 (index in `decisions/README.md`), competitor research, store and release docs, emulator test reports |
 | `blocklists/` | `lists.yaml` (verified URLs), `safesearch.yaml`, curated drafts (`curated/`, marked "needs review") |
 | `tools/blocklist-compiler/` | Go compiler: `.ghbl` + manifest + `safesearch.json` + per-file release assets (0020, 0034) |
 | `android/core/*` | `model`, `blocklist` (hash, `.ghbl`, matcher), `dns` (packet + DNS codecs, filter engine), `policy` (hide policy, votes, tracker, Smart Strict risk, ad rules, close button and X-shape finder, ad cover controller), `data` (settings, list updates), `detection` (LiteRT YOLO11n person detector, BlazeFace face detector, TinyCLIP 39M gender heads) |

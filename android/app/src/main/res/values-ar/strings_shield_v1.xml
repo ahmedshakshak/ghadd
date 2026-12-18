@@ -50,7 +50,6 @@
     <string name="keep_shield_title">ستر الشاشة: البطارية</string>
     <string name="keep_battery_ok">لا يقيّد أندرويد استهلاك غضّ للبطارية.</string>
     <string name="keep_battery_limited">قد يوقف أندرويد غضّ لتوفير البطارية.</string>
-    <string name="keep_battery_steps">في القائمة: اختيار «جميع التطبيقات»، ثم «غضّ»، ثم «عدم تحسين».</string>
     <string name="keep_battery_action">فتح «تحسين البطارية»</string>
     <string name="keep_brand_title">خطوات لهواتف %1$s</string>
     <string name="keep_brand_other_title">خطوات لهاتفك</string>
