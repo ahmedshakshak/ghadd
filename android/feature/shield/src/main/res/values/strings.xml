@@ -8,6 +8,7 @@
     <string name="shield_label_ad_stays_covered">An ad is playing. It stays covered until it ends.</string>
     <string name="shield_label_checking_for_you">Checking this for you…</string>
     <string name="shield_label_checking">Checking…</string>
+    <string name="shield_label_sponsored_covered">Sponsored post covered</string>
     <string name="shield_label_protected">This screen can\'t be checked. It stays covered.</string>
     <string name="shield_label_close_button">Close button below</string>
     <plurals name="shield_label_edges_open_in">

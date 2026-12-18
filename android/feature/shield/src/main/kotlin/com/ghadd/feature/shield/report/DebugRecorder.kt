@@ -29,6 +29,9 @@ internal interface DebugSink {
         thumbnail: DebugThumbnail?,
     )
 
+    /** Gives back a [thumbnail] that no [record] got, so its buffer serves the next capture. */
+    fun release(thumbnail: DebugThumbnail) = Unit
+
     /** Item 25: one short line for logcat, such as why an event started no capture. */
     fun note(line: String) = Unit
 }
@@ -94,8 +97,12 @@ internal class DebugRecorder(
         try {
             executor.execute { write(entry, thumbnail, time) }
         } catch (e: RejectedExecutionException) {
-            thumbnail?.let { buffers.offer(it.pixels) }
+            thumbnail?.let(::release)
         }
+    }
+
+    override fun release(thumbnail: DebugThumbnail) {
+        buffers.offer(thumbnail.pixels)
     }
 
     override fun note(line: String) {
@@ -150,7 +157,7 @@ internal class DebugRecorder(
         } catch (e: Exception) {
             Log.w(TAG, "debug capture not saved", e)
         } finally {
-            thumbnail?.let { buffers.offer(it.pixels) }
+            thumbnail?.let(::release)
         }
     }
 

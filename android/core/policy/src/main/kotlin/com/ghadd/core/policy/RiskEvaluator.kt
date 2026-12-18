@@ -12,6 +12,7 @@ import com.ghadd.core.model.ShieldMode
  * switch each trigger off (decision 0047). With [hidePeople] off only a full-screen ad raises risk,
  * in every mode. Without [adCoverAllowed] an ad window and a Sponsored label are hints too. A
  * Sponsored post with a frame of its own raises no window-wide risk: [sponsoredFrames] (decision 0049).
+ * The ads-only mode gives these frames too, in every mode (decision 0047, amended 2026-12-18).
  * A label that scrolled off with its whole post raises none. Not thread-safe.
  */
 class RiskEvaluator(
@@ -22,7 +23,7 @@ class RiskEvaluator(
     /** Decision 0011 fallback: false in a build that may not cover ads. */
     private val adCoverAllowed: Boolean = true,
 ) {
-    /** Off: the shield hides nobody, so nothing is covered first but a full-screen ad (decision 0047). */
+    /** Off: the shield hides nobody. Only a full-screen ad and framed Sponsored posts are covered (decision 0047). */
     var hidePeople = true
 
     /** Off: a full-screen ad window is no trigger. Strict everywhere still covers every change. */
@@ -74,12 +75,19 @@ class RiskEvaluator(
         get() = if (labelsOn) labels else emptyList()
 
     private val labelsOn: Boolean
-        get() = adCoverAllowed && coverFirstSponsored && smartTriggersMatter && sponsoredOnScreen
+        get() = adCoverAllowed && coverFirstSponsored && (smartTriggersMatter || adsOnly) && sponsoredOnScreen
 
     private val framesOn: Boolean get() = labelsOn && sponsoredFramed
 
     private val coverFirstSupported: Boolean get() = apiLevel >= MIN_COVER_FIRST_API
     private val smartTriggersMatter: Boolean get() = hidePeople && mode == ShieldMode.SMART_STRICT && coverFirstSupported
+
+    /**
+     * Decision 0047 rule 2, amended 2026-12-18: Hide people off, ads covered. Sponsored posts are
+     * covered at their frames in every mode, and nothing checks them. A label without a frame
+     * covers nothing: no check could reveal the window.
+     */
+    private val adsOnly: Boolean get() = !hidePeople && adCoverOn && coverFirstSupported
     private val onShortVideo: Boolean get() = shortVideoWindow || shortVideoInTree
     private val adCoverOn: Boolean get() = adCoverAllowed && coverAds
 
@@ -134,10 +142,10 @@ class RiskEvaluator(
     private fun onTreeSnapshot(event: RiskEvent.TreeSnapshot) {
         if (packageName == null) switchPackage(event.packageName)
         // Window changes decide the front app; a stale snapshot of another app is dropped.
-        if (event.packageName != packageName || !smartTriggersMatter) return
+        if (event.packageName != packageName || !(smartTriggersMatter || adsOnly)) return
         val pkg = event.packageName
         val checkSponsored = coverFirstSponsored && rules.hasSponsoredRules(pkg)
-        val checkShortVideo = coverFirstShortVideoStart && rules.hasShortVideoRules(pkg)
+        val checkShortVideo = smartTriggersMatter && coverFirstShortVideoStart && rules.hasShortVideoRules(pkg)
         if (!checkSponsored && !checkShortVideo) return
         var sponsored = false
         var shortVideo = false

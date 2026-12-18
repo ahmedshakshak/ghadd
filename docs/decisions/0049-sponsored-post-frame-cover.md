@@ -1,6 +1,6 @@
 # 0049. Sponsored posts: cover the post, not the window
 
-- **Status:** Accepted (amended 2026-12-17 after phone test build 10: Instagram's rows, each post checked once, no sticky covers)
+- **Status:** Accepted (amended 2026-12-17 after phone test build 10: Instagram's rows, each post checked once, no sticky covers. Amended 2026-12-18: the ads-only mode)
 - **Date:** 2026-12-17
 - **Type:** Technical
 - **Affects:** `core:policy` (`RiskEvaluator`, `SponsoredFrames`, `SponsoredLabel`, `RiskEvent.TreeSnapshot`, `UiNode.isScrollable`, `UiNode.isVisibleToUser`), `feature:shield` (`ShieldController`, `PostCover`, `PostKey`, `UiSnapshot`, `ShieldRuntime`, `OverlayScene`, `OverlayRenderer`), `docs/store/play-console.md` sections 3 and 8, `docs/testing/real-phone-test-guide.md` (S4). Amends 0009 and 0021.
@@ -156,3 +156,19 @@ Ahmed scrolled Instagram for 3 minutes. He said most of the screen was covered w
 - Rows partly on screen kept their headers in the tree, far above the screen. Their labels kept the risk HIGH.
 
 This amendment changes the grouping, the reveal rule and the off-screen rules above. It adds post keys and the chain line.
+
+## Amended 2026-12-18: the ads-only mode
+
+Ahmed's report (Play build, Android 17): with Hide people off and Cover full-screen ads on, no Sponsored post was covered. Frames and post covers ran only with Hide people on, in "Cover risky moments first".
+
+- In the ads-only mode the post covers run in every mode (decision 0047, amended 2026-12-18).
+- Nothing checks a post then. No capture reveals it, and no deadline lifts it. The cover stays while the post shows.
+- The cover follows the post's view, as above. Scrolls read the post views and ask for tree reads, at most twice a second.
+- Scroll events also name the list for `SponsoredFrames`, as with Hide people on.
+- The cover goes when the post leaves the list or its label goes. A post back on screen is covered again.
+- A label without a frame covers nothing. The window cover would block the feed, and no check could reveal it.
+- The debug log still says `sponsored frame none: <reason>` and `sponsored post covered: <key>`.
+- The cover says "Sponsored post covered", not "Checking this for you…".
+- "Hide people switched off forgets every post" still holds. The next tree read then covers each post again.
+- A capture under a full-screen ad cover looks only for the X. It marks no post as checked.
+- Unit tests: `SponsoredFramesTest`, `RiskEvaluatorTest`, `ShieldControllerTest`.

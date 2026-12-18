@@ -414,6 +414,7 @@ private fun ShieldRow(
                 ShieldRowStatus.ON ->
                     when {
                         // Decision 0047: say what is on when the shield hides nobody.
+                        !state.hidePeople && state.coversSponsored -> stringResource(R.string.home_shield_on_ads_sponsored)
                         !state.hidePeople -> stringResource(R.string.home_shield_on_ads)
                         else -> state.choice?.let { stringResource(it.onLabel()) } ?: stringResource(R.string.status_on)
                     }

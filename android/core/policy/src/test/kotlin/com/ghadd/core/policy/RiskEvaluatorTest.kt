@@ -283,9 +283,13 @@ class RiskEvaluatorTest {
         assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(DnsAdDomain(100, "ads.example")))
         assertFalse(risk.adHintActive(200))
         risk.onEvent(WindowChanged(300, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        // Decision 0047, amended 2026-12-18: the walk looks for Sponsored posts only. A label raises no window-wide risk.
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(TreeSnapshot(350, INSTAGRAM, sponsoredTree)))
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(TreeSnapshot(360, INSTAGRAM, reelsTree)))
+        risk.coverFirstSponsored = false
         val counting = CountingNode()
         risk.onEvent(TreeSnapshot(400, INSTAGRAM, counting))
-        assertEquals(0, counting.childReads, "no tree walk for sponsored posts or reels")
+        assertEquals(0, counting.childReads, "no tree walk for reels")
         assertRisk(high(RiskReason.AD_SCREEN), risk.onEvent(WindowChanged(500, GAME, "com.google.android.gms.ads.AdActivity")))
         risk.coverAds = false
         assertRisk(normal(RiskReason.PEOPLE_OFF), risk.assess(600))

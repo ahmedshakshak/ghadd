@@ -117,6 +117,7 @@
     <string name="home_shield_on_men">يعمل، ويُخفي الرجال.</string>
     <string name="home_shield_on_all">يعمل، ويُخفي الجميع.</string>
     <string name="home_shield_on_ads">يعمل، ويغطّي إعلانات ملء الشاشة.</string>
+    <string name="home_shield_on_ads_sponsored">يعمل، ويغطّي إعلانات ملء الشاشة والمنشورات المموّلة.</string>
     <string name="home_shield_loading">يعمل. جارٍ التجهيز…</string>
     <string name="home_paused_until">متوقف مؤقتًا حتى %1$s</string>
     <string name="home_paused_manual">متوقف مؤقتًا حتى استئنافه</string>
@@ -219,6 +220,7 @@
     <string name="settings_advanced_all">يُخفي الأشخاص ويغطّي إعلانات ملء الشاشة</string>
     <string name="settings_advanced_people_only">يُخفي الأشخاص، ولا يغطّي الإعلانات.</string>
     <string name="settings_advanced_ads_only">يغطّي إعلانات ملء الشاشة فقط</string>
+    <string name="settings_advanced_ads_only_sponsored">يغطّي إعلانات ملء الشاشة والمنشورات المموّلة فقط</string>
     <string name="settings_needs_people">يحتاج إلى تفعيل «إخفاء الأشخاص» في «إعدادات متقدّمة».</string>
     <string name="advanced_intro">يمكنك هنا اختيار الأجزاء التي تعمل من ستر الشاشة.</string>
     <string name="advanced_hide_people">إخفاء الأشخاص</string>

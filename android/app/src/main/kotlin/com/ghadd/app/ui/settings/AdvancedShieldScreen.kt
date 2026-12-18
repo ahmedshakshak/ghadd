@@ -152,23 +152,30 @@ private fun RiskyMomentsGroup(
     s: FilterSettings,
     viewModel: SettingsViewModel,
 ) {
-    val why =
+    // With Hide people off, Sponsored posts are covered in every mode with no check (decision 0047,
+    // amended 2026-12-18). The start of Reels and Shorts still needs Hide people and Smart Strict.
+    val sponsoredWhy =
+        when {
+            !viewModel.coverFirstSupported -> R.string.advanced_needs_android_14
+            s.hidePeople && s.shieldMode != ShieldMode.SMART_STRICT -> R.string.advanced_needs_smart
+            else -> null
+        }
+    val shortVideoWhy =
         when {
             !viewModel.coverFirstSupported -> R.string.advanced_needs_android_14
             !s.hidePeople -> R.string.advanced_needs_people
             s.shieldMode != ShieldMode.SMART_STRICT -> R.string.advanced_needs_smart
             else -> null
         }
-    val usable = why == null
     GroupLabel(stringResource(R.string.advanced_group_risky))
     GroupCard {
-        if (why != null) Hint(stringResource(why), Modifier.padding(top = 10.dp))
         if (viewModel.adCoverAllowed) {
             SwitchRow(
                 checked = s.coverFirstSponsored,
                 onChange = viewModel::setCoverFirstSponsored,
                 title = stringResource(R.string.advanced_sponsored),
-                enabled = usable,
+                enabled = sponsoredWhy == null,
+                note = sponsoredWhy?.let { stringResource(it) },
             )
             RowDivider()
         }
@@ -176,7 +183,8 @@ private fun RiskyMomentsGroup(
             checked = s.coverFirstShortVideoStart,
             onChange = viewModel::setCoverFirstShortVideoStart,
             title = stringResource(R.string.advanced_short_video),
-            enabled = usable,
+            enabled = shortVideoWhy == null,
+            note = shortVideoWhy?.let { stringResource(it) },
         )
     }
 }

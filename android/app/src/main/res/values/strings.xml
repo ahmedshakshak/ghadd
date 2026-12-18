@@ -123,6 +123,7 @@
     <string name="home_shield_on_men">On, hiding men.</string>
     <string name="home_shield_on_all">On, hiding all people.</string>
     <string name="home_shield_on_ads">On. Covers full-screen ads.</string>
+    <string name="home_shield_on_ads_sponsored">On. Covers full-screen ads and Sponsored posts.</string>
     <string name="home_shield_loading">On. Getting ready.</string>
     <string name="home_paused_until">Paused until %1$s</string>
     <string name="home_paused_manual">Paused until you turn it back on</string>
@@ -218,6 +219,7 @@
     <string name="settings_advanced_all">Hides people and covers full-screen ads</string>
     <string name="settings_advanced_people_only">Hides people. Does not cover ads.</string>
     <string name="settings_advanced_ads_only">Covers full-screen ads only</string>
+    <string name="settings_advanced_ads_only_sponsored">Covers only full-screen ads and Sponsored posts</string>
     <string name="settings_needs_people">Needs Hide people, in Advanced.</string>
     <string name="advanced_intro">Choose which parts of the screen shield work.</string>
     <string name="advanced_hide_people">Hide people</string>

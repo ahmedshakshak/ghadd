@@ -88,7 +88,7 @@ class ShroudLabelTest {
     fun `English and Arabic labels match`() {
         val en = File("src/main/res/values/strings.xml").readText()
         val ar = File("src/main/res/values-ar/strings.xml").readText()
-        assertEquals(6, labels(en).size)
+        assertEquals(7, labels(en).size)
         assertEquals(labels(en).keys, labels(ar).keys)
         assertTrue(labels(en).values.none { it.contains('%') })
         assertTrue(labels(ar).values.none { it.contains('%') })

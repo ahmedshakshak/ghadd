@@ -134,13 +134,26 @@ class AdvancedShieldScreenTest {
         // An ad is kept covered to the end: there is no person check.
         text("Show it").assertIsNotEnabled()
         text("Keep it covered to the end").assertIsNotEnabled()
-        assertEquals("ad and risky-moment notes", 2, count("Needs Hide people."))
+        assertEquals("ad and Reels notes", 2, count("Needs Hide people."))
         // The X hole, the corner peek and the delay still apply.
         text("Hole over the ad's X").assertIsEnabled()
         text("Corner peek after 5 s").assertIsEnabled()
         text("10 s").assertIsEnabled()
-        text("Sponsored posts").assertIsNotEnabled()
+        // Decision 0047, amended 2026-12-18: Sponsored posts are covered in the ads-only mode too, in every mode.
+        text("Sponsored posts").assertIsEnabled()
         text("Start of Reels and Shorts").assertIsNotEnabled()
+        text("Sponsored posts").performClick()
+        compose.waitForIdle()
+        assertEquals(false, settings.state.value!!.coverFirstSponsored)
+    }
+
+    @Test
+    fun `with hide people off the sponsored row works in every mode`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false, shieldMode = ShieldMode.BLUR)
+        show()
+        text("Sponsored posts").assertIsEnabled()
+        text("Start of Reels and Shorts").assertIsNotEnabled()
+        assertEquals(0, count("Only in Cover risky moments first. You can change it in How the shield hides."))
     }
 
     @Test
@@ -151,7 +164,7 @@ class AdvancedShieldScreenTest {
         text("How the shield hides").assertIsNotEnabled()
         assertTrue(count("Needs Hide people, in Advanced.") >= 3)
         text("Apps the shield ignores").assertIsEnabled()
-        text("Covers full-screen ads only").assertIsDisplayed()
+        text("Covers only full-screen ads and Sponsored posts").assertIsDisplayed()
     }
 
     @Test
@@ -169,7 +182,7 @@ class AdvancedShieldScreenTest {
     fun `risky moments apply only in cover risky moments first`() {
         settings.state.value = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.STRICT_EVERYWHERE)
         show()
-        text("Only in Cover risky moments first. You can change it in How the shield hides.").assertIsDisplayed()
+        assertEquals("one note per row", 2, count("Only in Cover risky moments first. You can change it in How the shield hides."))
         text("Sponsored posts").assertIsNotEnabled()
         text("Start of Reels and Shorts").assertIsNotEnabled()
         compose.onNodeWithTag(COVER_ADS_TAG).assertIsEnabled()
@@ -192,7 +205,7 @@ class AdvancedShieldScreenTest {
     fun `android 11 to 13 cannot cover ads, so the ad and risky rows say so`() {
         show(sdkInt = 33)
         compose.onNodeWithTag(COVER_ADS_TAG).assertIsNotEnabled()
-        assertEquals(2, count("Needs Android 14 or newer."))
+        assertEquals("the ad switch and both risky-moment rows", 3, count("Needs Android 14 or newer."))
         text("Sponsored posts").assertIsNotEnabled()
     }
 

@@ -128,7 +128,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 - In the ads-only mode the shield hides no person and runs no detection model.
 - It covers each full-screen ad from the moment the ad's window opens until that window closes. No check uncovers it, because no person check runs. This is the same in every mode, also "Blur after it shows".
 - It needs Android 14 or later. On older phones Hide people cannot go off.
-- A full-screen ad is a window whose class name is on the ad rules list (`ad_rules.json`), for example AdMob's `AdActivity`. The shield covers no other screen in this mode.
+- A full-screen ad is a window whose class name is on the ad rules list (`ad_rules.json`), for example AdMob's `AdActivity`. With the Sponsored posts switch on, the shield also covers each Sponsored post in a feed, only that post, while it shows (decision 0049, amended 2026-12-18). It covers nothing else in this mode.
 - The shield takes screenshots only while a full-screen ad is covered. It uses them only to find the ad's close button (X). With the hole over the X also off, it takes no screenshots at all.
 - The user still has every way out: the gap over the ad's close button, the corners that open after 5 seconds, the edges that open after the user's delay, and Android's own Back.
 - The shield does not block, skip, mute, close or change the ad. The ad runs under the cover. The shield performs no accessibility actions.
@@ -416,6 +416,7 @@ Play shows only `<b>`, `<i>` and `<br>`. If the console shows the tags as text, 
 **The highest risk: the ads-only mode.** Decision 0047 lets the user switch Hide people off and keep Cover full-screen ads on (section 3). It ships on Play too, as an accepted risk (decisions 0007 and 0011, amended 2026-12-17).
 
 - Every full-screen ad stays covered until its window closes. No check uncovers it.
+- With the Sponsored posts switch on, each Sponsored post in a feed also stays covered while it shows (decision 0047, amended 2026-12-18).
 - No person check runs, so the cover is not part of a check for people. A reviewer can read the mode as an ad blocker.
 - The Device and Network Abuse policy (https://support.google.com/googleplay/android-developer/answer/9888379) counts interference with another app's ads as a violation. It names no exception for a choice the user makes.
 - "Keep it covered to the end" (decision 0047) gives the same result for an ad with nobody in it, with Hide people on. It is also off by default.

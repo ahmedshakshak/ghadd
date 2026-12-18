@@ -411,7 +411,10 @@ internal class ShieldController(
         requestCapture()
     }
 
-    /** Decision 0047: Hide people went off. Covers, tracks and a cover-first shroud go at once. */
+    /**
+     * Decision 0047: Hide people went off. Covers, tracks and a cover-first shroud go at once. The
+     * next tree read covers each Sponsored post again, with no check (0049, amended 2026-12-18).
+     */
     private fun forgetPeople() {
         epoch++
         setPatches(emptyList())
@@ -419,6 +422,7 @@ internal class ShieldController(
         clearAnchors()
         forgetPosts()
         coverFirst = false
+        coverLapsed = false
         coverDeadlineJob?.cancel()
     }
 
@@ -589,14 +593,13 @@ internal class ShieldController(
     ) {
         if (dropped(packageName)) return
         risk?.onEvent(RiskEvent.Scrolled(clock.nowMillis(), packageName))
-        if (!peopleOn) {
-            // Decision 0047: no person covers to move. Under an ad cover a change still asks for the X search.
-            onScreenChange(structural = true, atMillis, motion = true)
-            return
-        }
         scrolls++
         noteScroll(container, atMillis)
-        if (dx != null && dy != null && (dx != 0 || dy != 0)) onKnownScroll(dx, dy, container) else onUnknownScroll(container)
+        // Decision 0047: with Hide people off no person cover moves. Sponsored post covers still follow
+        // the feed (0049, amended 2026-12-18). Under an ad cover a change still asks for the X search.
+        if (peopleOn) {
+            if (dx != null && dy != null && (dx != 0 || dy != 0)) onKnownScroll(dx, dy, container) else onUnknownScroll(container)
+        }
         requestAnchorRefresh()
         // Decision 0049: while a Sponsored post is on screen, the tree is read as the feed scrolls.
         if (posts.isNotEmpty() || sponsoredKeys.isNotEmpty()) requestTree(atMillis)
@@ -1178,8 +1181,11 @@ internal class ShieldController(
     /** Decision 0049: a Sponsored post is covered until a check. */
     private fun postsCovering(): Boolean = posts.any { it.covered }
 
-    /** Cover-first is up: on the window, or on a Sponsored post. */
-    private fun coverFirstUp(): Boolean = coverFirst || postsCovering()
+    /**
+     * Cover-first is up: on the window, or on a Sponsored post. With Hide people off nothing checks a
+     * post: its cover stays while the post shows, with no deadline (decision 0047, amended 2026-12-18).
+     */
+    private fun coverFirstUp(): Boolean = coverFirst || (peopleOn && postsCovering())
 
     /** Cover-first went up on the window or on a post: draw it, and start its unchecked timer (decision 0036). */
     private fun coverRaised() {
@@ -1394,45 +1400,53 @@ internal class ShieldController(
                 detectPeople = peopleOn,
             )
         var thumbnail: DebugThumbnail? = null
-        val adSettling = adCover?.isSettling == true
-        val analysis =
-            try {
-                withContext(inference) {
-                    analyzer.analyze(frame, request).also {
-                        // Before the next capture reuses the frame.
-                        if (recorder != null) thumbnail = recorder.thumbnail(frame)
-                        frameBlank = adSettling && BlankFrame.isBlank(frame)
+        try {
+            val adSettling = adCover?.isSettling == true
+            val analysis =
+                try {
+                    withContext(inference) {
+                        analyzer.analyze(frame, request).also {
+                            // Before the next capture reuses the frame.
+                            if (recorder != null) thumbnail = recorder.thumbnail(frame)
+                            frameBlank = adSettling && BlankFrame.isBlank(frame)
+                        }
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: RuntimeException) {
+                    // A model that throws counts as a failed check: the cover stays (decision 0036).
+                    warn("detection failed", e)
+                    if (since != null) uncheckedSince = minOf(since, uncheckedSince ?: since)
+                    motion = frameMotion.then(motion)
+                    scheduleStaleCheck()
+                    return onCaptureFailed()
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: RuntimeException) {
-                // A model that throws counts as a failed check: the cover stays (decision 0036).
-                warn("detection failed", e)
-                if (since != null) uncheckedSince = minOf(since, uncheckedSince ?: since)
-                motion = frameMotion.then(motion)
-                scheduleStaleCheck()
-                return onCaptureFailed()
+            metrics.record(ShieldMetric.CAPTURE_TO_RESULT, uptime() - captureStart)
+            recordStages(analysis.times)
+            trace {
+                "analysis: detected ${analysis.detected}, tracks ${analysis.people}, " +
+                    "hidden ${analysis.hidden.map { "${it.trackId}${if (it.confirmed) "" else "?"}" }}, shown ${analysis.shown}, " +
+                    "answers ${analysis.answers}, motion $frameMotion, " +
+                    "oldest change ${since?.let { captureStart - it }} ms before the capture, result after ${uptime() - captureStart} ms"
             }
-        metrics.record(ShieldMetric.CAPTURE_TO_RESULT, uptime() - captureStart)
-        recordStages(analysis.times)
-        trace {
-            "analysis: detected ${analysis.detected}, tracks ${analysis.people}, " +
-                "hidden ${analysis.hidden.map { "${it.trackId}${if (it.confirmed) "" else "?"}" }}, shown ${analysis.shown}, " +
-                "answers ${analysis.answers}, motion $frameMotion, " +
-                "oldest change ${since?.let { captureStart - it }} ms before the capture, result after ${uptime() - captureStart} ms"
+            if (!running || epoch != startEpoch) return CaptureOutcome.DONE
+            onAnalyzed(analysis, captureStart)
+            apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud }, captureNo)
+            if (analysis.times.finishedAtNanos > 0L) {
+                metrics.record(ShieldMetric.STAGE_OVERLAY, nanosToMillis(System.nanoTime() - analysis.times.finishedAtNanos))
+            }
+            if (recorder != null) {
+                val millis = uptime() - captureStart
+                val entry = captureEntry(settings, request, analysis, window != null, frameMotion, shroudAtCapture, millis)
+                val recorded = thumbnail
+                thumbnail = null
+                recorder.record(entry, recorded)
+            }
+            return CaptureOutcome.DONE
+        } finally {
+            // Decision 0046: a capture that records nothing gives its picture back. The pool holds 3 (2026-12-18 report).
+            thumbnail?.let { recorder?.release(it) }
         }
-        if (!running || epoch != startEpoch) return CaptureOutcome.DONE
-        onAnalyzed(analysis, captureStart)
-        apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud }, captureNo)
-        if (analysis.times.finishedAtNanos > 0L) {
-            metrics.record(ShieldMetric.STAGE_OVERLAY, nanosToMillis(System.nanoTime() - analysis.times.finishedAtNanos))
-        }
-        if (recorder != null) {
-            val millis = uptime() - captureStart
-            recorder.record(captureEntry(settings, request, analysis, window != null, frameMotion, shroudAtCapture, millis), thumbnail)
-        }
-        return CaptureOutcome.DONE
     }
 
     /** The debug report line of one checked capture (decision 0046). */
@@ -1530,13 +1544,14 @@ internal class ShieldController(
             }
         adCover?.let { checkAd(it, analysis, settings) }
         coverLapsed = false
-        // Decision 0049: this check saw the Sponsored posts on screen when its capture started.
-        markChecked(captureNo)
+        // Decision 0049: this check saw the Sponsored posts on screen when its capture started. With
+        // Hide people off it only looked for an ad's X, so it checks no post (0047, amended 2026-12-18).
+        if (peopleOn) markChecked(captureNo)
         if (coverFirst && (startGeneration == generation || sponsoredCoverSeen(captureNo))) {
             if (coverFirstReason == RiskReason.SPONSORED_POST) noteWindow("revealed") { sponsoredKeys }
             coverFirst = false
         }
-        revealPosts(captureNo)
+        if (peopleOn) revealPosts(captureNo)
         // Checks work. If newer changes still wait under the shroud, restart its unchecked timer.
         if (coverFirstUp()) coverFirstSince = clock.nowMillis()
         scheduleCoverDeadline()
@@ -1655,9 +1670,12 @@ internal class ShieldController(
     private fun requestTree(atMillis: Long) {
         val pkg = foregroundPackage ?: return
         val rules = rules ?: return
-        val smart = peopleOn && mode == ShieldMode.SMART_STRICT && apiLevel >= RiskEvaluator.MIN_COVER_FIRST_API
+        val coverFirstApi = apiLevel >= RiskEvaluator.MIN_COVER_FIRST_API
+        val smart = peopleOn && mode == ShieldMode.SMART_STRICT && coverFirstApi
+        // Decision 0047, amended 2026-12-18: the ads-only mode covers Sponsored posts in every mode.
+        val adsOnly = !peopleOn && adsOn && coverFirstApi
         // Decision 0047: a trigger the user switched off needs no tree read.
-        val sponsored = smart && rules.hasSponsoredRules(pkg)
+        val sponsored = (smart || adsOnly) && rules.hasSponsoredRules(pkg)
         val shortVideo = smart && rules.hasShortVideoRules(pkg)
         val sponsoredOn = settings?.coverFirstSponsored != false
         val shortVideoOn = settings?.coverFirstShortVideoStart != false
@@ -2016,10 +2034,13 @@ internal class ShieldController(
         scheduleRedraw()
     }
 
-    /** Decision 0049: the covers of Sponsored posts still to check, each at its own frame, with the cover-first label. */
+    /**
+     * Decision 0049: the covers of Sponsored posts still to check, each at its own frame, with the
+     * cover-first label. With Hide people off nothing checks them: the label says so (0047, amended 2026-12-18).
+     */
     private fun postShrouds(clip: BoundingBox): List<Shroud> {
         if (posts.isEmpty()) return emptyList()
-        val label = ShroudLabels.coverFirst(mode)
+        val label = if (peopleOn) ShroudLabels.coverFirst(mode) else ShroudLabels.sponsoredPost
         return posts.mapNotNull { post ->
             if (!post.covered) null else OverlayLayout.intersect(post.box, clip)?.let { Shroud(it, ShroudReason.POST, label = label) }
         }

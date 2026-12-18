@@ -210,6 +210,7 @@ private fun ShieldGroup(
 @StringRes
 private fun advancedSummary(s: FilterSettings): Int =
     when {
+        !s.hidePeople && s.coverFirstSponsored -> R.string.settings_advanced_ads_only_sponsored
         !s.hidePeople -> R.string.settings_advanced_ads_only
         !s.coverAds -> R.string.settings_advanced_people_only
         else -> R.string.settings_advanced_all

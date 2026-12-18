@@ -1,6 +1,6 @@
 # 0047. Advanced shield settings: the user chooses the shield's parts
 
-- **Status:** Accepted (amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false)
+- **Status:** Accepted (amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false. Amended 2026-12-18: the ads-only mode covers Sponsored posts)
 - **Date:** 2026-12-17
 - **Type:** Business
 - **Affects:** `core:model` (`FilterSettings`, `AdWithNobody`), `core:policy` (`RiskEvaluator`, `AdCoverController`), `feature:shield` (`ShieldController`, `FrameAnalyzer`, `SkipLog`), `android/app` (Settings, Advanced shield settings, Home). Refines 0009, 0011, 0014 and 0021.
@@ -74,3 +74,21 @@ Two cases the approved list did not name, decided the same way:
 - "Cover risky moments first" names the start of Reels and Shorts as its example, not full-screen ads.
 - Debug mode logs `skip ad_cover_not_allowed` (rule 8) when an ad window or a Sponsored post is not covered.
 - New strings, English and Arabic: `advanced_both_off_body_no_ads`, `mode_smart_strict_desc_no_ads`. The Arabic needs a native review.
+
+## Amended (2026-12-18): the ads-only mode covers Sponsored posts
+
+Ahmed's report (Play build, Galaxy S942B, Android 17): in the ads-only mode, no Sponsored post in Instagram or Facebook was covered. The post covers of decision 0049 ran only with Hide people on.
+
+- Rule 2 now covers Sponsored posts too, each at its own frame (decision 0049). The Sponsored posts switch must be on.
+- This works in every mode, also Blur, like the full-screen ad cover. It needs Android 14 or newer.
+- Nothing checks a Sponsored post for people. Its cover stays while the post shows. No deadline lifts it.
+- The cover goes when the post leaves the screen or its label goes. A post back on screen is covered again.
+- A label without a frame covers nothing. A window cover would block the feed, and no check could reveal it.
+- The cover says "Sponsored post covered" when the text fits. Else it shows only the icon.
+- Outside a covered full-screen ad the shield still takes no screenshots and runs no model.
+- Rules 3 and 5 change for the Sponsored posts row. It stays usable with Hide people off, in every mode.
+- "Start of Reels and Shorts" still needs Hide people and "Cover risky moments first". Each row shows its own note.
+- Home's shield row says "On. Covers full-screen ads and Sponsored posts." while the Sponsored switch is on.
+- The Advanced row in Settings says "Covers only full-screen ads and Sponsored posts" then.
+- With `AD_COVER_ALLOWED` false nothing changes. A Sponsored label stays a hint, and Hide people cannot go off.
+- New strings, English and Arabic: `shield_label_sponsored_covered`, `home_shield_on_ads_sponsored`, `settings_advanced_ads_only_sponsored`.

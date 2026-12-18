@@ -130,14 +130,22 @@ class HomeScreenTest {
         compose.onNodeWithText("DNS server").assertDoesNotExist()
     }
 
-    /** Decision 0047: with Hide people off the row says what is on, not whom it hides. */
+    /** Decision 0047: with Hide people off the row says what is on, not whom it hides. Sponsored posts too (amended 2026-12-18). */
     @Test
-    fun `with hide people off the shield row says it covers full-screen ads`() {
+    fun `with hide people off the shield row says it covers full-screen ads and sponsored posts`() {
         settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
         show()
-        compose.onNodeWithText("On. Covers full-screen ads.").assertIsDisplayed()
+        compose.onNodeWithText("On. Covers full-screen ads and Sponsored posts.").assertIsDisplayed()
         compose.onNodeWithText("On, hiding women.").assertDoesNotExist()
         compose.onNodeWithText("You are protected").assertIsDisplayed()
+    }
+
+    @Test
+    fun `with hide people and sponsored posts off the shield row says it covers full-screen ads`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false, coverFirstSponsored = false)
+        show()
+        compose.onNodeWithText("On. Covers full-screen ads.").assertIsDisplayed()
+        compose.onNodeWithText("On. Covers full-screen ads and Sponsored posts.").assertDoesNotExist()
     }
 
     /** Decision 0011 fallback: a build that may not cover ads never says it does, also for stored ads-only settings. */
@@ -147,6 +155,7 @@ class HomeScreenTest {
         show(adCoverAllowed = false)
         compose.onNodeWithText("On, hiding women.").assertIsDisplayed()
         compose.onNodeWithText("On. Covers full-screen ads.").assertDoesNotExist()
+        compose.onNodeWithText("On. Covers full-screen ads and Sponsored posts.").assertDoesNotExist()
     }
 
     @Test

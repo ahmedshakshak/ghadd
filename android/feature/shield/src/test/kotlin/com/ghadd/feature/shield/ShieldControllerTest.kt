@@ -19,6 +19,7 @@ import com.ghadd.core.policy.Clock
 import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.UiNode
 import com.ghadd.feature.shield.report.CaptureEntry
+import com.ghadd.feature.shield.report.DebugRecorder
 import com.ghadd.feature.shield.report.DebugSink
 import com.ghadd.feature.shield.report.DebugThumbnail
 import kotlinx.coroutines.CompletableDeferred
@@ -171,18 +172,28 @@ class ShieldControllerTest {
         override fun toString() = name
     }
 
-    /** Debug reports (decision 0046): keeps what the controller hands over. */
+    /**
+     * Debug reports (decision 0046): keeps what the controller hands over. Like [DebugRecorder], it
+     * has [DebugRecorder.POOL] pictures: a picture comes back when it is recorded or released.
+     */
     private class FakeSink : DebugSink {
         override var recording = false
         val entries = ArrayList<CaptureEntry>()
         val thumbnails = ArrayList<DebugThumbnail?>()
         val notes = ArrayList<String>()
 
+        /** Pictures handed out and not given back yet. */
+        var out = 0
+
         override fun note(line: String) {
             notes.add(line)
         }
 
-        override fun thumbnail(frame: PixelFrame): DebugThumbnail = DebugThumbnail.of(frame, IntArray(0), maxSide = 8)
+        override fun thumbnail(frame: PixelFrame): DebugThumbnail? {
+            if (out == DebugRecorder.POOL) return null
+            out++
+            return DebugThumbnail.of(frame, IntArray(0), maxSide = 8)
+        }
 
         override fun record(
             entry: CaptureEntry,
@@ -190,6 +201,11 @@ class ShieldControllerTest {
         ) {
             entries.add(entry)
             thumbnails.add(thumbnail)
+            if (thumbnail != null) out--
+        }
+
+        override fun release(thumbnail: DebugThumbnail) {
+            out--
         }
     }
 
@@ -282,6 +298,37 @@ class ShieldControllerTest {
             h.controller.onContentChanged(app, 7, structural = true) { true }
             advanceUntilIdle()
             assertEquals(1, h.sink.entries.size)
+        }
+
+    /**
+     * Decision 0046, tester report 2026-12-18: only 2 of 35 captures had pictures. A capture whose
+     * result a window change dropped kept its picture, and the pool of 3 ran dry.
+     */
+    @Test
+    fun `captures dropped after their check give their pictures back`() =
+        runTest {
+            val h = harness()
+            h.sink.recording = true
+            val other = "com.example.chat"
+            var switches = DebugRecorder.POOL + 2
+            val switching =
+                object : PersonDetector {
+                    override fun detect(frame: PixelFrame): List<Detection> {
+                        // Another app comes to the front while this frame is checked: its result is dropped.
+                        if (switches > 0) h.controller.onWindowChanged(if (switches-- % 2 == 0) app else other, "MainActivity", 7, true)
+                        return listOf(Detection(person, 0.9f))
+                    }
+
+                    override fun close() = Unit
+                }
+            h.controller.updateSettings(settings())
+            h.controller.onModelsReady(FrameAnalyzer(switching, h.classifier))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(0, switches)
+            assertTrue("dropped captures are not recorded", h.platform.captures.size > h.sink.entries.size)
+            assertNotNull("the capture after them still has its picture", h.sink.thumbnails.last())
+            assertEquals("every picture came back", 0, h.sink.out)
         }
 
     @Test
@@ -3135,5 +3182,153 @@ class ShieldControllerTest {
             val revealed = p.sink.notes.single { it.startsWith("sponsored post revealed: ") }
             assertEquals(covered.substringAfter(": "), revealed.substringAfter(": "))
             assertTrue(covered, Regex("[0-9a-f]{8}/[0-9a-f]{8}").matches(covered.substringAfter(": ")))
+        }
+
+    // Decision 0047 rule 2, amended 2026-12-18 (Ahmed's phone, Play build): with Hide people off and
+    // Cover ads on, Sponsored posts are covered at their own frames, in every mode. Nothing checks
+    // them, so a cover stays while its post shows.
+
+    private fun TestScope.adsOnlyHarness(
+        mode: ShieldMode = ShieldMode.SMART_STRICT,
+        api: Int = 34,
+        sponsored: Boolean = true,
+        scrollable: Boolean = true,
+    ): Pair<Harness, Feed> {
+        val h = harness(api = api)
+        h.sink.recording = true
+        h.start(settings(mode = mode).copy(hidePeople = false, coverFirstSponsored = sponsored))
+        return h to Feed(h, scrollable)
+    }
+
+    @Test
+    fun `with hide people off a sponsored post stays covered at its frame in every mode, and nothing checks it`() =
+        runTest {
+            for (mode in ShieldMode.entries) {
+                val (h, feed) = adsOnlyHarness(mode)
+                feed.add(200f, label = "2h")
+                feed.add(1_200f)
+                h.controller.onWindowChanged(facebook, fbMain, 7, true)
+                advanceTimeBy(300)
+                val post =
+                    h.platform.scene.posts
+                        .single()
+                assertEquals(mode.name, BoundingBox(0f, 1200f, 1080f, 2200f), post.bounds)
+                assertEquals(mode.name, ShroudLabel(LabelText.SPONSORED_COVERED), post.label)
+                assertNull(mode.name, h.platform.scene.shroud)
+                assertTrue("${h.sink.notes}", h.sink.notes.any { it.startsWith("sponsored post covered: ") })
+                // No deadline lifts it, and changes do not either.
+                advanceTimeBy(CloseButtonDelay.THIRTY.seconds * 1_000L + 1_000)
+                h.controller.onContentChanged(facebook, 7, structural = true) { true }
+                advanceTimeBy(ShieldController.TREE_INTERVAL_MILLIS + 100)
+                assertEquals(mode.name, listOf(BoundingBox(0f, 1200f, 1080f, 2200f)), h.postBoxes())
+                assertTrue(mode.name, h.platform.captures.isEmpty())
+                assertEquals(mode.name, 0, h.detector.calls)
+                h.controller.onWindowChanged(app, "MainActivity", 8, true)
+                advanceUntilIdle()
+                assertTrue(
+                    mode.name,
+                    h.platform.scene.posts
+                        .isEmpty(),
+                )
+            }
+        }
+
+    @Test
+    fun `with hide people off a post's cover follows the feed, and goes when its post leaves or its label goes`() =
+        runTest {
+            val (h, feed) = adsOnlyHarness()
+            val row = feed.add(1_200f)
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceTimeBy(300)
+            for (step in 1..3) {
+                feed.scroll(200f)
+                h.controller.onScrolled(facebook, dx = 0, dy = 0, container = fbFeed)
+                advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+                assertEquals(listOf(BoundingBox(0f, 1200f - 200f * step, 1080f, 2200f - 200f * step)), h.postBoxes())
+            }
+            // Up past the top bar until it leaves the list: the cover goes with it.
+            repeat(3) {
+                feed.scroll(600f)
+                h.controller.onScrolled(facebook, dx = 0, dy = 0, container = fbFeed)
+                advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
+            }
+            advanceTimeBy(ShieldController.TREE_INTERVAL_MILLIS + 100)
+            assertTrue(h.postBoxes().isEmpty())
+            // Back on screen: nothing checked it, so it is covered again.
+            feed.scroll(-2_400f)
+            h.controller.onContentChanged(facebook, 7, structural = false) { true }
+            advanceTimeBy(ShieldController.TREE_INTERVAL_MILLIS + 100)
+            assertEquals(listOf(BoundingBox(0f, 1200f, 1080f, 2200f)), h.postBoxes())
+            // The label goes: the post is no ad any more.
+            feed.label(row, "2h")
+            h.controller.onContentChanged(facebook, 7, structural = false) { true }
+            advanceTimeBy(ShieldController.TREE_INTERVAL_MILLIS + 100)
+            assertTrue(h.postBoxes().isEmpty())
+            assertTrue(h.platform.captures.isEmpty())
+            assertEquals(0, h.detector.calls)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `with hide people off a sponsored label with no frame covers nothing, until a scroll names its list`() =
+        runTest {
+            val (h, feed) = adsOnlyHarness(scrollable = false)
+            feed.add(1_200f)
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceTimeBy(1_000)
+            assertTrue(h.platform.scenes.none { it.shroud != null || it.posts.isNotEmpty() })
+            assertTrue("${h.sink.notes}", h.sink.notes.contains("sponsored frame none: no list"))
+            assertTrue(h.platform.captures.isEmpty())
+            // The feed sends a scroll event: the view that scrolled counts as the list.
+            h.controller.onScrolled(facebook, dx = 0, dy = 0, container = fbFeed)
+            h.controller.onContentChanged(facebook, 7, structural = false) { true }
+            advanceTimeBy(ShieldController.TREE_INTERVAL_MILLIS + 100)
+            assertEquals(listOf(BoundingBox(0f, 1200f, 1080f, 2200f)), h.postBoxes())
+            assertNull(h.platform.scene.shroud)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `with hide people off no post is covered with the sponsored switch off, on android 13, or without ad covering`() =
+        runTest {
+            val (off, offFeed) = adsOnlyHarness(sponsored = false)
+            val (old, oldFeed) = adsOnlyHarness(api = 33)
+            val noAds = harness(adCoverAllowed = false)
+            noAds.start(settings(mode = ShieldMode.SMART_STRICT).copy(hidePeople = false))
+            val noAdsFeed = Feed(noAds)
+            for ((h, feed) in listOf(off to offFeed, old to oldFeed, noAds to noAdsFeed)) {
+                feed.add(1_200f)
+                h.controller.onWindowChanged(facebook, fbMain, 7, true)
+                h.controller.onContentChanged(facebook, 7, structural = true) { true }
+                advanceTimeBy(2_000)
+                assertTrue(h.platform.scenes.none { it.posts.isNotEmpty() || it.shroud?.reason == ShroudReason.COVER_FIRST })
+            }
+            assertTrue("${off.sink.notes}", off.sink.notes.contains("skip sponsored_off $facebook"))
+            assertTrue(old.platform.captures.isEmpty())
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `switching hide people off covers a checked post again, and back on a check reveals it`() =
+        runTest {
+            val (h, feed) = fbHarness()
+            feed.add(1_200f)
+            val on = settings(mode = ShieldMode.SMART_STRICT)
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceUntilIdle()
+            assertTrue("checked and shown", h.postBoxes().isEmpty())
+            h.controller.updateSettings(on.copy(hidePeople = false))
+            h.controller.onContentChanged(facebook, 7, structural = false) { true }
+            advanceTimeBy(ShieldController.TREE_INTERVAL_MILLIS + 100)
+            assertEquals(listOf(BoundingBox(0f, 1200f, 1080f, 2200f)), h.postBoxes())
+            assertEquals(
+                ShroudLabel(LabelText.SPONSORED_COVERED),
+                h.platform.scene.posts
+                    .single()
+                    .label,
+            )
+            h.controller.updateSettings(on)
+            advanceUntilIdle()
+            assertTrue("the first check reveals it", h.postBoxes().isEmpty())
         }
 }

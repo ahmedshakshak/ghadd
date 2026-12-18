@@ -83,6 +83,8 @@ data class HomeUiState(
     val choice: HideChoice? = null,
     /** False when the user switched Hide people off: the shield only covers full-screen ads (decision 0047). */
     val hidePeople: Boolean = true,
+    /** The Sponsored posts switch: with Hide people off, Sponsored posts are covered too (decision 0047, amended 2026-12-18). */
+    val coversSponsored: Boolean = true,
     val filterIgnoredApps: Int = 0,
     val shieldIgnoredApps: Int = 0,
     /** The last app the shield watched, for "Let the shield ignore". Null when unknown or not a launcher app. */
@@ -152,6 +154,7 @@ class HomeViewModel(
                 shieldPausedUntil = (shieldState as? ShieldState.PausedByUser)?.untilMillis,
                 choice = s?.let(HideChoice::of),
                 hidePeople = s?.withAdCoverAllowed(adCoverAllowed)?.hidePeople != false,
+                coversSponsored = s?.coverFirstSponsored != false,
                 filterIgnoredApps = s?.filterBypassApps?.size ?: 0,
                 shieldIgnoredApps = s?.shieldAllowlist?.size ?: 0,
                 lastApp = last,

@@ -8,6 +8,7 @@
     <string name="shield_label_ad_stays_covered">إعلان قيد العرض، وسيبقى مغطّى حتى ينتهي.</string>
     <string name="shield_label_checking_for_you">جارٍ الفحص من أجلك…</string>
     <string name="shield_label_checking">جارٍ الفحص…</string>
+    <string name="shield_label_sponsored_covered">منشور مموّل مغطّى</string>
     <string name="shield_label_protected">تعذّر فحص هذه الشاشة، لذا تبقى مغطّاة.</string>
     <string name="shield_label_close_button">زر الإغلاق في الأسفل</string>
     <plurals name="shield_label_edges_open_in">
