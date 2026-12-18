@@ -1,0 +1,2 @@
+• Ads-only mode now also covers Sponsored posts in Instagram and Facebook.
+• Fixes reports that lost their screenshots.
