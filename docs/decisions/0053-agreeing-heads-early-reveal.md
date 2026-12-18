@@ -1,6 +1,6 @@
 # 0053. New people: agreeing heads show them at once; Safety check first
 
-- **Status:** **Proposed**, pending the models CI wrong-reveal numbers for part 1. Part 2 approved by Ahmed on 2026-12-18.
+- **Status:** Accepted 2026-12-18 (not shipped yet). Threshold 0.92 for both targets, chosen by Ahmed after the models run below.
 - **Date:** 2026-12-18
 - **Type:** Technical
 - **Affects:** `core:policy` (`HidePolicy`, `HideRule`, `Votes`, `Track`, `Tracker`), `core:model` (`FilterSettings.safetyCheckFirst`), `feature:shield` (`FrameAnalyzer`, `ShieldController`, `report/CaptureLog`), `app` (`AdvancedShieldScreen`, `SettingsViewModel`, `strings_safety_check.xml` in English and Arabic). Amends 0042 for a track's first capture, and 0047 (a new Advanced row).
@@ -130,3 +130,24 @@ Ahmed asked for a switch in Advanced shield settings (2026-12-18). With it off, 
 - **One default for every mode:** Ahmed wants Blur after it shows to feel like normal use, and the cover-first modes to stay strict.
 - **Store the value, not an override:** a mode change could then not move the default.
 - **Cover again on a weak target answer when off:** weak answers are near chance, so covers would flicker.
+
+## Measured (2026-12-18, models run 50384111262)
+
+`ml/eval/early_reveal.py` simulated two captures per person: the crop as cut, then the crop trimmed 5% per side. Each set has 500 women and 500 men.
+
+| Set | Target | Rule | Wrong reveal at capture 1 | Wrong reveal, any capture | Others shown at capture 1 |
+| --- | --- | --- | --- | --- | --- |
+| Open Images crops | Women | current | 0 | 0 | 0 |
+| Open Images crops | Women | agreeing heads 0.92 | 0 | 0 | 147 (29%) |
+| FairFace portraits | Women | current | 0 | 1 | 0 |
+| FairFace portraits | Women | agreeing heads 0.92 | 0 | 1 (the same person) | 327 (65%) |
+| Open Images crops | Men | current | 0 | 2 | 0 |
+| Open Images crops | Men | agreeing heads 0.92 | 0 | 2 (the same people) | 198 (40%) |
+| FairFace portraits | Men | current | 0 | 5 | 0 |
+| FairFace portraits | Men | agreeing heads 0.92 | 1 | 5 | 308 (62%) |
+
+- With target Women, 0.92 adds no wrong reveal.
+- With target Men, 0.92 adds one man shown at capture 1 in the FairFace set (1 in 500). At 0.95 that one goes; others shown at capture 1 drop to 29% and 38%.
+- No person was shown and then covered again.
+- Ahmed chose 0.92 for both targets.
+- "0 of 500" bounds the true rate at about 0.6%, not at 0.
