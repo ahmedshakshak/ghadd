@@ -1,6 +1,7 @@
 package com.ghadd.feature.shield
 
 import android.util.Log
+import com.ghadd.feature.shield.report.ShieldReportState
 import kotlin.math.ceil
 
 /**
@@ -345,4 +346,7 @@ object ShieldDiagnostics {
 
     /** Items 16, 24. Logged with the metric summary and shown on the Diagnostics screen. */
     val motion: MotionStats = MotionStats()
+
+    /** Decision 0046 (amended 2026-12-18): the shield's state for `report.json`. */
+    val report: ShieldReportState = ShieldReportState()
 }

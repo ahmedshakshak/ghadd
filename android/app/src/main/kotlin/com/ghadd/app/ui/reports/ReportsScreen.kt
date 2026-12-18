@@ -1,9 +1,5 @@
 package com.ghadd.app.ui.reports
 
-import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +23,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import com.ghadd.app.R
 import com.ghadd.app.ui.common.Body
 import com.ghadd.app.ui.common.GroupCard
@@ -38,7 +33,6 @@ import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.formatClockTime
 import com.ghadd.app.ui.common.isolate
 import com.ghadd.app.ui.common.uiLocale
-import java.io.File
 
 const val REPORT_MISS_TAG = "reports_report_miss"
 
@@ -83,7 +77,7 @@ fun ReportsScreen(
                     ReportRow(
                         item,
                         onNote = { viewModel.setNote(item.report.id, it) },
-                        onShare = { viewModel.share(item.report.id) { file -> context.shareReport(file) } },
+                        onShare = { viewModel.share(item.report.id) { file -> context.shareReport(file, item.report.id) } },
                         onDelete = { viewModel.delete(item.report.id) },
                     )
                 }
@@ -125,23 +119,6 @@ private fun ReportRow(
             }) { Text(stringResource(R.string.reports_share)) }
             TextButton(onClick = onDelete) { Text(stringResource(R.string.reports_delete)) }
         }
-    }
-}
-
-/** Opens the share sheet for a report zip. The receiving app gets read access to this one file only. */
-private fun Context.shareReport(file: File) {
-    val uri = FileProvider.getUriForFile(this, "$packageName.reports", file)
-    val send =
-        Intent(Intent.ACTION_SEND)
-            .setType("application/zip")
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, file.nameWithoutExtension)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    send.clipData = ClipData.newRawUri(file.name, uri)
-    try {
-        startActivity(Intent.createChooser(send, getString(R.string.reports_share_title)))
-    } catch (_: ActivityNotFoundException) {
-        // No app can receive a file; the report stays on the phone.
     }
 }
 

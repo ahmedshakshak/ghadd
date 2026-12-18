@@ -209,7 +209,7 @@ The shorter answer ("No data collected or shared") is not used. `docs/store/play
 
 For every type not listed here, answer "not collected". Do not tick a type for data that stays on the device.
 
-Debug reports (decision 0046) add three optional, user-initiated rows: screenshots, screen text and diagnostics. The "Help improve detection" switch is off by default in store builds. A report leaves the device only when the user taps Share and picks an app or person in Android's share sheet. Nothing is sent automatically. For each of these rows answer: Collected: Yes. Shared: No. Processed ephemerally: No. Required or optional: Optional (the user can choose). Purpose: App functionality (finding and fixing detection mistakes).
+Debug reports (decision 0046) add three optional, user-initiated rows: screenshots, screen text and diagnostics. The "Help improve detection" switch is off by default in store builds. A report leaves the device only when the user taps Share and picks an app or person in Android's share sheet. An email app gets the support address and a subject filled in; the user still sends it. Nothing is sent automatically. For each of these rows answer: Collected: Yes. Shared: No. Processed ephemerally: No. Required or optional: Optional (the user can choose). Purpose: App functionality (finding and fixing detection mistakes).
 
 | Data type | Collected? | Shared? | Notes |
 | --- | --- | --- | --- |
@@ -227,7 +227,7 @@ Debug reports (decision 0046) add three optional, user-initiated rows: screensho
 | App activity: App interactions | Yes, optional | No | Debug reports only: which app was in front at each check, and when. The lists of apps each part ignores stay on the device. |
 | Web browsing history, other than the above | No | | |
 | Device or other IDs | No | | The app sends no advertising id or device id. |
-| App info and performance: Diagnostics | Yes, optional | No | Debug reports only: detection logs (boxes, scores, answers, hide decisions, stage timings, model backend), app version, phone model and Android version. There is no crash reporter. Play collects its own vitals. |
+| App info and performance: Diagnostics | Yes, optional | No | Debug reports only: detection logs (boxes, scores, answers, hide decisions, stage timings, model backend), app version, phone model and Android version. The shield's state: service on, models, hide settings, pause, and skipped-check counts. There is no crash reporter. Play collects its own vitals. |
 | App info and performance: Crash logs | No | | |
 
 Notes for the "Browsing history" row:

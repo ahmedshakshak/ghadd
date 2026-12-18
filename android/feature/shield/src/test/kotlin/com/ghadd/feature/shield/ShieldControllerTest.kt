@@ -22,6 +22,7 @@ import com.ghadd.feature.shield.report.CaptureEntry
 import com.ghadd.feature.shield.report.DebugRecorder
 import com.ghadd.feature.shield.report.DebugSink
 import com.ghadd.feature.shield.report.DebugThumbnail
+import com.ghadd.feature.shield.report.ShieldReportState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -223,6 +224,7 @@ class ShieldControllerTest {
         val appsInFront = ArrayList<String>()
         val metrics = ShieldMetrics()
         val motionStats = MotionStats()
+        val report = ShieldReportState()
         val controller =
             ShieldController(
                 // Foreground tasks for advanceUntilIdle, but not children of the test, so pending timers do not block it.
@@ -242,6 +244,7 @@ class ShieldControllerTest {
                 debug = sink,
                 motionStats = motionStats,
                 adCoverAllowed = adCoverAllowed,
+                report = report,
             )
 
         fun start(settings: FilterSettings? = settings()) {
@@ -2052,6 +2055,28 @@ class ShieldControllerTest {
             h.sink.notes.clear()
             h.controller.onContentChanged("com.whatsapp", 5, structural = true) { true }
             assertTrue(h.sink.notes.isEmpty())
+        }
+
+    /** Decision 0046 (amended 2026-12-18): a report says why nothing was captured, even with the debug log off. */
+    @Test
+    fun `reports count why events start no capture, and name the front app`() =
+        runTest {
+            val h = harness()
+            h.start()
+            assertNull(h.report.frontApp)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(app, h.report.frontApp)
+            assertEquals(emptyMap<String, Int>(), h.report.skips.counts(currentTime))
+
+            h.controller.setUserPause(ShieldPause(untilMillis = null))
+            repeat(3) { h.controller.onContentChanged(app, 7, structural = true) { true } }
+            h.controller.onScrolled(app, 0, 100, null)
+            assertEquals(mapOf("paused" to 4), h.report.skips.counts(currentTime))
+            assertTrue("the debug log is off", h.sink.notes.isEmpty())
+
+            h.controller.stop()
+            assertNull(h.report.frontApp)
         }
 
     @Test

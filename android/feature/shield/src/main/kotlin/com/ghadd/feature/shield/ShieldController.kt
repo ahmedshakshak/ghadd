@@ -26,6 +26,7 @@ import com.ghadd.core.policy.UiNode
 import com.ghadd.feature.shield.report.CaptureEntry
 import com.ghadd.feature.shield.report.DebugSink
 import com.ghadd.feature.shield.report.DebugThumbnail
+import com.ghadd.feature.shield.report.ShieldReportState
 import com.ghadd.feature.shield.report.SkipLog
 import com.ghadd.feature.shield.report.SkipReason
 import kotlinx.coroutines.CancellationException
@@ -158,6 +159,8 @@ internal class ShieldController(
     private val predict: () -> Boolean = { true },
     /** Decision 0011 fallback: false in a build that may not cover ads. Hide people then stays on. */
     private val adCoverAllowed: Boolean = true,
+    /** Decision 0046 (amended 2026-12-18): the front app and the skip counts, for `report.json`. */
+    private val report: ShieldReportState = ShieldReportState(),
 ) {
     private val risk: RiskEvaluator? = rules?.let { RiskEvaluator(it, ShieldMode.SMART_STRICT, apiLevel, adCoverAllowed) }
     private val closeFinder: CloseButtonFinder? = rules?.let(::CloseButtonFinder)
@@ -513,6 +516,7 @@ internal class ShieldController(
         }
         if (packageName != foregroundPackage) {
             foregroundPackage = packageName
+            report.frontApp = packageName
             onHomeScreen = homeScreen(packageName)
             if (packageName != ownPackage && !onHomeScreen) appInFront(packageName)
             epoch++
@@ -1036,6 +1040,7 @@ internal class ShieldController(
 
     fun stop() {
         stopped = true
+        report.frontApp = null
         seedJob?.cancel()
         scheduler.stop()
         treeScheduler.stop()
@@ -2365,14 +2370,16 @@ internal class ShieldController(
             else -> null
         }
 
-    /** Item 25 (debug mode): `skip <reason> <package>`, rate-limited ([SkipLog]). */
+    /** Item 25: counts why for reports; in debug mode also logs `skip <reason> <package>`, rate-limited ([SkipLog]). */
     private fun logSkip(
         packageName: String?,
         reason: SkipReason? = null,
     ) {
-        val sink = debug?.takeIf { it.recording } ?: return
         val why = reason ?: skipReason(packageName) ?: return
-        skips.line(why, packageName, foregroundPackage, uptime())?.let(sink::note)
+        val now = uptime()
+        report.skips.add(why, now)
+        val sink = debug?.takeIf { it.recording } ?: return
+        skips.line(why, packageName, foregroundPackage, now)?.let(sink::note)
     }
 
     private fun note(line: String) {

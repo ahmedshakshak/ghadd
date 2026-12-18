@@ -80,6 +80,9 @@ class DebugReportStore(
     private var sequence = 0
     private val prunes = Throttle(PRUNE_EVERY_MILLIS)
 
+    /** When the buffer last went on, on [clock]. */
+    private var enabledAt = 0L
+
     private val mutableEnabled = MutableStateFlow(false)
     private val mutableReports = MutableStateFlow<List<DebugReport>>(emptyList())
 
@@ -92,6 +95,7 @@ class DebugReportStore(
     /** Turns the buffer on or off. Off wipes the buffer, every report and every shared zip. */
     fun setEnabled(on: Boolean) {
         synchronized(lock) {
+            if (on && !mutableEnabled.value) enabledAt = clock()
             mutableEnabled.value = on
             if (on) prune(force = true) else wipe()
         }
@@ -120,11 +124,13 @@ class DebugReportStore(
 
     /**
      * Freezes the buffer into a new report with [note] (may be blank). [meta] adds fields to
-     * `report.json`, such as the app version. Null while off.
+     * `report.json`, such as the app version. [shield] is the shield's state ([ShieldReportState]).
+     * Null while off.
      */
     fun freeze(
         note: String?,
         meta: Map<String, String> = emptyMap(),
+        shield: JsonObject? = null,
     ): DebugReport? {
         synchronized(lock) {
             if (!mutableEnabled.value) return null
@@ -151,7 +157,10 @@ class DebugReportStore(
                     put("app", app)
                     put("captures", index.size)
                     put("windowSeconds", windowMillis / 1_000)
+                    // An empty buffer right after the switch went on is no sign of a fault.
+                    put("recordingSeconds", (now - enabledAt).coerceAtLeast(0) / 1_000)
                     for ((key, value) in meta) put(key, value)
+                    if (shield != null) put("shield", shield)
                 }
             write(File(dir, INFO), info.toString().toByteArray())
             write(File(dir, NOTE), note.orEmpty().trim().toByteArray())

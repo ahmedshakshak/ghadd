@@ -1,9 +1,9 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share)
 - **Date:** 2026-12-16
 - **Type:** Policy
-- **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
+- **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`, `SkipCounts`, `ShieldReportState`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`, `ShieldDiagnostics`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen and `ReportShare`, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
 
 ## Context
 
@@ -61,3 +61,40 @@ Ahmed wants to report a missed or wrong cover with enough detail to fix it (phon
 
 - While the switch is on, events that start no capture also log one logcat line with tag `GhaddDebug`: `skip <reason> <package>`, at most every 2 s per reason and app. Self-heals log `heal …`. The reasons are in decision 0036 (amended).
 - These lines name packages only, like the capture lines. They are not written into the buffer or reports.
+
+## Amended (2026-12-18): the shield's state in reports, and email share
+
+Change list 2026-12-18, items 3 and 4 (`docs/testing/2026-12-18-test-phase-change-requests.md`). A Galaxy A13 report had 0 captures and an empty log. It could not tell "shield off" from "recording just switched on".
+
+**`report.json` gets new fields.**
+
+- `recordingSeconds`: seconds since the switch went on, or since the app started with it on. An empty buffer then is no fault.
+- `shield.accessibilityConnected`: the accessibility service runs.
+- `shield.state`: `off`, `running`, `resting` (screen off, the home screen, an ignored app or Ghadd in front, no settings yet), `models_missing` or `paused_by_user`.
+- `shield.models`: `off`, `loading`, `ready` with `shield.backend`, or `missing` with `shield.modelsMissingReason`.
+- `shield.paused`, and `shield.pausedUntil` for a timed pause (null: until resumed).
+- `shield.frontApp`: the package the shield thinks is in front.
+- `shield.settings`: target, hide all people, sensitivity, mode, hide people, cover ads. As the build runs them (decision 0011 fallback).
+- `shield.skipsLastMinute`: each skip reason (0036, amended) with its count over the last minute, highest first.
+
+Example:
+
+```json
+"recordingSeconds": 4,
+"shield": {
+  "accessibilityConnected": true,
+  "state": "running",
+  "models": "ready",
+  "backend": "detector gpu, classifier cpu, face path off",
+  "paused": false,
+  "frontApp": "com.instagram.android",
+  "settings": { "target": "WOMEN", "hideAllPeople": false, "sensitivity": 0.6, "mode": "SMART_STRICT", "hidePeople": true, "coverAds": true },
+  "skipsLastMinute": { "capture_in_flight": 41, "rate_limit": 12, "not_front_app": 3 }
+}
+```
+
+- `SkipCounts` counts every skip, with the debug log on or off. One slot per second for a minute: fixed memory. The logcat lines stay rate-limited and debug-only.
+- `ShieldDiagnostics.report` holds the state. The shield writes it; the freeze reads it on its IO thread.
+- No new personal data: package names, settings and counts only. No screen text and no list of other apps.
+
+**Share.** The share intent stays `ACTION_SEND` with the zip, so WhatsApp and Drive still work. It also sets `EXTRA_EMAIL` to `ghadd.support@gmail.com` (`R.string.support_email`) and the subject "Ghadd report <id>" (Arabic: «تقرير من تطبيق غضّ <id>»). Email apps fill both in. The user still chooses to send. The privacy policy and `docs/store/play-console.md` say so.

@@ -33,6 +33,7 @@ import com.ghadd.app.work.WorkManagerListRefreshScheduler
 import com.ghadd.core.data.BlocklistStore
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.model.Distribution
+import com.ghadd.feature.shield.ShieldDiagnostics
 import com.ghadd.feature.shield.report.DebugReportStore
 import com.ghadd.feature.vpn.DnsServerCheck
 import com.ghadd.feature.vpn.VpnController
@@ -126,6 +127,7 @@ class AppContainer(
                     "phone" to "${Build.MANUFACTURER} ${Build.MODEL}",
                     "android" to "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
                 ),
+            shieldState = { ShieldDiagnostics.report.toJson(it?.withAdCoverAllowed(adCoverAllowed)) },
         )
     val debugReportNotifier = DebugReportNotifier(appContext)
 

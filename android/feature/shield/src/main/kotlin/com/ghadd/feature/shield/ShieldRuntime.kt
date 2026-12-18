@@ -32,6 +32,7 @@ import com.ghadd.core.policy.Clock
 import com.ghadd.core.policy.UiNode
 import com.ghadd.feature.shield.report.AccessibilityTextReader
 import com.ghadd.feature.shield.report.DebugRecorder
+import com.ghadd.feature.shield.report.ModelState
 import com.ghadd.feature.shield.report.ScreenText
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -84,6 +86,7 @@ internal class ShieldRuntime(
 
     private val renderer = OverlayRenderer(service)
     private val metrics = ShieldDiagnostics.metrics
+    private val report = ShieldDiagnostics.report
 
     /** `adb shell setprop log.tag.GhaddShield DEBUG` turns on capture and scroll logs. */
     private val debug: Boolean get() = Log.isLoggable(TAG, Log.DEBUG)
@@ -146,6 +149,7 @@ internal class ShieldRuntime(
             frames = MotionSwitches.pacer,
             predict = { !MotionSwitches.baseline() },
             adCoverAllowed = host.adCoverAllowed,
+            report = report,
         )
 
     private val screenReceiver =
@@ -162,6 +166,7 @@ internal class ShieldRuntime(
         }
 
     fun start() {
+        report.models = ModelState.Loading
         controller.onScreenOn(service.getSystemService(PowerManager::class.java).isInteractive)
         // After a rebind the user is already in some app; no window change will name it (review 2026-12-16).
         // Item 25: until the window list can name it, the controller tries again.
@@ -200,6 +205,7 @@ internal class ShieldRuntime(
     fun stop() {
         controller.stop()
         scope.cancel()
+        report.models = ModelState.Off
         renderer.detach()
         recorder?.close()
         try {
@@ -272,16 +278,21 @@ internal class ShieldRuntime(
 
     private suspend fun loadModels() {
         var analyzer: FrameAnalyzer? = null
+        var missing = "models do not load"
         try {
             analyzer =
                 withContext(inference) {
                     when (val availability = ModelStore.create(service).load()) {
                         is ModelAvailability.Missing -> {
                             Log.w(TAG, "models missing: ${availability.reason}")
+                            missing = availability.reason
                             null
                         }
                         is ModelAvailability.Ready ->
-                            ShieldModels.openOrNull({ Log.e(TAG, "models do not load", it) }) {
+                            ShieldModels.openOrNull({
+                                Log.e(TAG, "models do not load", it)
+                                missing = "models do not load: $it"
+                            }) {
                                 val faceError: (Exception) -> Unit = { Log.w(TAG, "face path off: the face models do not load", it) }
                                 val opened = DetectionModels.open(availability, onFaceError = faceError)
                                 models = opened
@@ -302,6 +313,8 @@ internal class ShieldRuntime(
         } finally {
             // Even a fatal error must not leave the shield "loading models" for good (decision 0036).
             val ready = analyzer
+            // A stopped runtime leaves the state to the next one.
+            if (scope.isActive) report.models = if (ready != null) ModelState.Ready(backend) else ModelState.Missing(missing)
             if (ready != null) controller.onModelsReady(ready) else controller.onModelsMissing()
         }
     }

@@ -16,6 +16,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -44,6 +49,7 @@ class DebugReportsTest {
             testBuild = testBuild,
             meta = mapOf("appVersion" to "1.0.0"),
             io = UnconfinedTestDispatcher(),
+            shieldState = { s -> buildJsonObject { put("target", s?.genderTarget?.name) } },
         )
 
     private fun capture() = CaptureFiles(System.currentTimeMillis(), "com.android.chrome", "{}", ByteArray(10), ByteArray(10), "text")
@@ -85,6 +91,18 @@ class DebugReportsTest {
             assertFalse(root.exists())
             assertFalse(share.exists())
             assertTrue(reports.reports.value.isEmpty())
+        }
+
+    @Test
+    fun `a report records the shield's state with the current settings`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val reports = reports(testBuild = true)
+            reports.start(backgroundScope)
+            settings.value = FilterSettings(GenderTarget.MEN)
+            val report = reports.reportMiss()!!
+            val info = Json.parseToJsonElement(File(root, "reports/${report.id}/report.json").readText()).jsonObject
+            assertEquals(JsonPrimitive("MEN"), info["shield"]!!.jsonObject["target"])
+            assertEquals(0, report.captures)
         }
 
     @Test

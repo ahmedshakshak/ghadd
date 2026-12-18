@@ -7,7 +7,7 @@
 ## English
 
 **Ghadd: Gaze Guard. Privacy policy.**
-Last updated: 17 December 2026
+Last updated: 18 December 2026
 
 **Short version.** Ghadd has no server, no account, no ads and no analytics. The developer receives no data from your phone, unless you choose to send a report. Your settings stay on your phone. Two things use the network: block-list downloads and encrypted DNS lookups. Both are explained below.
 
@@ -21,11 +21,11 @@ Last updated: 17 December 2026
 ### Reports you choose to send (optional)
 
 - "Help improve detection: keep the last minute for reports" is a switch in Settings. It is off unless you switch it on. Test versions of the app, shared for testing, have it on at first.
-- While it is on, Ghadd keeps the last minute in its private storage on your phone: small copies of the screenshots it checked, the same pictures with the boxes it found, the text on the screen, and detection notes. The notes name the app in front, the people found, the model's answers and the time each step took. A report also names the app version, the phone model and the Android version.
+- While it is on, Ghadd keeps the last minute in its private storage on your phone: small copies of the screenshots it checked, the same pictures with the boxes it found, the text on the screen, and detection notes. The notes name the app in front, the people found, the model's answers and the time each step took. A report also names the app version, the phone model and the Android version. It also notes the shield's state: on or paused, the models, your hide settings, and why checks were skipped.
 - Password fields are never read. Older parts of the minute are deleted as new ones come.
 - "Report a miss" saves that minute as a report, with a note if you write one. Ghadd keeps at most 20 reports and deletes each one after 24 hours.
 - Switching it off deletes the minute and every report at once.
-- A report leaves your phone only when you tap Share and choose an app or a person. Ghadd sends nothing by itself.
+- A report leaves your phone only when you tap Share and choose an app or a person. Ghadd sends nothing by itself. If you choose an email app, Ghadd fills in the developer's address and a subject. You still decide whether to send it.
 - If you send a report to the developer, the developer uses it only to find and fix detection mistakes. It is deleted when it is no longer needed, or when you ask by email.
 
 ### What leaves your phone
@@ -68,7 +68,7 @@ If this policy changes, the new version will be here with a new date, and the ch
 ## العربية
 
 **غضّ: عونك على غضّ البصر. سياسة الخصوصية.**
-آخر تحديث: 17 ديسمبر 2026
+آخر تحديث: 18 ديسمبر 2026
 
 **باختصار.** ليس لغضّ خادم ولا حساب ولا إعلانات ولا أدوات تحليل. ولا يتلقّى المطوّر أي بيانات من هاتفك، إلا إذا اخترت إرسال تقرير. وتبقى إعداداتك على هاتفك. ويستخدم غضّ الشبكة لأمرين: تنزيل قوائم الحجب، وطلبات DNS المشفّرة، ويأتي شرحهما أدناه.
 
@@ -82,11 +82,11 @@ If this policy changes, the new version will be here with a new date, and the ch
 ### تقارير تُرسَل باختيارك (اختياري)
 
 - «المساعدة في تحسين الكشف: الاحتفاظ بآخر دقيقة للتقارير» مفتاح في الإعدادات، وهو غير مفعّل إلا إذا فعّلته. أما النسخ التجريبية من التطبيق، التي تُشارَك للاختبار، فيكون المفتاح فيها مفعّلًا في البداية.
-- ما دام المفتاح مفعّلًا، يحتفظ غضّ بآخر دقيقة في مساحته الخاصة على هاتفك: نسخ صغيرة من لقطات الشاشة التي فحصها، واللقطات نفسها مع الإطارات التي وجدها، ونصوص الشاشة، وملاحظات الكشف. وتذكر الملاحظات التطبيق الظاهر أمامك، والأشخاص الذين اكتُشفوا، وإجابات النموذج، والوقت الذي استغرقته كل خطوة. ويذكر التقرير أيضًا إصدار التطبيق وطراز الهاتف وإصدار أندرويد.
+- ما دام المفتاح مفعّلًا، يحتفظ غضّ بآخر دقيقة في مساحته الخاصة على هاتفك: نسخ صغيرة من لقطات الشاشة التي فحصها، واللقطات نفسها مع الإطارات التي وجدها، ونصوص الشاشة، وملاحظات الكشف. وتذكر الملاحظات التطبيق الظاهر أمامك، والأشخاص الذين اكتُشفوا، وإجابات النموذج، والوقت الذي استغرقته كل خطوة. ويذكر التقرير أيضًا إصدار التطبيق وطراز الهاتف وإصدار أندرويد. ويسجّل كذلك حالة ستر الشاشة: هل كان يعمل أو متوقفًا مؤقتًا، وحالة نماذج الكشف، وإعدادات الإخفاء التي اخترتها، وأسباب تخطّي الفحص.
 - لا تُقرأ حقول كلمات المرور أبدًا. وتُحذف الأجزاء الأقدم من الدقيقة كلما جاءت أجزاء جديدة.
 - زر «الإبلاغ عن خطأ» يحفظ تلك الدقيقة في تقرير، مع ملاحظة إن كتبتها. ولا يحتفظ غضّ بأكثر من 20 تقريرًا، ويحذف كل تقرير بعد 24 ساعة.
 - إيقاف المفتاح يحذف الدقيقة وكل التقارير فورًا.
-- لا يغادر التقرير هاتفك إلا إذا ضغطت على «مشاركة» واخترت تطبيقًا أو شخصًا. ولا يرسل غضّ شيئًا من تلقاء نفسه.
+- لا يغادر التقرير هاتفك إلا إذا ضغطت على «مشاركة» واخترت تطبيقًا أو شخصًا. ولا يرسل غضّ شيئًا من تلقاء نفسه. وإذا اخترت تطبيق بريد إلكتروني، يملأ غضّ بريد المطوّر وموضوع الرسالة مسبقًا، ويبقى قرار الإرسال لك.
 - إذا أرسلت تقريرًا إلى المطوّر، فلا يستخدمه إلا لإيجاد أخطاء الكشف وإصلاحها. ويُحذف حين لا تبقى إليه حاجة، أو إذا طلبت ذلك بالبريد الإلكتروني.
 
 ### ما يغادر هاتفك

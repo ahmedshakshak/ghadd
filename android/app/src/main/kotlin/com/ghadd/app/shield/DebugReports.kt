@@ -9,10 +9,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import java.io.File
 
 /**
@@ -28,6 +30,8 @@ class DebugReports(
     /** Added to every `report.json`: app version, build, phone model, Android version. */
     private val meta: Map<String, String>,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** The shield's state for `report.json`, from the current settings. Read at each freeze. */
+    private val shieldState: (FilterSettings?) -> JsonObject? = { null },
 ) {
     val enabled: StateFlow<Boolean> get() = store.enabled
     val reports: StateFlow<List<DebugReport>> get() = store.reports
@@ -42,7 +46,8 @@ class DebugReports(
     }
 
     /** Freezes the last minute into a report. Null while the setting is off. */
-    suspend fun reportMiss(note: String? = null): DebugReport? = withContext(io) { store.freeze(note, meta) }
+    suspend fun reportMiss(note: String? = null): DebugReport? =
+        withContext(io) { store.freeze(note, meta, shieldState(settings.first())) }
 
     suspend fun setNote(
         id: String,

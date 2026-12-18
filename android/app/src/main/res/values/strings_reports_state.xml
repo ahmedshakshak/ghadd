@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reports: the share subject and the support address (change list 2026-12-18, item 3). English and Arabic change together. -->
+<resources>
+    <string name="support_email" translatable="false">ghadd.support@gmail.com</string>
+    <string name="reports_share_subject">Ghadd report %1$s</string>
+</resources>
