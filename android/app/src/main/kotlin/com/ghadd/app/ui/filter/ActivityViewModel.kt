@@ -40,7 +40,7 @@ data class ActivityRow(
 )
 
 /** Why the list is empty, so the screen can say the right thing (emulator report 2026-12-16, finding B). */
-enum class ActivityEmpty { FILTER_OFF, FILTER_PAUSED, NOTHING_YET, NOTHING_BLOCKED, CLEARED }
+enum class ActivityEmpty { RECORDING_OFF, FILTER_OFF, FILTER_PAUSED, NOTHING_YET, NOTHING_BLOCKED, CLEARED }
 
 data class ActivityUiState(
     val rows: List<ActivityRow> = emptyList(),
@@ -49,6 +49,8 @@ data class ActivityUiState(
     val allowedDomains: List<String> = emptyList(),
     /** Why [rows] is empty. Null while there are rows. */
     val empty: ActivityEmpty? = null,
+    /** "Record recent activity". Off: no rows, and the screen says recording is off. */
+    val recording: Boolean = true,
 )
 
 /** The "Recent activity" screen (decision 0033). Reads the in-memory log; writes only settings. */
@@ -84,12 +86,20 @@ class ActivityViewModel(
             vpnState,
         ) { log, settings, m, (onlyBlocked, wasCleared), vpn ->
             val allowed = settings?.allowedDomains.orEmpty()
-            val rows = log.map { row(it, allowed, m) }.filter { !onlyBlocked || it.status == ActivityStatus.BLOCKED }
+            val recording = settings?.recordActivity != false
+            val shown = if (recording) log else emptyList()
+            val rows = shown.map { row(it, allowed, m) }.filter { !onlyBlocked || it.status == ActivityStatus.BLOCKED }
             ActivityUiState(
                 rows = rows,
                 blockedOnly = onlyBlocked,
                 allowedDomains = allowed.sorted(),
-                empty = if (rows.isEmpty()) emptyReason(vpn, onlyBlocked, log.isNotEmpty(), wasCleared) else null,
+                empty =
+                    when {
+                        !recording -> ActivityEmpty.RECORDING_OFF
+                        rows.isEmpty() -> emptyReason(vpn, onlyBlocked, log.isNotEmpty(), wasCleared)
+                        else -> null
+                    },
+                recording = recording,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ActivityUiState())
 
@@ -114,6 +124,13 @@ class ActivityViewModel(
     fun clear() {
         source.clear()
         cleared.value = true
+    }
+
+    /** Off clears the log at once and records nothing more. On records again from now. */
+    fun setRecording(on: Boolean) {
+        source.setRecording(on)
+        cleared.value = false
+        viewModelScope.launch { store.update { it.copy(recordActivity = on) } }
     }
 
     private fun row(

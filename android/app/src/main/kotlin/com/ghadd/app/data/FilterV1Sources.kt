@@ -19,6 +19,9 @@ interface ActivitySource {
     fun snapshot(): List<DnsEvent>
 
     fun clear()
+
+    /** "Record recent activity": off clears the log and records nothing more. */
+    fun setRecording(on: Boolean)
 }
 
 class VpnActivitySource(
@@ -29,6 +32,8 @@ class VpnActivitySource(
     override fun snapshot(): List<DnsEvent> = log.snapshot()
 
     override fun clear() = log.clear()
+
+    override fun setRecording(on: Boolean) = log.setRecording(on)
 }
 
 /** Apps the "Apps the filter skips" screen offers (decision 0032). */

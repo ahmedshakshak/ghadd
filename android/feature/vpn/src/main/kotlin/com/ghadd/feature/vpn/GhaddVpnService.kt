@@ -400,6 +400,15 @@ class GhaddVpnService : VpnService() {
                     .distinctUntilChanged()
                     .collect(started::useDnsServer)
             }
+        // Unreadable settings leave the log as it is: off after a restart, so nothing is recorded by mistake.
+        started.jobs +=
+            scope.launch {
+                dependencies.settings.settings
+                    .map { it?.recordActivity != false }
+                    .catch { }
+                    .distinctUntilChanged()
+                    .collect(VpnController.activityLog::setRecording)
+            }
         started.jobs +=
             scope.launch {
                 // A broken extra button must not take the filter down.

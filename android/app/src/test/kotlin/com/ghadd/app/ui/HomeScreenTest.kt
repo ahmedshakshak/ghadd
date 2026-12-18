@@ -1,6 +1,7 @@
 package com.ghadd.app.ui
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -30,6 +32,7 @@ import com.ghadd.app.ui.home.HomeNavigation
 import com.ghadd.app.ui.home.HomeScreen
 import com.ghadd.app.ui.home.HomeViewModel
 import com.ghadd.app.ui.home.IGNORED_BAR_TAG
+import com.ghadd.app.ui.home.LAST_APP_TILE_TAG
 import com.ghadd.app.ui.home.PAUSE_SHEET_TAG
 import com.ghadd.app.ui.home.SHIELD_ROW_TAG
 import com.ghadd.app.ui.home.customPause
@@ -246,6 +249,17 @@ class HomeScreenTest {
         click("Let the shield ignore Bank")
         compose.onNode(hasText("Manage") and hasAnyAncestor(hasTestTag(IGNORED_BAR_TAG))).performClick()
         assertEquals("shield-ignored", opened.last())
+    }
+
+    @Test
+    fun `the last app shows its tile next to its name and in the ignore button`() {
+        shield.last.value = "com.example.bank"
+        show()
+        compose.onAllNodesWithTag(LAST_APP_TILE_TAG, useUnmergedTree = true).assertCountEquals(2)
+        compose.onNodeWithText("Let the shield ignore Bank").assertIsDisplayed()
+        click("Let the shield ignore Bank")
+        compose.onNodeWithText("The shield ignores Bank.").assertIsDisplayed()
+        compose.onAllNodesWithTag(LAST_APP_TILE_TAG, useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test

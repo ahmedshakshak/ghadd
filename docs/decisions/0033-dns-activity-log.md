@@ -1,9 +1,9 @@
 # 0033. DNS activity log with one-tap allow
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-18: recording can be switched off)
 - **Date:** 2026-12-16
 - **Type:** Technical
-- **Affects:** `feature:vpn` (`DnsActivityLog`, `VpnController.activityLog`), `core:dns` (`UserAllow`, `FilterEngine`), `core:model` (`FilterSettings.allowedDomains`), `app` (Recent activity screen), privacy text
+- **Affects:** `feature:vpn` (`DnsActivityLog`, `VpnController.activityLog`, `GhaddVpnService`), `core:model` (`FilterSettings.recordActivity`), `core:dns` (`UserAllow`, `FilterEngine`), `core:model` (`FilterSettings.allowedDomains`), `app` (Recent activity screen), privacy text
 
 ## Context
 
@@ -16,6 +16,15 @@ Wrong blocks happen. Competitor research shows users value a log with one-tap al
 - A blocked row has **Always allow this site**. It adds the exact name to `FilterSettings.allowedDomains`; the entry also allows its subdomains, not its parent. Rows blocked by a built-in protection (`builtin-*`, decision 0022) have no button: those protect the filter itself.
 - `FilterEngine` checks `allowedDomains` after built-in protections and safe search, and before every list. Safe search therefore still applies to an allowed name. The event carries `allowedBy = "user-allow"`.
 - The screen lists the allowed sites with Remove.
+
+## Amended (2026-12-18, test-phase change 2): recording can be switched off
+
+- The Recent activity screen has a "Record recent activity" switch at the top. It is `FilterSettings.recordActivity`, on by default, so the log works as before.
+- Off clears the log at once. While off, `DnsActivityLog` drops every event. The Diagnostics counts (`DnsStats`) still count.
+- While off, the screen says recording is off and hides Blocked only and Clear. The Settings row says it too.
+- `GhaddVpnService` copies the setting into the log. After a restart the log records nothing until the service has read the setting. So an off switch never lets a lookup in.
+- Settings saved before this field load with recording on.
+- The privacy policy does not describe this log, so it did not change.
 
 ## Consequences
 

@@ -30,12 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ghadd.app.R
 import com.ghadd.app.data.AppEntry
@@ -192,21 +194,39 @@ private fun AppRow(
     }
 }
 
-/** A coloured tile with the app's first letter. Letters, not app icons: no pictures of people (decision 0026). */
+/**
+ * A coloured tile with the app's first letter, the app's icon in Ghadd. Letters, not app icons: no
+ * pictures of people (decisions 0026, 0045). Home's last-app card uses it too. Decorative for TalkBack.
+ */
 @Composable
-private fun LetterTile(app: AppEntry) {
+fun LetterTile(
+    app: AppEntry,
+    modifier: Modifier = Modifier,
+    size: Dp = 34.dp,
+) {
     val color = TILE_COLORS[(app.packageName.hashCode() and Int.MAX_VALUE) % TILE_COLORS.size]
+    // The letter keeps its share of the tile at every size and font scale.
+    val letterSize = with(LocalDensity.current) { (size * LETTER_SHARE).toSp() }
     Box(
-        Modifier
-            .size(34.dp)
-            .clip(RoundedCornerShape(10.dp))
+        modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * CORNER_SHARE))
             .background(color)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        Text(app.label.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
+        Text(
+            app.label.take(1).uppercase(),
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = letterSize,
+            lineHeight = letterSize,
+        )
     }
 }
+
+private const val LETTER_SHARE = 0.47f
+private const val CORNER_SHARE = 0.3f
 
 private val TILE_COLORS =
     listOf(

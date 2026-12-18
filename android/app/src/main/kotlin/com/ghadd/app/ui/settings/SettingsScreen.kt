@@ -141,9 +141,10 @@ fun SettingsContent(
             }
         }
         GroupCard(Modifier.padding(top = 8.dp)) {
+            val recording = state.settings?.recordActivity != false
             NavRow(
                 stringResource(R.string.settings_activity),
-                stringResource(R.string.settings_activity_desc),
+                stringResource(if (recording) R.string.settings_activity_desc else R.string.settings_activity_off),
                 navigation.activity,
                 icon = GhaddIcons.List,
             )

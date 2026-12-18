@@ -53,8 +53,11 @@ object VpnController {
     /** One event per filtered query. Same as [DnsEventBus.events]. */
     val events: SharedFlow<DnsEvent> get() = DnsEventBus.events
 
-    /** The last 500 decisions, in memory only, for the "Recent activity" screen (decision 0033). */
-    val activityLog = DnsActivityLog()
+    /**
+     * The last 500 decisions, in memory only, for the "Recent activity" screen (decision 0033). It
+     * records only after the service read "Record recent activity" from the settings.
+     */
+    val activityLog = DnsActivityLog(recording = false)
 
     /**
      * Site filter speed since the app started, for Diagnostics (phone review item 26). In debug mode

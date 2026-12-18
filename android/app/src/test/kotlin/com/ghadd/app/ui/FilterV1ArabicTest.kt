@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import com.ghadd.app.data.AppEntry
 import com.ghadd.app.ui.common.IgnoreListUiState
 import com.ghadd.app.ui.filter.ActivityContent
+import com.ghadd.app.ui.filter.ActivityEmpty
 import com.ghadd.app.ui.filter.ActivityRow
 import com.ghadd.app.ui.filter.ActivityStatus
 import com.ghadd.app.ui.filter.ActivityUiState
@@ -40,5 +41,14 @@ class FilterV1ArabicTest {
         compose.onNodeWithText("محجوب").assertIsDisplayed()
         compose.onNodeWithText("www.bad.example").assertIsDisplayed()
         compose.onNodeWithText("السماح بهذا الموقع دائمًا").assertIsDisplayed()
+    }
+
+    @Test
+    fun `recording off is in Arabic`() {
+        compose.setContent {
+            GhaddTheme { ActivityContent(ActivityUiState(recording = false, empty = ActivityEmpty.RECORDING_OFF), {}, {}, {}, {}, {}) }
+        }
+        compose.onNodeWithText("تسجيل النشاط الأخير").assertIsDisplayed()
+        compose.onNodeWithText("التسجيل متوقف، لذا تبقى القائمة فارغة. وحجب المواقع يعمل كالمعتاد.").assertIsDisplayed()
     }
 }

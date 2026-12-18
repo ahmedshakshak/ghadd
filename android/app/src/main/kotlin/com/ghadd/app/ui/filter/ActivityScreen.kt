@@ -35,6 +35,7 @@ import com.ghadd.app.ui.common.Body
 import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.ScreenTitle
 import com.ghadd.app.ui.common.SectionTitle
+import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.app.ui.common.formatClockTime
 import com.ghadd.app.ui.common.isolate
 import com.ghadd.app.ui.common.uiLocale
@@ -52,6 +53,7 @@ fun ActivityScreen(
         onClear = viewModel::clear,
         onAllow = viewModel::allow,
         onRemoveAllowed = viewModel::removeAllowed,
+        onRecording = viewModel::setRecording,
     )
 }
 
@@ -65,6 +67,7 @@ fun ActivityContent(
     onClear: () -> Unit,
     onAllow: (String) -> Unit,
     onRemoveAllowed: (String) -> Unit,
+    onRecording: (Boolean) -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -72,9 +75,11 @@ fun ActivityContent(
                 title = { ScreenTitle(stringResource(R.string.activity_title)) },
                 navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.navigate_up)) } },
                 actions = {
-                    val clearLabel = stringResource(R.string.activity_clear_desc)
-                    TextButton(onClick = onClear, modifier = Modifier.semantics { contentDescription = clearLabel }) {
-                        Text(stringResource(R.string.activity_clear))
+                    if (state.recording) {
+                        val clearLabel = stringResource(R.string.activity_clear_desc)
+                        TextButton(onClick = onClear, modifier = Modifier.semantics { contentDescription = clearLabel }) {
+                            Text(stringResource(R.string.activity_clear))
+                        }
                     }
                 },
             )
@@ -86,13 +91,23 @@ fun ActivityContent(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { Body(stringResource(R.string.activity_body)) }
-            item { AllowedSites(state.allowedDomains, onRemoveAllowed) }
             item {
-                FilterChip(
-                    selected = state.blockedOnly,
-                    onClick = { onBlockedOnly(!state.blockedOnly) },
-                    label = { Text(stringResource(R.string.activity_blocked_only)) },
+                SwitchRow(
+                    checked = state.recording,
+                    onChange = onRecording,
+                    title = stringResource(R.string.activity_record),
+                    details = listOf(stringResource(R.string.activity_record_desc)),
                 )
+            }
+            item { AllowedSites(state.allowedDomains, onRemoveAllowed) }
+            if (state.recording) {
+                item {
+                    FilterChip(
+                        selected = state.blockedOnly,
+                        onClick = { onBlockedOnly(!state.blockedOnly) },
+                        label = { Text(stringResource(R.string.activity_blocked_only)) },
+                    )
+                }
             }
             val empty = state.empty
             if (state.rows.isEmpty() && empty != null) item { Hint(stringResource(empty.text())) }
@@ -162,6 +177,7 @@ private fun ActivityRowView(
 @StringRes
 private fun ActivityEmpty.text(): Int =
     when (this) {
+        ActivityEmpty.RECORDING_OFF -> R.string.activity_empty_recording_off
         ActivityEmpty.FILTER_OFF -> R.string.activity_empty_off
         ActivityEmpty.FILTER_PAUSED -> R.string.activity_empty_paused
         ActivityEmpty.NOTHING_YET -> R.string.activity_empty_running

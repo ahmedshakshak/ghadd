@@ -50,6 +50,44 @@ class ActivityScreenTest {
     }
 
     @Test
+    fun `recording off says so, hides the chip and clear, and the switch turns it back on`() {
+        val switched = mutableListOf<Boolean>()
+        compose.setContent {
+            GhaddTheme {
+                ActivityContent(
+                    ActivityUiState(recording = false, empty = ActivityEmpty.RECORDING_OFF),
+                    onBack = {},
+                    onBlockedOnly = {},
+                    onClear = {},
+                    onAllow = {},
+                    onRemoveAllowed = {},
+                    onRecording = { switched += it },
+                )
+            }
+        }
+        compose.onNodeWithText("Recording is off, so this list stays empty. The site filter still works.").assertIsDisplayed()
+        compose.onNodeWithText("Blocked only").assertDoesNotExist()
+        compose.onNodeWithText("Clear").assertDoesNotExist()
+        compose.onNodeWithText("Record recent activity").assertIsDisplayed().performClick()
+        assertEquals(listOf(true), switched)
+    }
+
+    @Test
+    fun `the switch is on by default and switches recording off`() {
+        val switched = mutableListOf<Boolean>()
+        compose.setContent {
+            GhaddTheme {
+                ActivityContent(state, onBack = {}, onBlockedOnly = {}, onClear = {}, onAllow = {}, onRemoveAllowed = {}, onRecording = {
+                    switched += it
+                })
+            }
+        }
+        compose.onNodeWithText("Blocked only").assertIsDisplayed()
+        compose.onNodeWithText("Record recent activity").performClick()
+        assertEquals(listOf(false), switched)
+    }
+
+    @Test
     fun `a blocked row names its list and source and can be allowed`() {
         val allowed = mutableListOf<String>()
         val removed = mutableListOf<String>()

@@ -36,7 +36,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0030](0030-apk-abi-splits.md) | APK ABI splits; Play uses App Bundles | Technical | Accepted |
 | [0031](0031-pause-behaviour.md) | Pausing the filter and the shield | Technical | Accepted (amended by 0044, 0045) |
 | [0032](0032-never-block-and-app-bypass.md) | Never-block list and per-app VPN bypass | Technical | Accepted |
-| [0033](0033-dns-activity-log.md) | In-memory DNS activity log with one-tap allow | Technical | Accepted |
+| [0033](0033-dns-activity-log.md) | In-memory DNS activity log with one-tap allow | Technical | Accepted (amended 2026-12-18: recording can be switched off) |
 | [0034](0034-ota-rules-and-selective-downloads.md) | Over-the-air ad rules and selective list downloads | Technical | Accepted (amended by 0044) |
 | [0035](0035-shield-performance-budgets.md) | Shield performance budgets | Technical | Accepted |
 | [0036](0036-shield-feedback-and-reliability.md) | Shield feedback and reliability | Technical | Amended 2026-12-16: shown ads and DNS hints; the shield never stops without a word |
