@@ -95,3 +95,11 @@ Rules:
 - **Resolve the user's host with the network's DNS:** not encrypted.
 - **A new tunnel on a change, as for block-list changes (0044):** also clears Android's cache, but drops the apps' open connections. Clearing our cache is enough for a change of server.
 - **A notification or an amber Home row when the server fails:** too loud. Ghadd handles it, and its own filter still works.
+
+## Amendment 2026-12-20 (test-phase change 15)
+
+- An address with no path is no longer refused at once. "Check and save" adds `/dns-query` and runs the normal check.
+- If that check passes, the full address is saved and shown in the field.
+- If it fails, the user sees "Add the path, for example /dns-query." The old setting stays.
+- A path the user typed is never changed, even when its check fails.
+- Every other rule above stays.

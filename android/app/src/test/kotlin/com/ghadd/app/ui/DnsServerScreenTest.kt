@@ -1,7 +1,9 @@
 package com.ghadd.app.ui
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -89,6 +91,15 @@ class DnsServerScreenTest {
         assertEquals(URL, settings.state.value!!.dnsServer)
         text("Saved. Ghadd uses this server now.").assertIsDisplayed()
         text("Ghadd uses dns.example.com now.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an address with no path is saved with the path the check added, and the field shows it`() {
+        show()
+        text("Your own server").performClick()
+        type("https://dns.example.com")
+        assertEquals(URL, settings.state.value!!.dnsServer)
+        compose.onNodeWithTag(DNS_ADDRESS_TAG).assert(hasText(URL))
     }
 
     @Test
