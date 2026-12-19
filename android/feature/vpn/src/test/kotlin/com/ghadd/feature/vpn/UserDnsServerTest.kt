@@ -418,6 +418,52 @@ class UserDnsServerTest {
         assertEquals(DnsServerCheckResult.Failed(DnsServerCheckFailure.NO_ANSWER), runBlocking { down.check(URL) })
     }
 
+    // No path: try /dns-query (decision 0048, change 15).
+
+    @Test
+    fun `an address with no path passes with the default path and is saved with it`() {
+        for (typed in listOf("https://dns.example.com", "https://dns.example.com/", " https://dns.example.com{?dns}")) {
+            val asked = mutableListOf<String>()
+            val result = runBlocking { defaultPathCheck(asked, answers = true).check(typed) }
+            assertEquals(typed, DnsServerCheckResult.Ok(URL), result)
+            assertEquals(typed, listOf(URL), asked)
+        }
+    }
+
+    @Test
+    fun `an address with a port and no path keeps the port`() {
+        val asked = mutableListOf<String>()
+        val result = runBlocking { defaultPathCheck(asked, answers = true).check("https://dns.example.com:8443") }
+        assertEquals(DnsServerCheckResult.Ok("https://dns.example.com:8443/dns-query"), result)
+        assertEquals(listOf("https://dns.example.com:8443/dns-query"), asked)
+    }
+
+    @Test
+    fun `no path and a failed check gives the missing path problem`() {
+        for (typed in listOf("https://dns.example.com", "https://dns.example.com/")) {
+            val asked = mutableListOf<String>()
+            val result = runBlocking { defaultPathCheck(asked, answers = false).check(typed) }
+            assertEquals(DnsServerCheckResult.BadAddress(DnsServerUrlProblem.NO_PATH), result)
+            assertEquals(listOf(URL), asked)
+        }
+    }
+
+    @Test
+    fun `a typed path is never changed, even when its check fails`() {
+        val asked = mutableListOf<String>()
+        val result = runBlocking { defaultPathCheck(asked, answers = false).check("https://dns.example.com/other") }
+        assertEquals(DnsServerCheckResult.Failed(DnsServerCheckFailure.NO_ANSWER), result)
+        assertEquals(listOf("https://dns.example.com/other"), asked)
+    }
+
+    private fun defaultPathCheck(
+        asked: MutableList<String>,
+        answers: Boolean,
+    ) = DnsServerCheck({ url ->
+        asked += url
+        FakeUpstream().apply { failing = !answers }
+    })
+
     private companion object {
         const val URL = "https://dns.example.com/dns-query"
     }

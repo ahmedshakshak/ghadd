@@ -54,7 +54,18 @@ class DnsServerCheck internal constructor(
         UpstreamSelector.serverFor(base, bootstrap, url)
     })
 
+    /**
+     * An address with no path gets [DEFAULT_PATH] added and is checked again. If that fails too, the
+     * answer is the missing-path problem. A path the user typed is never changed.
+     */
     suspend fun check(input: String): DnsServerCheckResult {
+        val result = checkAddress(input)
+        if (result != DnsServerCheckResult.BadAddress(DnsServerUrlProblem.NO_PATH)) return result
+        val withPath = checkAddress(input.trim().removeSuffix("{?dns}").trimEnd('/') + DEFAULT_PATH)
+        return if (withPath is DnsServerCheckResult.Ok) withPath else result
+    }
+
+    private suspend fun checkAddress(input: String): DnsServerCheckResult {
         val server =
             when (val checked = DnsServerUrl.check(input)) {
                 is DnsServerUrlCheck.Invalid -> return DnsServerCheckResult.BadAddress(checked.problem)
@@ -85,6 +96,7 @@ class DnsServerCheck internal constructor(
     companion object {
         /** A neutral name that every resolver answers. */
         const val TEST_NAME = "example.com"
+        const val DEFAULT_PATH = "/dns-query"
         const val TIMEOUT_MILLIS = 4_000L
     }
 }
