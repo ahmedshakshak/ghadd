@@ -22,22 +22,31 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import com.ghadd.core.detection.GpuCrashGuard
 import com.ghadd.core.detection.ModelAvailability
+import com.ghadd.core.detection.ModelSpec
 import com.ghadd.core.detection.ModelStore
 import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.detection.litert.DetectionModels
+import com.ghadd.core.detection.litert.GpuGenderModel
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.GenderModelStatus
+import com.ghadd.core.model.GpuGenderChoice
+import com.ghadd.core.model.GpuGenderSkip
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.Clock
 import com.ghadd.core.policy.UiNode
 import com.ghadd.feature.shield.report.AccessibilityTextReader
+import com.ghadd.feature.shield.report.ChipIdentity
 import com.ghadd.feature.shield.report.DebugRecorder
 import com.ghadd.feature.shield.report.ModelState
 import com.ghadd.feature.shield.report.ScreenText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -52,6 +61,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 
@@ -60,7 +70,9 @@ import kotlin.coroutines.resume
  * overlay, settings, DNS hints and screen on/off. One per connected service.
  *
  * Threads: main for events and drawing; one "ghadd-shield" thread for screenshot conversion and
- * inference (LiteRT and GPU contexts stay on the thread that made them); one for tree reads.
+ * inference (LiteRT and GPU contexts stay on the thread that made them); one for tree reads. On a
+ * slow phone, one "ghadd-gpu-model" thread compiles and runs the gender model for the graphics chip
+ * (decision 0057).
  */
 internal class ShieldRuntime(
     private val service: AccessibilityService,
@@ -102,9 +114,19 @@ internal class ShieldRuntime(
     @Volatile
     private var backend: String = "none"
 
-    /** Decision 0055: one gender-model run when the models opened, in ms. Null before they open. */
+    /** Decision 0055: one run of the gender model in use, in ms. Null before the models open. */
     @Volatile
     private var genderModelMillis: Long? = null
+
+    private val modelStore: ModelStore by lazy { ModelStore.create(service) }
+
+    /** Decision 0057: the phone's chip, from public build fields. Reports and the log name it. */
+    private val chip =
+        ChipIdentity(
+            socManufacturer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER else null,
+            socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else null,
+            hardware = Build.HARDWARE,
+        )
 
     private var cachedWindow: Pair<Int, BoundingBox>? = null
 
@@ -211,6 +233,7 @@ internal class ShieldRuntime(
         scope.cancel()
         report.models = ModelState.Off
         ShieldStatus.setGenderModelMillis(null)
+        ShieldStatus.setGenderModel(null)
         renderer.detach()
         recorder?.close()
         try {
@@ -283,11 +306,12 @@ internal class ShieldRuntime(
 
     private suspend fun loadModels() {
         var analyzer: FrameAnalyzer? = null
+        var spec: ModelSpec? = null
         var missing = "models do not load"
         try {
             analyzer =
                 withContext(inference) {
-                    when (val availability = ModelStore.create(service).load()) {
+                    when (val availability = modelStore.load()) {
                         is ModelAvailability.Missing -> {
                             Log.w(TAG, "models missing: ${availability.reason}")
                             missing = availability.reason
@@ -310,6 +334,7 @@ internal class ShieldRuntime(
                                         sharedEncoder = availability.spec.faceSharesEncoder,
                                     )
                                 genderModelMillis = opened.genderModelMillis
+                                spec = availability.spec
                                 Log.i(TAG, "models ready (${availability.origin}): $backend")
                                 // With the face path, the face and body heads share one encoder (decision 0043).
                                 FrameAnalyzer(opened.detector, opened.personGender)
@@ -327,10 +352,125 @@ internal class ShieldRuntime(
             if (ready != null) {
                 controller.onModelsReady(ready, genderModelMillis)
                 Log.i(TAG, controller.lightModeLine())
+                // The shield runs on the default models from here. The graphics chip comes after, if at all.
+                spec?.let { tryGpuGender(it, ready) }
             } else {
                 controller.onModelsMissing()
             }
         }
+    }
+
+    /**
+     * Decision 0057: on a slow phone, prepares the gender model for the graphics chip in the
+     * background, then switches the analyzer to it if it is faster. A fast phone never loads the file.
+     */
+    private fun tryGpuGender(
+        spec: ModelSpec,
+        analyzer: FrameAnalyzer,
+    ) {
+        val defaultMillis = genderModelMillis
+        if (!GpuGenderChoice.shouldTry(defaultMillis)) {
+            return gpuGenderDone(GenderModelStatus(skip = GpuGenderSkip.FAST_PHONE, defaultMillis = defaultMillis))
+        }
+        if (spec.gpu == null) {
+            val detail = GenderModelStatus.trimDetail(spec.gpuProblem ?: ModelStore.NO_GPU_SECTION)
+            return gpuGenderDone(GenderModelStatus(skip = GpuGenderSkip.NO_FILE, detail = detail, defaultMillis = defaultMillis))
+        }
+        publishGenderModel(GenderModelStatus(preparing = true, defaultMillis = defaultMillis))
+        scope.launch {
+            // GPU contexts stay on the thread that made them: this thread compiles the model and runs it.
+            val thread = Executors.newSingleThreadExecutor { Thread(it, "ghadd-gpu-model").apply { isDaemon = true } }
+            var prepared: GpuGenderModel? = null
+            var adopted = false
+            var error: Throwable? = null
+            try {
+                // Not cancellable: a compile in native code cannot stop, and the model it makes must be closed.
+                val attempt =
+                    withContext(NonCancellable + thread.asCoroutineDispatcher()) {
+                        ShieldModels.openOrNull({ error = it }) {
+                            GpuGenderModel.prepare(
+                                store = modelStore,
+                                spec = spec,
+                                defaultMillis = defaultMillis,
+                                guard = GpuCrashGuard(File(service.noBackupFilesDir, GPU_ATTEMPT_MARKER)),
+                                cacheDir = File(service.codeCacheDir, GPU_CACHE_DIR),
+                                versionCode = versionCode(service).toLong(),
+                                thread = thread,
+                                log = { Log.i(TAG, it) },
+                            )
+                        }
+                    }
+                prepared = attempt?.model
+                var status =
+                    attempt?.status
+                        ?: GenderModelStatus(
+                            skip = GpuGenderSkip.COMPILE_FAILED,
+                            detail = GenderModelStatus.trimDetail(error?.toString()),
+                            defaultMillis = defaultMillis,
+                            backend = GpuGenderModel.BACKEND,
+                        )
+                val model = prepared
+                if (model != null) {
+                    val failure =
+                        try {
+                            // On the inference thread no capture is in the middle of the default model.
+                            withContext(inference) {
+                                val opened = models ?: return@withContext
+                                opened.useGpuGender(model) {
+                                    analyzer.useClassifier(it)
+                                    adopted = true
+                                }
+                                backend =
+                                    ShieldModels.backend(
+                                        opened.detector.accelerator,
+                                        opened.classifier.accelerator,
+                                        opened.faceDetector?.accelerator,
+                                        opened.faceGender?.accelerator,
+                                        sharedEncoder = true,
+                                    )
+                                genderModelMillis = opened.genderModelMillis
+                            }
+                            null
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: RuntimeException) {
+                            Log.w(TAG, "gender gpu variant: the switch failed", e)
+                            e
+                        }
+                    if (!adopted) {
+                        // No failure: the runtime stopped and closed its models.
+                        if (failure == null) return@launch
+                        val detail = GenderModelStatus.trimDetail("the switch failed: $failure")
+                        status = status.copy(gpu = false, skip = GpuGenderSkip.COMPILE_FAILED, detail = detail)
+                    }
+                }
+                gpuGenderDone(status)
+                if (adopted) {
+                    val millis = genderModelMillis ?: return@launch
+                    ShieldStatus.setGenderModelMillis(millis)
+                    controller.onGpuGenderModel(millis)
+                    Log.i(TAG, controller.lightModeLine())
+                }
+            } finally {
+                if (!adopted) {
+                    prepared?.close()
+                    thread.shutdown()
+                }
+            }
+        }
+    }
+
+    /** Decision 0057: one log line per attempt, and the state for reports and Diagnostics. */
+    private fun gpuGenderDone(status: GenderModelStatus) {
+        Log.i(TAG, ShieldModels.gpuGenderLine(status, chip))
+        publishGenderModel(status)
+    }
+
+    private fun publishGenderModel(status: GenderModelStatus) {
+        // A stopped runtime leaves the state to the next one.
+        if (!scope.isActive) return
+        report.models = ModelState.Ready(backend, genderModelMillis, status, chip)
+        ShieldStatus.setGenderModel(status)
     }
 
     override val screenBounds: BoundingBox get() = geometry().screen
@@ -681,6 +821,12 @@ internal class ShieldRuntime(
 
         /** `AccessibilityEvent` reports -1 when a scroll delta is unknown. */
         const val UNDEFINED_DELTA = -1
+
+        /** Decision 0057: the crash guard's marker, in the no-backup files folder. */
+        const val GPU_ATTEMPT_MARKER = "gpu-gender-attempt"
+
+        /** Decision 0057: compiled programs for the graphics chip, in the code cache folder. */
+        const val GPU_CACHE_DIR = "gpu-gender"
 
         /** The default launcher, or every home app when none is chosen ([ShieldWindows.homePackages]). */
         fun homePackages(context: Context): Set<String> {

@@ -2,7 +2,10 @@ package com.ghadd.feature.shield
 
 import android.view.accessibility.AccessibilityWindowInfo
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.GenderModelStatus
+import com.ghadd.core.model.GpuGenderSkip
 import com.ghadd.core.model.LightMode
+import com.ghadd.feature.shield.report.ChipIdentity
 
 /** Which windows may become the shield's front app. Pure rules; [ShieldRuntime] reads Android. */
 internal object ShieldWindows {
@@ -204,6 +207,43 @@ internal object ShieldModels {
         val on = if (setting.isOn(genderModelMillis)) "on" else "off"
         val millis = genderModelMillis?.let { "$it ms" } ?: "not measured"
         return "light mode $on: gender model $millis (line ${LightMode.SLOW_GENDER_MODEL_MILLIS} ms, setting $setting)"
+    }
+
+    /**
+     * Decision 0057: the logcat line of one attempt to run the gender model on the graphics chip, such as
+     * "gender gpu variant: compile 13900 ms (cache miss), run 233 ms, default 1217 ms, using gpu".
+     * A failed compile adds the runtime's error text and [chip], to fix that chip later. A tripped
+     * crash guard names the chip too.
+     */
+    fun gpuGenderLine(
+        status: GenderModelStatus,
+        chip: ChipIdentity?,
+    ): String {
+        val cache =
+            status.cacheHit?.let { hit ->
+                " (cache ${if (hit) "hit" else "miss"}${if (status.cacheSaved == false) ", not saved" else ""})"
+            }
+        val times =
+            listOfNotNull(
+                status.compileMillis?.let { "compile $it ms${cache.orEmpty()}" },
+                status.runMillis?.let { "run $it ms" },
+                status.defaultMillis?.let { "default $it ms" },
+            )
+        val skip = status.skip
+        val using =
+            when {
+                status.gpu -> "using gpu"
+                skip == null -> "using default"
+                else -> "using default (${skip.label})"
+            }
+        val why = status.detail?.let { ": $it" }.orEmpty()
+        val tried =
+            when (skip) {
+                GpuGenderSkip.COMPILE_FAILED -> "; chip ${chip ?: "unknown"}, backend ${status.backend ?: "none"}"
+                GpuGenderSkip.CRASH_GUARD -> "; chip ${chip ?: "unknown"}"
+                else -> ""
+            }
+        return "gender gpu variant: " + (times + using).joinToString(", ") + why + tried
     }
 
     /**

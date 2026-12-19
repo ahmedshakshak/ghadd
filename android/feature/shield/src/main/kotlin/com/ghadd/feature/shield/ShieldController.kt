@@ -175,6 +175,9 @@ internal class ShieldController(
 
     /** Decision 0055: one gender-model run when the models opened, in ms. Light mode on Automatic decides from it. */
     private var genderModelMillis: Long? = null
+
+    /** Decision 0057: true once the analyzer runs the gender model for the graphics chip. */
+    private var gpuGenderModel = false
     private var modelsMissing = false
     private var screenOn = true
     private var coverProtectedScreens = false
@@ -440,6 +443,7 @@ internal class ShieldController(
     ) {
         this.analyzer = analyzer
         this.genderModelMillis = genderModelMillis
+        gpuGenderModel = false
         modelsMissing = false
         refresh()
         requestCapture()
@@ -448,8 +452,21 @@ internal class ShieldController(
     fun onModelsMissing() {
         analyzer = null
         genderModelMillis = null
+        gpuGenderModel = false
         modelsMissing = true
         refresh()
+    }
+
+    /**
+     * Decision 0057: the analyzer switched to the gender model for the graphics chip. [genderModelMillis]
+     * is one run of it. Light mode on Automatic follows the model now in use, so the next capture
+     * may check in another mode.
+     */
+    fun onGpuGenderModel(genderModelMillis: Long) {
+        if (analyzer == null) return
+        this.genderModelMillis = genderModelMillis
+        gpuGenderModel = true
+        requestCapture()
     }
 
     /** Decision 0055: one logcat line after the models open: light mode on or off, the measured time and the line. */
@@ -1506,6 +1523,7 @@ internal class ShieldController(
             lightMode = request.light,
             coverRest = request.coverRest,
             genderModelMillis = genderModelMillis,
+            gpuGenderModel = gpuGenderModel,
         )
 
     private fun recordStages(times: AnalysisTimes) {

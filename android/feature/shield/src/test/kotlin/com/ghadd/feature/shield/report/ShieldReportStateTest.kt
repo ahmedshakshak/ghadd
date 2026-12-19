@@ -1,7 +1,9 @@
 package com.ghadd.feature.shield.report
 
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.GpuGenderSkip
 import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.feature.shield.ShieldPause
@@ -124,6 +126,83 @@ class ShieldReportStateTest {
         val loading = report.toJson(settings, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
         assertNull(loading["genderModelMs"])
         assertNull(loading["lightModeActive"])
+    }
+
+    /** Decision 0057: which gender model runs, and what the attempt on the graphics chip did. */
+    @Test
+    fun `the report says which gender model runs and why`() {
+        val report = ShieldReportState()
+        val m31 = ChipIdentity("Samsung", "Exynos 9611", "exynos9611")
+
+        fun shield(status: GenderModelStatus?): JsonObject {
+            report.models = ModelState.Ready("detector cpu, classifier gpu, face path off", status?.runMillis ?: 1217L, status, m31)
+            return report.toJson(settings, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
+        }
+
+        // In use on a Galaxy M31. Light mode reads the time of the model in use: 233 ms is still slow.
+        val used =
+            GenderModelStatus(
+                gpu = true,
+                compileMillis = 13_900,
+                cacheHit = false,
+                cacheSaved = true,
+                runMillis = 233,
+                defaultMillis = 1217,
+                backend = "automatic",
+            )
+        val json = shield(used)
+        assertEquals(233L, json["genderModelMs"]!!.jsonPrimitive.long)
+        assertTrue(json["lightModeActive"]!!.jsonPrimitive.boolean)
+        assertEquals(
+            """{"inUse":"gpu","compileMs":13900,"cache":"miss","cacheSaved":true,"runMs":233,"defaultMs":1217,"gpuBackend":"automatic",""" +
+                """"chip":{"socManufacturer":"Samsung","socModel":"Exynos 9611","hardware":"exynos9611"}}""",
+            json["genderModel"].toString(),
+        )
+
+        // A failed compile keeps LiteRT's error text, the backend and the chip.
+        val failed =
+            GenderModelStatus(
+                skip = GpuGenderSkip.COMPILE_FAILED,
+                detail = "LiteRtException: Failed to compile model",
+                defaultMillis = 1217,
+                backend = "automatic",
+            )
+        val model = shield(failed)["genderModel"]!!.jsonObject
+        assertEquals("default", model.text("inUse"))
+        assertEquals("compile failed", model.text("gpuNotUsed"))
+        assertEquals("LiteRtException: Failed to compile model", model.text("detail"))
+        assertEquals("automatic", model.text("gpuBackend"))
+        assertEquals("Exynos 9611", model["chip"]!!.jsonObject.text("socModel"))
+        assertNull(model["compileMs"])
+        assertNull(model["runMs"])
+
+        // Every other reason, with the words reports use.
+        val reasons =
+            GpuGenderSkip.entries.associateWith {
+                shield(GenderModelStatus(skip = it, defaultMillis = 1217))["genderModel"]!!.jsonObject.text("gpuNotUsed")
+            }
+        assertEquals(listOf("no file", "fast phone", "compile failed", "not faster", "crash guard"), reasons.values.toList())
+        val late =
+            shield(
+                used.copy(gpu = false, skip = GpuGenderSkip.NOT_FASTER, runMillis = 2040, cacheHit = true),
+            )["genderModel"]!!.jsonObject
+        assertEquals("not faster", late.text("gpuNotUsed"))
+        assertEquals("hit", late.text("cache"))
+        assertEquals(2040L, late["runMs"]!!.jsonPrimitive.long)
+
+        // While the graphics chip compiles in the background, the shield runs the default model.
+        val preparing = shield(GenderModelStatus(preparing = true, defaultMillis = 1217))["genderModel"]!!.jsonObject
+        assertEquals("default", preparing.text("inUse"))
+        assertTrue(preparing["preparing"]!!.jsonPrimitive.boolean)
+        assertNull(preparing["gpuNotUsed"])
+
+        // Android 11 has no chip names; they are null, not left out.
+        report.models = ModelState.Ready("x", 1217L, failed, ChipIdentity(null, null, "qcom"))
+        val old = report.toJson(settings, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
+        assertEquals("""{"socManufacturer":null,"socModel":null,"hardware":"qcom"}""", old["genderModel"]!!.jsonObject["chip"].toString())
+
+        // Before the first verdict there is no object.
+        assertNull(shield(null)["genderModel"])
     }
 
     @Test

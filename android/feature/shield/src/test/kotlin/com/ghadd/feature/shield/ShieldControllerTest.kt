@@ -435,6 +435,80 @@ class ShieldControllerTest {
             assertEquals(3, checked(LightMode.OFF, 1614L).first)
         }
 
+    /**
+     * Decision 0057: after the switch to the gender model for the graphics chip, light mode on
+     * Automatic follows the time of the model now in use, and each capture says which model ran.
+     */
+    @Test
+    fun `light mode follows the gpu gender model's time after the switch`() =
+        runTest {
+            val people =
+                listOf(
+                    Detection(BoundingBox(0f, 0f, 400f, 1000f), 0.9f),
+                    Detection(BoundingBox(450f, 0f, 750f, 600f), 0.9f),
+                    Detection(BoundingBox(800f, 1000f, 1000f, 1300f), 0.9f),
+                )
+
+            fun TestScope.afterSwitch(gpuMillis: Long): Pair<CaptureEntry, CaptureEntry> {
+                val h = harness()
+                h.sink.recording = true
+                h.classifier.answer = { GenderResult(Gender.MALE, 0.97f) }
+                h.controller.updateSettings(settings())
+                // A Galaxy M31 on the default model: 1217 ms, so light mode is on.
+                h.controller.onModelsReady(FrameAnalyzer(FakePersonDetector(people), h.classifier), 1217L)
+                h.controller.onWindowChanged(app, "MainActivity", 7, true)
+                advanceUntilIdle()
+                h.controller.onGpuGenderModel(gpuMillis)
+                advanceUntilIdle()
+                assertEquals("the switch itself asks for a capture", 2, h.sink.entries.size)
+                return h.sink.entries[0] to h.sink.entries[1]
+            }
+
+            // 233 ms on the graphics chip is still above the 150 ms line: light mode stays on.
+            val (before, m31) = afterSwitch(233L)
+            assertTrue(before.lightMode)
+            assertTrue(!before.gpuGenderModel)
+            assertEquals(1217L, before.genderModelMillis)
+            assertTrue(m31.lightMode)
+            assertTrue(m31.gpuGenderModel)
+            assertEquals(233L, m31.genderModelMillis)
+            assertEquals(
+                HideRule.REST_SHOWN,
+                m31.analysis.tracks
+                    .single { it.id == 3 }
+                    .rule,
+            )
+            // A faster graphics chip, under the line: normal mode checks everyone again.
+            val (_, fastChip) = afterSwitch(120L)
+            assertTrue(!fastChip.lightMode)
+            assertTrue(fastChip.gpuGenderModel)
+            assertTrue(fastChip.analysis.tracks.none { it.rule == HideRule.REST_SHOWN || it.rule == HideRule.REST_COVERED })
+        }
+
+    @Test
+    fun `the gpu gender model changes the light mode log line, and new models reset it`() =
+        runTest {
+            val h = harness()
+            h.sink.recording = true
+            h.controller.updateSettings(settings())
+            // No models yet: a late switch is ignored.
+            h.controller.onGpuGenderModel(233L)
+            assertEquals("light mode off: gender model not measured (line 150 ms, setting AUTOMATIC)", h.controller.lightModeLine())
+            h.controller.onModelsReady(FrameAnalyzer(h.detector, h.classifier), 1217L)
+            h.controller.onGpuGenderModel(120L)
+            assertEquals("light mode off: gender model 120 ms (line 150 ms, setting AUTOMATIC)", h.controller.lightModeLine())
+            // The models open again, for example after a restart of the service: the default pair.
+            h.controller.onModelsReady(FrameAnalyzer(h.detector, h.classifier), 1217L)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertTrue(
+                !h.sink.entries
+                    .last()
+                    .gpuGenderModel,
+            )
+            assertEquals("light mode on: gender model 1217 ms (line 150 ms, setting AUTOMATIC)", h.controller.lightModeLine())
+        }
+
     @Test
     fun `the light mode log line names the setting, the time and the line`() =
         runTest {

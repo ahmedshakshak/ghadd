@@ -158,9 +158,18 @@ internal class AnalysisTimes(
  */
 internal class FrameAnalyzer(
     private val detector: PersonDetector,
-    private val classifier: GenderClassifier,
+    private var classifier: GenderClassifier,
     private val tracker: Tracker = Tracker(),
 ) {
+    /**
+     * Decision 0057: later frames use [next], for example the gender model on the graphics chip.
+     * Tracks and their votes stay. Call it on the inference thread, like [analyze]: then no frame
+     * is in the middle of the old classifier, and the caller may close it.
+     */
+    fun useClassifier(next: GenderClassifier) {
+        classifier = next
+    }
+
     private var epoch = Int.MIN_VALUE
     private val boxes = ArrayList<BoundingBox>()
     private val corners = CornerGlyphSearch()
