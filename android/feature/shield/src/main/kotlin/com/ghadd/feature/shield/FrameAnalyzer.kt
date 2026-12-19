@@ -235,7 +235,7 @@ internal class FrameAnalyzer(
                 val classifyStart = System.nanoTime()
                 // Decision 0055: light mode runs the face path alone.
                 val box = track.box
-                val result = if (request.light) classifier.classifyFaceOnly(frame, box) else classifier.classify(frame, box, stopOn)
+                val result = if (request.light) classifier.classifyFaceOnly(frame, box, stopOn) else classifier.classify(frame, box, stopOn)
                 val nanos = System.nanoTime() - classifyStart
                 if (classified == classifierNanos.size) classifierNanos = classifierNanos.copyOf(classified * 2 + 4)
                 classifierNanos[classified++] = nanos

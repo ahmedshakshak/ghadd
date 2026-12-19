@@ -38,7 +38,7 @@ A new Advanced setting, `FilterSettings.lightMode`: **Automatic** (default), **O
 ### What light mode does
 
 1. **Faces only** (`GenderClassifier.classifyFaceOnly`). BlazeFace looks for a face at the top of the person box. A usable face goes through the shared encoder and the face head (0043). The body head never runs.
-2. **The face answer counts as it is.** There is no `faceSure` gate: the face head is the only head, as the body head is without a face. A target answer at the user's sensitivity hides for good (0044). A reveal still needs two sure votes, 0.92 or more, from different captures (0042).
+2. **A face answer that hides counts as it is. A face answer that would reveal needs `faceSure` (0.95).** A target answer at the user's sensitivity hides for good (0044), even below 0.95. An answer for the other label counts only at `faceSure` or more, as a face alone does in normal mode (0043). So a face never reveals more easily than in normal mode. A reveal still needs two sure votes from different captures (0042).
 3. **No usable face: no answer and no vote.** The person stays "not checked yet": `NOT_SURE_YET` (covered) with Safety check first on, `CHECKING` (shown) with it off (0053). Each later changed capture looks again. That costs only BlazeFace.
 4. **Only the 2 biggest people are checked** (`BiggestPeople.LIGHT_MODE_PEOPLE`). The shield ranks the people on screen by box area on every capture. Ties go to the older track. "On screen" means seen in this capture, or missed once on a still screen (the one frame a cover stays, 0039).
 5. **The rest are never classified** while they stay outside the 2 biggest. After a scroll, a person who enters the 2 biggest is checked on that capture.
@@ -96,5 +96,6 @@ Advanced shield settings, first group, under Safety check first:
 - **Time person checks while the shield runs:** it needs captures first, and the mode could flip in the middle of a session.
 - **Body only instead of faces only:** the same cost per person. Faces are more accurate where usable (0043). Ahmed chose faces.
 - **Faces only for everyone:** the cost still grows with the number of people. Ahmed chose the 2 biggest.
-- **Keep the `faceSure` gate on face answers:** a woman whose face gives 0.8 would get no answer. With Safety check first off, she would show.
+- **Keep the `faceSure` gate on every face answer:** a woman whose face gives 0.8 would get no answer. With Safety check first off, she would show. So the gate stays only on answers that would reveal.
+- **No `faceSure` gate at all:** two face answers of 0.92 to 0.95 could reveal a person whom normal mode keeps covered. Rejected (Ahmed's review, 2026-12-19).
 - **A smaller encoder for slow phones:** TinyCLIP 8M was much weaker on faces (0043), and it needs a models release.

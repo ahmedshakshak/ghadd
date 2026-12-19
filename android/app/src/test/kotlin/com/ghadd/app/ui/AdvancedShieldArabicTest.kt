@@ -48,17 +48,17 @@ class AdvancedShieldArabicTest {
         compose.onNodeWithText("للهواتف الأبطأ: يفحص الوجوه فقط، ولا يفحص إلا أكبر شخصين على الشاشة.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("تلقائي").performScrollTo().assertIsDisplayed()
         // The digits depend on the locale wrapper (decision 0050), so match the words only. LatinDigitsTest checks the digits.
-        compose.onNodeWithText("في «تلقائي» يعمل إذا تجاوز تمييز الجنس مرة واحدة", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("في «تلقائي» يعمل إذا تجاوز فحص الجنس الواحد", substring = true).performScrollTo().assertIsDisplayed()
         compose
             .onNodeWithText(
-                "الوضع الخفيف مفعّل الآن. يستغرق تمييز الجنس مرة واحدة",
+                "الوضع الخفيف مفعّل الآن. يستغرق فحص الجنس الواحد",
                 substring = true,
             ).performScrollTo()
             .assertIsDisplayed()
         compose.onNodeWithText("تغطية باقي الأشخاص").performScrollTo().assertIsDisplayed()
         compose
             .onNodeWithText(
-                "لا يفحص الوضع الخفيف إلا أكبر شخصين. ويُغطّى باقي الأشخاص، وعند الإيقاف يظهرون.",
+                "لا يفحص الوضع الخفيف إلا أكبر شخصين. عند التفعيل يُغطّى باقي الأشخاص، وعند الإيقاف يظهرون.",
             ).performScrollTo()
             .assertIsDisplayed()
         compose.onNodeWithText("يتبع «طريقة الإخفاء»: يُغطَّون في هذا الوضع.").performScrollTo().assertIsDisplayed()

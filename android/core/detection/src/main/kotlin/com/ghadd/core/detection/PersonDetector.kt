@@ -55,11 +55,13 @@ interface GenderClassifier : Closeable {
 
     /**
      * Light mode (decision 0055): the face path only, with no body run. A classifier with a face path
-     * looks for a usable face and classifies it; no usable face gives [GenderResult.UNKNOWN]. A
-     * classifier without a face path has only the body, so it classifies the body as [classify] does.
+     * looks for a usable face and classifies it; no usable face gives [GenderResult.UNKNOWN]. A face
+     * answer for [hideOn] counts as it is; any other needs `faceSure`. A classifier without a face path
+     * has only the body, so it classifies the body as [classify] does.
      */
     fun classifyFaceOnly(
         frame: PixelFrame,
         box: BoundingBox,
+        hideOn: Gender? = null,
     ): GenderResult = classify(frame, box)
 }

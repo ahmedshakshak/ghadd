@@ -38,15 +38,15 @@ class LatinDigitsTest {
         assertEquals("قائمة المواقع و4 فئات أخرى", res.getQuantityString(R.plurals.settings_lists_summary, 4, "قائمة المواقع", 4))
         // Decision 0055: the light mode line and the measured time.
         assertEquals(
-            "في «تلقائي» يعمل إذا تجاوز تمييز الجنس مرة واحدة 150 ملّي ثانية.",
+            "في «تلقائي» يعمل إذا تجاوز فحص الجنس الواحد 150 ملّي ثانية.",
             res.getQuantityString(R.plurals.light_mode_automatic_desc, 150, 150),
         )
         assertEquals(
-            "الوضع الخفيف مفعّل الآن. يستغرق تمييز الجنس مرة واحدة 1614 ملّي ثانية على هذا الهاتف.",
+            "الوضع الخفيف مفعّل الآن. يستغرق فحص الجنس الواحد 1614 ملّي ثانية على هذا الهاتف.",
             res.getQuantityString(R.plurals.light_mode_now_on, 1614, 1614),
         )
         assertEquals(
-            "الوضع الخفيف متوقف الآن. يستغرق تمييز الجنس مرة واحدة 39 ملّي ثانية على هذا الهاتف.",
+            "الوضع الخفيف متوقف الآن. يستغرق فحص الجنس الواحد 39 ملّي ثانية على هذا الهاتف.",
             res.getQuantityString(R.plurals.light_mode_now_off, 39, 39),
         )
     }

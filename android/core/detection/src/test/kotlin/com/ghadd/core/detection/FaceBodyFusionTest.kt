@@ -135,19 +135,37 @@ class FaceBodyFusionTest {
 
     /** Decision 0055: light mode runs the face path only. */
     @Test
-    fun `light mode never runs the body head and counts the face answer as it is`() {
+    fun `light mode never runs the body head and counts a hiding face answer as it is`() {
         val body = FakeGenderClassifier { male(0.99f) }
         val faceGender = FakeFaceGenderClassifier { female(0.75f) }
         val classifier = FaceAwareGenderClassifier(body, FakeFaceDetector { FaceDetection(faceBox, 0.9f) }, faceGender, fusion)
-        // Below faceSure, the face answer still counts: the face head is the only head here.
-        assertEquals(female(0.75f), classifier.classifyFaceOnly(frame, person))
+        // Below faceSure, a face answer for the hidden label still counts: it can only hide more.
+        assertEquals(female(0.75f), classifier.classifyFaceOnly(frame, person, Gender.FEMALE))
         faceGender.answer = { male(0.97f) }
-        assertEquals(male(0.97f), classifier.classifyFaceOnly(frame, person))
+        assertEquals(male(0.97f), classifier.classifyFaceOnly(frame, person, Gender.FEMALE))
         assertTrue(body.classified.isEmpty())
         val last = classifier.last!!
         assertTrue(last.bodySkipped)
         assertEquals(male(0.97f), last.faceGender)
         assertEquals(male(0.97f), last.combined)
+    }
+
+    /** Decision 0055: a face alone reveals no more easily than in normal mode. */
+    @Test
+    fun `light mode needs faceSure for a face answer that would reveal`() {
+        // faceSure is 0.9 in this test.
+        val faceGender = FakeFaceGenderClassifier { male(0.89f) }
+        val faces = FakeFaceDetector { FaceDetection(faceBox, 0.9f) }
+        val classifier = FaceAwareGenderClassifier(FakeGenderClassifier(), faces, faceGender, fusion)
+        assertEquals(GenderResult.UNKNOWN, classifier.classifyFaceOnly(frame, person, Gender.FEMALE))
+        assertEquals(male(0.89f), classifier.last!!.faceGender)
+        faceGender.answer = { male(0.9f) }
+        assertEquals(male(0.9f), classifier.classifyFaceOnly(frame, person, Gender.FEMALE))
+        // Target men: a woman's face below faceSure gives no answer; a man's face counts as it is.
+        faceGender.answer = { female(0.85f) }
+        assertEquals(GenderResult.UNKNOWN, classifier.classifyFaceOnly(frame, person, Gender.MALE))
+        faceGender.answer = { male(0.6f) }
+        assertEquals(male(0.6f), classifier.classifyFaceOnly(frame, person, Gender.MALE))
     }
 
     @Test

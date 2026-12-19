@@ -42,6 +42,22 @@ class FaceBodyFusion(
     }
 
     /**
+     * Light mode (decision 0055): the face answer with no body answer. An answer for [hideOn] counts as
+     * it is, so it can only hide more. An answer for the other label needs `faceSure`, as a face alone
+     * does in [combine], so a face never reveals more easily than in normal mode.
+     */
+    fun faceOnly(
+        face: GenderResult?,
+        hideOn: Gender?,
+    ): GenderResult =
+        when {
+            face == null || face.gender == Gender.UNKNOWN -> GenderResult.UNKNOWN
+            hideOn != null && face.gender == hideOn -> face
+            face.confidence >= fusion.faceSure -> face
+            else -> GenderResult.UNKNOWN
+        }
+
+    /**
      * Face first, stop early (decision 0043, amended): true when [face] gives [stopOn] at least `faceSure`
      * and at least the highest sensitivity. That answer hides the person for good, so the body head
      * need not run. A strong body answer for the other label would have made it no answer: skipping
@@ -116,16 +132,17 @@ class FaceAwareGenderClassifier(
 
     /**
      * Light mode (decision 0055): BlazeFace, then the face head on a usable face. The body head never
-     * runs. The face answer counts as it is, as the body answer does without a face. No usable face
-     * gives [GenderResult.UNKNOWN]: no vote, so the person stays "not checked yet".
+     * runs. A face answer for [hideOn] counts as it is; any other needs `faceSure` ([FaceBodyFusion.faceOnly]).
+     * No usable face gives [GenderResult.UNKNOWN]: no vote, so the person stays "not checked yet".
      */
     override fun classifyFaceOnly(
         frame: PixelFrame,
         box: BoundingBox,
+        hideOn: Gender?,
     ): GenderResult {
         val face = faces.detect(frame, box)
         val faceResult = if (face != null && rule.usable(face, frame)) faceGender.classify(frame, face.box) else null
-        val result = faceResult ?: GenderResult.UNKNOWN
+        val result = rule.faceOnly(faceResult, hideOn)
         last = FaceAnswer(face, null, faceResult, result)
         return result
     }
