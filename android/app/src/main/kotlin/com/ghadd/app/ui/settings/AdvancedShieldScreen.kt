@@ -1,5 +1,6 @@
 package com.ghadd.app.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
@@ -28,12 +29,15 @@ import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
 
 const val HIDE_PEOPLE_TAG = "advanced_hide_people"
 const val COVER_ADS_TAG = "advanced_cover_ads"
 const val PAUSE_INSTEAD_TAG = "advanced_pause_instead"
 const val SAFETY_CHECK_TAG = "advanced_safety_check"
+const val LIGHT_MODE_TAG = "advanced_light_mode"
+const val COVER_REST_TAG = "advanced_cover_rest"
 
 /**
  * "Advanced shield settings" (decision 0047): which parts of the screen shield work, grouped by
@@ -62,6 +66,10 @@ fun AdvancedShieldScreen(
                 )
                 RowDivider()
                 SafetyCheckRow(s, viewModel)
+                RowDivider()
+                LightModeRow(s, state.genderModelMillis, viewModel)
+                RowDivider()
+                CoverRestRow(s, viewModel)
             }
             // Decision 0011 fallback: a build that may not cover ads has no ad rows.
             if (viewModel.adCoverAllowed) AdsGroup(s, viewModel)
@@ -159,12 +167,7 @@ private fun SafetyCheckRow(
     s: FilterSettings,
     viewModel: SettingsViewModel,
 ) {
-    val why =
-        when {
-            !s.hidePeople -> R.string.advanced_needs_people
-            HideChoice.of(s) == HideChoice.ALL -> R.string.safety_check_needs_gender
-            else -> null
-        }
+    val why = genderCheckWhy(s)
     val details = mutableListOf(stringResource(R.string.safety_check_desc))
     if (s.safetyCheckFirst == null) {
         val default = FilterSettings.safetyCheckFirstDefault(s.shieldMode)
@@ -178,6 +181,83 @@ private fun SafetyCheckRow(
         enabled = why == null,
         note = why?.let { stringResource(it) },
         modifier = Modifier.testTag(SAFETY_CHECK_TAG),
+    )
+}
+
+/** Why a row about the gender check does nothing now: Hide people is off, or All people hides everyone with no check. */
+@StringRes
+private fun genderCheckWhy(s: FilterSettings): Int? =
+    when {
+        !s.hidePeople -> R.string.advanced_needs_people
+        HideChoice.of(s) == HideChoice.ALL -> R.string.safety_check_needs_gender
+        else -> null
+    }
+
+/**
+ * Decision 0055: light mode for slow phones. Automatic decides from one gender-model run, which the
+ * shield measures when it opens its models. Once measured, the row says whether light mode is on now.
+ */
+@Composable
+private fun LightModeRow(
+    s: FilterSettings,
+    genderModelMillis: Long?,
+    viewModel: SettingsViewModel,
+) {
+    val why = genderCheckWhy(s)
+    val enabled = why == null
+    Block(R.string.light_mode, enabled = enabled) {
+        Hint(stringResource(R.string.light_mode_desc), enabled = enabled)
+        Segmented(
+            options = LightMode.entries,
+            selected = s.lightMode,
+            onSelect = viewModel::setLightMode,
+            label = { stringResource(lightModeLabel(it)) },
+            wide = true,
+            enabled = enabled,
+            modifier = Modifier.padding(vertical = 4.dp).testTag(LIGHT_MODE_TAG),
+        )
+        val line = LightMode.SLOW_GENDER_MODEL_MILLIS.toInt()
+        Hint(pluralStringResource(R.plurals.light_mode_automatic_desc, line, line), enabled = enabled)
+        if (genderModelMillis != null) {
+            val now = if (s.lightMode.isOn(genderModelMillis)) R.plurals.light_mode_now_on else R.plurals.light_mode_now_off
+            val millis = genderModelMillis.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            Hint(pluralStringResource(now, millis, millis), enabled = enabled)
+        }
+        if (why != null) Hint(stringResource(why))
+    }
+}
+
+@StringRes
+private fun lightModeLabel(mode: LightMode): Int =
+    when (mode) {
+        LightMode.AUTOMATIC -> R.string.light_mode_automatic
+        LightMode.ON -> R.string.light_mode_on
+        LightMode.OFF -> R.string.light_mode_off
+    }
+
+/**
+ * Decision 0055: light mode checks only the biggest people. This switch covers or shows the rest. Null
+ * follows the mode, as Safety check first does. Light mode Off checks everyone, so the row does nothing there.
+ */
+@Composable
+private fun CoverRestRow(
+    s: FilterSettings,
+    viewModel: SettingsViewModel,
+) {
+    val why = genderCheckWhy(s) ?: R.string.cover_rest_needs_light.takeIf { s.lightMode == LightMode.OFF }
+    val details = mutableListOf(stringResource(R.string.cover_rest_desc))
+    if (s.coverRest == null) {
+        val default = FilterSettings.coverRestDefault(s.shieldMode)
+        details.add(stringResource(if (default) R.string.cover_rest_mode_on else R.string.cover_rest_mode_off))
+    }
+    SwitchRow(
+        checked = s.coverRestEffective,
+        onChange = viewModel::setCoverRest,
+        title = stringResource(R.string.cover_rest),
+        details = details,
+        enabled = why == null,
+        note = why?.let { stringResource(it) },
+        modifier = Modifier.testTag(COVER_REST_TAG),
     )
 }
 

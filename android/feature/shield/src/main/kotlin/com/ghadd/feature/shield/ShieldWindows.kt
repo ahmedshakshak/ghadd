@@ -2,6 +2,7 @@ package com.ghadd.feature.shield
 
 import android.view.accessibility.AccessibilityWindowInfo
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.LightMode
 
 /** Which windows may become the shield's front app. Pure rules; [ShieldRuntime] reads Android. */
 internal object ShieldWindows {
@@ -190,6 +191,19 @@ internal object ShieldModels {
                 "face detector $faceDetector, face head ${if (sharedEncoder) "on the shared encoder" else faceHead}"
             }
         return "detector $detector, classifier $classifier, $face"
+    }
+
+    /**
+     * Decision 0055: the logcat line after the models open, such as
+     * "light mode on: gender model 1614 ms (line 150 ms, setting AUTOMATIC)".
+     */
+    fun lightModeLine(
+        setting: LightMode,
+        genderModelMillis: Long?,
+    ): String {
+        val on = if (setting.isOn(genderModelMillis)) "on" else "off"
+        val millis = genderModelMillis?.let { "$it ms" } ?: "not measured"
+        return "light mode $on: gender model $millis (line ${LightMode.SLOW_GENDER_MODEL_MILLIS} ms, setting $setting)"
     }
 
     /**

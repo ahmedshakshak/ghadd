@@ -2,6 +2,7 @@ package com.ghadd.feature.shield.report
 
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.feature.shield.ShieldPause
 import com.ghadd.feature.shield.ShieldState
@@ -95,6 +96,34 @@ class ShieldReportStateTest {
         assertEquals(Instant.ofEpochMilli(until).toString(), json.text("pausedUntil"))
         assertEquals("com.instagram.android", json.text("frontApp"))
         assertEquals("""{"paused":2,"screen_off":1}""", json["skipsLastMinute"].toString())
+    }
+
+    /** Decision 0055: the light mode setting, the measured gender-model time and whether light mode runs. */
+    @Test
+    fun `the report says whether light mode runs, and why`() {
+        val report = ShieldReportState()
+        report.models = ModelState.Ready("detector cpu, classifier cpu, face path off", genderModelMillis = 1614L)
+        val slow = report.toJson(settings, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
+        assertEquals(1614L, slow["genderModelMs"]!!.jsonPrimitive.long)
+        assertTrue(slow["lightModeActive"]!!.jsonPrimitive.boolean)
+        val hide = slow["settings"]!!.jsonObject
+        assertEquals("AUTOMATIC", hide.text("lightMode"))
+        assertTrue("Smart Strict covers the rest by default", hide["coverRest"]!!.jsonPrimitive.boolean)
+        assertTrue(hide["safetyCheckFirst"]!!.jsonPrimitive.boolean)
+
+        report.models = ModelState.Ready("detector gpu, classifier gpu, face path off", genderModelMillis = 39L)
+        val fast = report.toJson(settings, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
+        assertFalse(fast["lightModeActive"]!!.jsonPrimitive.boolean)
+        val forced = settings.copy(lightMode = LightMode.ON, coverRest = false)
+        val on = report.toJson(forced, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
+        assertTrue(on["lightModeActive"]!!.jsonPrimitive.boolean)
+        assertEquals("ON", on["settings"]!!.jsonObject.text("lightMode"))
+        assertFalse(on["settings"]!!.jsonObject["coverRest"]!!.jsonPrimitive.boolean)
+        // Before the models open there is no time and no verdict.
+        report.models = ModelState.Loading
+        val loading = report.toJson(settings, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
+        assertNull(loading["genderModelMs"])
+        assertNull(loading["lightModeActive"])
     }
 
     @Test

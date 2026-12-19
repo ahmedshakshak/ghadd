@@ -1,6 +1,6 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`, `SkipCounts`, `ShieldReportState`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`, `ShieldDiagnostics`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen and `ReportShare`, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
@@ -98,3 +98,11 @@ Example:
 - No new personal data: package names, settings and counts only. No screen text and no list of other apps.
 
 **Share.** The share intent stays `ACTION_SEND` with the zip, so WhatsApp and Drive still work. It also sets `EXTRA_EMAIL` to `ghadd.support@gmail.com` (`R.string.support_email`) and the subject "Ghadd report <id>" (Arabic: «تقرير من تطبيق غضّ <id>»). Email apps fill both in. The user still chooses to send. The privacy policy and `docs/store/play-console.md` say so.
+
+## Amended by 0055 (2026-12-19): light mode
+
+- `report.json`, `shield`: `genderModelMs` (one gender-model run when the models opened) and `lightModeActive`, next to `backend`. `shield.settings` adds `safetyCheckFirst`, `lightMode` (`AUTOMATIC`, `ON` or `OFF`) and `coverRest`.
+- `log.json`, per capture: `settings.lightMode` (light mode ran for this capture), `settings.coverRest` and `genderModelMs`.
+- New rules per person: `REST_COVERED` and `REST_SHOWN`, for people light mode does not check.
+- The logcat line says `light` after the people count.
+- No new personal data: a time in ms and two settings.

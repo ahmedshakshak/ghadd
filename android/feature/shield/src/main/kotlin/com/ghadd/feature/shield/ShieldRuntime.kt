@@ -102,6 +102,10 @@ internal class ShieldRuntime(
     @Volatile
     private var backend: String = "none"
 
+    /** Decision 0055: one gender-model run when the models opened, in ms. Null before they open. */
+    @Volatile
+    private var genderModelMillis: Long? = null
+
     private var cachedWindow: Pair<Int, BoundingBox>? = null
 
     /** The last [ShieldWindows.overApp] answer sent to the controller, and when it was read. */
@@ -206,6 +210,7 @@ internal class ShieldRuntime(
         controller.stop()
         scope.cancel()
         report.models = ModelState.Off
+        ShieldStatus.setGenderModelMillis(null)
         renderer.detach()
         recorder?.close()
         try {
@@ -304,6 +309,7 @@ internal class ShieldRuntime(
                                         opened.faceGender?.accelerator,
                                         sharedEncoder = availability.spec.faceSharesEncoder,
                                     )
+                                genderModelMillis = opened.genderModelMillis
                                 Log.i(TAG, "models ready (${availability.origin}): $backend")
                                 // With the face path, the face and body heads share one encoder (decision 0043).
                                 FrameAnalyzer(opened.detector, opened.personGender)
@@ -314,8 +320,16 @@ internal class ShieldRuntime(
             // Even a fatal error must not leave the shield "loading models" for good (decision 0036).
             val ready = analyzer
             // A stopped runtime leaves the state to the next one.
-            if (scope.isActive) report.models = if (ready != null) ModelState.Ready(backend) else ModelState.Missing(missing)
-            if (ready != null) controller.onModelsReady(ready) else controller.onModelsMissing()
+            if (scope.isActive) {
+                report.models = if (ready != null) ModelState.Ready(backend, genderModelMillis) else ModelState.Missing(missing)
+                ShieldStatus.setGenderModelMillis(if (ready != null) genderModelMillis else null)
+            }
+            if (ready != null) {
+                controller.onModelsReady(ready, genderModelMillis)
+                Log.i(TAG, controller.lightModeLine())
+            } else {
+                controller.onModelsMissing()
+            }
         }
     }
 

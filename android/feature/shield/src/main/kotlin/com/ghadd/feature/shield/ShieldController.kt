@@ -6,6 +6,7 @@ import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.RiskLevel
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.AdCoverController
@@ -171,6 +172,9 @@ internal class ShieldController(
 
     private var settings: FilterSettings? = null
     private var analyzer: FrameAnalyzer? = null
+
+    /** Decision 0055: one gender-model run when the models opened, in ms. Light mode on Automatic decides from it. */
+    private var genderModelMillis: Long? = null
     private var modelsMissing = false
     private var screenOn = true
     private var coverProtectedScreens = false
@@ -429,8 +433,13 @@ internal class ShieldController(
         coverDeadlineJob?.cancel()
     }
 
-    fun onModelsReady(analyzer: FrameAnalyzer) {
+    /** [genderModelMillis]: one gender-model run, measured when the models opened (decision 0055). Null: not measured. */
+    fun onModelsReady(
+        analyzer: FrameAnalyzer,
+        genderModelMillis: Long? = null,
+    ) {
         this.analyzer = analyzer
+        this.genderModelMillis = genderModelMillis
         modelsMissing = false
         refresh()
         requestCapture()
@@ -438,9 +447,13 @@ internal class ShieldController(
 
     fun onModelsMissing() {
         analyzer = null
+        genderModelMillis = null
         modelsMissing = true
         refresh()
     }
+
+    /** Decision 0055: one logcat line after the models open: light mode on or off, the measured time and the line. */
+    fun lightModeLine(): String = ShieldModels.lightModeLine(settings?.lightMode ?: LightMode.AUTOMATIC, genderModelMillis)
 
     fun onScreenOn(on: Boolean) {
         val wasOn = screenOn
@@ -1404,6 +1417,8 @@ internal class ShieldController(
                 density = platform.density,
                 detectPeople = peopleOn,
                 safetyCheckFirst = settings.safetyCheckFirstEffective,
+                light = settings.lightMode.isOn(genderModelMillis),
+                coverRest = settings.coverRestEffective,
             )
         var thumbnail: DebugThumbnail? = null
         try {
@@ -1488,6 +1503,9 @@ internal class ShieldController(
             veils = lastScene?.veils?.size ?: 0,
             follow = followNote(analysis.shift),
             safetyCheckFirst = settings.safetyCheckFirstEffective,
+            lightMode = request.light,
+            coverRest = request.coverRest,
+            genderModelMillis = genderModelMillis,
         )
 
     private fun recordStages(times: AnalysisTimes) {

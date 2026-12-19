@@ -20,6 +20,9 @@ interface ShieldStatus {
     /** Package of the last app the shield watched, for "allow this app". Null before any. */
     val lastApp: Flow<String?> get() = flowOf(null)
 
+    /** Decision 0055: one gender-model run on this phone, in ms, once the shield's models are open. Null before. */
+    val genderModelMillis: Flow<Long?> get() = flowOf(null)
+
     /** Stops captures and covers for [duration], or until [resume] when it is null. The service stays on. */
     fun pause(duration: Duration?) = Unit
 
@@ -33,6 +36,7 @@ interface ShieldStatus {
 class ServiceShieldStatus : ShieldStatus {
     override val state: Flow<ShieldState> = ShieldServiceStatus.state
     override val lastApp: Flow<String?> = ShieldServiceStatus.lastApp
+    override val genderModelMillis: Flow<Long?> = ShieldServiceStatus.genderModelMillis
 
     override fun pause(duration: Duration?) = ShieldServiceStatus.pause(duration)
 

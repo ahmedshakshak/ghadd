@@ -24,6 +24,12 @@ enum class HideRule(
      */
     AGREEING_HEADS(HideDecision.SHOW),
 
+    /** Light mode: not among the biggest people, so never checked; "Cover the rest" is on (decision 0055). */
+    REST_COVERED(HideDecision.HIDE),
+
+    /** Light mode: not among the biggest people, so never checked; "Cover the rest" is off (decision 0055). */
+    REST_SHOWN(HideDecision.SHOW),
+
     /** Fewer than two sure answers yet: hidden while unsure (lean toward hiding). */
     NOT_SURE_YET(HideDecision.HIDE),
 
@@ -32,7 +38,7 @@ enum class HideRule(
 }
 
 /**
- * Decides whether one tracked person is hidden (decisions 0006, 0012, 0042, 0044, 0053).
+ * Decides whether one tracked person is hidden (decisions 0006, 0012, 0042, 0044, 0053, 0055).
  * Leans toward hiding. One confident wrong answer must never reveal a person:
  *
  * - A person is shown when [REVEAL_VOTES] answers from different captures give the
@@ -43,6 +49,9 @@ enum class HideRule(
  *   0.50 to 0.90, default 0.70) or more hides the person for good.
  * - With Safety check first off ([FilterSettings.safetyCheckFirstEffective]), a person not decided
  *   yet is shown while checked. Only a target answer hides them.
+ * - In light mode, a person outside the biggest people ([BiggestPeople]) is never checked. They are
+ *   covered or shown by "Cover the rest" ([FilterSettings.coverRestEffective]). Their own earlier
+ *   answers still count: a target vote keeps them hidden.
  */
 object HidePolicy {
     /** The lowest threshold a user can choose. An answer below it never counts for its label. */
@@ -81,15 +90,22 @@ object HidePolicy {
         hideAllPeople: Boolean,
         threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
         safetyCheckFirst: Boolean = true,
-    ): HideDecision = rule(votes, target, hideAllPeople, threshold, safetyCheckFirst).decision
+        rest: Boolean = false,
+        coverRest: Boolean = true,
+    ): HideDecision = rule(votes, target, hideAllPeople, threshold, safetyCheckFirst, rest, coverRest).decision
 
-    /** The rule that decides, in the order [decide] applies them. */
+    /**
+     * The rule that decides, in the order [decide] applies them. [rest] is true for a person light
+     * mode does not check; [coverRest] is [FilterSettings.coverRestEffective] (decision 0055).
+     */
     fun rule(
         votes: Votes,
         target: GenderTarget,
         hideAllPeople: Boolean,
         threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
         safetyCheckFirst: Boolean = true,
+        rest: Boolean = false,
+        coverRest: Boolean = true,
     ): HideRule {
         if (hideAllPeople || target == GenderTarget.BOTH) return HideRule.ALL_PEOPLE
         if (targetVoted(votes, target, threshold)) return HideRule.TARGET_VOTE
@@ -98,6 +114,7 @@ object HidePolicy {
         val agreed = if (target == GenderTarget.WOMEN) votes.bothMale else votes.bothFemale
         return when {
             agreed >= EARLY_REVEAL_CONFIDENCE -> HideRule.AGREEING_HEADS
+            rest -> if (coverRest) HideRule.REST_COVERED else HideRule.REST_SHOWN
             safetyCheckFirst -> HideRule.NOT_SURE_YET
             else -> HideRule.CHECKING
         }

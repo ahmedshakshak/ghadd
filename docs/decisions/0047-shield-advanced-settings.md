@@ -1,6 +1,6 @@
 # 0047. Advanced shield settings: the user chooses the shield's parts
 
-- **Status:** Accepted (amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false. Amended 2026-12-18: the ads-only mode covers Sponsored posts. Amended by 0053 (proposed): a Safety check first row)
+- **Status:** Accepted (amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false. Amended 2026-12-18: the ads-only mode covers Sponsored posts. Amended by 0053 (proposed): a Safety check first row. Amended by 0055: Light mode and Cover the rest rows)
 - **Date:** 2026-12-17
 - **Type:** Business
 - **Affects:** `core:model` (`FilterSettings`, `AdWithNobody`), `core:policy` (`RiskEvaluator`, `AdCoverController`), `feature:shield` (`ShieldController`, `FrameAnalyzer`, `SkipLog`), `android/app` (Settings, Advanced shield settings, Home). Refines 0009, 0011, 0014 and 0021.
@@ -92,3 +92,14 @@ Ahmed's report (Play build, Galaxy S942B, Android 17): in the ads-only mode, no 
 - The Advanced row in Settings says "Covers only full-screen ads and Sponsored posts" then.
 - With `AD_COVER_ALLOWED` false nothing changes. A Sponsored label stays a hint, and Hide people cannot go off.
 - New strings, English and Arabic: `shield_label_sponsored_covered`, `home_shield_on_ads_sponsored`, `settings_advanced_ads_only_sponsored`.
+
+## Amended by 0055 (2026-12-19): Light mode and Cover the rest
+
+Two rows join the first group, under Safety check first:
+
+| Row | Default | What it does |
+| --- | --- | --- |
+| Light mode | Automatic | For slower phones: checks faces only, and only the 2 biggest people. Automatic turns it on when one gender-model run takes more than 150 ms. |
+| Cover the rest | Follows the mode | In light mode, people outside the 2 biggest are not checked. On: they stay covered. Off: they show. |
+
+Both rows are dimmed with Hide people off and under All people. Cover the rest is also dimmed with Light mode Off.

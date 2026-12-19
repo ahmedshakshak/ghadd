@@ -12,9 +12,11 @@ import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.policy.AnswerSource
+import com.ghadd.core.policy.BiggestPeople
 import com.ghadd.core.policy.HideDecision
 import com.ghadd.core.policy.HidePolicy
 import com.ghadd.core.policy.HideRule
+import com.ghadd.core.policy.Track
 import com.ghadd.core.policy.Tracker
 import kotlin.math.min
 
@@ -52,6 +54,13 @@ internal data class AnalysisRequest(
     val detectPeople: Boolean = true,
     /** Decision 0053: false shows a person not decided yet while checked ([FilterSettings.safetyCheckFirstEffective]). */
     val safetyCheckFirst: Boolean = true,
+    /**
+     * Decision 0055: light mode. Only the [BiggestPeople] on screen are checked, on the face path
+     * alone ([GenderClassifier.classifyFaceOnly]). The rest are never classified.
+     */
+    val light: Boolean = false,
+    /** Decision 0055: in light mode, true covers the rest ([FilterSettings.coverRestEffective]). */
+    val coverRest: Boolean = true,
 )
 
 /** Debug reports (decision 0046): one tracked person in one frame, hidden or shown. Screen pixels. */
@@ -144,7 +153,7 @@ internal class AnalysisTimes(
 
 /**
  * The per-frame pipeline: detector, [Tracker], classifier for tracks that need it, then
- * [com.ghadd.core.policy.HidePolicy] (decisions 0006, 0012, 0021, 0042, 0044, 0053).
+ * [com.ghadd.core.policy.HidePolicy] (decisions 0006, 0012, 0021, 0042, 0044, 0053, 0055).
  * Runs on the inference thread only; not thread-safe.
  */
 internal class FrameAnalyzer(
@@ -201,6 +210,8 @@ internal class FrameAnalyzer(
         val tracks = tracker.update(boxes)
         val skipClassifier = request.hideAllPeople || request.target == GenderTarget.BOTH
         val stopOn = targetLabel(request.target)
+        // Decision 0055: light mode checks only the biggest people this frame shows. Ranked again each capture.
+        val checked = if (request.light && !skipClassifier) BiggestPeople.ids(tracks.filter { onScreen(it, motion) }) else null
         val hidden = ArrayList<HiddenPerson>()
         val shown = ArrayList<String>(0)
         val answers = ArrayList<String>(0)
@@ -209,17 +220,22 @@ internal class FrameAnalyzer(
         var classified = 0
         for (track in tracks) {
             val held = request.held.any { it === track.box }
+            val rest = checked != null && track.id !in checked
             var answer: AnswerLog? = null
             // A held crop shows our own patch, not the person: never classify it. The same pixels give
             // the same answer, which is not a new vote. A person hidden for good needs no more answers.
+            // Light mode never classifies the rest.
             if (!skipClassifier &&
+                !rest &&
                 !held &&
                 track.needsClassification &&
                 !(unchanged && track.classifiedAtFrame >= 0) &&
                 !HidePolicy.targetVoted(track.votes, request.target, request.hideThreshold)
             ) {
                 val classifyStart = System.nanoTime()
-                val result = classifier.classify(frame, track.box, stopOn)
+                // Decision 0055: light mode runs the face path alone.
+                val box = track.box
+                val result = if (request.light) classifier.classifyFaceOnly(frame, box) else classifier.classify(frame, box, stopOn)
                 val nanos = System.nanoTime() - classifyStart
                 if (classified == classifierNanos.size) classifierNanos = classifierNanos.copyOf(classified * 2 + 4)
                 classifierNanos[classified++] = nanos
@@ -232,8 +248,9 @@ internal class FrameAnalyzer(
             // it stayed the same: after a move the box trails the content (scroll events lag the
             // pixels), so it would cover the wrong place.
             val confirmed = track.isVisible
-            if (!confirmed && !(motion.isNone && track.missedFrames == 1 && sameFrames.regionStill(track.box))) continue
-            val rule = track.rule(request.target, request.hideAllPeople, request.hideThreshold, request.safetyCheckFirst)
+            if (!onScreen(track, motion)) continue
+            val rule =
+                track.rule(request.target, request.hideAllPeople, request.hideThreshold, request.safetyCheckFirst, rest, request.coverRest)
             val hide = rule.decision == HideDecision.HIDE
             if (hide) {
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null
@@ -280,6 +297,12 @@ internal class FrameAnalyzer(
             shift,
         )
     }
+
+    /** Seen in this frame, or missed once on a still screen: the track keeps its place on screen for one frame. */
+    private fun onScreen(
+        track: Track,
+        motion: FrameMotion,
+    ): Boolean = track.isVisible || (motion.isNone && track.missedFrames == 1 && sameFrames.regionStill(track.box))
 
     /** Decision 0047: Hide people is off. No detector, tracker or classifier: only the corner X search. */
     private fun glyphsOnly(

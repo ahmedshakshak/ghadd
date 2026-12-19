@@ -21,6 +21,7 @@ import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.Distribution
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.YouTubeRestriction
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +48,8 @@ data class SettingsUiState(
     val reportCount: Int = 0,
     /** The user's DNS server keeps failing, so Cloudflare answers for now (decision 0048). */
     val dnsServerFailing: Boolean = false,
+    /** Decision 0055: one gender-model run on this phone, in ms. Null until the shield's models are open. */
+    val genderModelMillis: Long? = null,
 )
 
 /**
@@ -99,8 +102,13 @@ class SettingsViewModel(
             languages.current,
             manifest,
             reports?.reports ?: flowOf(emptyList()),
-            combine(vpnDetails, appPrefs?.state?.map { it.themeChoice } ?: flowOf(ThemeChoice.SYSTEM), ::Pair),
-        ) { s, lang, m, saved, (details, theme) ->
+            combine(
+                vpnDetails,
+                appPrefs?.state?.map { it.themeChoice } ?: flowOf(ThemeChoice.SYSTEM),
+                shield?.genderModelMillis ?: flowOf(null),
+                ::Triple,
+            ),
+        ) { s, lang, m, saved, (details, theme, genderMillis) ->
             SettingsUiState(
                 s?.withAdCoverAllowed(adCoverAllowed),
                 lang,
@@ -109,6 +117,7 @@ class SettingsViewModel(
                 keepReports = s?.keepsReports(testBuild) ?: testBuild,
                 reportCount = saved.size,
                 dnsServerFailing = details.dnsServerFailing,
+                genderModelMillis = genderMillis,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
@@ -150,6 +159,12 @@ class SettingsViewModel(
 
     /** Decision 0053: a flip is the user's choice, kept whatever the mode. */
     fun setSafetyCheckFirst(on: Boolean) = change { it.copy(safetyCheckFirst = on) }
+
+    /** Decision 0055: Automatic, On or Off. */
+    fun setLightMode(mode: LightMode) = change { it.copy(lightMode = mode) }
+
+    /** Decision 0055: a flip is the user's choice, kept whatever the mode. */
+    fun setCoverRest(on: Boolean) = change { it.copy(coverRest = on) }
 
     /** "Reset screen shield settings" (decision 0054). The shield's pause is not a setting, so it stays. */
     fun resetShield(clearLists: Boolean) = change { it.resetShield(clearLists) }

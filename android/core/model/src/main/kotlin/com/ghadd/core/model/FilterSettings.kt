@@ -24,6 +24,34 @@ enum class AdWithNobody {
 }
 
 /**
+ * Light mode for slow phones (decision 0055): the gender check runs on faces only, and only for
+ * the biggest people on screen. Normal mode checks everyone, body and face.
+ */
+enum class LightMode {
+    /** On when one gender-model run takes longer than [SLOW_GENDER_MODEL_MILLIS] on this phone. */
+    AUTOMATIC,
+    ON,
+    OFF,
+    ;
+
+    /** True when light mode runs, given one gender-model run of [genderModelMillis]. Null: not measured yet. */
+    fun isOn(genderModelMillis: Long?): Boolean =
+        when (this) {
+            AUTOMATIC -> genderModelMillis != null && genderModelMillis > SLOW_GENDER_MODEL_MILLIS
+            ON -> true
+            OFF -> false
+        }
+
+    companion object {
+        /**
+         * The line between fast and slow phones: one gender-model run, on the accelerator the shield
+         * uses. A Galaxy S942B checks a person in about 39 to 75 ms; a Galaxy M31 takes about 1.6 s.
+         */
+        const val SLOW_GENDER_MODEL_MILLIS = 150L
+    }
+}
+
+/**
  * Everything the user can change. Defaults follow the decision records.
  * [genderTarget] has no default: onboarding asks for it.
  */
@@ -113,12 +141,22 @@ data class FilterSettings(
      * Read it through [safetyCheckFirstEffective].
      */
     val safetyCheckFirst: Boolean? = null,
+    /** Light mode for slow phones (decision 0055). Automatic decides from the measured gender-model time. */
+    val lightMode: LightMode = LightMode.AUTOMATIC,
+    /**
+     * "Cover the rest" (decision 0055). Light mode checks only the biggest people. On: the rest stay
+     * covered. Off: the rest show. Null follows [shieldMode]. Read it through [coverRestEffective].
+     */
+    val coverRest: Boolean? = null,
 ) {
     /** The user's choice, else the build's default: true for test builds only (decision 0046). */
     fun keepsReports(testBuild: Boolean): Boolean = keepReports ?: testBuild
 
     /** The user's [safetyCheckFirst] choice, else the default of [shieldMode]. */
     val safetyCheckFirstEffective: Boolean get() = safetyCheckFirst ?: safetyCheckFirstDefault(shieldMode)
+
+    /** The user's [coverRest] choice, else the default of [shieldMode]. */
+    val coverRestEffective: Boolean get() = coverRest ?: coverRestDefault(shieldMode)
 
     /**
      * "Reset screen shield settings" (decision 0054): every shield setting as a fresh install has it.
@@ -141,6 +179,8 @@ data class FilterSettings(
             coverFirstSponsored = fresh.coverFirstSponsored,
             coverFirstShortVideoStart = fresh.coverFirstShortVideoStart,
             safetyCheckFirst = fresh.safetyCheckFirst,
+            lightMode = fresh.lightMode,
+            coverRest = fresh.coverRest,
             shieldAllowlist = if (clearLists) fresh.shieldAllowlist else shieldAllowlist,
         )
     }
@@ -193,5 +233,8 @@ data class FilterSettings(
 
         /** Decision 0053: Blur after it shows checks without covering first. The cover-first modes cover first. */
         fun safetyCheckFirstDefault(mode: ShieldMode): Boolean = mode != ShieldMode.BLUR
+
+        /** Decision 0055: Blur after it shows lets the rest show. The cover-first modes cover them. */
+        fun coverRestDefault(mode: ShieldMode): Boolean = mode != ShieldMode.BLUR
     }
 }

@@ -39,6 +39,9 @@ class CaptureLogTest {
         shroudAtCapture: ShroudReason? = null,
         shroud: ShroudReason? = null,
         rule: HideRule = HideRule.TARGET_VOTE,
+        lightMode: Boolean = false,
+        coverRest: Boolean = true,
+        genderModelMillis: Long? = null,
     ): CaptureEntry {
         val track =
             TrackLog(
@@ -83,6 +86,9 @@ class CaptureLogTest {
             heldBoxes = 0,
             motion = "none",
             captureToResultMillis = 120,
+            lightMode = lightMode,
+            coverRest = coverRest,
+            genderModelMillis = genderModelMillis,
         )
     }
 
@@ -221,6 +227,28 @@ class CaptureLogTest {
         assertEquals("AGREEING_HEADS", p.text("rule"))
         assertTrue(p["provisional"]!!.jsonPrimitive.boolean)
         assertTrue(CaptureLog.summary(agreed).contains("#3 SHOW AGREEING_HEADS now"))
+    }
+
+    /** Decision 0055: light mode, Cover the rest and the measured gender-model time are logged; so is the rest rule. */
+    @Test
+    fun `light mode and a person in the rest are logged`() {
+        val light = entry(null, rule = HideRule.REST_SHOWN, lightMode = true, coverRest = false, genderModelMillis = 1614L)
+        val json = CaptureLog.json(light, 0L, "x")
+        assertTrue(json.obj("settings")["lightMode"]!!.jsonPrimitive.boolean)
+        assertFalse(json.obj("settings")["coverRest"]!!.jsonPrimitive.boolean)
+        assertEquals("1614", json.text("genderModelMs"))
+        val p = json["people"]!!.jsonArray.single().jsonObject
+        assertEquals("SHOW", p.text("decision"))
+        assertEquals("REST_SHOWN", p.text("rule"))
+        assertFalse(p["classifiedNow"]!!.jsonPrimitive.boolean)
+        val line = CaptureLog.summary(light)
+        assertTrue(line, line.startsWith("capture com.android.chrome detected 1 people 1 light: #3 SHOW REST_SHOWN votes F1@93 M0"))
+        val covered = CaptureLog.summary(entry(null, rule = HideRule.REST_COVERED, lightMode = true))
+        assertTrue(covered, covered.contains("#3 HIDE REST_COVERED votes"))
+        // Normal mode: no light mark, and the settings say so.
+        val normal = CaptureLog.json(entry(faceAnswer), 0L, "x")
+        assertFalse(normal.obj("settings")["lightMode"]!!.jsonPrimitive.boolean)
+        assertFalse(CaptureLog.summary(entry(faceAnswer)).contains(" light"))
     }
 
     /** Item 15a: the line showed only the shroud after the check, which hid that the ad was revealed by it. */

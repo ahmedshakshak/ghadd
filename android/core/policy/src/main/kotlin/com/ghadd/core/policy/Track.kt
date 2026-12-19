@@ -57,13 +57,17 @@ class Track internal constructor(
     /**
      * [threshold] is the user's sticky-hide threshold ([FilterSettings.hideThreshold]).
      * [safetyCheckFirst] is [FilterSettings.safetyCheckFirstEffective] (decision 0053).
+     * [rest] is true when light mode does not check this person; [coverRest] is
+     * [FilterSettings.coverRestEffective] (decision 0055).
      */
     fun decide(
         target: GenderTarget,
         hideAllPeople: Boolean,
         threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
         safetyCheckFirst: Boolean = true,
-    ): HideDecision = HidePolicy.decide(votes, target, hideAllPeople, threshold, safetyCheckFirst)
+        rest: Boolean = false,
+        coverRest: Boolean = true,
+    ): HideDecision = HidePolicy.decide(votes, target, hideAllPeople, threshold, safetyCheckFirst, rest, coverRest)
 
     /** Why [decide] gives what it gives, for debug logs. */
     fun rule(
@@ -71,7 +75,9 @@ class Track internal constructor(
         hideAllPeople: Boolean,
         threshold: Float = FilterSettings.DEFAULT_HIDE_SENSITIVITY,
         safetyCheckFirst: Boolean = true,
-    ): HideRule = HidePolicy.rule(votes, target, hideAllPeople, threshold, safetyCheckFirst)
+        rest: Boolean = false,
+        coverRest: Boolean = true,
+    ): HideRule = HidePolicy.rule(votes, target, hideAllPeople, threshold, safetyCheckFirst, rest, coverRest)
 
     override fun toString(): String =
         "Track(id=$id, box=$box, seen=$framesSeen, missed=$missedFrames, $gender@$confidence ${source.label}, votes $votes)"

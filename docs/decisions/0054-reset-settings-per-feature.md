@@ -1,6 +1,6 @@
 # 0054. Reset settings for the screen shield and the site filter, each on its own
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 0055: Light mode and Cover the rest reset too)
 - **Date:** 2026-12-18
 - **Type:** Business
 - **Affects:** `core:model` (`FilterSettings.resetShield`, `FilterSettings.resetSiteFilter`), `app` (Settings: `ResetSettings.kt`, `SettingsScreen`, `SettingsViewModel`; `strings_reset.xml` in English and Arabic). Refines 0045 (Settings by feature) and 0047.
@@ -17,7 +17,7 @@ Ahmed asked for a way to put the settings back (2026-12-18). The screen shield a
 
 **Screen shield reset** (`resetShield`):
 
-- Back to defaults: Sensitivity (and "never chosen"), How the shield hides, Apps that block screenshots, every Advanced shield setting (Hide people, Cover full-screen ads, the ad choices, the close-button delay, Sponsored posts, Reels and Shorts) and Safety check first (back to "follows the mode", 0053).
+- Back to defaults: Sensitivity (and "never chosen"), How the shield hides, Apps that block screenshots, every Advanced shield setting (Hide people, Cover full-screen ads, the ad choices, the close-button delay, Sponsored posts, Reels and Shorts), Safety check first (back to "follows the mode", 0053), Light mode (back to Automatic, 0055) and Cover the rest (back to "follows the mode", 0055).
 - With the checkbox: Apps the shield ignores is emptied.
 - **Who to hide stays.** First run asks for it and has no default (`OnboardingViewModel`: Continue waits for a choice). Any value picked here could show the people the user hides.
 - The shield's pause stays: it is not a setting.

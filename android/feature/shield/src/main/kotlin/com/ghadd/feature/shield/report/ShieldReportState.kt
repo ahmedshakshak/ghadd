@@ -19,9 +19,13 @@ internal sealed interface ModelState {
 
     data object Loading : ModelState
 
-    /** [backend]: where each model runs, such as "detector gpu, classifier cpu, face path off". */
+    /**
+     * [backend]: where each model runs, such as "detector gpu, classifier cpu, face path off".
+     * [genderModelMillis]: one gender-model run when the models opened (decision 0055).
+     */
     data class Ready(
         val backend: String,
+        val genderModelMillis: Long? = null,
     ) : ModelState
 
     data class Missing(
@@ -62,6 +66,9 @@ class ShieldReportState internal constructor() {
                 is ModelState.Ready -> {
                     put("models", "ready")
                     put("backend", models.backend)
+                    // Decision 0055: the measured time and, with settings, whether light mode runs.
+                    put("genderModelMs", models.genderModelMillis)
+                    if (settings != null) put("lightModeActive", settings.lightMode.isOn(models.genderModelMillis))
                 }
                 is ModelState.Missing -> {
                     put("models", "missing")
@@ -80,6 +87,9 @@ class ShieldReportState internal constructor() {
                     put("mode", settings.shieldMode.name)
                     put("hidePeople", settings.hidePeople)
                     put("coverAds", settings.coverAds)
+                    put("safetyCheckFirst", settings.safetyCheckFirstEffective)
+                    put("lightMode", settings.lightMode.name)
+                    put("coverRest", settings.coverRestEffective)
                 }
             }
             putJsonObject("skipsLastMinute") {

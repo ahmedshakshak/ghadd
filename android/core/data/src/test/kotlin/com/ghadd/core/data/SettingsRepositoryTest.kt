@@ -4,6 +4,7 @@ import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.YouTubeRestriction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -198,6 +199,32 @@ class SettingsRepositoryTest {
                     .readText()
                     .contains("\"safetyCheckFirst\":true"),
             )
+        }
+
+    @Test
+    fun fileWrittenBeforeLightModeLoadsAutomaticAndFollowsTheMode() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Decision 0055: an older build saved no lightMode or coverRest field.
+            tmp.root.resolve("old.json").writeText("""{"settings":{"genderTarget":"WOMEN","shieldMode":"BLUR"}}""")
+            val loaded = repo("old.json").settings.first()!!
+            assertEquals(LightMode.AUTOMATIC, loaded.lightMode)
+            assertNull(loaded.coverRest)
+            assertEquals(false, loaded.coverRestEffective)
+        }
+
+    @Test
+    fun lightModeAndCoverRestChoicesAreStored() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = repo()
+            repo.set(FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.BLUR))
+            repo.update { it.copy(lightMode = LightMode.ON, coverRest = true) }
+            repo.update { it.copy(shieldMode = ShieldMode.SMART_STRICT) }
+            val loaded = repo.settings.first()!!
+            assertEquals(LightMode.ON, loaded.lightMode)
+            assertEquals(true, loaded.coverRest)
+            val text = tmp.root.resolve("s.json").readText()
+            assertTrue(text.contains("\"lightMode\":\"ON\""))
+            assertTrue(text.contains("\"coverRest\":true"))
         }
 
     @Test

@@ -59,6 +59,10 @@ class FakeShieldStatus(
     val last = MutableStateFlow<String?>(null)
     override val lastApp: Flow<String?> = last
 
+    /** Decision 0055: one gender-model run, as the shield measured it. Null until the models open. */
+    val genderMillis = MutableStateFlow<Long?>(null)
+    override val genderModelMillis: Flow<Long?> = genderMillis
+
     /** The user switched the accessibility service on or off. */
     fun setEnabled(on: Boolean) {
         current.value = if (on) RUNNING else ShieldState.Disabled

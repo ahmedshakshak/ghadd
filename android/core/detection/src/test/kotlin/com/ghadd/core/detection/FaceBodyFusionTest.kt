@@ -133,6 +133,47 @@ class FaceBodyFusionTest {
         assertEquals(male(0.7f), classifier.last!!.body)
     }
 
+    /** Decision 0055: light mode runs the face path only. */
+    @Test
+    fun `light mode never runs the body head and counts the face answer as it is`() {
+        val body = FakeGenderClassifier { male(0.99f) }
+        val faceGender = FakeFaceGenderClassifier { female(0.75f) }
+        val classifier = FaceAwareGenderClassifier(body, FakeFaceDetector { FaceDetection(faceBox, 0.9f) }, faceGender, fusion)
+        // Below faceSure, the face answer still counts: the face head is the only head here.
+        assertEquals(female(0.75f), classifier.classifyFaceOnly(frame, person))
+        faceGender.answer = { male(0.97f) }
+        assertEquals(male(0.97f), classifier.classifyFaceOnly(frame, person))
+        assertTrue(body.classified.isEmpty())
+        val last = classifier.last!!
+        assertTrue(last.bodySkipped)
+        assertEquals(male(0.97f), last.faceGender)
+        assertEquals(male(0.97f), last.combined)
+    }
+
+    @Test
+    fun `light mode with no usable face gives no answer and no body run`() {
+        val body = FakeGenderClassifier { female(0.99f) }
+        val faces = FakeFaceDetector { null }
+        val faceGender = FakeFaceGenderClassifier { female(0.99f) }
+        val classifier = FaceAwareGenderClassifier(body, faces, faceGender, fusion)
+        assertEquals(GenderResult.UNKNOWN, classifier.classifyFaceOnly(frame, person))
+        // A face too small to use counts as no face.
+        faces.answer = { FaceDetection(BoundingBox(200f, 220f, 210f, 230f), 0.9f) }
+        assertEquals(GenderResult.UNKNOWN, classifier.classifyFaceOnly(frame, person))
+        assertTrue(body.classified.isEmpty())
+        assertTrue(faceGender.classified.isEmpty())
+        assertEquals(2, faces.searched.size)
+        assertNull(classifier.last!!.faceGender)
+        assertTrue(classifier.last!!.bodySkipped)
+    }
+
+    @Test
+    fun `a classifier without a face path classifies the body in light mode`() {
+        val body = FakeGenderClassifier { female(0.8f) }
+        assertEquals(female(0.8f), body.classifyFaceOnly(frame, person))
+        assertEquals(listOf(person), body.classified)
+    }
+
     @Test
     fun `closing closes every part`() {
         val body = FakeGenderClassifier()

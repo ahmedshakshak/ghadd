@@ -178,6 +178,8 @@ class FilterSettingsTest {
                 coverFirstShortVideoStart = false,
                 dnsServer = "https://dns.example.com/dns-query",
                 safetyCheckFirst = false,
+                lightMode = LightMode.ON,
+                coverRest = false,
             )
         val json = Json.encodeToString(FilterSettings.serializer(), settings)
         assertEquals(settings, Json.decodeFromString(FilterSettings.serializer(), json))
@@ -200,6 +202,47 @@ class FilterSettingsTest {
         val old = Json.decodeFromString(FilterSettings.serializer(), """{"genderTarget":"WOMEN","shieldMode":"BLUR"}""")
         assertEquals(null, old.safetyCheckFirst)
         assertEquals(false, old.safetyCheckFirstEffective)
+    }
+
+    /** Decision 0055: Automatic turns light mode on above the 150 ms line; On and Off ignore the time. */
+    @Test
+    fun `light mode follows the measured gender-model time on automatic`() {
+        assertEquals(150L, LightMode.SLOW_GENDER_MODEL_MILLIS)
+        assertEquals(LightMode.AUTOMATIC, FilterSettings(GenderTarget.WOMEN).lightMode)
+        // A Galaxy M31: one run takes about 1.6 s.
+        assertEquals(true, LightMode.AUTOMATIC.isOn(1614L))
+        assertEquals(true, LightMode.AUTOMATIC.isOn(151L))
+        // At the line or below: normal mode. A Galaxy S942B checks a person in 39 to 75 ms.
+        assertEquals(false, LightMode.AUTOMATIC.isOn(150L))
+        assertEquals(false, LightMode.AUTOMATIC.isOn(39L))
+        // Not measured yet: normal mode.
+        assertEquals(false, LightMode.AUTOMATIC.isOn(null))
+        for (millis in listOf(null, 0L, 39L, 150L, 1614L)) {
+            assertEquals(true, LightMode.ON.isOn(millis))
+            assertEquals(false, LightMode.OFF.isOn(millis))
+        }
+    }
+
+    /** Decision 0055: Cover the rest follows the mode until the user flips it, as Safety check first does. */
+    @Test
+    fun `cover the rest follows the mode until the user chooses`() {
+        val unset = FilterSettings(GenderTarget.WOMEN)
+        assertEquals(null, unset.coverRest)
+        assertEquals(true, unset.coverRestEffective)
+        assertEquals(false, unset.copy(shieldMode = ShieldMode.BLUR).coverRestEffective)
+        assertEquals(true, unset.copy(shieldMode = ShieldMode.STRICT_EVERYWHERE).coverRestEffective)
+        assertEquals(false, FilterSettings.coverRestDefault(ShieldMode.BLUR))
+        assertEquals(true, FilterSettings.coverRestDefault(ShieldMode.SMART_STRICT))
+        // A choice stays across a mode change.
+        val off = unset.copy(coverRest = false)
+        for (mode in ShieldMode.entries) assertEquals(false, off.copy(shieldMode = mode).coverRestEffective)
+        val on = unset.copy(shieldMode = ShieldMode.BLUR, coverRest = true)
+        for (mode in ShieldMode.entries) assertEquals(true, on.copy(shieldMode = mode).coverRestEffective)
+        // Settings stored before decision 0055 have no such fields.
+        val old = Json.decodeFromString(FilterSettings.serializer(), """{"genderTarget":"WOMEN","shieldMode":"BLUR"}""")
+        assertEquals(LightMode.AUTOMATIC, old.lightMode)
+        assertEquals(null, old.coverRest)
+        assertEquals(false, old.coverRestEffective)
     }
 
     /** Every field away from its default. */
@@ -230,6 +273,8 @@ class FilterSettingsTest {
             coverFirstShortVideoStart = false,
             dnsServer = "https://dns.example.com/dns-query",
             safetyCheckFirst = true,
+            lightMode = LightMode.OFF,
+            coverRest = true,
         )
 
     /** Decision 0054: Reset screen shield settings. */
@@ -252,6 +297,8 @@ class FilterSettingsTest {
                 coverFirstSponsored = true,
                 coverFirstShortVideoStart = true,
                 safetyCheckFirst = null,
+                lightMode = LightMode.AUTOMATIC,
+                coverRest = null,
             ),
             kept,
         )

@@ -56,6 +56,12 @@ internal class CaptureEntry(
     val follow: String = "",
     /** Decision 0053: Safety check first as the shield ran it. */
     val safetyCheckFirst: Boolean = true,
+    /** Decision 0055: light mode was on for this capture. */
+    val lightMode: Boolean = false,
+    /** Decision 0055: "Cover the rest" as the shield ran it. */
+    val coverRest: Boolean = true,
+    /** Decision 0055: one gender-model run when the models opened, in ms. Null: not measured. */
+    val genderModelMillis: Long? = null,
 )
 
 /** Builds the log line of one capture: JSON for the report, a short line for logcat. Pure. */
@@ -83,6 +89,8 @@ internal object CaptureLog {
                 put("sensitivity", round(entry.sensitivity))
                 put("mode", entry.mode.name)
                 put("safetyCheckFirst", entry.safetyCheckFirst)
+                put("lightMode", entry.lightMode)
+                put("coverRest", entry.coverRest)
             }
             putJsonObject("risk") {
                 put("level", entry.risk?.level?.name)
@@ -114,6 +122,7 @@ internal object CaptureLog {
                 put("classifierMs", JsonArray(times.classifierNanos.map { JsonPrimitive(millis(it)) }))
             }
             put("backend", backend)
+            put("genderModelMs", entry.genderModelMillis)
         }
 
     /** One line for logcat (tag `GhaddDebug`): the app, then each person's decision, rule and answer. */
@@ -125,6 +134,7 @@ internal object CaptureLog {
             }
         val risk = entry.risk?.let { "${it.level} ${it.reason}" } ?: "none"
         return "capture ${entry.packageName} detected ${entry.analysis.detections.size} people ${entry.analysis.tracks.size}" +
+            (if (entry.lightMode) " light" else "") +
             (if (people.isEmpty()) "" else ": $people") +
             " | risk $risk shroud ${shroudText(entry)}" +
             (if (entry.anchoredCovers > 0 || entry.veils > 0) " | anchored ${entry.anchoredCovers} veils ${entry.veils}" else "") +

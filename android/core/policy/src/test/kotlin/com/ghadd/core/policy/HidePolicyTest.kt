@@ -282,6 +282,51 @@ class HidePolicyTest {
         assertEquals(HIDE, HidePolicy.decide(votes("FEMALE 0.9"), smart.copy(safetyCheckFirst = false)))
     }
 
+    /**
+     * Decision 0055: in light mode a person outside the biggest people is "the rest". The rule order is
+     * all people, target vote, two sure votes, agreeing heads, rest, then not sure yet or checking.
+     */
+    @ParameterizedTest(name = "{0}: {1}, cover the rest {2}, safety check first {3} -> {4}")
+    @CsvSource(
+        // Never checked: Cover the rest decides, whatever Safety check first says.
+        "WOMEN, '', true, true, REST_COVERED",
+        "WOMEN, '', true, false, REST_COVERED",
+        "WOMEN, '', false, true, REST_SHOWN",
+        "WOMEN, '', false, false, REST_SHOWN",
+        "MEN, '', false, true, REST_SHOWN",
+        // An earlier answer that decides nothing: still the rest.
+        "WOMEN, MALE 0.8, false, true, REST_SHOWN",
+        "WOMEN, FEMALE 0.65, true, false, REST_COVERED",
+        // A target vote from when they were among the biggest still hides them for good.
+        "WOMEN, FEMALE 0.7, false, false, TARGET_VOTE",
+        "MEN, MALE 0.9, false, true, TARGET_VOTE",
+        // Two sure votes, or agreeing heads, from earlier still show them.
+        "WOMEN, MALE 0.95; MALE 0.93, true, true, TWO_SURE_VOTES",
+        "WOMEN, MALE 0.97 both 0.95, true, true, AGREEING_HEADS",
+    )
+    fun `the rest are covered or shown by cover the rest`(
+        target: GenderTarget,
+        answers: String?,
+        coverRest: Boolean,
+        safetyCheckFirst: Boolean,
+        rule: HideRule,
+    ) {
+        val v = votes(answers.orEmpty())
+        assertEquals(rule, HidePolicy.rule(v, target, false, 0.70f, safetyCheckFirst, rest = true, coverRest = coverRest))
+        assertEquals(rule.decision, HidePolicy.decide(v, target, false, 0.70f, safetyCheckFirst, rest = true, coverRest = coverRest))
+    }
+
+    @Test
+    fun `all people hide the rest too, and a checked person keeps the old rules`() {
+        assertEquals(HideRule.ALL_PEOPLE, HidePolicy.rule(Votes.NONE, GenderTarget.WOMEN, true, rest = true, coverRest = false))
+        assertEquals(HideRule.ALL_PEOPLE, HidePolicy.rule(Votes.NONE, GenderTarget.BOTH, false, rest = true, coverRest = false))
+        // Not the rest: Cover the rest changes nothing.
+        assertEquals(HideRule.NOT_SURE_YET, HidePolicy.rule(Votes.NONE, GenderTarget.WOMEN, false, coverRest = false))
+        assertEquals(HideRule.CHECKING, HidePolicy.rule(Votes.NONE, GenderTarget.WOMEN, false, safetyCheckFirst = false, coverRest = true))
+        assertEquals(HIDE, HideRule.REST_COVERED.decision)
+        assertEquals(SHOW, HideRule.REST_SHOWN.decision)
+    }
+
     @Test
     fun `a track keeps the source of its last answer`() {
         val tracker = Tracker()

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,7 +18,9 @@ import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.fakes.FakeShieldStatus
 import com.ghadd.app.ui.settings.AdvancedShieldScreen
 import com.ghadd.app.ui.settings.COVER_ADS_TAG
+import com.ghadd.app.ui.settings.COVER_REST_TAG
 import com.ghadd.app.ui.settings.HIDE_PEOPLE_TAG
+import com.ghadd.app.ui.settings.LIGHT_MODE_TAG
 import com.ghadd.app.ui.settings.SAFETY_CHECK_TAG
 import com.ghadd.app.ui.settings.SettingsNavigation
 import com.ghadd.app.ui.settings.SettingsScreen
@@ -28,6 +31,7 @@ import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.feature.shield.ShieldState
 import org.junit.Assert.assertEquals
@@ -62,6 +66,10 @@ class AdvancedShieldScreenTest {
     }
 
     private fun text(value: String) = compose.onNodeWithText(value).performScrollTo()
+
+    private companion object {
+        const val NEEDS_GENDER = "Needs Women or Men in Who to hide. All people hides everyone at once."
+    }
 
     private fun count(value: String) = compose.onAllNodesWithText(value, useUnmergedTree = true).fetchSemanticsNodes().size
 
@@ -133,7 +141,86 @@ class AdvancedShieldScreenTest {
         settings.state.value = FilterSettings(GenderTarget.BOTH, hideAllPeople = true)
         show()
         compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsNotEnabled()
-        text("Needs Women or Men in Who to hide. All people hides everyone at once.").assertIsDisplayed()
+        assertEquals("Safety check first, Light mode and Cover the rest", 3, count(NEEDS_GENDER))
+    }
+
+    /** Decision 0055: light mode for slow phones, Automatic by default. */
+    @Test
+    fun `light mode is automatic by default and each choice is stored`() {
+        show()
+        compose.onNodeWithTag(LIGHT_MODE_TAG).performScrollTo()
+        text("Light mode").assertIsDisplayed()
+        text("For slower phones: checks faces only, and only the 2 biggest people.").assertIsDisplayed()
+        text("Automatic turns it on when one gender check takes more than 150 ms.").assertIsDisplayed()
+        text("Automatic").assertIsSelected()
+        // The shield has not measured this phone yet.
+        assertEquals(0, count("Light mode is on now. One gender check takes 1614 ms on this phone."))
+        text("On").performClick()
+        compose.waitForIdle()
+        assertEquals(LightMode.ON, settings.state.value!!.lightMode)
+        compose.onNodeWithTag(COVER_REST_TAG).performScrollTo().assertIsEnabled()
+        text("Off").performClick()
+        compose.waitForIdle()
+        assertEquals(LightMode.OFF, settings.state.value!!.lightMode)
+        // Light mode Off checks everyone: Cover the rest does nothing.
+        compose.onNodeWithTag(COVER_REST_TAG).performScrollTo().assertIsNotEnabled()
+        text("Light mode is Off, so Ghadd checks everyone.").assertIsDisplayed()
+        text("Automatic").performClick()
+        compose.waitForIdle()
+        assertEquals(LightMode.AUTOMATIC, settings.state.value!!.lightMode)
+    }
+
+    @Test
+    fun `the light mode row says whether light mode is on for this phone now`() {
+        shield.genderMillis.value = 1614L
+        show()
+        text("Light mode is on now. One gender check takes 1614 ms on this phone.").assertIsDisplayed()
+        shield.genderMillis.value = 39L
+        compose.waitForIdle()
+        text("Light mode is off now. One gender check takes 39 ms on this phone.").assertIsDisplayed()
+        settings.state.value = settings.state.value!!.copy(lightMode = LightMode.ON)
+        compose.waitForIdle()
+        text("Light mode is on now. One gender check takes 39 ms on this phone.").assertIsDisplayed()
+    }
+
+    /** Decision 0055: Cover the rest follows the mode until the user flips it, as Safety check first does. */
+    @Test
+    fun `cover the rest follows the mode until flipped`() {
+        show()
+        compose.onNodeWithTag(COVER_REST_TAG).performScrollTo().assertIsOn()
+        compose.onNodeWithTag(COVER_REST_TAG).assertIsEnabled()
+        text("Cover the rest").assertIsDisplayed()
+        text("Light mode checks only the 2 biggest people. On: everyone else stays covered. Off: everyone else shows.").assertIsDisplayed()
+        text("Follows How the shield hides: covered in this mode.").assertIsDisplayed()
+        compose.onNodeWithTag(COVER_REST_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(false, settings.state.value!!.coverRest)
+        compose.onNodeWithTag(COVER_REST_TAG).assertIsOff()
+        assertEquals(0, count("Follows How the shield hides: covered in this mode."))
+        // The choice stays when the mode changes.
+        settings.state.value = settings.state.value!!.copy(shieldMode = ShieldMode.STRICT_EVERYWHERE)
+        compose.waitForIdle()
+        compose.onNodeWithTag(COVER_REST_TAG).assertIsOff()
+    }
+
+    @Test
+    fun `cover the rest is off by default in blur after it shows`() {
+        settings.state.value = FilterSettings(GenderTarget.MEN, shieldMode = ShieldMode.BLUR)
+        show()
+        compose.onNodeWithTag(COVER_REST_TAG).performScrollTo().assertIsOff()
+        text("Follows How the shield hides: shown in this mode.").assertIsDisplayed()
+        compose.onNodeWithTag(COVER_REST_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(true, settings.state.value!!.coverRest)
+    }
+
+    @Test
+    fun `light mode and cover the rest are dimmed under all people`() {
+        settings.state.value = FilterSettings(GenderTarget.BOTH, hideAllPeople = true)
+        show()
+        compose.onNodeWithTag(COVER_REST_TAG).performScrollTo().assertIsNotEnabled()
+        text("Automatic").assertIsNotEnabled()
+        text("On").assertIsNotEnabled()
     }
 
     @Test
@@ -173,8 +260,10 @@ class AdvancedShieldScreenTest {
         // An ad is kept covered to the end: there is no person check.
         text("Show it").assertIsNotEnabled()
         text("Keep it covered to the end").assertIsNotEnabled()
-        assertEquals("ad, Reels and Safety check first notes", 3, count("Needs Hide people."))
+        assertEquals("ad, Reels, Safety check first, Light mode and Cover the rest notes", 5, count("Needs Hide people."))
         compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(COVER_REST_TAG).performScrollTo().assertIsNotEnabled()
+        text("Automatic").assertIsNotEnabled()
         // The X hole, the corner peek and the delay still apply.
         text("Hole over the ad's X").assertIsEnabled()
         text("Corner peek after 5 s").assertIsEnabled()

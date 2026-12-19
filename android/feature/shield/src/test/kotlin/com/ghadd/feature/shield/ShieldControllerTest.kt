@@ -12,6 +12,7 @@ import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.AnswerSource
@@ -380,6 +381,71 @@ class ShieldControllerTest {
             strict.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
             assertEquals(1, strict.platform.scene.patches.size)
+        }
+
+    /**
+     * Decision 0055: light mode comes from one gender-model run, measured when the models opened.
+     * Automatic: over 150 ms checks only the 2 biggest people. On and Off ignore the time.
+     */
+    @Test
+    fun `light mode follows the measured gender model time and the setting`() =
+        runTest {
+            val people =
+                listOf(
+                    Detection(BoundingBox(0f, 0f, 400f, 1000f), 0.9f),
+                    Detection(BoundingBox(450f, 0f, 750f, 600f), 0.9f),
+                    Detection(BoundingBox(800f, 1000f, 1000f, 1300f), 0.9f),
+                )
+
+            fun TestScope.checked(
+                lightMode: LightMode,
+                genderModelMillis: Long?,
+            ): Pair<Int, CaptureEntry> {
+                val h = harness()
+                h.sink.recording = true
+                h.classifier.answer = { GenderResult(Gender.MALE, 0.97f) }
+                h.controller.updateSettings(settings().copy(lightMode = lightMode))
+                h.controller.onModelsReady(FrameAnalyzer(FakePersonDetector(people), h.classifier), genderModelMillis)
+                h.controller.onWindowChanged(app, "MainActivity", 7, true)
+                advanceUntilIdle()
+                return h.classifier.classified.size to h.sink.entries.single()
+            }
+
+            // A Galaxy M31: about 1.6 s per run. Light mode checks the 2 biggest; the third is the rest.
+            val (slow, slowEntry) = checked(LightMode.AUTOMATIC, 1614L)
+            assertEquals(2, slow)
+            assertTrue(slowEntry.lightMode)
+            assertEquals(1614L, slowEntry.genderModelMillis)
+            // Blur after it shows: the rest show by default.
+            assertEquals(
+                HideRule.REST_SHOWN,
+                slowEntry.analysis.tracks
+                    .single { it.id == 3 }
+                    .rule,
+            )
+            assertTrue(!slowEntry.coverRest)
+            // A Galaxy S942B: normal mode checks everyone. At the line exactly, too.
+            val (fast, fastEntry) = checked(LightMode.AUTOMATIC, 39L)
+            assertEquals(3, fast)
+            assertTrue(!fastEntry.lightMode)
+            assertEquals(3, checked(LightMode.AUTOMATIC, 150L).first)
+            assertEquals(3, checked(LightMode.AUTOMATIC, null).first)
+            // On and Off do not look at the time.
+            assertEquals(2, checked(LightMode.ON, 39L).first)
+            assertEquals(3, checked(LightMode.OFF, 1614L).first)
+        }
+
+    @Test
+    fun `the light mode log line names the setting, the time and the line`() =
+        runTest {
+            val h = harness()
+            h.controller.updateSettings(settings())
+            h.controller.onModelsReady(FrameAnalyzer(h.detector, h.classifier), 1614L)
+            assertEquals("light mode on: gender model 1614 ms (line 150 ms, setting AUTOMATIC)", h.controller.lightModeLine())
+            h.controller.updateSettings(settings().copy(lightMode = LightMode.OFF))
+            assertEquals("light mode off: gender model 1614 ms (line 150 ms, setting OFF)", h.controller.lightModeLine())
+            h.controller.onModelsMissing()
+            assertEquals("light mode off: gender model not measured (line 150 ms, setting OFF)", h.controller.lightModeLine())
         }
 
     @Test

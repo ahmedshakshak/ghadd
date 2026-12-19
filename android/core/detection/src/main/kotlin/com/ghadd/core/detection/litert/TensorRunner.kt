@@ -51,29 +51,41 @@ internal interface TensorRunner : Closeable {
             inputSize: Int,
             preferGpu: Boolean,
             cpuThreads: Int,
-        ): TensorRunner {
+        ): TensorRunner = openFastestTimed(model, inputType, inputSize, preferGpu, cpuThreads).runner
+
+        /**
+         * As [openFastest], with the median time of one run on the runner it keeps. The time is null when
+         * only the CPU was tried: no GPU, a GPU that failed, or [preferGpu] false (decision 0055).
+         */
+        fun openFastestTimed(
+            model: File,
+            inputType: ModelSpec.InputType,
+            inputSize: Int,
+            preferGpu: Boolean,
+            cpuThreads: Int,
+        ): TimedRunner {
             val cpu = CpuTensorRunner(model, inputType, inputSize, cpuThreads)
-            if (!preferGpu || inputType != ModelSpec.InputType.FLOAT32) return cpu
+            if (!preferGpu || inputType != ModelSpec.InputType.FLOAT32) return TimedRunner(cpu, null)
             val gpu =
                 try {
                     GpuTensorRunner(model)
                 } catch (e: Exception) {
                     Log.i(TAG, "GPU unavailable for ${model.name}, using CPU: ${e.message}")
-                    return cpu
+                    return TimedRunner(cpu, null)
                 } catch (e: UnsatisfiedLinkError) {
                     Log.i(TAG, "GPU library missing for ${model.name}, using CPU: ${e.message}")
-                    return cpu
+                    return TimedRunner(cpu, null)
                 }
             val input = TensorInput(inputType, inputSize)
             val gpuNanos =
                 try {
-                    medianRunNanos(gpu, input)
+                    runNanos(gpu, input, AcceleratorChoice.TIMED_RUNS)
                 } catch (e: RuntimeException) {
                     Log.i(TAG, "GPU run failed for ${model.name}, using CPU: ${e.message}")
                     gpu.close()
-                    return cpu
+                    return TimedRunner(cpu, null)
                 }
-            val cpuNanos = medianRunNanos(cpu, input)
+            val cpuNanos = runNanos(cpu, input, AcceleratorChoice.TIMED_RUNS)
             val useGpu = AcceleratorChoice.useGpu(gpuNanos, cpuNanos)
             Log.i(
                 TAG,
@@ -81,20 +93,31 @@ internal interface TensorRunner : Closeable {
             )
             return if (useGpu) {
                 cpu.close()
-                gpu
+                TimedRunner(gpu, gpuNanos)
             } else {
                 gpu.close()
-                cpu
+                TimedRunner(cpu, cpuNanos)
             }
         }
 
-        private fun medianRunNanos(
+        /**
+         * Decision 0055: the time of one run of [runner], for a runner [openFastestTimed] did not time.
+         * One warm-up run and one timed run: on a slow phone one run takes about 1.6 s.
+         */
+        fun timeOneRun(
             runner: TensorRunner,
             input: TensorInput,
+        ): Long = runNanos(runner, input, runs = 1)
+
+        /** One warm-up run, then the median of [runs] timed runs, in nanoseconds. */
+        private fun runNanos(
+            runner: TensorRunner,
+            input: TensorInput,
+            runs: Int,
         ): Long {
             val output = FloatArray(runner.outputSize)
             runner.run(input, output)
-            val times = LongArray(AcceleratorChoice.TIMED_RUNS)
+            val times = LongArray(runs)
             for (i in times.indices) {
                 val start = System.nanoTime()
                 runner.run(input, output)
@@ -104,6 +127,12 @@ internal interface TensorRunner : Closeable {
         }
     }
 }
+
+/** A runner from [TensorRunner.openFastestTimed] and the median nanoseconds of one run on it, or null when not timed. */
+internal class TimedRunner(
+    val runner: TensorRunner,
+    val runNanos: Long?,
+)
 
 /**
  * One interpreter used by several heads (decision 0043): the body and face gender heads share the

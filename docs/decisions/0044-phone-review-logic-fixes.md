@@ -1,6 +1,6 @@
 # 0044. Phone review logic fixes: app blocks at once, home screen, sensitivity, developer view
 
-- **Status:** Accepted. Amended 2026-12-16 for the default: 0.60 (was 0.70), item 17. Amended 2026-12-16 by item 21: share sheets and pickers count as system UI.
+- **Status:** Accepted. Amended 2026-12-16 for the default: 0.60 (was 0.70), item 17. Amended 2026-12-16 by item 21: share sheets and pickers count as system UI. Amended by 0055: the rest in light mode.
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:vpn` (`ListFetchPolicy`, `GhaddVpnService`, `FilterSnapshot`), `core:data` (`BlocklistStore`, `BuiltInLists`), `core:blocklist` (`HashedDomainSet.fromDomainsText`), `app` (`BuiltInListsTask` in `build.gradle.kts`, `BuiltInListAssets`, Diagnostics, strings), `feature:shield` (`ShieldController`, `ShieldWindows`, `ShieldRuntime`, `FrameAnalyzer`, `OverlayScene`, `OverlayRenderer`), `core:policy` (`HidePolicy`, `Votes`, `Track`), `core:model` (`FilterSettings`). Amends 0031, 0034 and 0042.
@@ -79,3 +79,9 @@ With the share sheet open, two stray covers sat over it until it closed (release
 - The runtime knows a picker by its window event, or by the window's package. Each window's package is read once and kept by window id.
 - An app's own share screen is not a picker. It can show people, so it is checked as usual.
 - Not checked on a device: Samsung's share panel. If it runs in another package, add that package to `ShieldWindows.isSystemPicker`.
+
+## Amended by 0055 (2026-12-19): the rest in light mode
+
+- The sensitivity still decides target votes, also in light mode. There the answers come from the face head alone.
+- A person in the rest is never classified. A target vote they got before, at the sensitivity or more, still hides them for good.
+- With no such vote, "Cover the rest" covers or shows them (`REST_COVERED`, `REST_SHOWN`).

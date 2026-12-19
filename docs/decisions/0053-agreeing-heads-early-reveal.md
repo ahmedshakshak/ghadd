@@ -1,6 +1,6 @@
 # 0053. New people: agreeing heads show them at once; Safety check first
 
-- **Status:** Accepted 2026-12-18 (not shipped yet). Threshold 0.92 for both targets, chosen by Ahmed after the models run below.
+- **Status:** Accepted 2026-12-18 (not shipped yet). Threshold 0.92 for both targets, chosen by Ahmed after the models run below. Amended by 0055: light mode adds the rest to the rule order.
 - **Date:** 2026-12-18
 - **Type:** Technical
 - **Affects:** `core:policy` (`HidePolicy`, `HideRule`, `Votes`, `Track`, `Tracker`), `core:model` (`FilterSettings.safetyCheckFirst`), `feature:shield` (`FrameAnalyzer`, `ShieldController`, `report/CaptureLog`), `app` (`AdvancedShieldScreen`, `SettingsViewModel`, `strings_safety_check.xml` in English and Arabic). Amends 0042 for a track's first capture, and 0047 (a new Advanced row).
@@ -43,7 +43,7 @@ The face path (0043) gives two answers per capture: the face head on the face cr
 - Face and body for different labels. The fused answer may still be a sure vote (0043).
 - A later capture of the track. Only the first one counts.
 
-**Order of the rules:** all people, target vote, two sure votes, agreeing heads, then not sure yet (or checking, part 2).
+**Order of the rules:** all people, target vote, two sure votes, agreeing heads, then not sure yet (or checking, part 2). In light mode (0055) the rest come before not sure yet, and agreeing heads never happens: there is no body answer.
 
 **Switch:** `HidePolicy.AGREEING_HEADS_ON` (true). It is the `Tracker` default. False means the tracker records no agreeing heads, so every decision is the 0042 decision.
 

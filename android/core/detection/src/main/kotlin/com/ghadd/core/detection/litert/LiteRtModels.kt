@@ -213,7 +213,12 @@ class DetectionModels internal constructor(
     val faceDetector: LiteRtFaceDetector? = null,
     val faceGender: LiteRtFaceGenderClassifier? = null,
     private val fusion: ModelSpec.Fusion? = null,
+    /** Nanoseconds of one gender-model (encoder) run on the accelerator [classifier] uses (decision 0055). */
+    genderModelNanos: Long = 0L,
 ) : Closeable {
+    /** One gender-model run, in milliseconds, on the accelerator the shield uses. Light mode decides from it (decision 0055). */
+    val genderModelMillis: Long = genderModelNanos / 1_000_000L
+
     /**
      * The classifier for person crops: with the face path when it is there (decision 0043), else the
      * body [classifier]. Closing [DetectionModels] closes its parts; do not close this one.
@@ -256,10 +261,13 @@ class DetectionModels internal constructor(
             // One interpreter and one input buffer for the body and face heads when they share the encoder.
             val shared = spec.hasFacePath && spec.faceSharesEncoder
             val input = TensorInput(c.inputType, c.inputSize)
+            var genderNanos = 0L
             val classifier =
                 try {
-                    val opened = TensorRunner.openFastest(ready.classifierFile, c.inputType, c.inputSize, preferGpu, cpuThreads)
-                    openOrClose(if (shared) SharedTensorRunner(opened, users = 2) else opened) {
+                    val opened = TensorRunner.openFastestTimed(ready.classifierFile, c.inputType, c.inputSize, preferGpu, cpuThreads)
+                    // Decision 0055: one run decides light mode. Timed here, on the blank input, when only the CPU was tried.
+                    genderNanos = opened.runNanos ?: openOrClose(opened.runner) { TensorRunner.timeOneRun(it, input) }
+                    openOrClose(if (shared) SharedTensorRunner(opened.runner, users = 2) else opened.runner) {
                         LiteRtGenderClassifier(c, it, input)
                     }
                 } catch (e: RuntimeException) {
@@ -269,7 +277,7 @@ class DetectionModels internal constructor(
             val encoder = if (shared) classifier.encoder else null
             val faces = openFaces(ready, preferGpu, cpuThreads, onFaceError, encoder, input)
             if (shared && faces == null) encoder?.close() // the face head's share
-            return DetectionModels(detector, classifier, faces?.first, faces?.second, spec.faceGender?.fusion)
+            return DetectionModels(detector, classifier, faces?.first, faces?.second, spec.faceGender?.fusion, genderNanos)
         }
 
         private fun openFaces(

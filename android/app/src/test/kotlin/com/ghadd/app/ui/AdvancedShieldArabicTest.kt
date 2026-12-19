@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.ghadd.app.MainDispatcherRule
 import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.fakes.FakeShieldStatus
@@ -33,7 +34,8 @@ class AdvancedShieldArabicTest {
     @Test
     fun `the advanced screen and the both-off dialog read in Arabic`() {
         val settings = FakeSettingsStore(FilterSettings(GenderTarget.WOMEN, coverAds = false))
-        val vm = SettingsViewModel(settings, shield = FakeShieldStatus(true))
+        val shield = FakeShieldStatus(true).apply { genderMillis.value = 1614L }
+        val vm = SettingsViewModel(settings, shield = shield)
         compose.setContent { GhaddTheme { AdvancedShieldScreen(vm, onBack = {}) } }
         compose.onNodeWithText("إعدادات متقدّمة لستر الشاشة").assertIsDisplayed()
         compose.onNodeWithText("إخفاء الأشخاص").assertIsDisplayed()
@@ -41,7 +43,26 @@ class AdvancedShieldArabicTest {
         // Decision 0053: Safety check first, on in the default mode.
         compose.onNodeWithText("الفحص قبل الإظهار").assertIsDisplayed()
         compose.onNodeWithText("يتبع «طريقة الإخفاء»: مفعّل في هذا الوضع.").assertIsDisplayed()
-        compose.onNodeWithTag(HIDE_PEOPLE_TAG).performClick()
+        // Decision 0055: Light mode and Cover the rest.
+        compose.onNodeWithText("الوضع الخفيف").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("للهواتف الأبطأ: يفحص الوجوه فقط، ولا يفحص إلا أكبر شخصين على الشاشة.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("تلقائي").performScrollTo().assertIsDisplayed()
+        // The digits depend on the locale wrapper (decision 0050), so match the words only. LatinDigitsTest checks the digits.
+        compose.onNodeWithText("في «تلقائي» يعمل إذا تجاوز تمييز الجنس مرة واحدة", substring = true).performScrollTo().assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "الوضع الخفيف مفعّل الآن. يستغرق تمييز الجنس مرة واحدة",
+                substring = true,
+            ).performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("تغطية باقي الأشخاص").performScrollTo().assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "لا يفحص الوضع الخفيف إلا أكبر شخصين. ويُغطّى باقي الأشخاص، وعند الإيقاف يظهرون.",
+            ).performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("يتبع «طريقة الإخفاء»: يُغطَّون في هذا الوضع.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(HIDE_PEOPLE_TAG).performScrollTo().performClick()
         compose.onNodeWithText("لن يفعل ستر الشاشة شيئًا").assertIsDisplayed()
         compose.onNodeWithText("إيقاف مؤقت").assertIsDisplayed()
         compose.onNodeWithText("إبقاؤه يعمل").performClick()

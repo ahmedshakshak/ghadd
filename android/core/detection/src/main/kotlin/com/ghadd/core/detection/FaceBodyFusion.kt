@@ -62,21 +62,21 @@ class FaceBodyFusion(
 data class FaceAnswer(
     /** The best face in the person's search region, usable or not. */
     val face: FaceDetection?,
-    /** The body head's answer; null when it did not run because the face answer stopped early. */
+    /** The body head's answer; null when it did not run: the face answer stopped early, or light mode (0055). */
     val body: GenderResult?,
     /** The face model's answer; null when no usable face was found. */
     val faceGender: GenderResult?,
     val combined: GenderResult,
 ) {
-    /** True when the face answer decided alone and the body head did not run. */
+    /** True when the body head did not run: a sure target face stopped early, or light mode ran the face path only. */
     val bodySkipped: Boolean get() = body == null
 }
 
 /**
  * The person classifier with the face path (decision 0043): the face answer first, when a usable face
  * is visible in the top of the person box, then the body answer, combined by [FaceBodyFusion]. A sure
- * face answer for the label that hides the person stops early: the body head does not run. A drop-in
- * [GenderClassifier] for the shield.
+ * face answer for the label that hides the person stops early: the body head does not run. Light mode
+ * runs the face path alone ([classifyFaceOnly], decision 0055). A drop-in [GenderClassifier] for the shield.
  *
  * [close] closes the three parts. Not thread-safe: create, use and close it on one thread.
  */
@@ -112,6 +112,22 @@ class FaceAwareGenderClassifier(
         val combined = rule.combine(bodyResult, faceResult)
         last = FaceAnswer(face, bodyResult, faceResult, combined)
         return combined
+    }
+
+    /**
+     * Light mode (decision 0055): BlazeFace, then the face head on a usable face. The body head never
+     * runs. The face answer counts as it is, as the body answer does without a face. No usable face
+     * gives [GenderResult.UNKNOWN]: no vote, so the person stays "not checked yet".
+     */
+    override fun classifyFaceOnly(
+        frame: PixelFrame,
+        box: BoundingBox,
+    ): GenderResult {
+        val face = faces.detect(frame, box)
+        val faceResult = if (face != null && rule.usable(face, frame)) faceGender.classify(frame, face.box) else null
+        val result = faceResult ?: GenderResult.UNKNOWN
+        last = FaceAnswer(face, null, faceResult, result)
+        return result
     }
 
     override fun close() {

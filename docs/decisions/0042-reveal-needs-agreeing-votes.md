@@ -1,6 +1,6 @@
 # 0042. A reveal needs two agreeing votes; a target vote hides for good
 
-- **Status:** Accepted (sticky-hide threshold amended by 0044: the user's sensitivity, default 0.60). Amended by 0053 (proposed): agreeing heads on a first capture
+- **Status:** Accepted (sticky-hide threshold amended by 0044: the user's sensitivity, default 0.60). Amended by 0053 (proposed): agreeing heads on a first capture. Amended by 0055: light mode checks only the 2 biggest people
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `core:policy` (`HidePolicy`, `Votes`, `Track`, `Tracker`), `feature:shield` (`FrameAnalyzer`, debug log), `ml/eval/reveal.py`, `ml/export` (`classifier.py`, `package.py`, `config.py`). Amends 0021. Changes one re-classification rule of 0039.
@@ -69,3 +69,10 @@ On the emulator (Chrome, Wikipedia "Marie Curie", target Women, Smart Strict), t
 - **Pass reveal votes to the new track:** faster reveals, but a different person in the same place could inherit them.
 - **Memory of 15 frames:** it ran out during one scroll away and back.
 - **TinyCLIP ViT-39M/16 (94.5%, 0025):** fewer wrong answers, but 31 MB more. It adds to this rule; it does not replace it.
+
+## Amended by 0055 (2026-12-19): light mode
+
+- In light mode, "each new capture asks the classifier again" holds only for the 2 biggest people on screen.
+- The rest are never asked while they stay outside the 2 biggest. Their rule is `REST_COVERED` or `REST_SHOWN`, set by "Cover the rest".
+- Their votes from before still count: a target vote keeps them hidden for good, and two sure votes keep them shown.
+- The answers come from the face head alone. A reveal still needs two sure votes from different captures.

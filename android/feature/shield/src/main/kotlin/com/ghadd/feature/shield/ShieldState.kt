@@ -42,13 +42,14 @@ data class ShieldPause(
 }
 
 /**
- * Process-wide shield status. The service writes [state] and [lastApp]; the app reads them and
+ * Process-wide shield status. The service writes [state], [lastApp] and [genderModelMillis]; the app reads them and
  * sets the user's [pause]. The pause is kept in memory only: a restart of the app ends it.
  */
 object ShieldStatus {
     private val mutableState = MutableStateFlow<ShieldState>(ShieldState.Disabled)
     private val mutablePause = MutableStateFlow<ShieldPause?>(null)
     private val mutableLastApp = MutableStateFlow<String?>(null)
+    private val mutableGenderModelMillis = MutableStateFlow<Long?>(null)
 
     val state: StateFlow<ShieldState> = mutableState.asStateFlow()
 
@@ -60,6 +61,12 @@ object ShieldStatus {
      * to add it to the allowlist. Null before the first app.
      */
     val lastApp: StateFlow<String?> = mutableLastApp.asStateFlow()
+
+    /**
+     * Decision 0055: one gender-model run on this phone, in ms, measured when the shield opened its
+     * models. Light mode on Automatic decides from it. Null while the shield is off or loading.
+     */
+    val genderModelMillis: StateFlow<Long?> = mutableGenderModelMillis.asStateFlow()
 
     /** Stops captures and removes covers for [duration], or until [resume] when it is null. */
     fun pause(
@@ -84,5 +91,9 @@ object ShieldStatus {
 
     internal fun setLastApp(packageName: String) {
         mutableLastApp.value = packageName
+    }
+
+    internal fun setGenderModelMillis(millis: Long?) {
+        mutableGenderModelMillis.value = millis
     }
 }

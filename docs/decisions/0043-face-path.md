@@ -1,6 +1,6 @@
 # 0043. Face path and one TinyCLIP 39M encoder for body and face
 
-- **Status:** Accepted (numbers updated from the shipping models run, 2026-12-16). Amended 2026-12-18: face first, stop early
+- **Status:** Accepted (numbers updated from the shipping models run, 2026-12-16). Amended 2026-12-18: face first, stop early. Amended by 0055: light mode runs the face path alone
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `ml/` (`export/config.py`, `export/classifier.py`, `export/face_data.py`, `export/face_gender.py`, `export/face_parity.py`, `export/face_report.py`, `export/package.py`, `export/smoke.py`, `ghadd_ml/blazeface.py`, `ghadd_ml/faces.py`, `ghadd_ml/gender.py`, `eval/fusion.py`, `eval/reveal.py`), `.github/workflows/models.yml`, `docs/architecture/model-format.md`, `android/core/detection`, app licenses screen (`NOTICE.txt`). Amends 0006 and 0025 (the body classifier becomes TinyCLIP ViT-39M/16). Wiring into `core:policy` and `feature:shield` comes later.
@@ -164,3 +164,14 @@ Approved by Ahmed on 2026-12-18. On weak phones the encoder runs on the CPU and 
 - In every other case the person gets a target vote, as before.
 - Skipping the body head never shows anyone.
 - `ml/eval` does not simulate the skip, so the tables above do not include it. The extra over-hiding is limited to the conflict case above.
+
+## Amended by 0055 (2026-12-19): light mode runs the face path alone
+
+On slow phones (one encoder run over 150 ms) or with Light mode On, the shield runs light mode (0055).
+
+- `GenderClassifier.classifyFaceOnly`: BlazeFace, then the face head on a usable face. The body head never runs.
+- The face answer counts as it is. The fusion rules above do not apply: there is no body answer to combine. `faceSure` is not a gate here.
+- No usable face gives no answer, so no vote. The person stays "not checked yet" (0053).
+- `FaceAnswer.body` is null, so `bodySkipped` is true. Debug reports say `body skipped`.
+- Agreeing heads (0053) needs both answers, so it never happens in light mode.
+- A classifier without the face path classifies the body instead.
