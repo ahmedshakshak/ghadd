@@ -4,7 +4,8 @@
 
 Checks models.json (schema, sizes, hashes), the tensor shapes and types it promises, and that each test image
 (one clearly visible person) gives at least one person with a valid gender probability. With the face path
-(decision 0043), it also runs the face detector and face gender model on each person found.
+(decision 0043), it also runs the face detector and face gender model on each person found. With the GPU pair
+(decision 0056), it also runs that encoder with its two heads on the same person and face.
 """
 
 from __future__ import annotations
@@ -18,7 +19,9 @@ from PIL import Image
 
 from export.litert import tensor_details
 from ghadd_ml import contract
-from ghadd_ml.shield import load_face_path, load_tflite
+from ghadd_ml.boxes import crop
+from ghadd_ml.faces import FaceGender
+from ghadd_ml.shield import Shield, load_face_path, load_tflite, tflite_runner
 from ghadd_ml.tensors import input_shape
 
 
@@ -45,8 +48,9 @@ def check_tensors(directory: Path, models: dict) -> list[str]:
     problems = []
     if "faceDetector" in models:
         problems += check_face_detector(directory, models["faceDetector"])
-    for section in (*contract.SECTIONS, *(["faceGender"] if "faceGender" in models else [])):
-        spec = models[section]
+    for section, spec in contract.entries(models):
+        if section == "faceDetector":
+            continue
         source, output = tensor_details(directory / spec["file"])
         expected_input = input_shape(spec["inputSize"], spec["layout"])
         if list(source["shape"]) != expected_input:
@@ -75,6 +79,11 @@ def main() -> None:
     problems = check_tensors(args.models, models)
     shield = load_tflite(args.models)
     faces = load_face_path(args.models, models)
+    gpu = models.get(contract.GPU)
+    if gpu:
+        encoder = tflite_runner(args.models / gpu["genderClassifier"]["file"])
+        gpu_body = Shield({"genderClassifier": gpu["genderClassifier"]}, detect=None, classify=encoder)
+        gpu_face = FaceGender(gpu["faceGender"], encoder)
     results = []
     for entry in json.loads((args.images / "images.json").read_text()):
         with Image.open(args.images / entry["file"]) as opened:
@@ -88,6 +97,14 @@ def main() -> None:
         face = faces.find(image, top.box) if faces and top else None
         if face is not None and not (0.0 <= face.female <= 1.0 and 0.0 <= face.score <= 1.0):
             problems.append(f"{entry['file']}: face score or probability out of range")
+        gpu_answers = None
+        if gpu and top:
+            expand = gpu["genderClassifier"]["crop"]["expand"]
+            gpu_answers = {"body": gpu_body.female(crop(image, top.box, expand))}
+            if face is not None:
+                gpu_answers["face"] = gpu_face.female(image, face.box)
+            if any(not 0.0 <= p <= 1.0 for p in gpu_answers.values()):
+                problems.append(f"{entry['file']}: GPU pair probability out of range")
         results.append(
             {
                 "file": entry["file"],
@@ -97,6 +114,7 @@ def main() -> None:
                 "topFemale": top.female if top else None,
                 "face": None if face is None else {"box": face.box.tolist(), "score": face.score, "p": face.female},
                 "combined": faces.combined(top.female, face) if faces and top else None,
+                "gpu": gpu_answers,
             }
         )
     blank = shield.people(Image.new("RGB", (720, 1600), (128, 128, 128)))

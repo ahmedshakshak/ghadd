@@ -4,7 +4,7 @@ This is a contract. `ml/` writes it (`.github/workflows/models.yml`). `android/c
 
 - JSON Schema: [`ml/ghadd_ml/models.schema.json`](../../ml/ghadd_ml/models.schema.json).
 - Reference code: [`ml/ghadd_ml/shield.py`](../../ml/ghadd_ml/shield.py) and the modules it imports. The Android code must give the same boxes and probabilities, within float rounding.
-- Model choice and measurements: decisions [0025](../decisions/0025-detection-models.md) and [0043](../decisions/0043-face-path.md) (face path).
+- Model choice and measurements: decisions [0025](../decisions/0025-detection-models.md), [0043](../decisions/0043-face-path.md) (face path) and [0056](../decisions/0056-gpu-gender-encoder.md) (GPU pair).
 
 ## Where the files are
 
@@ -13,7 +13,7 @@ The models workflow publishes each build as GitHub release assets:
 - Dated release `models-YYYYMMDD-<sha7>`: one per commit, never changed after publishing; release builds pin one in `android/core/detection/models.lock.json`.
 - Rolling release `models-latest`: assets replaced on each build from `main`.
 
-Assets: `models.json`, `detector.tflite`, `gender.tflite`, `NOTICE.txt`, `report.md`, and for the face path (decision 0043) `face_detector.tflite`. The face gender head runs on `gender.tflite` too; a separate `face_gender.tflite` ships only if the face path ever uses another encoder.
+Assets: `models.json`, `detector.tflite`, `gender.tflite`, `NOTICE.txt`, `report.md`, and for the face path (decision 0043) `face_detector.tflite`. The face gender head runs on `gender.tflite` too; a separate `face_gender.tflite` ships only if the face path ever uses another encoder. `gender-gpu.tflite` is there when `models.json` has a `gpu` section (decision 0056). Only an app that uses the GPU pair needs it.
 
 Debug builds bundle `models-latest`. Release builds bundle the dated release named in `android/core/detection/models.lock.json` and check every file against the sha256 values there (decision 0040). The lock lists the two face files too when the release has them. `NOTICE.txt` ships next to the models and the app shows it on its licenses screen.
 
@@ -83,8 +83,9 @@ The file is an image encoder: it outputs an L2-normalized embedding. The linear 
 | `genderClassifier` | object | The gender classifier for person crops. |
 | `faceDetector` | object | Optional. The face detector of the face path (decision 0043). |
 | `faceGender` | object | Optional. The face gender classifier of the face path. Comes with `faceDetector`: both or neither. |
+| `gpu` | object | Optional. A second encoder file for phone GPUs, with its own body and face heads (decision 0056). Comes only with the face path. |
 
-Readers ignore fields they do not know. New optional fields do not raise `version`. Apps older than the face path ignore `faceDetector` and `faceGender`.
+Readers ignore fields they do not know. New optional fields do not raise `version`. Apps older than the face path ignore `faceDetector` and `faceGender`. Apps older than the GPU pair ignore `gpu`.
 
 ## Fields of every model
 
@@ -274,6 +275,57 @@ With `F` = the face's P(female) and `B` = the body's P(female):
 
 No answer carries no vote, so the person stays covered (decision 0042). The rule is the same for both targets: a conflict never reveals anyone.
 
+## GPU pair (optional)
+
+Some phone GPUs refuse the int8 weights of `gender.tflite`. The encoder then runs on the processor, which is slow on weak phones (decision 0056). `gpu` names a second encoder file that these GPUs run. It has its own body head and face head. The top-level entries stay the default pair.
+
+### Example
+
+```json
+"gpu": {
+  "genderClassifier": {
+    "name": "tinyclip-vit-39m-16-gpu-fp16",
+    "file": "gender-gpu.tflite",
+    "sha256": "<64 hex>",
+    "size": 77800000,
+    "precision": "fp16",
+    "inputSize": 224,
+    "...": "every other field of the top-level genderClassifier",
+    "head": {"weights": [0.702, -1.156, "..."], "bias": 0.113}
+  },
+  "faceGender": {
+    "name": "tinyclip-vit-39m-16-face-gpu-fp16",
+    "file": "gender-gpu.tflite",
+    "...": "the same file fields as gpu.genderClassifier",
+    "crop": {"expand": 0.25},
+    "output": {"format": "embedding", "dim": 512},
+    "head": {"weights": [-0.229, 0.785, "..."], "bias": -0.029},
+    "fusion": {"minFaceScore": 0.5, "minFaceSize": 24, "faceSure": 0.95, "bodySure": 0.8}
+  }
+}
+```
+
+### Fields
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `gpu.genderClassifier` | object | The body classifier on the GPU file. It has every field of the top-level `genderClassifier`. |
+| `gpu.faceGender` | object | The face gender classifier on the GPU file. It has every field of the top-level `faceGender`, with its own `fusion`. |
+
+Rules:
+
+- `gpu` has both entries, or it is absent. It is present only when the face path is.
+- Both entries name one file. The rules of "One file, several heads" apply to them.
+- The file is an image encoder like `gender.tflite`: `float32` input, the same letterbox and normalization, the same embedding size. Its weights are float16 (`fp16`) and its ops are plain ones that GPU runtimes take.
+- A head belongs to its file. Use the `gpu` heads only with the GPU file. Use the top-level heads only with `gender.tflite`.
+- `gpu.faceGender.fusion` belongs to the GPU pair. An app that runs the GPU pair combines face and body with these values.
+- `faceDetector` serves both pairs.
+- Classify a person and a face exactly as with the default pair.
+
+The models workflow trains both heads on the GPU file's own embeddings. It then scales each head's logits down, so the head is not surer than the default head when it is wrong. It writes `gpu` only when the pair makes no more sure errors than the default pair on the test sets (`report.md`, decision 0056). So `gpu` can be absent from a release.
+
+The app chooses the pair. That choice is not part of this file. An app that does not use the GPU pair ignores `gpu` and does not need `gender-gpu.tflite`.
+
 ## Checks the app must make
 
 When it loads a set, the app rejects it if:
@@ -284,6 +336,8 @@ When it loads a set, the app rejects it if:
 - The detector's output shape differs from `output.shape`, or the classifier's output is not `[1, 2]` (`logits`) or `[1, dim]` (`embedding`).
 
 The face sections are optional. When only one of them is there, when one is invalid, or when a face file fails its checks or its interpreter checks, the app turns the face path off and keeps the person detector and the body classifier. The face detector must have two outputs, one with `boxesShape` and one with `scoresShape`.
+
+The `gpu` section is optional too. An app that uses it makes the same file and interpreter checks on `gender-gpu.tflite`. When `gpu` is missing or invalid, or its file fails a check, the app keeps the default pair.
 
 The models workflow runs the same checks with the LiteRT Python interpreter (`ml/export/smoke.py`) before it publishes. It also checks the face decoding against MediaPipe's own face detector task (`ml/export/face_parity.py`).
 

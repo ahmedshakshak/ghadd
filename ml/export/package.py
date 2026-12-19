@@ -13,7 +13,7 @@ import shutil
 from pathlib import Path
 
 from eval import reveal
-from export import config, datasets, face_report
+from export import config, datasets, face_report, gpu_pair
 from ghadd_ml import contract
 
 # The last run with every candidate (compare_candidates), kept for runs that measure only the shipped models.
@@ -28,10 +28,15 @@ detector.tflite: Ultralytics YOLO11n, exported to LiteRT.
 gender.tflite: {classifier_name} image encoder, exported to LiteRT.
   License: {classifier_license}. Source: {classifier_source}
 {classifier_notice}
-Evaluation and head-training data:
+{gpu_notice}Evaluation and head-training data:
   Open Images V7 by Google LLC. Annotations CC BY 4.0. Images listed as CC BY 2.0 by their Flickr authors.
   https://storage.googleapis.com/openimages/web/index.html
   COCO 2017 by the COCO Consortium. Annotations CC BY 4.0. Used for detector calibration and evaluation only.
+"""
+
+GPU_NOTICE = """{file}: the gender.tflite encoder again, with plain operations and float16 weights, for phone GPUs.
+  Same model, license and source as gender.tflite. Its two linear heads are in models.json (gpu).
+
 """
 
 
@@ -143,6 +148,9 @@ def main() -> None:
     parser.add_argument("--faces", type=Path, default=Path("build/face"), help="face gender candidate folders")
     parser.add_argument("--face-data", type=Path, default=Path("data-faces"), help="face detectors and counts")
     parser.add_argument("--face-parity", type=Path, default=Path("build/face-parity.json"))
+    parser.add_argument(
+        "--gpu", type=Path, default=Path("build/variants") / config.SHIP_GPU_VARIANT, help="the GPU variant's folder"
+    )
     parser.add_argument("--time", action="store_true", help="time all models here (needs ai-edge-litert)")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -181,6 +189,7 @@ def main() -> None:
     )
     ship_detector = face_detectors.get(config.SHIP_FACE_DETECTOR)
     shared_note = ""
+    gpu = None
     if face_choice is not None and ship_detector is not None:
         face_detector = shutil.copyfile(ship_detector, args.out / "face_detector.tflite")
         detector_fragment = config.face_detector_fragment(config.SHIP_FACE_DETECTOR)
@@ -207,6 +216,15 @@ def main() -> None:
         else:
             face_gender = shutil.copyfile(face_folder / "face_gender.tflite", args.out / "face_gender.tflite")
             document["faceGender"] = entry(face_fragment, Path(face_gender))
+        # The GPU pair (decision 0056) ships only when its calibrated heads pass the gate against this pair.
+        logits = gpu_pair.load_default(folder, face_folder)
+        gpu = gpu_pair.build(args.gpu, chosen["contract"], face_fragment, logits, Path(gender).stat().st_size)
+        if gpu.section is None:
+            print(f"::warning title=GPU pair not shipped::{gpu.reason}")
+        else:
+            gpu_file = Path(shutil.copyfile(gpu.file, args.out / config.GPU_CLASSIFIER_FILE))
+            document["gpu"] = {section: entry(fragment, gpu_file) for section, fragment in gpu.section.items()}
+        print(json.dumps({"gpuPair": gpu.numbers}), flush=True)
     if os.environ.get("GITHUB_SHA"):
         document["commit"] = os.environ["GITHUB_SHA"]
     contract.write(args.out, document)
@@ -219,6 +237,7 @@ def main() -> None:
             classifier_license=candidate.license,
             classifier_source=candidate.source,
             classifier_notice="\n".join("  " + line for line in candidate.notice.splitlines()) + "\n",
+            gpu_notice=GPU_NOTICE.format(file=config.GPU_CLASSIFIER_FILE) if "gpu" in document else "",
         )
         + (face_report.notice() if "faceGender" in document else "")
     )
@@ -249,6 +268,8 @@ def main() -> None:
     lines += face_report.sections(faces, args.face_data, args.face_parity, face_ms, body_sets, settings, reason)
     if shared_note:
         lines += ["", shared_note]
+    if gpu is not None:
+        lines += gpu.lines
     if len(found) == 1 and EARLIER.is_file():
         lines += ["", EARLIER.read_text().rstrip()]
     lines += [""]

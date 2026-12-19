@@ -1,12 +1,16 @@
-"""Exports one classifier speed variant and measures it (benchmark only: models.json never names these files).
+"""Exports one classifier speed variant and measures it.
 
     python -m export.variants --variant gpu-fp16 --data data --faces data-faces --out build/variants
+
+The variants are benchmark files: models.json never names them. The one exception is config.SHIP_GPU_VARIANT,
+which export.package ships as the GPU pair (decision 0056, export/gpu_pair.py).
 
 Writes <out>/<variant>/:
 - encoder-<variant>.tflite: the 39M image encoder, rebuilt (export/clip_rewrite.py) and exported as the variant
   says (config.SPEED_VARIANTS). NHWC float32 input, embedding output.
 - embeddings.npz: the file's embeddings of the test sets, in crop order: `body` (Open Images test crops), `face`
   and `face_small` (FairFace validation faces, as cut and shrunk to a quarter).
+- logits.npz: the heads' logits on the test sets, and on the train crops from heads that did not train on them.
 - variant.json: settings, the variant's own body and face heads, checks, run times, and `error` if a step failed.
 
 The heads train as the shipped heads do (export.classifier and export.face_gender with --ship-only): on the file's
@@ -32,11 +36,12 @@ from export import backbones, clip_rewrite, config
 from export.classifier import batched, embed, head_json, tensors, torch_runner
 from export.datasets import load_crops
 from export.face_gender import person_faces
+from export.gpu_pair import HEAD_OF_SET, LOGITS, HeadAnswers, crop_ids, save_logits
 from export.litert import convert, io_runner, static_int8
 from ghadd_ml.contract import sha256_file
 from ghadd_ml.faces import FaceDetector
-from ghadd_ml.gender import l2_normalize
-from ghadd_ml.linear import fit_with_validation
+from ghadd_ml.gender import head_logits, l2_normalize
+from ghadd_ml.linear import fit_with_validation, out_of_fold_logits
 from ghadd_ml.shield import tflite_outputs_runner
 
 CHECK_CROPS = 16  # per set, for the graph and file checks
@@ -120,16 +125,7 @@ def run(args: argparse.Namespace, variant: config.SpeedVariant, out: Path, repor
             report["calibrationCrops"] = len(calibration)
         else:
             convert(module, sample, path, variant.precision, channels_last=True)
-    report.update(file=path.name, size=path.stat().st_size, sha256=sha256_file(path))
-    interpreter = Interpreter(model_path=str(path))
-    source, output = interpreter.get_input_details()[0], interpreter.get_output_details()[0]
-    report["io"] = {
-        "input": str(np.dtype(source["dtype"])),
-        "inputQuantization": [float(source["quantization"][0]), int(source["quantization"][1])],
-        "inputShape": [int(v) for v in source["shape"]],
-        "output": str(np.dtype(output["dtype"])),
-        "outputShape": [int(v) for v in output["shape"]],
-    }
+    report.update(file=path.name, size=path.stat().st_size, sha256=sha256_file(path), io=io_details(path))
     lite = io_runner(path)
     checks["fileVsRebuilt"] = cosine(mine, np.concatenate([embed(lite, tensors(d, e, spec)) for d, e in check_sets]))
     print(json.dumps(checks), flush=True)
@@ -150,6 +146,13 @@ def run(args: argparse.Namespace, variant: config.SpeedVariant, out: Path, repor
                 face_embeddings = np.concatenate([face_embeddings, embed(lite, iter(found))])
                 face_labels = np.concatenate([face_labels, labels(person)])
         face_head, face_l2 = fit_with_validation(l2_normalize(face_embeddings), face_labels)
+        body_held_out = out_of_fold_logits(l2_normalize(body_embeddings), labels(body_train), body_l2)
+        face_held_out = out_of_fold_logits(l2_normalize(face_embeddings), face_labels, face_l2)
+        face_ids = [*crop_ids("fairface", face_train), *crop_ids("openimages", person)]
+        logits = {
+            "body_validation": HeadAnswers(body_held_out, labels(body_train), crop_ids("openimages", body_train)),
+            "face_validation": HeadAnswers(face_held_out, face_labels, face_ids),
+        }
     report["heads"] = {"body": head_json(body_head), "face": head_json(face_head)}
     report["l2"] = {"body": body_l2, "face": face_l2}
     report["train"] = {"body": len(body_train), "faceFairFace": len(face_train), "facePersonCrops": len(person)}
@@ -161,6 +164,12 @@ def run(args: argparse.Namespace, variant: config.SpeedVariant, out: Path, repor
             "face_small": embed(lite, tensors(face_dir / "test-small", face_small, spec)),
         }
         np.savez_compressed(out / "embeddings.npz", **{k: v.astype(np.float32) for k, v in test.items()})
+        crops = {"body": body_test, "face": face_test, "face_small": face_small}
+        for name, entries in crops.items():
+            source = "openimages" if name == "body" else "fairface"
+            head = report["heads"][HEAD_OF_SET[name]]
+            logits[name] = HeadAnswers(head_logits(test[name], head), labels(entries), crop_ids(source, entries))
+        save_logits(out / LOGITS, **logits)
     report["test"] = {name: len(values) for name, values in test.items()}
 
     if variant.plain:
@@ -169,6 +178,19 @@ def run(args: argparse.Namespace, variant: config.SpeedVariant, out: Path, repor
         with steps.step("float16 check"):
             checks["half"] = half_check(module, spec, sets)
         print(json.dumps(checks["half"]), flush=True)
+
+
+def io_details(path: Path) -> dict:
+    """Types and shapes of a file's input and output tensors."""
+    interpreter = Interpreter(model_path=str(path))
+    source, output = interpreter.get_input_details()[0], interpreter.get_output_details()[0]
+    return {
+        "input": str(np.dtype(source["dtype"])),
+        "inputQuantization": [float(source["quantization"][0]), int(source["quantization"][1])],
+        "inputShape": [int(v) for v in source["shape"]],
+        "output": str(np.dtype(output["dtype"])),
+        "outputShape": [int(v) for v in output["shape"]],
+    }
 
 
 def half_check(module: clip_rewrite.Encoder, spec: dict, sets: list) -> dict:

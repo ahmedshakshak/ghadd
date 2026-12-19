@@ -6,7 +6,7 @@
   "type": "object",
   "required": ["version", "detector", "genderClassifier"],
   "additionalProperties": false,
-  "dependentRequired": {"faceDetector": ["faceGender"], "faceGender": ["faceDetector"]},
+  "dependentRequired": {"faceDetector": ["faceGender"], "faceGender": ["faceDetector"], "gpu": ["faceDetector"]},
   "properties": {
     "version": {"const": 1},
     "created": {"type": "string", "format": "date-time"},
@@ -103,6 +103,15 @@
             "bodySure": {"type": "number", "minimum": 0.5, "maximum": 1}
           }
         }
+      }
+    },
+    "gpu": {
+      "type": "object",
+      "required": ["genderClassifier", "faceGender"],
+      "additionalProperties": false,
+      "properties": {
+        "genderClassifier": {"$ref": "#/properties/genderClassifier"},
+        "faceGender": {"$ref": "#/properties/faceGender"}
       }
     }
   },

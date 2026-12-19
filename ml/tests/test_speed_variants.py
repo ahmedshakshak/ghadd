@@ -48,7 +48,8 @@ def test_config_cli_lists_speed_variants_for_the_workflow_matrix():
     out = subprocess.run(
         [sys.executable, "-m", "export.config", "--speed-variants"], cwd=ML, capture_output=True, text=True
     )
-    assert json.loads(out.stdout) == list(config.SPEED_VARIANTS)
+    # The GPU pair's variant has its own job (decision 0056).
+    assert json.loads(out.stdout) == [name for name in config.SPEED_VARIANTS if name != config.SHIP_GPU_VARIANT]
 
 
 def test_answer_stats_counts_sure_and_harmful_answers():

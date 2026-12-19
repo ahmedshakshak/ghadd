@@ -14,6 +14,9 @@ MODELS_JSON = "models.json"
 SECTIONS = ("detector", "genderClassifier")
 # Optional: the face path (decision 0043). Both or neither. Old apps ignore them.
 FACE_SECTIONS = ("faceDetector", "faceGender")
+# Optional: the GPU pair (decision 0056). A body and a face entry on one more encoder file. Old apps ignore it.
+GPU = "gpu"
+CLASSIFIERS = ("genderClassifier", "faceGender")
 # Fields that must match when two sections name the same file.
 SHARED_FIELDS = ("sha256", "size", "inputSize", "inputType", "layout", "resize", "normalize", "quantization", "output")
 
@@ -27,9 +30,8 @@ def validate(document: dict[str, Any]) -> None:
     import jsonschema
 
     jsonschema.validate(document, schema(), format_checker=jsonschema.FormatChecker())
-    for section in ("genderClassifier", "faceGender"):
-        classifier = document.get(section)
-        if classifier and classifier["output"]["format"] == "embedding":
+    for section, classifier in entries(document):
+        if section.endswith(CLASSIFIERS) and classifier["output"]["format"] == "embedding":
             dim = classifier["output"]["dim"]
             for label, vectors in classifier.get("prompts", {}).items():
                 if any(len(v) != dim for v in vectors):
@@ -48,16 +50,24 @@ def validate(document: dict[str, Any]) -> None:
     # Two sections may share one file (the body and face classifiers share an encoder, decision 0043), but then
     # they must describe it the same way.
     by_file: dict[str, dict[str, Any]] = {}
-    for section in sections(document):
-        entry = document[section]
+    for section, entry in entries(document):
         other = by_file.setdefault(entry["file"], entry)
         if other is not entry and any(other.get(k) != entry.get(k) for k in SHARED_FIELDS):
             raise ValueError(f"{section} shares {entry['file']} but describes it differently")
+    pair = document.get(GPU)
+    if pair and len({pair[section]["file"] for section in CLASSIFIERS}) != 1:
+        raise ValueError("the gpu entries must name one file")
 
 
 def sections(document: dict[str, Any]) -> tuple[str, ...]:
     """The model sections present in the document."""
     return SECTIONS + tuple(s for s in FACE_SECTIONS if s in document)
+
+
+def entries(document: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """Every model entry with its name: the sections, then the GPU pair's as `gpu.<section>`."""
+    found = [(section, document[section]) for section in sections(document)]
+    return found + [(f"{GPU}.{section}", document[GPU][section]) for section in CLASSIFIERS if GPU in document]
 
 
 def sha256_file(path: Path) -> str:
@@ -72,7 +82,7 @@ def load(directory: Path) -> dict[str, Any]:
     """Loads and validates models.json, and checks every model file's size and sha256."""
     document = json.loads((directory / MODELS_JSON).read_text())
     validate(document)
-    files = {document[section]["file"]: document[section] for section in sections(document)}
+    files = {entry["file"]: entry for _, entry in entries(document)}
     for entry in files.values():
         path = directory / entry["file"]
         if path.stat().st_size != entry["size"]:

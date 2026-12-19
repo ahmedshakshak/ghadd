@@ -21,10 +21,11 @@ from PIL import Image
 from eval import reveal
 from export import backbones, config
 from export.datasets import load_crops
+from export.gpu_pair import LOGITS, HeadAnswers, crop_ids, save_logits
 from export.litert import convert, latency_ms
 from ghadd_ml.boxes import crop, letterbox
-from ghadd_ml.gender import ensemble, female_probability, l2_normalize, softmax, zero_shot_logits
-from ghadd_ml.linear import LinearHead, fit_with_validation
+from ghadd_ml.gender import ensemble, female_probability, head_logits, l2_normalize, softmax, zero_shot_logits
+from ghadd_ml.linear import LinearHead, fit_with_validation, out_of_fold_logits
 from ghadd_ml.metrics import accuracy, balanced_accuracy
 from ghadd_ml.shield import tflite_runner
 from ghadd_ml.tensors import to_input
@@ -151,7 +152,8 @@ def main() -> None:
         train_embeddings = embed(run, batched(tensors(train_dir, train, spec, "NCHW"), BATCH))
         test_embeddings = embed(run, batched(tensors(test_dir, test, spec, "NCHW"), BATCH))
     prompts = {label: [ensemble(backbone.encode_text(list(texts))).tolist()] for label, texts in config.PROMPTS.items()}
-    head, l2 = fit_with_validation(l2_normalize(train_embeddings), np.array([e["gender"] == "female" for e in train]))
+    train_women = np.array([e["gender"] == "female" for e in train])
+    head, l2 = fit_with_validation(l2_normalize(train_embeddings), train_women)
     metrics = {"torch": both_methods(test_embeddings, prompts, backbone.logit_scale, head, test)}
     print(json.dumps({args.candidate: metrics["torch"]}, indent=1), flush=True)
 
@@ -202,6 +204,15 @@ def main() -> None:
     }
     shipped = embed(tflite_runner(ship), tensors(test_dir, test, spec))
     metrics["ship"] = scores(female_probability(shipped, fragment), test)
+    if "head" in fragment:
+        # For the GPU pair (decision 0056): validation answers to calibrate against, test answers for its gate.
+        held_out = out_of_fold_logits(l2_normalize(train_embeddings), train_women, l2)
+        test_women = np.array([e["gender"] == "female" for e in test])
+        save_logits(
+            out / LOGITS,
+            body_validation=HeadAnswers(held_out, train_women, crop_ids("openimages", train)),
+            body=HeadAnswers(head_logits(shipped, fragment["head"]), test_women, crop_ids("openimages", test)),
+        )
     # Per-crop answers of the shipped file, for the reveal-rule rates in report.md (decision 0042).
     views = {"crop": female_probability(shipped, fragment)}
     for name, expand in config.REVEAL_VIEWS:

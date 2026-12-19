@@ -334,6 +334,7 @@ HOW_TO_READ = """\
 ## How to read this
 
 - These files are a benchmark. models.json and the shipped files do not change.
+- `{gpu}` also ships, as `{gpu_file}` (decision 0056). There its heads are calibrated. Here they are not.
 - Shipped: `gender.tflite` from this run, TinyCLIP 39M at 224 px with int8 weights (w8a32).
 - Each variant has its own body and face heads. They train like the shipped heads, on the same crops.
 - Body: {body:,} Open Images test crops. Face: {face:,} FairFace test faces. Small face: the same, a quarter the size.
@@ -363,6 +364,8 @@ def report_lines(rows: dict[str, dict], gpu: dict, sizes: dict[str, int]) -> lis
             face=sizes["face"],
             harm=config.SPEED_HARMFUL,
             runs=config.SPEED_TIMED_RUNS,
+            gpu=config.SHIP_GPU_VARIANT,
+            gpu_file=config.GPU_CLASSIFIER_FILE,
         ).rstrip(),
         "",
         "## Recommendation",

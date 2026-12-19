@@ -278,8 +278,9 @@ def face_data_key() -> str:
     return "ml-faces-" + digest.hexdigest()[:16]
 
 
-# Classifier speed variants: benchmark files only, never shipped (export/variants.py, export/variants_report.py).
-# Weak Mali phones (Galaxy A13, M31) run the shipped encoder on the CPU: 1.2-2.9 s per person (2026-12-18).
+# Classifier speed variants (export/variants.py, export/variants_report.py). Benchmark files, except
+# SHIP_GPU_VARIANT below. Weak Mali phones (Galaxy A13, M31) run the shipped encoder on the CPU: 1.2-2.9 s per
+# person (2026-12-18).
 
 
 @dataclass(frozen=True)
@@ -315,6 +316,16 @@ SPEED_MIN_HALF_AGREEMENT = 0.99  # gpu variants: same label in float16 math
 # Seen in the debug reports of the Galaxy A13 and M31 (2026-12-18).
 PHONE_ACCELERATORS = {"detector": "gpu", "face-detector": "gpu", "shipped": "cpu"}
 
+# The GPU pair (decision 0056, export/gpu_pair.py): this variant ships as a second encoder file with its own
+# heads, under `gpu` in models.json. The app uses it only where it is faster than gender.tflite.
+SHIP_GPU_VARIANT = "gpu-fp16"
+GPU_CLASSIFIER_FILE = "gender-gpu.tflite"
+# Calibration: each GPU head's logits are multiplied by the largest of these factors that passes on validation
+# answers. Passing: no more sure errors than the default head in GPU_CONFIDENCE of GPU_DRAWS random draws.
+GPU_SCALES = tuple(round(1.0 - 0.01 * step, 2) for step in range(71))  # 1.00 down to 0.30
+GPU_DRAWS = 2000
+GPU_CONFIDENCE = 0.99
+
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--candidates"]:
@@ -328,4 +339,7 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["--face-data-key"]:
         print(face_data_key())
     elif sys.argv[1:] == ["--speed-variants"]:
-        print(json.dumps(list(SPEED_VARIANTS)))
+        # The benchmark matrix. The GPU pair's variant has its own job.
+        print(json.dumps([name for name in SPEED_VARIANTS if name != SHIP_GPU_VARIANT]))
+    elif sys.argv[1:] == ["--ship-gpu-variant"]:
+        print(SHIP_GPU_VARIANT)
