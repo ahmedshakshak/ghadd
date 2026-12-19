@@ -4,6 +4,8 @@ const val DETECTOR_SHA = "111111111111111111111111111111111111111111111111111111
 const val CLASSIFIER_SHA = "2222222222222222222222222222222222222222222222222222222222222222"
 const val FACE_DETECTOR_SHA = "3333333333333333333333333333333333333333333333333333333333333333"
 const val FACE_GENDER_SHA = "4444444444444444444444444444444444444444444444444444444444444444"
+const val GPU_SHA = "5555555555555555555555555555555555555555555555555555555555555555"
+const val GPU_FILE = "gender-gpu.tflite"
 
 fun detectorJson(
     inputType: String = "float32",
@@ -100,11 +102,13 @@ fun modelsJson(
     version: Int = 1,
     faceDetector: String? = null,
     faceGender: String? = null,
+    gpu: String? = null,
 ): String =
     buildString {
         append("""{"version": $version, "detector": $detector, "genderClassifier": $classifier""")
         faceDetector?.let { append(""", "faceDetector": $it""") }
         faceGender?.let { append(""", "faceGender": $it""") }
+        gpu?.let { append(""", "gpu": $it""") }
         append("}")
     }
 
@@ -121,18 +125,49 @@ fun headClassifierJson(
     sha: String = CLASSIFIER_SHA,
     mean: String = "[0.48, 0.46, 0.41]",
     face: Boolean = false,
+    fusion: String? = """{"minFaceScore": 0.5, "minFaceSize": 24, "faceSure": 0.9, "bodySure": 0.8}""",
+    inputType: String = "float32",
 ): String =
     """
     {
-      "file": "$file", "sha256": "$sha", "license": "MIT", "source": "x",
-      "inputSize": 224, "inputType": "float32", "layout": "NHWC",
+      "file": "$file", "sha256": "$sha", "license": "MIT", "source": "x", "precision": "fp16", "size": 77837520,
+      "inputSize": 224, "inputType": "$inputType", "layout": "NHWC",
       "resize": {"mode": "letterbox", "padColor": [114, 114, 114]},
       "normalize": {"mean": $mean, "std": [0.27, 0.26, 0.28]},
       "output": {"format": "embedding", "dim": 3},
       "head": {"weights": $weights, "bias": $bias}
-      ${if (face) """, "crop": {"expand": 0.25}, "fusion": {"minFaceScore": 0.5, "minFaceSize": 24, "faceSure": 0.9, "bodySure": 0.8}""" else ""}
+      ${if (face) """, "crop": {"expand": 0.25}""" else ""}
+      ${if (face && fusion != null) """, "fusion": $fusion""" else ""}
     }
     """.trimIndent()
 
 fun sharedEncoderModelsJson(faceGender: String = headClassifierJson(weights = "[-2, 2, 0]", bias = "0", face = true)): String =
     modelsJson(classifier = headClassifierJson(), faceDetector = faceDetectorJson(), faceGender = faceGender)
+
+/** The fusion values of the `gpu` fixture. They differ from the default pair's on purpose. */
+const val GPU_FUSION = """{"minFaceScore": 0.6, "minFaceSize": 32, "faceSure": 0.97, "bodySure": 0.85}"""
+
+/**
+ * The optional `gpu` section (decision 0057): one float16 encoder file for the graphics chip, with its
+ * own body head, face head and fusion values.
+ */
+fun gpuJson(
+    sha: String = GPU_SHA,
+    genderClassifier: String = headClassifierJson(weights = "[3, -3, 0]", bias = "0.1", file = GPU_FILE, sha = sha),
+    faceGender: String? =
+        headClassifierJson(weights = "[-4, 4, 0]", bias = "0.2", file = GPU_FILE, sha = sha, face = true, fusion = GPU_FUSION),
+): String =
+    buildString {
+        append("""{"genderClassifier": $genderClassifier""")
+        faceGender?.let { append(""", "faceGender": $it""") }
+        append("}")
+    }
+
+/** The shipped layout: one default encoder for the body and face heads, plus the `gpu` section. */
+fun gpuModelsJson(gpu: String = gpuJson()): String =
+    modelsJson(
+        classifier = headClassifierJson(),
+        faceDetector = faceDetectorJson(),
+        faceGender = headClassifierJson(weights = "[-2, 2, 0]", bias = "0", face = true),
+        gpu = gpu,
+    )

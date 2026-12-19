@@ -209,32 +209,84 @@ class LiteRtFaceGenderClassifier internal constructor(
  */
 class DetectionModels internal constructor(
     val detector: LiteRtPersonDetector,
-    val classifier: LiteRtGenderClassifier,
+    classifier: LiteRtGenderClassifier,
     val faceDetector: LiteRtFaceDetector? = null,
-    val faceGender: LiteRtFaceGenderClassifier? = null,
-    private val fusion: ModelSpec.Fusion? = null,
+    faceGender: LiteRtFaceGenderClassifier? = null,
+    private var fusion: ModelSpec.Fusion? = null,
     /** Nanoseconds of one gender-model (encoder) run on the accelerator [classifier] uses (decision 0055). */
     genderModelNanos: Long = 0L,
 ) : Closeable {
-    /** One gender-model run, in milliseconds, on the accelerator the shield uses. Light mode decides from it (decision 0055). */
-    val genderModelMillis: Long = genderModelNanos / 1_000_000L
+    var classifier: LiteRtGenderClassifier = classifier
+        private set
+
+    var faceGender: LiteRtFaceGenderClassifier? = faceGender
+        private set
+
+    /**
+     * One gender-model run, in milliseconds, on the accelerator the shield uses. Light mode decides
+     * from it (decision 0055). After [useGpuGender] it is the time of the model now in use.
+     */
+    var genderModelMillis: Long = genderModelNanos / 1_000_000L
+        private set
+
+    /** The gender model for the graphics chip, once [useGpuGender] put it in use (decision 0057). */
+    private var gpu: GpuGenderModel? = null
+
+    /** True once the gender check runs on the graphics chip. */
+    val gpuGender: Boolean get() = gpu != null
 
     /**
      * The classifier for person crops: with the face path when it is there (decision 0043), else the
      * body [classifier]. Closing [DetectionModels] closes its parts; do not close this one.
      */
-    val personGender: GenderClassifier =
-        if (faceDetector != null && faceGender != null && fusion != null) {
-            FaceAwareGenderClassifier(classifier, faceDetector, faceGender, fusion)
-        } else {
-            classifier
+    var personGender: GenderClassifier = buildPersonGender()
+        private set
+
+    private fun buildPersonGender(): GenderClassifier {
+        val faces = faceDetector ?: return classifier
+        val faceHead = faceGender ?: return classifier
+        val rule = fusion ?: return classifier
+        return FaceAwareGenderClassifier(classifier, faces, faceHead, rule)
+    }
+
+    /**
+     * Decision 0057: switches the gender check to [gpu]: its encoder, body head, face head and
+     * fusion values together. Without a face path the body head runs alone, as before. [switch]
+     * gets the new person classifier; after it returns, the default gender runner is closed.
+     * Call it on the thread that runs the models, so no capture runs in between. This object owns
+     * [gpu] from then on.
+     */
+    fun useGpuGender(
+        gpu: GpuGenderModel,
+        switch: (GenderClassifier) -> Unit,
+    ) {
+        val oldBody = classifier
+        val oldFace = faceGender
+        val faces = faceDetector != null && oldFace != null && fusion != null
+        this.gpu = gpu
+        classifier = gpu.body
+        faceGender = if (faces) gpu.face else null
+        fusion = if (faces) gpu.fusion else null
+        genderModelMillis = gpu.runMillis
+        personGender = buildPersonGender()
+        switch(personGender)
+        try {
+            oldBody.close()
+        } finally {
+            oldFace?.close()
         }
+    }
 
     override fun close() {
         detector.close()
-        classifier.close()
         faceDetector?.close()
-        faceGender?.close()
+        val gpu = gpu
+        if (gpu != null) {
+            gpu.close()
+        } else {
+            classifier.close()
+            faceGender?.close()
+        }
     }
 
     companion object {
