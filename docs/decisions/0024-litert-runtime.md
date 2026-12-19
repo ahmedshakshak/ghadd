@@ -1,6 +1,6 @@
 # 0024. On-device model runtime: LiteRT
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 0057: GPU-only compile and LiteRT's compile cache for one model)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:detection`, `android/gradle/libs.versions.toml`, `ml/` export format
@@ -23,3 +23,12 @@ The scaffold used `org.tensorflow:tensorflow-lite` 2.17.0. That is its last rele
 
 - **`tensorflow-lite` 2.17.0:** no more updates or fixes.
 - **ONNX Runtime Mobile:** larger binary; Ultralytics and Google tooling target `.tflite` first.
+
+## Amended by 0057 (2026-12-20): GPU-only compile and the compile cache
+
+Slow phones run a second gender encoder on the graphics chip (0057). It uses two more parts of LiteRT 2.4.2:
+
+- **The GPU alone.** `CompiledModel.Options(Accelerator.GPU)` names one accelerator. LiteRT 2.4.2 adds the CPU by itself only for the NPU. With the GPU alone it refuses a model the chip cannot run whole. Check that again on a LiteRT upgrade.
+- **The compile cache.** `CompiledModel.GpuOptions` gets `serializationDir`, `modelCacheKey` and `serializeProgramCache = true`. LiteRT saves what it compiled there and loads it on later starts.
+- The other models open as before, with no options.
+- What the cache saves, and how much time, is not measured yet (0057).

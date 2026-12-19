@@ -1,6 +1,6 @@
 # 0055. Light mode for slow phones
 
-- **Status:** Accepted 2026-12-19 (not shipped yet)
+- **Status:** Accepted 2026-12-19 (not shipped yet). Amended by 0057: Automatic follows the gender model in use
 - **Date:** 2026-12-19
 - **Type:** Technical
 - **Affects:** `core:model` (`LightMode`, `FilterSettings.lightMode`, `FilterSettings.coverRest`), `core:policy` (`HidePolicy`, `HideRule.REST_COVERED`, `HideRule.REST_SHOWN`, `BiggestPeople`, `Track`), `core:detection` (`GenderClassifier.classifyFaceOnly`, `FaceAwareGenderClassifier`, `TensorRunner.openFastestTimed`, `TensorRunner.timeOneRun`, `DetectionModels.genderModelMillis`), `feature:shield` (`FrameAnalyzer`, `ShieldController`, `ShieldRuntime`, `ShieldStatus.genderModelMillis`, `ShieldModels.lightModeLine`, `report/CaptureLog`, `report/ShieldReportState`), `app` (`AdvancedShieldScreen`, `SettingsViewModel`, the `ShieldStatus` seam, `strings_light_mode.xml` in English and Arabic). Amends 0042, 0043, 0044, 0046, 0047, 0053 and 0054.
@@ -99,3 +99,11 @@ Advanced shield settings, first group, under Safety check first:
 - **Keep the `faceSure` gate on every face answer:** a woman whose face gives 0.8 would get no answer. With Safety check first off, she would show. So the gate stays only on answers that would reveal.
 - **No `faceSure` gate at all:** two face answers of 0.92 to 0.95 could reveal a person whom normal mode keeps covered. Rejected (Ahmed's review, 2026-12-19).
 - **A smaller encoder for slow phones:** TinyCLIP 8M was much weaker on faces (0043), and it needs a models release.
+
+## Amended by 0057 (2026-12-20): the time of the model in use
+
+- A slow phone may switch its gender check to the graphics chip some seconds after the shield starts (0057).
+- From then on `genderModelMillis` is one run of that model. Light mode on Automatic reads it on each capture.
+- So the Automatic verdict can change once in a shield session: at that switch.
+- On a Galaxy M31 the graphics chip takes 233 ms. That is over 150 ms, so light mode stays on.
+- The Advanced settings line and the reports show the new time.
