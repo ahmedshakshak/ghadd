@@ -90,6 +90,9 @@ class ShieldReportState internal constructor() {
                     put("safetyCheckFirst", settings.safetyCheckFirstEffective)
                     put("lightMode", settings.lightMode.name)
                     put("coverRest", settings.coverRestEffective)
+                    // Decision 0058: the switch, and whether the user dragged the button to the X.
+                    put("pauseButton", settings.pauseButton)
+                    put("pauseButtonHidden", settings.pauseButtonHidden)
                 }
             }
             putJsonObject("skipsLastMinute") {

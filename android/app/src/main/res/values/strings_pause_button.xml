@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The floating pause button switch in Settings, Screen shield (decision 0058). -->
+<resources>
+    <string name="pause_button_switch">Floating pause button</string>
+    <string name="pause_button_switch_desc">A small button over other apps. One tap pauses the shield for 15 minutes. The next tap turns it back on.</string>
+    <string name="pause_button_switch_x">Drag it to the X to hide it until you open Ghadd again.</string>
+</resources>

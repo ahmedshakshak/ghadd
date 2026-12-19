@@ -49,6 +49,7 @@ import kotlin.math.roundToInt
 
 const val SENSITIVITY_TAG = "settings_sensitivity"
 const val KEEP_REPORTS_TAG = "settings_keep_reports"
+const val PAUSE_BUTTON_TAG = "settings_pause_button"
 
 /** Where the Settings rows lead. */
 class SettingsNavigation(
@@ -203,6 +204,15 @@ private fun ShieldGroup(
             },
             navigation.protectedScreens,
             enabled = people,
+        )
+        RowDivider()
+        // Decision 0058: it also works with Hide people off, so it is never dimmed.
+        SwitchRow(
+            checked = s.pauseButton,
+            onChange = viewModel::setPauseButton,
+            title = stringResource(R.string.pause_button_switch),
+            details = listOf(stringResource(R.string.pause_button_switch_desc), stringResource(R.string.pause_button_switch_x)),
+            modifier = Modifier.testTag(PAUSE_BUTTON_TAG),
         )
         RowDivider()
         NavRow(stringResource(R.string.settings_advanced), stringResource(advancedSummary(s)), navigation.advanced)

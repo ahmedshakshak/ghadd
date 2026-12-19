@@ -6,11 +6,11 @@ import android.content.Context
 import android.content.Intent
 import com.ghadd.app.R
 import com.ghadd.feature.shield.ShieldState
+import com.ghadd.feature.shield.pause.QuickPause
 import com.ghadd.feature.vpn.NotificationAction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlin.time.Duration.Companion.minutes
 import com.ghadd.feature.shield.ShieldStatus as ShieldServiceStatus
 
 /** The shield's button on the filter's notification. */
@@ -54,7 +54,9 @@ class ShieldActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_PAUSE = "com.ghadd.app.SHIELD_PAUSE"
         const val ACTION_RESUME = "com.ghadd.app.SHIELD_RESUME"
-        val NOTIFICATION_PAUSE = 15.minutes
+
+        /** The same quick pause as the floating pause button (decision 0058). */
+        val NOTIFICATION_PAUSE = QuickPause.DURATION
 
         fun intent(
             context: Context,

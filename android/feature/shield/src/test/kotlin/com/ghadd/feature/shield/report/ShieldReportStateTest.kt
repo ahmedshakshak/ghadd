@@ -126,6 +126,27 @@ class ShieldReportStateTest {
         assertNull(loading["lightModeActive"])
     }
 
+    /** Decision 0058: the floating pause button's switch, and whether the user dragged it to the X. */
+    @Test
+    fun `the settings block records the pause button`() {
+        val report = ShieldReportState()
+        val on = report.toJson(settings, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
+        assertTrue(on["settings"]!!.jsonObject["pauseButton"]!!.jsonPrimitive.boolean)
+        assertFalse(on["settings"]!!.jsonObject["pauseButtonHidden"]!!.jsonPrimitive.boolean)
+        val onX = report.toJson(settings.withPauseButtonOnX(), uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
+        assertTrue(onX["settings"]!!.jsonObject["pauseButton"]!!.jsonPrimitive.boolean)
+        assertTrue(onX["settings"]!!.jsonObject["pauseButtonHidden"]!!.jsonPrimitive.boolean)
+        val off =
+            report.toJson(
+                settings.withPauseButton(false),
+                uptimeMillis = 0,
+                wallMillis = 0,
+                state = ShieldState.Disabled,
+                pause = null,
+            )
+        assertFalse(off["settings"]!!.jsonObject["pauseButton"]!!.jsonPrimitive.boolean)
+    }
+
     @Test
     fun `missing models say why, and a pause that is over is no pause`() {
         val report = ShieldReportState()

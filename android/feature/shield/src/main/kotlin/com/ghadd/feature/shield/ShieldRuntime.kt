@@ -30,6 +30,8 @@ import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.Clock
 import com.ghadd.core.policy.UiNode
+import com.ghadd.feature.shield.pause.FrameMask
+import com.ghadd.feature.shield.pause.PauseButton
 import com.ghadd.feature.shield.report.AccessibilityTextReader
 import com.ghadd.feature.shield.report.DebugRecorder
 import com.ghadd.feature.shield.report.ModelState
@@ -84,7 +86,10 @@ internal class ShieldRuntime(
             SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.e(TAG, "shield error", e) },
         )
 
-    private val renderer = OverlayRenderer(service)
+    private val renderer = OverlayRenderer(service) { pauseButton.raise() }
+
+    /** Decision 0058: the floating pause button. Its own window; the controller never hears of it. */
+    private val pauseButton = PauseButton(service, host.settingsRepository)
     private val metrics = ShieldDiagnostics.metrics
     private val report = ShieldDiagnostics.report
 
@@ -204,6 +209,7 @@ internal class ShieldRuntime(
             }
         }
         scope.launch { loadModels() }
+        pauseButton.start()
     }
 
     fun stop() {
@@ -211,6 +217,7 @@ internal class ShieldRuntime(
         scope.cancel()
         report.models = ModelState.Off
         ShieldStatus.setGenderModelMillis(null)
+        pauseButton.stop()
         renderer.detach()
         recorder?.close()
         try {
@@ -447,6 +454,8 @@ internal class ShieldRuntime(
             val outcome =
                 try {
                     frameReader.read(buffer, result.colorSpace, left, top, includesOverlay, frame)
+                    // Decision 0058: a display screenshot also shows the pause button. No check may see it.
+                    if (includesOverlay) FrameMask.paintOut(frame, pauseButton.boxes)
                     metrics.record(ShieldMetric.STAGE_FRAME, ShieldController.nanosToMillis(System.nanoTime() - arrivedAtNanos))
                     CaptureResult.CAPTURED
                 } catch (e: RuntimeException) {

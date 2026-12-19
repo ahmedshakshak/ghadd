@@ -6,11 +6,14 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.ghadd.app.data.showPauseButtonAgain
 import com.ghadd.app.ui.guide.SettingsGuideHost
 import com.ghadd.app.ui.nav.GhaddNavHost
 import com.ghadd.app.ui.nav.Routes
 import com.ghadd.app.ui.theme.GhaddTheme
 import com.ghadd.core.data.LatinDigits
+import kotlinx.coroutines.launch
 
 /** AppCompat, so the in-app language also works on Android 11 and 12 (decision 0045). */
 class MainActivity : AppCompatActivity() {
@@ -35,6 +38,13 @@ class MainActivity : AppCompatActivity() {
                 SettingsGuideHost { GhaddNavHost(container, openRoute) }
             }
         }
+    }
+
+    /** Opening Ghadd brings back a pause button the user dragged to the X (decision 0058). */
+    override fun onStart() {
+        super.onStart()
+        val store = (application as GhaddApp).container.settingsStore
+        lifecycleScope.launch { store.showPauseButtonAgain() }
     }
 
     companion object {

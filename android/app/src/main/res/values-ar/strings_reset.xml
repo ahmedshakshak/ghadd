@@ -3,7 +3,7 @@
 <resources>
     <string name="reset_shield_row">إعادة ضبط إعدادات ستر الشاشة</string>
     <string name="reset_shield_title">إعادة ضبط إعدادات ستر الشاشة؟</string>
-    <string name="reset_shield_body">تعود «الحساسية» و«طريقة الإخفاء» و«تطبيقات تمنع لقطات الشاشة» وكل الإعدادات المتقدّمة لستر الشاشة إلى قيمها الافتراضية. ويبقى «من يُخفى» كما اخترته.</string>
+    <string name="reset_shield_body">تعود «الحساسية» و«طريقة الإخفاء» و«تطبيقات تمنع لقطات الشاشة» و«زر عائم للإيقاف المؤقت» وكل الإعدادات المتقدّمة لستر الشاشة إلى قيمها الافتراضية. ويبقى «من يُخفى» كما اخترته.</string>
     <string name="reset_shield_lists">تُفرَّغ «التطبيقات المستثناة من ستر الشاشة».</string>
     <string name="reset_filter_row">إعادة ضبط إعدادات حجب المواقع</string>
     <string name="reset_filter_title">إعادة ضبط إعدادات حجب المواقع؟</string>

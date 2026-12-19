@@ -15,6 +15,12 @@ interface SettingsStore {
     suspend fun update(transform: (FilterSettings) -> FilterSettings)
 }
 
+/**
+ * Ghadd came to the front (decision 0058): a pause button the user dragged to the X shows again.
+ * The switch stays as it is: off stays off.
+ */
+suspend fun SettingsStore.showPauseButtonAgain() = update { it.withPauseButtonBack() }
+
 class RepositorySettingsStore(
     private val repository: SettingsRepository,
 ) : SettingsStore {

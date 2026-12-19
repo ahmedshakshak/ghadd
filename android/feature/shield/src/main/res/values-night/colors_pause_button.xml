@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The floating pause button (decision 0058). The app's fixed palette (decision 0045), dark theme. -->
+<resources>
+    <color name="pause_button_quiet_fill">#FF1B2524</color>
+    <color name="pause_button_quiet_mark">#FFBEC9C6</color>
+    <color name="pause_button_quiet_line">#FF889391</color>
+    <color name="pause_button_alert_fill">#FFEBC248</color>
+    <color name="pause_button_alert_mark">#FF3D2B00</color>
+    <color name="pause_button_x_fill">#FFDDE4E2</color>
+    <color name="pause_button_x_mark">#FF2B3231</color>
+    <color name="pause_button_x_hover_fill">#FFF2B8B5</color>
+    <color name="pause_button_x_hover_mark">#FF601410</color>
+    <color name="pause_button_message_fill">#FFDDE4E2</color>
+    <color name="pause_button_message_text">#FF2B3231</color>
+</resources>

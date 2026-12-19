@@ -166,6 +166,9 @@ class SettingsViewModel(
     /** Decision 0055: a flip is the user's choice, kept whatever the mode. */
     fun setCoverRest(on: Boolean) = change { it.copy(coverRest = on) }
 
+    /** Decision 0058: the floating pause button. On also brings back a button the user dragged to the X. */
+    fun setPauseButton(on: Boolean) = change { it.withPauseButton(on) }
+
     /** "Reset screen shield settings" (decision 0054). The shield's pause is not a setting, so it stays. */
     fun resetShield(clearLists: Boolean) = change { it.resetShield(clearLists) }
 

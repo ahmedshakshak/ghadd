@@ -32,6 +32,8 @@ import kotlin.math.roundToInt
  */
 internal class OverlayRenderer(
     private val context: Context,
+    /** Called after the overlay window is added. Windows added before it are now below it (decision 0058). */
+    private val onAttached: () -> Unit = {},
 ) {
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private var view: OverlayView? = null
@@ -77,6 +79,7 @@ internal class OverlayRenderer(
         return try {
             windowManager.addView(v, params)
             view = v
+            onAttached()
             v
         } catch (e: WindowManager.BadTokenException) {
             Log.e(TAG, "cannot add the overlay", e)

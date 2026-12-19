@@ -228,6 +228,43 @@ class SettingsRepositoryTest {
         }
 
     @Test
+    fun fileWrittenBeforeThePauseButtonLoadsWithItOn() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Decision 0058: an older build saved no pauseButton or pauseButtonHidden field.
+            tmp.root.resolve("old.json").writeText("""{"settings":{"genderTarget":"WOMEN","shieldMode":"BLUR"}}""")
+            val loaded = repo("old.json").settings.first()!!
+            assertEquals(true, loaded.pauseButton)
+            assertEquals(false, loaded.pauseButtonHidden)
+            assertEquals(true, loaded.pauseButtonShown)
+        }
+
+    @Test
+    fun thePauseButtonSwitchAndTheHiddenFlagAreStored() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = repo()
+            repo.set(FilterSettings(GenderTarget.WOMEN))
+            // A drop on the X survives a restart of the service or the phone: it is in the file.
+            repo.update { it.withPauseButtonOnX() }
+            assertEquals(false, repo.settings.first()!!.pauseButtonShown)
+            assertTrue(
+                tmp.root
+                    .resolve("s.json")
+                    .readText()
+                    .contains("\"pauseButtonHidden\":true"),
+            )
+            repo.update { it.withPauseButtonBack() }
+            assertEquals(true, repo.settings.first()!!.pauseButtonShown)
+            repo.update { it.withPauseButton(false) }
+            assertEquals(false, repo.settings.first()!!.pauseButtonShown)
+            assertTrue(
+                tmp.root
+                    .resolve("s.json")
+                    .readText()
+                    .contains("\"pauseButton\":false"),
+            )
+        }
+
+    @Test
     fun unknownEnumReadsAsNull() =
         runTest(UnconfinedTestDispatcher()) {
             tmp.root.resolve("bad.json").writeText("""{"settings":{"genderTarget":"NOPE"}}""")
