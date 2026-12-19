@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Diagnostics: which gender model the shield runs (decision 0057). -->
+<resources>
+    <string name="diag_section_gender_model">Gender model</string>
+    <string name="diag_gender_model_default">In use: the default model</string>
+    <string name="diag_gender_model_gpu">In use: the graphics chip model</string>
+    <string name="diag_gender_model_preparing">Preparing the graphics chip model…</string>
+    <string name="diag_gender_model_no_file">The graphics chip model is not on this phone.</string>
+    <string name="diag_gender_model_fast_phone">This phone is fast. It does not need the graphics chip model.</string>
+    <string name="diag_gender_model_compile_failed">The graphics chip could not run its model.</string>
+    <string name="diag_gender_model_not_faster">The graphics chip model was not faster.</string>
+    <string name="diag_gender_model_crash_guard">The last try stopped Ghadd. Ghadd tries again after an update.</string>
+    <string name="diag_gender_model_times_first">Prepared in %1$s, for the first time. One run: %2$s. Default model: %3$s.</string>
+    <string name="diag_gender_model_times_saved">Prepared in %1$s, from saved files. One run: %2$s. Default model: %3$s.</string>
+    <string name="diag_gender_model_default_time">One run: %1$s.</string>
+</resources>

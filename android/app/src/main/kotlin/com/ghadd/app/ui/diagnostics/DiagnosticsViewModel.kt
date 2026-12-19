@@ -7,6 +7,7 @@ import com.ghadd.app.data.SettingsStore
 import com.ghadd.app.shield.DebugReports
 import com.ghadd.app.shield.DiagnosticsSource
 import com.ghadd.app.shield.WrongCoverLog
+import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.feature.shield.MetricSummary
 import com.ghadd.feature.shield.MotionSummary
 import com.ghadd.feature.vpn.DnsSpeedSummary
@@ -29,6 +30,8 @@ data class DiagnosticsUiState(
     val metrics: List<MetricSummary> = emptyList(),
     /** How covers followed scrolling (phone review item 24). */
     val motion: MotionSummary? = null,
+    /** Which gender model the shield runs, and why (decision 0057). Null while the shield has no models open. */
+    val genderModel: GenderModelStatus? = null,
     /** The site filter's speed numbers (phone review item 26). */
     val dns: DnsSpeedSummary = DnsSpeedSummary(),
     val wrongCovers: List<WrongCoverCount> = emptyList(),
@@ -51,20 +54,22 @@ class DiagnosticsViewModel(
 ) : ViewModel() {
     private val metrics = MutableStateFlow(source.metrics())
     private val motion = MutableStateFlow(source.motion())
+    private val genderModel = MutableStateFlow(source.genderModel())
     private val dns = MutableStateFlow(dnsSpeed())
     private val labels = MutableStateFlow<Map<String, String>>(emptyMap())
 
     val state: StateFlow<DiagnosticsUiState> =
         combine(
-            combine(metrics, motion, dns, ::Triple),
+            combine(metrics, combine(motion, genderModel, ::Pair), dns, ::Triple),
             wrongCovers.counts,
             labels,
             settings.settings,
             combine(reports?.enabled ?: flowOf(false), reports?.reports ?: flowOf(emptyList())) { on, saved -> on to saved.size },
-        ) { (m, motion, speed), counts, names, current, (keep, saved) ->
+        ) { (m, shield, speed), counts, names, current, (keep, saved) ->
             DiagnosticsUiState(
                 metrics = m,
-                motion = motion,
+                motion = shield.first,
+                genderModel = shield.second,
                 dns = speed,
                 wrongCovers =
                     counts
@@ -77,7 +82,7 @@ class DiagnosticsViewModel(
         }.stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            DiagnosticsUiState(metrics = metrics.value, motion = motion.value, dns = dns.value),
+            DiagnosticsUiState(metrics = metrics.value, motion = motion.value, genderModel = genderModel.value, dns = dns.value),
         )
 
     init {
@@ -88,6 +93,7 @@ class DiagnosticsViewModel(
     fun refresh() {
         metrics.value = source.metrics()
         motion.value = source.motion()
+        genderModel.value = source.genderModel()
         dns.value = dnsSpeed()
     }
 
