@@ -1,6 +1,7 @@
 package com.ghadd.app.shield
 
 import com.ghadd.core.model.GenderModelStatus
+import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.feature.shield.MetricSummary
 import com.ghadd.feature.shield.MotionSummary
 import com.ghadd.feature.shield.ShieldDiagnostics
@@ -16,6 +17,9 @@ fun interface DiagnosticsSource {
     /** Which gender model the shield runs, and why (decision 0057). Null while it has no models open. */
     fun genderModel(): GenderModelStatus? = null
 
+    /** The download of the graphics chip model (decision 0057, amended). Null before anyone looked. */
+    fun gpuDownload(): GpuDownloadStatus? = null
+
     companion object {
         /** The shield service runs in the app's process, so its numbers are in memory here. */
         val SHIELD =
@@ -25,6 +29,8 @@ fun interface DiagnosticsSource {
                 override fun motion(): MotionSummary = ShieldDiagnostics.motion.snapshot()
 
                 override fun genderModel(): GenderModelStatus? = ShieldStatus.genderModel.value
+
+                override fun gpuDownload(): GpuDownloadStatus? = ShieldStatus.gpuDownload.value
             }
     }
 }

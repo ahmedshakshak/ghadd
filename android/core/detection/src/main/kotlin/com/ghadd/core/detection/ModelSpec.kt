@@ -158,6 +158,8 @@ data class ModelSpec(
     data class Classifier(
         val file: String,
         val sha256: String,
+        /** The file size in bytes. The app checks it before it uses a downloaded file (decision 0057). */
+        val size: Long? = null,
         val license: String,
         val source: String,
         val inputSize: Int,
@@ -276,6 +278,9 @@ data class ModelSpec(
     ) {
         val file: String get() = genderClassifier.file
         val sha256: String get() = genderClassifier.sha256
+
+        /** Null when `models.json` gives no size. The app then never downloads the file. */
+        val size: Long? get() = genderClassifier.size
     }
 
     /** File names and sha256 of the detector and the body classifier. Both are required. */
@@ -441,7 +446,10 @@ data class ModelSpec(
         // The graphics chip takes float input only.
         check(body.inputType == InputType.FLOAT32 && face.inputType == InputType.FLOAT32) { "$GPU models need float32 input" }
         validateFaceHead("$GPU.$FACE_GENDER", face)
-        check(face.sharesEncoderWith(body)) { "$GPU.$FACE_GENDER and $GPU.genderClassifier must describe one file the same way" }
+        check(face.sharesEncoderWith(body) && face.size == body.size) {
+            "$GPU.$FACE_GENDER and $GPU.genderClassifier must describe one file the same way"
+        }
+        check(body.size == null || body.size > 0L) { "$GPU.genderClassifier.size must be positive" }
         val others = listOfNotNull(detector.file, genderClassifier.file, faceDetector?.file, faceGender?.file)
         check(body.file !in others) { "$GPU uses another model's file" }
     }

@@ -56,34 +56,39 @@ class GpuCrashGuard(
 }
 
 /**
- * Where the model runtime keeps what it compiled for the graphics chip (decision 0057). Each model
- * has its own folder under [root], named by its key: the model file's sha256. So nothing here
- * depends on how the runtime names its files.
+ * Decision 0057, amended: the default gender model's last measured run, kept in [file]. The shield
+ * writes it at each start. The download job reads it, so it can decide while no shield runs.
  */
-class GpuCompileCache(
-    private val root: File,
+class GpuVerdictStore(
+    private val file: File,
 ) {
-    /** The folder the runtime saves to and loads from for [key]. */
-    fun dir(key: String): File = File(root, key)
+    /** The last measured run in milliseconds, or null before the first measure. */
+    fun read(): Long? =
+        try {
+            if (file.isFile) file.readText().trim().toLongOrNull() else null
+        } catch (e: IOException) {
+            null
+        }
 
-    /** Makes [key]'s folder and removes those of other models. True when saved files are there to load. */
-    fun prepare(key: String): Boolean {
-        dir(key).mkdirs()
-        root.listFiles()?.filterNot { it.name == key }?.forEach { it.deleteRecursively() }
-        return has(key)
-    }
-
-    fun has(key: String): Boolean = dir(key).walkTopDown().any { it.isFile && it.length() > 0L }
-
-    /** Removes every saved file: a stale or corrupt cache must not be loaded again. */
-    fun clear() {
-        root.listFiles()?.forEach { it.deleteRecursively() }
-    }
+    /** Keeps [defaultMillis]. Null forgets the last measure. Returns false when the file cannot be written. */
+    fun write(defaultMillis: Long?): Boolean =
+        try {
+            if (defaultMillis == null) {
+                file.delete() || !file.exists()
+            } else {
+                file.parentFile?.mkdirs()
+                val part = File(file.parentFile, "${file.name}.part")
+                part.writeText(defaultMillis.toString())
+                part.renameTo(file) || (file.delete() && part.renameTo(file))
+            }
+        } catch (e: IOException) {
+            false
+        }
 }
 
 /**
  * One attempt to run the gender model on the graphics chip (decision 0057). Plain logic around the
- * model runtime, so unit tests cover it: the crash guard, the compile cache, the timing and the choice.
+ * model runtime, so unit tests cover it: the crash guard, the timing and the choice.
  *
  * [R] is the opened model. [compile] opens the file on the graphics chip only and throws when it
  * cannot. [time] returns the nanoseconds of one run, after a warm-up run. [release] closes a model
@@ -91,11 +96,9 @@ class GpuCompileCache(
  */
 class GpuGenderAttempt<R : Any>(
     private val guard: GpuCrashGuard,
-    private val cache: GpuCompileCache,
     private val compile: () -> R,
     private val time: (R) -> Long,
     private val release: (R) -> Unit,
-    private val log: (String) -> Unit = {},
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
     /** [model] is set only when the shield should switch to it. The caller then owns it. */
@@ -108,7 +111,6 @@ class GpuGenderAttempt<R : Any>(
         val model: R,
         val compileNanos: Long,
         val runNanos: Long,
-        val cacheHit: Boolean,
     )
 
     /**
@@ -133,8 +135,6 @@ class GpuGenderAttempt<R : Any>(
         )
         if (!GpuGenderChoice.shouldTry(defaultMillis)) return skipped(GpuGenderSkip.FAST_PHONE)
         if (guard.tripped(sha256, versionCode)) {
-            // What it saved may be what killed the process.
-            cache.clear()
             return skipped(GpuGenderSkip.CRASH_GUARD, "the last attempt for this file and app version did not end")
         }
         locate()?.let { return skipped(GpuGenderSkip.NO_FILE, it) }
@@ -142,7 +142,7 @@ class GpuGenderAttempt<R : Any>(
         try {
             val opened =
                 try {
-                    open(sha256)
+                    compileAndTime()
                 } catch (e: VirtualMachineError) {
                     throw e
                 } catch (e: Throwable) {
@@ -151,8 +151,6 @@ class GpuGenderAttempt<R : Any>(
             val status =
                 GenderModelStatus(
                     compileMillis = opened.compileNanos / NANOS_PER_MILLI,
-                    cacheHit = opened.cacheHit,
-                    cacheSaved = cache.has(sha256),
                     runMillis = opened.runNanos / NANOS_PER_MILLI,
                     defaultMillis = defaultMillis,
                     backend = backend,
@@ -168,23 +166,7 @@ class GpuGenderAttempt<R : Any>(
         }
     }
 
-    /** Compiles and times. A failure with saved compile files deletes them and tries once more. */
-    private fun open(key: String): Opened<R> {
-        val hit = cache.prepare(key)
-        return try {
-            compileAndTime(hit)
-        } catch (e: VirtualMachineError) {
-            throw e
-        } catch (e: Throwable) {
-            if (!hit) throw e
-            log("gender gpu variant: saved compile files do not load, compiling again: ${GenderModelStatus.trimDetail(e.message)}")
-            cache.clear()
-            cache.prepare(key)
-            compileAndTime(hit = false)
-        }
-    }
-
-    private fun compileAndTime(hit: Boolean): Opened<R> {
+    private fun compileAndTime(): Opened<R> {
         val start = nanoTime()
         val model = compile()
         val compileNanos = nanoTime() - start
@@ -195,7 +177,7 @@ class GpuGenderAttempt<R : Any>(
                 release(model)
                 throw e
             }
-        return Opened(model, compileNanos, runNanos, hit)
+        return Opened(model, compileNanos, runNanos)
     }
 
     private companion object {

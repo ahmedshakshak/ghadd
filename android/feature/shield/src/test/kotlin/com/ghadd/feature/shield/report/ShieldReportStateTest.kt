@@ -3,6 +3,8 @@ package com.ghadd.feature.shield.report
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.GpuDownloadPhase
+import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.core.model.GpuGenderSkip
 import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
@@ -164,9 +166,7 @@ class ShieldReportStateTest {
         val used =
             GenderModelStatus(
                 gpu = true,
-                compileMillis = 13_900,
-                cacheHit = false,
-                cacheSaved = true,
+                compileMillis = 4_600,
                 runMillis = 233,
                 defaultMillis = 1217,
                 backend = "automatic",
@@ -175,7 +175,7 @@ class ShieldReportStateTest {
         assertEquals(233L, json["genderModelMs"]!!.jsonPrimitive.long)
         assertTrue(json["lightModeActive"]!!.jsonPrimitive.boolean)
         assertEquals(
-            """{"inUse":"gpu","compileMs":13900,"cache":"miss","cacheSaved":true,"runMs":233,"defaultMs":1217,"gpuBackend":"automatic",""" +
+            """{"inUse":"gpu","compileMs":4600,"runMs":233,"defaultMs":1217,"gpuBackend":"automatic",""" +
                 """"chip":{"socManufacturer":"Samsung","socModel":"Exynos 9611","hardware":"exynos9611"}}""",
             json["genderModel"].toString(),
         )
@@ -202,13 +202,13 @@ class ShieldReportStateTest {
             GpuGenderSkip.entries.associateWith {
                 shield(GenderModelStatus(skip = it, defaultMillis = 1217))["genderModel"]!!.jsonObject.text("gpuNotUsed")
             }
-        assertEquals(listOf("no file", "fast phone", "compile failed", "not faster", "crash guard"), reasons.values.toList())
-        val late =
-            shield(
-                used.copy(gpu = false, skip = GpuGenderSkip.NOT_FASTER, runMillis = 2040, cacheHit = true),
-            )["genderModel"]!!.jsonObject
+        assertEquals(
+            listOf("no file", "fast phone", "compile failed", "not faster", "crash guard", "waiting for download"),
+            reasons.values.toList(),
+        )
+        val late = shield(used.copy(gpu = false, skip = GpuGenderSkip.NOT_FASTER, runMillis = 2040))["genderModel"]!!.jsonObject
         assertEquals("not faster", late.text("gpuNotUsed"))
-        assertEquals("hit", late.text("cache"))
+        assertNull("no compile cache", late["cache"])
         assertEquals(2040L, late["runMs"]!!.jsonPrimitive.long)
 
         // While the graphics chip compiles in the background, the shield runs the default model.
@@ -224,6 +224,51 @@ class ShieldReportStateTest {
 
         // Before the first verdict there is no object.
         assertNull(shield(null)["genderModel"])
+    }
+
+    @Test
+    fun `the download of the graphics chip model sits in the gender model object`() {
+        val report = ShieldReportState()
+        val waiting = GenderModelStatus(skip = GpuGenderSkip.WAITING_FOR_DOWNLOAD, defaultMillis = 1217)
+        report.models = ModelState.Ready("detector cpu, classifier cpu", 1217L, waiting, null)
+
+        fun download(status: GpuDownloadStatus?): JsonObject? =
+            report
+                .toJson(
+                    null,
+                    uptimeMillis = 0,
+                    wallMillis = 0,
+                    state = ShieldState.Disabled,
+                    pause = null,
+                    gpuDownload = status,
+                )["genderModel"]!!
+                .jsonObject["download"]
+                ?.jsonObject
+
+        val size = 77_837_520L
+        val plain = report.toJson(null, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null, gpuDownload = null)
+        assertEquals("waiting for download", plain["genderModel"]!!.jsonObject.text("gpuNotUsed"))
+        assertNull("nothing known yet", download(null))
+        assertEquals(
+            """{"state":"waiting for wifi","size":77837520}""",
+            download(GpuDownloadStatus(GpuDownloadPhase.WAITING_FOR_WIFI, size = size)).toString(),
+        )
+        assertEquals(
+            """{"state":"downloading","bytes":1048576,"size":77837520}""",
+            download(GpuDownloadStatus(GpuDownloadPhase.DOWNLOADING, bytes = 1_048_576, size = size)).toString(),
+        )
+        assertEquals(
+            """{"state":"downloaded","size":77837520}""",
+            download(GpuDownloadStatus(GpuDownloadPhase.DOWNLOADED, size = size)).toString(),
+        )
+        assertEquals(
+            """{"state":"failed","size":77837520,"reason":"HTTP 404"}""",
+            download(GpuDownloadStatus(GpuDownloadPhase.FAILED, size = size, reason = "HTTP 404")).toString(),
+        )
+        assertEquals(
+            """{"state":"not needed","reason":"fast phone"}""",
+            download(GpuDownloadStatus(GpuDownloadPhase.NOT_NEEDED, reason = "fast phone")).toString(),
+        )
     }
 
     @Test

@@ -127,10 +127,11 @@ fun headClassifierJson(
     face: Boolean = false,
     fusion: String? = """{"minFaceScore": 0.5, "minFaceSize": 24, "faceSure": 0.9, "bodySure": 0.8}""",
     inputType: String = "float32",
+    size: Long? = 77837520L,
 ): String =
     """
     {
-      "file": "$file", "sha256": "$sha", "license": "MIT", "source": "x", "precision": "fp16", "size": 77837520,
+      "file": "$file", "sha256": "$sha", "license": "MIT", "source": "x", "precision": "fp16", ${size?.let { "\"size\": $it," } ?: ""}
       "inputSize": 224, "inputType": "$inputType", "layout": "NHWC",
       "resize": {"mode": "letterbox", "padColor": [114, 114, 114]},
       "normalize": {"mean": $mean, "std": [0.27, 0.26, 0.28]},
@@ -153,9 +154,11 @@ const val GPU_FUSION = """{"minFaceScore": 0.6, "minFaceSize": 32, "faceSure": 0
  */
 fun gpuJson(
     sha: String = GPU_SHA,
-    genderClassifier: String = headClassifierJson(weights = "[3, -3, 0]", bias = "0.1", file = GPU_FILE, sha = sha),
+    size: Long? = 77837520L,
+    file: String = GPU_FILE,
+    genderClassifier: String = headClassifierJson(weights = "[3, -3, 0]", bias = "0.1", file = file, sha = sha, size = size),
     faceGender: String? =
-        headClassifierJson(weights = "[-4, 4, 0]", bias = "0.2", file = GPU_FILE, sha = sha, face = true, fusion = GPU_FUSION),
+        headClassifierJson(weights = "[-4, 4, 0]", bias = "0.2", file = file, sha = sha, face = true, fusion = GPU_FUSION, size = size),
 ): String =
     buildString {
         append("""{"genderClassifier": $genderClassifier""")

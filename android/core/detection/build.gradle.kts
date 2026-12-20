@@ -61,11 +61,11 @@ fun ModuleDependency.excludeGooglePlay() {
  * a local folder instead with `-Pghadd.modelsDir=<path>`, for example in an offline F-Droid build;
  * the same checks apply.
  *
- * The gender model for the graphics chip (decision 0057) is bundled when `models.json` has a `gpu`
- * section. It is optional: with no section, or no such file in the release, the build passes and
- * bundles the rest. Its sha256 comes from `models.json`, which a release build pins. A release
- * build fails only when `models.lock.json` lists the file and it cannot be taken. Leave the file
- * out with `-Pghadd.bundleGpuModel=false`.
+ * The gender model for the graphics chip (decision 0057) is not bundled: slow phones download it
+ * on Wi-Fi. A local debug build can bundle it with `-Pghadd.bundleGpuModel=true`, when `models.json`
+ * has a `gpu` section. It is optional then: with no such file in the release, the build passes and
+ * bundles the rest. Release builds never bundle it. When `models.lock.json` lists the file, its
+ * sha256 must match `models.json`.
  */
 abstract class FetchModelsTask : DefaultTask() {
     @get:Input
@@ -78,7 +78,7 @@ abstract class FetchModelsTask : DefaultTask() {
     @get:Input
     abstract val pinned: MapProperty<String, String>
 
-    /** False leaves the gender model for the graphics chip out of the build. */
+    /** True bundles the gender model for the graphics chip. Local debug builds only. */
     @get:Input
     abstract val bundleGpu: Property<Boolean>
 
@@ -138,9 +138,9 @@ abstract class FetchModelsTask : DefaultTask() {
     }
 
     /**
-     * Decision 0057: puts the gender model for the graphics chip next to the others, when `models.json`
-     * in [dir] names one. Optional: a file that cannot be taken is left out with a warning, and the
-     * app keeps the default model. Only a file `models.lock.json` lists must be there.
+     * Decision 0057: puts the gender model for the graphics chip next to the others, when asked and
+     * `models.json` in [dir] names one. Optional: a file that cannot be taken is left out with a
+     * warning, and the app downloads it on a slow phone. Without [bundleGpu] the file is removed.
      */
     private fun syncGpuModel(
         dir: File,
@@ -157,19 +157,19 @@ abstract class FetchModelsTask : DefaultTask() {
                 null
             }
         if (entry == null) {
-            val promised = locked != null && bundleGpu.get()
-            if (promised) throw GradleException("ghadd: models.lock.json lists $GPU_MODEL, but models.json names none")
+            if (locked != null) throw GradleException("ghadd: models.lock.json lists $GPU_MODEL, but models.json names none")
             return
         }
         val (name, sha) = entry
         val target = dir.resolve(name)
+        if (locked != null && !locked.equals(sha, ignoreCase = true)) {
+            throw GradleException("ghadd: $name: models.json and models.lock.json disagree")
+        }
         if (!bundleGpu.get()) {
-            target.delete()
-            logger.lifecycle("ghadd: $name left out of the build (ghadd.bundleGpuModel=false)")
+            if (target.delete()) logger.lifecycle("ghadd: removed $name from the build; slow phones download it")
             return
         }
         try {
-            check(locked == null || locked.equals(sha, ignoreCase = true)) { "$name: models.json and models.lock.json disagree" }
             if (target.isFile && sha256(target.readBytes()).equals(sha, ignoreCase = true)) return
             target.delete()
             check(canRead) { "model fetch disabled" }
@@ -181,7 +181,7 @@ abstract class FetchModelsTask : DefaultTask() {
         } catch (e: Exception) {
             target.delete()
             if (locked != null) throw GradleException("ghadd: pinned $name not taken from ${source()}: ${e.message}", e)
-            logger.warn("ghadd: $name not bundled (${e.javaClass.simpleName}: ${e.message}). The app keeps the default gender model.")
+            logger.warn("ghadd: $name not bundled (${e.javaClass.simpleName}: ${e.message}). Slow phones download it.")
         }
     }
 
@@ -342,8 +342,17 @@ val fetchModelsEnabled =
 
 val localModelsDir = providers.gradleProperty("ghadd.modelsDir").map { rootProject.layout.projectDirectory.dir(it) }
 
-/** Decision 0057: on by default. `-Pghadd.bundleGpuModel=false` leaves the graphics chip model out. */
-val bundleGpuModel = providers.gradleProperty("ghadd.bundleGpuModel").map { it.toBoolean() }.orElse(true)
+/** Decision 0057, amended: off by default. `-Pghadd.bundleGpuModel=true` bundles it in a local debug build. */
+val bundleGpuModel = providers.gradleProperty("ghadd.bundleGpuModel").map { it.toBoolean() }.orElse(false)
+
+// Slow phones download the graphics chip model on Wi-Fi. Release builds never bundle it.
+android {
+    buildFeatures { buildConfig = true }
+    buildTypes {
+        getByName("debug") { buildConfigField("boolean", "BUNDLES_GPU_MODEL", bundleGpuModel.get().toString()) }
+        getByName("release") { buildConfigField("boolean", "BUNDLES_GPU_MODEL", "false") }
+    }
+}
 
 val fetchModels =
     tasks.register<FetchModelsTask>("fetchModels") {
@@ -371,7 +380,8 @@ val fetchPinnedModels =
         baseUrl.set("https://github.com/ahmedshakshak/ghadd/releases/download/${modelsLock.first}")
         fetch.set(fetchModelsEnabled)
         pinned.set(modelsLock.second)
-        bundleGpu.set(bundleGpuModel)
+        // Release builds never bundle it (decision 0057, amended).
+        bundleGpu.set(false)
         localDir.set(localModelsDir)
         outputDir.set(layout.buildDirectory.dir("generated/ghadd/modelAssetsPinned"))
         outputs.upToDateWhen { false }

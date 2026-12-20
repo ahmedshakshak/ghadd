@@ -74,4 +74,16 @@ interface ShieldHost {
      * can act as Android 13, to test the ad peek on a newer emulator. Release builds never do.
      */
     val shieldApiLevel: Int get() = Build.VERSION.SDK_INT
+
+    /**
+     * Decision 0057, amended: the Wi-Fi download of the graphics chip model on slow phones. Null when
+     * the app offers none: the shield then uses the file only if the app carries it.
+     */
+    val gpuModelDownloads: GpuModelDownloads? get() = null
+
+    /**
+     * Decision 0057, amended: true makes the graphics chip steps treat the default gender model as
+     * slow, to test the download on a fast phone. Debug builds only; light mode still reads the real time.
+     */
+    val forceSlowGenderModel: Boolean get() = false
 }

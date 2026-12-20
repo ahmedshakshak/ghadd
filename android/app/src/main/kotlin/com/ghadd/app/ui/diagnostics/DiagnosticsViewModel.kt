@@ -8,6 +8,7 @@ import com.ghadd.app.shield.DebugReports
 import com.ghadd.app.shield.DiagnosticsSource
 import com.ghadd.app.shield.WrongCoverLog
 import com.ghadd.core.model.GenderModelStatus
+import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.feature.shield.MetricSummary
 import com.ghadd.feature.shield.MotionSummary
 import com.ghadd.feature.vpn.DnsSpeedSummary
@@ -32,6 +33,8 @@ data class DiagnosticsUiState(
     val motion: MotionSummary? = null,
     /** Which gender model the shield runs, and why (decision 0057). Null while the shield has no models open. */
     val genderModel: GenderModelStatus? = null,
+    /** The download of the graphics chip model (decision 0057, amended). */
+    val gpuDownload: GpuDownloadStatus? = null,
     /** The site filter's speed numbers (phone review item 26). */
     val dns: DnsSpeedSummary = DnsSpeedSummary(),
     val wrongCovers: List<WrongCoverCount> = emptyList(),
@@ -54,7 +57,7 @@ class DiagnosticsViewModel(
 ) : ViewModel() {
     private val metrics = MutableStateFlow(source.metrics())
     private val motion = MutableStateFlow(source.motion())
-    private val genderModel = MutableStateFlow(source.genderModel())
+    private val genderModel = MutableStateFlow(source.genderModel() to source.gpuDownload())
     private val dns = MutableStateFlow(dnsSpeed())
     private val labels = MutableStateFlow<Map<String, String>>(emptyMap())
 
@@ -69,7 +72,8 @@ class DiagnosticsViewModel(
             DiagnosticsUiState(
                 metrics = m,
                 motion = shield.first,
-                genderModel = shield.second,
+                genderModel = shield.second.first,
+                gpuDownload = shield.second.second,
                 dns = speed,
                 wrongCovers =
                     counts
@@ -82,7 +86,13 @@ class DiagnosticsViewModel(
         }.stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            DiagnosticsUiState(metrics = metrics.value, motion = motion.value, genderModel = genderModel.value, dns = dns.value),
+            DiagnosticsUiState(
+                metrics = metrics.value,
+                motion = motion.value,
+                genderModel = genderModel.value.first,
+                gpuDownload = genderModel.value.second,
+                dns = dns.value,
+            ),
         )
 
     init {
@@ -93,7 +103,7 @@ class DiagnosticsViewModel(
     fun refresh() {
         metrics.value = source.metrics()
         motion.value = source.motion()
-        genderModel.value = source.genderModel()
+        genderModel.value = source.genderModel() to source.gpuDownload()
         dns.value = dnsSpeed()
     }
 

@@ -123,23 +123,21 @@ class GpuGenderSwitchTest {
         val used =
             GenderModelStatus(
                 gpu = true,
-                compileMillis = 13_900,
-                cacheHit = false,
-                cacheSaved = true,
+                compileMillis = 4_600,
                 runMillis = 233,
                 defaultMillis = 1217,
             )
         assertEquals(
-            "gender gpu variant: compile 13900 ms (cache miss), run 233 ms, default 1217 ms, using gpu",
+            "gender gpu variant: compile 4600 ms, run 233 ms, default 1217 ms, using gpu",
             ShieldModels.gpuGenderLine(used.copy(backend = "automatic"), m31),
         )
         assertEquals(
-            "gender gpu variant: compile 640 ms (cache hit), run 233 ms, default 1217 ms, using gpu",
-            ShieldModels.gpuGenderLine(used.copy(compileMillis = 640, cacheHit = true), m31),
+            "gender gpu variant: compile 4600 ms, run 2040 ms, default 1217 ms, using default (not faster)",
+            ShieldModels.gpuGenderLine(used.copy(gpu = false, skip = GpuGenderSkip.NOT_FASTER, runMillis = 2040), m31),
         )
         assertEquals(
-            "gender gpu variant: compile 13900 ms (cache miss, not saved), run 2040 ms, default 1217 ms, using default (not faster)",
-            ShieldModels.gpuGenderLine(used.copy(gpu = false, skip = GpuGenderSkip.NOT_FASTER, runMillis = 2040, cacheSaved = false), m31),
+            "gender gpu variant: default 1217 ms, using default (waiting for download)",
+            ShieldModels.gpuGenderLine(GenderModelStatus(skip = GpuGenderSkip.WAITING_FOR_DOWNLOAD, defaultMillis = 1217), m31),
         )
         assertEquals(
             "gender gpu variant: default 39 ms, using default (fast phone)",

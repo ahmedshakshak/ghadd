@@ -11,7 +11,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** Decision 0057: the crash guard, the compile cache and one attempt on the graphics chip. */
+/** Decision 0057: the crash guard, the verdict store and one attempt on the graphics chip. */
 class GpuGenderAttemptTest {
     @get:Rule
     val tmp = TemporaryFolder()
@@ -20,8 +20,6 @@ class GpuGenderAttemptTest {
     private val version = 7L
 
     private fun marker() = File(tmp.root, "no-backup/gpu-gender-attempt")
-
-    private fun cacheDir() = File(tmp.root, "code-cache/gpu-gender")
 
     @Test
     fun `the guard trips when an attempt for the same file and version never ended`() {
@@ -56,33 +54,26 @@ class GpuGenderAttemptTest {
         assertFalse(GpuCrashGuard(blocked).tripped(sha, version))
     }
 
-    /** The file the fake runtime saves. The real names are the runtime's own business. */
-    private fun saved(key: String = sha) = File(cacheDir(), "$key/programs.bin")
-
     @Test
-    fun `the compile cache keeps one folder per model and drops the others`() {
-        val cache = GpuCompileCache(cacheDir())
-        assertEquals(File(cacheDir(), sha), cache.dir(sha))
-        assertFalse("nothing saved yet", cache.prepare(sha))
-        assertTrue(cache.dir(sha).isDirectory)
-        saved().writeText("programs")
-        saved(CLASSIFIER_SHA).apply { parentFile!!.mkdirs() }.writeText("another model")
-        assertTrue(cache.prepare(sha))
-        assertEquals(listOf(sha), cacheDir().list()!!.toList())
-        // An empty file is no cache.
-        saved().writeText("")
-        assertFalse(cache.has(sha))
-        saved().writeText("programs")
-        cache.clear()
-        assertTrue(cacheDir().list()!!.isEmpty())
-        assertFalse(cache.has(sha))
+    fun `the verdict store keeps the last measure for the download job`() {
+        val file = File(tmp.root, "no-backup/gpu-gender-verdict")
+        val store = GpuVerdictStore(file)
+        assertNull("nothing measured yet", store.read())
+        assertTrue(store.write(1217L))
+        assertEquals(1217L, GpuVerdictStore(file).read())
+        assertTrue(store.write(39L))
+        assertEquals("the last measure wins", 39L, store.read())
+        assertTrue(store.write(null))
+        assertNull(store.read())
+        assertFalse(file.exists())
+        file.writeText("not a number")
+        assertNull(store.read())
     }
 
-    /** A fake model runtime: counts compiles, saves a cache file on each, and takes the times a test sets. */
+    /** A fake model runtime: counts compiles and takes the times a test sets. */
     private inner class Runtime(
         var runNanos: Long = 233_000_000L,
-        var compileNanos: Long = 13_900_000_000L,
-        val saves: Boolean = true,
+        var compileNanos: Long = 4_600_000_000L,
     ) {
         val log = ArrayList<String>()
         val released = ArrayList<String>()
@@ -100,13 +91,11 @@ class GpuGenderAttemptTest {
         private val attempt =
             GpuGenderAttempt(
                 guard = guard,
-                cache = GpuCompileCache(cacheDir()),
                 compile = {
                     compiles++
                     markerDuringCompile = marker().takeIf { it.isFile }?.readText()
                     compileError(compiles)?.let { throw it }
                     clock += compileNanos
-                    if (saves) saved().writeText("programs $compiles")
                     "model $compiles"
                 },
                 time = { model ->
@@ -115,7 +104,6 @@ class GpuGenderAttemptTest {
                     runNanos
                 },
                 release = { released.add(it) },
-                log = { log.add(it) },
                 nanoTime = { clock },
             )
 
@@ -134,9 +122,7 @@ class GpuGenderAttemptTest {
         val status = result.status
         assertTrue(status.gpu)
         assertNull(status.skip)
-        assertEquals(13_900L, status.compileMillis)
-        assertEquals(false, status.cacheHit)
-        assertEquals(true, status.cacheSaved)
+        assertEquals(4_600L, status.compileMillis)
         assertEquals(233L, status.runMillis)
         assertEquals(1217L, status.defaultMillis)
         assertEquals("automatic", status.backend)
@@ -147,13 +133,13 @@ class GpuGenderAttemptTest {
     }
 
     @Test
-    fun `a later start loads the saved compile files`() {
+    fun `every start compiles again, with no saved files`() {
         Runtime().run()
-        val second = Runtime(compileNanos = 900_000_000L)
+        val second = Runtime()
         val status = second.run().status
         assertTrue(status.gpu)
-        assertEquals(true, status.cacheHit)
-        assertEquals(900L, status.compileMillis)
+        assertEquals(1, second.compiles)
+        assertEquals(4_600L, status.compileMillis)
     }
 
     @Test
@@ -204,7 +190,7 @@ class GpuGenderAttemptTest {
         assertEquals(300, status.detail!!.length)
         assertEquals("automatic", status.backend)
         assertNull(status.runMillis)
-        assertEquals("no retry without saved compile files", 1, runtime.compiles)
+        assertEquals("no second compile", 1, runtime.compiles)
         assertFalse("a failed attempt clears the guard too", marker().exists())
     }
 
@@ -225,33 +211,6 @@ class GpuGenderAttemptTest {
     }
 
     @Test
-    fun `stale compile files are deleted and the model compiles again, once`() {
-        Runtime().run()
-        // The saved files no longer load, for example after a driver update.
-        val stale = Runtime().apply { compileError = { n -> if (n == 1) IllegalStateException("Deserialization failed.") else null } }
-        val result = stale.run()
-        assertEquals("model 2", result.model)
-        assertEquals(2, stale.compiles)
-        assertEquals("the second compile had no saved files", false, result.status.cacheHit)
-        assertEquals(true, result.status.cacheSaved)
-        assertEquals("programs 2", saved().readText())
-        assertTrue(stale.log.first(), stale.log.first().contains("saved compile files do not load"))
-
-        // Saved files that make a run fail count the same.
-        val badRun = Runtime().apply { runError = { n -> if (n == 1) IllegalStateException("bad program") else null } }
-        val rerun = badRun.run()
-        assertEquals("model 2", rerun.model)
-        assertEquals(listOf("model 1"), badRun.released)
-
-        // Still failing after the retry: the default model stays.
-        val broken = Runtime().apply { compileError = { IllegalStateException("no OpenCL") } }
-        val failed = broken.run()
-        assertEquals(GpuGenderSkip.COMPILE_FAILED, failed.status.skip)
-        assertEquals(2, broken.compiles)
-        assertFalse(marker().exists())
-    }
-
-    @Test
     fun `an attempt that killed the process is not tried again for this file and version`() {
         val crashed = Runtime()
         crashed.compileError = { throw ProcessDied() }
@@ -261,7 +220,6 @@ class GpuGenderAttemptTest {
             // The real process would be gone. Its `finally` never ran: put the marker back.
             crashed.guard.arm(sha, version)
         }
-        saved().apply { parentFile!!.mkdirs() }.writeText("half written")
 
         val next = Runtime()
         val result = next.run()
@@ -270,12 +228,11 @@ class GpuGenderAttemptTest {
         assertEquals(0, next.compiles)
         assertEquals("the file is not even hashed", 0, next.located)
         assertTrue("the marker stays, so every later start skips too", marker().exists())
-        assertTrue("saved compile files may be what crashed", cacheDir().list()!!.isEmpty())
         assertSame(GpuGenderSkip.CRASH_GUARD, Runtime().run().status.skip)
 
         // A new app version allows one new attempt, which clears the guard when it ends.
         val updated =
-            GpuGenderAttempt(next.guard, GpuCompileCache(cacheDir()), compile = { "model" }, time = { 233_000_000L }, release = {})
+            GpuGenderAttempt(next.guard, compile = { "model" }, time = { 233_000_000L }, release = {})
         val retried = updated.run(sha, version + 1, 1217L, "automatic") { null }
         assertEquals("model", retried.model)
         assertFalse(marker().exists())

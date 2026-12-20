@@ -21,6 +21,8 @@ import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.core.model.GenderModelStatus
+import com.ghadd.core.model.GpuDownloadPhase
+import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.core.model.GpuGenderSkip
 import com.ghadd.feature.shield.MetricSummary
 import com.ghadd.feature.shield.MotionSummary
@@ -45,7 +47,7 @@ fun DiagnosticsScreen(
         SectionTitle(stringResource(R.string.diag_section_stages))
         Hint(stringResource(R.string.diag_stages_intro))
         state.metrics.filter { it.metric.isStage }.forEach { MetricRow(it) }
-        state.genderModel?.let { GenderModelRows(it) }
+        if (state.genderModel != null || state.gpuDownload != null) GenderModelRows(state.genderModel, state.gpuDownload)
         state.motion?.let { MotionRows(it) }
         FilterSpeed(state.dns)
         OutlinedButton(onClick = viewModel::refresh) { Text(stringResource(R.string.diag_refresh)) }
@@ -87,25 +89,55 @@ private fun MetricRow(summary: MetricSummary) {
     }
 }
 
-/** Decision 0057: which gender model the shield runs, the default one or the one for the graphics chip, and why. */
+/**
+ * Decision 0057: which gender model the shield runs, the default one or the one for the graphics chip, and why.
+ * Amended: the Wi-Fi download of that model.
+ */
 @Composable
-private fun GenderModelRows(model: GenderModelStatus) {
+private fun GenderModelRows(
+    model: GenderModelStatus?,
+    download: GpuDownloadStatus?,
+) {
     SectionTitle(stringResource(R.string.diag_section_gender_model))
     Column {
-        val inUse = if (model.gpu) R.string.diag_gender_model_gpu else R.string.diag_gender_model_default
-        Text(stringResource(inUse), style = MaterialTheme.typography.bodyLarge)
-        val why = if (model.preparing) R.string.diag_gender_model_preparing else model.skip?.label()
-        why?.let { Hint(stringResource(it)) }
-        val compile = model.compileMillis
-        val run = model.runMillis
-        if (compile != null && run != null) {
-            val times = if (model.cacheHit == true) R.string.diag_gender_model_times_saved else R.string.diag_gender_model_times_first
-            Hint(stringResource(times, millis(compile), millis(run), millis(model.defaultMillis)))
-        } else {
-            model.defaultMillis?.let { Hint(stringResource(R.string.diag_gender_model_default_time, millis(it))) }
+        if (model != null) {
+            val inUse = if (model.gpu) R.string.diag_gender_model_gpu else R.string.diag_gender_model_default
+            Text(stringResource(inUse), style = MaterialTheme.typography.bodyLarge)
+            val why = if (model.preparing) R.string.diag_gender_model_preparing else model.skip?.label()
+            why?.let { Hint(stringResource(it)) }
+            val compile = model.compileMillis
+            val run = model.runMillis
+            if (compile != null && run != null) {
+                Hint(stringResource(R.string.diag_gender_model_times, millis(compile), millis(run), millis(model.defaultMillis)))
+            } else {
+                model.defaultMillis?.let { Hint(stringResource(R.string.diag_gender_model_default_time, millis(it))) }
+            }
         }
+        download?.let { Hint(downloadLine(it)) }
     }
 }
+
+@Composable
+private fun downloadLine(download: GpuDownloadStatus): String {
+    val size = megabytes(download.size)
+    return when (download.phase) {
+        GpuDownloadPhase.NOT_NEEDED -> stringResource(R.string.diag_gpu_download_not_needed)
+        GpuDownloadPhase.WAITING_FOR_WIFI -> stringResource(R.string.diag_gpu_download_waiting, size)
+        GpuDownloadPhase.DOWNLOADING -> stringResource(R.string.diag_gpu_download_running, megabytes(download.bytes ?: 0L), size)
+        GpuDownloadPhase.DOWNLOADED -> stringResource(R.string.diag_gpu_download_done, size)
+        GpuDownloadPhase.FAILED ->
+            stringResource(R.string.diag_gpu_download_failed, download.reason ?: stringResource(R.string.diag_no_value))
+    }
+}
+
+/** Bytes as megabytes with one decimal, Latin digits (decision 0050). */
+@Composable
+private fun megabytes(bytes: Long?): String =
+    if (bytes == null) {
+        stringResource(R.string.diag_no_value)
+    } else {
+        stringResource(R.string.diag_megabytes, String.format(Locale.US, "%.1f", bytes / 1_000_000.0))
+    }
 
 @StringRes
 private fun GpuGenderSkip.label(): Int =
@@ -115,6 +147,7 @@ private fun GpuGenderSkip.label(): Int =
         GpuGenderSkip.COMPILE_FAILED -> R.string.diag_gender_model_compile_failed
         GpuGenderSkip.NOT_FASTER -> R.string.diag_gender_model_not_faster
         GpuGenderSkip.CRASH_GUARD -> R.string.diag_gender_model_crash_guard
+        GpuGenderSkip.WAITING_FOR_DOWNLOAD -> R.string.diag_gender_model_waiting_download
     }
 
 /** Phone review item 24: how covers followed scrolling. */

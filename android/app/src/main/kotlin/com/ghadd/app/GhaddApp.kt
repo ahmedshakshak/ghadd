@@ -9,6 +9,7 @@ import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.dns.DnsEvent
 import com.ghadd.feature.shield.AdHintSource
 import com.ghadd.feature.shield.AdRulesProvider
+import com.ghadd.feature.shield.GpuModelDownloads
 import com.ghadd.feature.shield.ShieldHost
 import com.ghadd.feature.shield.report.DebugReportStore
 import com.ghadd.feature.vpn.RestoreTrigger
@@ -50,6 +51,12 @@ class GhaddApp :
 
     /** Decision 0060: a debug build can act as Android 13, to test the ad peek. */
     override val shieldApiLevel: Int get() = container.shieldApiLevel
+
+    /** Decision 0057, amended: the Wi-Fi download of the graphics chip model on slow phones. */
+    override val gpuModelDownloads: GpuModelDownloads get() = container.gpuModelDownloads
+
+    /** Decision 0057, amended: a debug build can act as a slow phone, to test the download. */
+    override val forceSlowGenderModel: Boolean get() = SlowPhoneOverride.isOn()
 
     override fun onCreate() {
         super.onCreate()

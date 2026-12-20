@@ -12,6 +12,9 @@ import java.security.MessageDigest
 /** Reads model files by name. Returns null when a file is absent. */
 fun interface ModelSource {
     fun open(name: String): InputStream?
+
+    /** True when [name] is there. Reads nothing. */
+    fun has(name: String): Boolean = open(name)?.use { true } ?: false
 }
 
 /** Files in the app's assets, under [directory]. */
@@ -79,7 +82,8 @@ sealed interface GpuModelAvailability {
  * [bundledCacheDir], because the runtime loads models from files.
  *
  * [load] does not look at the model for the graphics chip. [findGpuModel] does, on request
- * (decision 0057).
+ * (decision 0057). That file is downloaded on slow phones into [downloadedDir] and used there. A
+ * download in progress lives in [partialDir], where nothing looks for models.
  *
  * Never throws for missing or bad models; it returns [ModelAvailability.Missing]. Does disk I/O:
  * call it off the main thread.
@@ -88,6 +92,7 @@ class ModelStore(
     private val downloadedDir: File,
     private val bundled: ModelSource,
     private val bundledCacheDir: File,
+    private val partialDir: File = File(downloadedDir.parentFile, "${downloadedDir.name}-partial"),
 ) {
     fun load(): ModelAvailability {
         val downloaded = loadDownloaded()
@@ -103,11 +108,19 @@ class ModelStore(
      * Decision 0057: the file `spec.gpu` names. Looks in [downloadedDir] first, then in the bundled
      * assets, and checks its sha256. The hash fixes the content, so the file may come from either
      * place, whatever the origin of [spec]. Reads the whole file: call it off the shield's threads.
+     *
+     * A downloaded file is used where it lies. A downloaded file with the wrong hash is deleted, so
+     * the next download replaces it. A bundled copy is removed once a downloaded file serves.
      */
     fun findGpuModel(spec: ModelSpec): GpuModelAvailability {
         val gpu = spec.gpu ?: return GpuModelAvailability.Missing(spec.gpuProblem ?: NO_GPU_SECTION)
         return try {
-            val downloaded = checkDownloaded(gpu.file, gpu.sha256) ?: return GpuModelAvailability.Ready(gpu, File(downloadedDir, gpu.file))
+            val downloaded = checkDownloaded(gpu.file, gpu.sha256)
+            if (downloaded == null) {
+                File(bundledCacheDir, gpu.file).delete()
+                return GpuModelAvailability.Ready(gpu, gpuFile(gpu))
+            }
+            if (gpuFile(gpu).isFile) gpuFile(gpu).delete()
             if (!bundledCacheDir.isDirectory && !bundledCacheDir.mkdirs()) {
                 return GpuModelAvailability.Missing("downloaded: $downloaded; bundled: cannot create $bundledCacheDir")
             }
@@ -119,6 +132,74 @@ class ModelStore(
         } catch (e: IOException) {
             GpuModelAvailability.Missing("cannot read ${gpu.file}: ${e.message}")
         }
+    }
+
+    /** The bundled `models.json`, the source of truth for the download (decision 0057). Null when it is absent or bad. */
+    fun bundledSpec(): ModelSpec? =
+        try {
+            bundled.open(ModelSpec.FILE_NAME)?.use { ModelSpec.parse(it.readBytes().decodeToString()) }
+        } catch (e: ModelSpecException) {
+            null
+        } catch (e: IOException) {
+            null
+        }
+
+    /** Where the downloaded file for the graphics chip lives, and where [findGpuModel] looks first. */
+    fun gpuFile(gpu: ModelSpec.Gpu): File = File(downloadedDir, gpu.file)
+
+    /** Where a download of that file grows. Named by its sha256, so a part of an older file is never resumed. */
+    fun gpuPartialFile(gpu: ModelSpec.Gpu): File = File(partialDir, "${gpu.sha256.lowercase()}.part")
+
+    /** True when the app's assets carry the file: local test builds only. */
+    fun bundlesGpuModel(gpu: ModelSpec.Gpu): Boolean = bundled.has(gpu.file)
+
+    /** Cheap: true when the file is downloaded or bundled. Reads no byte. [findGpuModel] still checks it. */
+    fun hasGpuModel(gpu: ModelSpec.Gpu): Boolean = gpuFile(gpu).isFile || bundlesGpuModel(gpu)
+
+    /**
+     * Checks the downloaded file against the size and sha256 in [gpu]. Returns the problem, or null
+     * when it matches. A file that does not match is deleted. Reads the whole file.
+     */
+    fun checkDownloadedGpu(gpu: ModelSpec.Gpu): String? {
+        val file = gpuFile(gpu)
+        if (!file.isFile) return "${gpu.file} is absent"
+        val size = gpu.size
+        val problem =
+            when {
+                size != null && file.length() != size -> "${gpu.file}: size ${file.length()}, expected $size"
+                !Sha256.of(file).equals(gpu.sha256, ignoreCase = true) -> "${gpu.file}: sha256 mismatch"
+                else -> return null
+            }
+        file.delete()
+        return problem
+    }
+
+    /**
+     * Removes what an older models release left: parts of other files, an old file of another size
+     * and files [gpu] does not name. With no [gpu], every downloaded file for the graphics chip goes.
+     * A downloaded models set keeps the files its own `models.json` names.
+     */
+    fun cleanUpGpu(gpu: ModelSpec.Gpu?) {
+        val part = gpu?.let { gpuPartialFile(it).name }
+        partialDir.listFiles()?.filter { it.name != part }?.forEach { it.deleteRecursively() }
+        val keep = HashSet<String>()
+        gpu?.let { keep += it.file }
+        val manifest = File(downloadedDir, ModelSpec.FILE_NAME)
+        if (manifest.exists()) {
+            val set =
+                try {
+                    ModelSpec.parse(manifest.readText())
+                } catch (e: ModelSpecException) {
+                    return
+                } catch (e: IOException) {
+                    return
+                }
+            keep += ModelSpec.FILE_NAME
+            keep += (set.files + set.faceFiles).map { it.first } + listOfNotNull(set.gpu?.file)
+        }
+        downloadedDir.listFiles()?.filter { it.isFile && it.name !in keep }?.forEach { it.delete() }
+        val size = gpu?.size ?: return
+        gpuFile(gpu).takeIf { it.isFile && it.length() != size }?.delete()
     }
 
     private fun loadDownloaded(): ModelAvailability {
@@ -169,8 +250,10 @@ class ModelStore(
         // Face models are optional: a bad one only turns the face path off.
         val faceProblem = spec.faceFiles.firstNotNullOfOrNull { (name, sha256) -> cacheBundled(name, sha256) }
         val kept = if (faceProblem == null) spec else spec.withoutFaces(faceProblem)
-        // Files from an older app version are no longer needed. The copy for the graphics chip stays (decision 0057).
-        val wanted = (kept.files + kept.faceFiles).map { it.first }.toSet() + listOfNotNull(kept.gpu?.file)
+        // Files from an older app version are no longer needed. A copy for the graphics chip stays
+        // only while the assets carry the file (decision 0057).
+        val gpuCopy = kept.gpu?.file?.takeIf { bundled.has(it) }
+        val wanted = (kept.files + kept.faceFiles).map { it.first }.toSet() + listOfNotNull(gpuCopy)
         bundledCacheDir.listFiles()?.filter { it.name !in wanted }?.forEach { it.delete() }
         return ready(kept, bundledCacheDir, ModelAvailability.Origin.BUNDLED)
     }
@@ -228,12 +311,16 @@ class ModelStore(
         /** Why there is no model for the graphics chip when `models.json` names none (decision 0057). */
         const val NO_GPU_SECTION = "${ModelSpec.FILE_NAME} has no ${ModelSpec.GPU} section"
 
-        /** Downloaded models in `filesDir/models`, then bundled assets via `noBackupFilesDir/models-bundled`. */
+        /**
+         * Downloaded models in `filesDir/models`, then bundled assets via `noBackupFilesDir/models-bundled`.
+         * Downloads in progress in `filesDir/models-partial`.
+         */
         fun create(context: Context): ModelStore =
             ModelStore(
                 downloadedDir = File(context.filesDir, "models"),
                 bundled = AssetModelSource(context.assets),
                 bundledCacheDir = File(context.noBackupFilesDir, "models-bundled"),
+                partialDir = File(context.filesDir, "models-partial"),
             )
     }
 }
