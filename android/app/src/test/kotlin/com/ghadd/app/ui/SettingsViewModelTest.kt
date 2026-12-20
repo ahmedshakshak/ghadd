@@ -300,13 +300,25 @@ class SettingsViewModelTest {
         assertEquals(stored.copy(coverProtectedScreens = true), store.state.value)
     }
 
+    /** Decision 0060: Android 11 to 13 cover full-screen ads with a peek, so the switch can go off while that row is on. */
     @Test
-    fun `on Android 11 to 13 hide people cannot go off, as no ad can be covered`() {
+    fun `on Android 11 to 13 hide people can go off only while full-screen ads are covered`() {
         val vm = SettingsViewModel(store, sdkInt = 33)
-        assertFalse(vm.adsCanBeCovered)
+        assertTrue(vm.adsCanBeCovered)
         vm.setHidePeople(false)
+        assertFalse(vm.askPauseInstead.value)
+        assertFalse(store.state.value!!.hidePeople)
+        // The last special case there: Cover full-screen ads cannot go off now.
+        vm.setCoverAds(false)
         assertTrue(vm.askPauseInstead.value)
-        assertTrue(store.state.value!!.hidePeople)
+        assertTrue(store.state.value!!.coverAds)
+        vm.keepOn()
+        // Reels and Sponsored posts are no special case there.
+        vm.setCoverFirstShortVideoStart(false)
+        vm.setCoverFirstSponsored(false)
+        assertFalse(vm.askPauseInstead.value)
+        vm.setShieldMode(ShieldMode.BLUR)
+        assertTrue("Blur after it shows has no special case", store.state.value!!.hidePeople)
     }
 
     /** Decision 0011 fallback: a build that may not cover ads (AD_COVER_ALLOWED false). */

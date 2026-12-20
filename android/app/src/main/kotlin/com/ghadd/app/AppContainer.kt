@@ -58,6 +58,9 @@ class AppContainer(
     /** Decision 0011: the Play fallback switch. True in both flavors until Google rejects ad covering. */
     val adCoverAllowed: Boolean = BuildConfig.AD_COVER_ALLOWED
 
+    /** The Android version the shield and its screens act for. A debug build can act as Android 13 (decision 0060). */
+    val shieldApiLevel: Int = ShieldApiOverride.apiLevel(Build.VERSION.SDK_INT)
+
     private val httpClient = OkHttpClient()
 
     /** One repository and one store for the whole process; the VPN service uses the same ones. */
@@ -99,7 +102,7 @@ class AppContainer(
     val appPrefs: AppPrefs = SharedPreferencesAppPrefs(appContext)
     val licenseTexts: LicenseTexts = AssetLicenseTexts(appContext.assets)
     val installedApps: InstalledApps = PackageManagerInstalledApps(appContext)
-    val systemEnvironment: SystemEnvironment = AndroidSystemEnvironment(appContext)
+    val systemEnvironment: SystemEnvironment = AndroidSystemEnvironment(appContext, shieldApiLevel)
 
     // Integration seam (decision 0026). Previews and tests use InMemoryProtectionController.
     val protectionController: ProtectionController = VpnProtectionController(appContext)
@@ -127,10 +130,12 @@ class AppContainer(
                     "appVersion" to BuildConfig.VERSION_NAME,
                     "build" to "${BuildConfig.DISTRIBUTION} ${BuildConfig.BUILD_TYPE}${if (BuildConfig.TEST_BUILD) " test" else ""}",
                     "phone" to "${Build.MANUFACTURER} ${Build.MODEL}",
-                    "android" to "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
+                    "android" to
+                        "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})" +
+                        if (shieldApiLevel != Build.VERSION.SDK_INT) ", shield acts as SDK $shieldApiLevel" else "",
                 ),
             // As the shield runs them (decisions 0011, 0059).
-            shieldState = { ShieldDiagnostics.report.toJson(it?.asRun(Build.VERSION.SDK_INT >= COVER_FIRST_MIN_SDK, adCoverAllowed)) },
+            shieldState = { ShieldDiagnostics.report.toJson(it?.asRun(shieldApiLevel >= COVER_FIRST_MIN_SDK, adCoverAllowed)) },
         )
     val debugReportNotifier = DebugReportNotifier(appContext)
 

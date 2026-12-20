@@ -141,6 +141,8 @@ internal data class FrameAnalysis(
     val tracks: List<TrackLog> = emptyList(),
     /** Item 24: the content's move since the last analyzed frame, from the frames. Null unless asked and measurable. */
     val shift: ImageShift? = null,
+    /** Decision 0060: the rule of each shown person, so an ad peek can tell people still being checked. */
+    val shownRules: List<HideRule> = emptyList(),
 ) {
     /** The button area of the best X found in a corner, screen pixels. */
     val closeGlyph: BoundingBox? get() = glyphs?.best
@@ -231,6 +233,7 @@ internal class FrameAnalyzer(
             }
         val hidden = ArrayList<HiddenPerson>()
         val shown = ArrayList<String>(0)
+        val shownRules = ArrayList<HideRule>(0)
         val answers = ArrayList<String>(0)
         val marks = ArrayList<DetectionMark>(0)
         val logs = ArrayList<TrackLog>(0)
@@ -277,6 +280,7 @@ internal class FrameAnalyzer(
                 hidden.add(HiddenPerson(track.id, track.box, held, blur, rule, settled, confirmed))
             } else {
                 shown.add("${track.id} ${track.votes}")
+                shownRules.add(rule)
             }
             if (request.marks) {
                 marks.add(DetectionMark(track.box, DetectionLabel.text(track.gender, track.confidence, track.source), shown = !hide))
@@ -314,6 +318,7 @@ internal class FrameAnalyzer(
             if (request.record) detections else emptyList(),
             logs,
             shift,
+            shownRules,
         )
     }
 

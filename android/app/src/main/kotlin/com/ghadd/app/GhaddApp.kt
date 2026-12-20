@@ -48,6 +48,9 @@ class GhaddApp :
     /** "Help improve detection" (decision 0046): the shield writes its rolling minute here while it is on. */
     override val debugReports: DebugReportStore get() = container.debugReports.store
 
+    /** Decision 0060: a debug build can act as Android 13, to test the ad peek. */
+    override val shieldApiLevel: Int get() = container.shieldApiLevel
+
     override fun onCreate() {
         super.onCreate()
         // Before the first screen, so the stored look holds after a restart.

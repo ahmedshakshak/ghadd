@@ -1,5 +1,6 @@
 package com.ghadd.feature.shield
 
+import android.os.Build
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.dns.DnsEvent
 import com.ghadd.feature.shield.report.DebugReportStore
@@ -67,4 +68,10 @@ interface ShieldHost {
      * the app offers none. The shield writes into it while [DebugReportStore.enabled] is true.
      */
     val debugReports: DebugReportStore? get() = null
+
+    /**
+     * The Android version the shield acts for: `Build.VERSION.SDK_INT`. Decision 0060: a debug build
+     * can act as Android 13, to test the ad peek on a newer emulator. Release builds never do.
+     */
+    val shieldApiLevel: Int get() = Build.VERSION.SDK_INT
 }

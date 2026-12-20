@@ -408,21 +408,56 @@ class AdvancedShieldScreenTest {
         compose.onNodeWithTag(COVER_ADS_TAG).assertIsNotEnabled()
     }
 
+    /** Decision 0060: Android 11 to 13 cover full-screen ads with a short peek. Reels and Sponsored posts need Android 14. */
     @Test
-    fun `android 11 to 13 cannot cover ads, so the ad and risky rows say so`() {
+    fun `android 11 to 13 cover ads with a peek, so only the risky rows are dimmed`() {
         show(sdkInt = 33)
-        compose.onNodeWithTag(COVER_ADS_TAG).assertIsNotEnabled()
-        assertEquals("the ad switch and both risky-moment rows", 3, count("Needs Android 14 or newer."))
+        compose.onNodeWithTag(COVER_ADS_TAG).assertIsEnabled()
+        text("On Android 13 and older the shield lifts the cover for a moment to check the ad. The ad may flash.").assertIsDisplayed()
+        for (row in listOf(
+            "Show it",
+            "Keep it covered to the end",
+            "Hole over the ad's X",
+            "Corner peek after 5 s",
+        )) {
+            text(row).assertIsEnabled()
+        }
+        assertEquals("only the two risky-moment rows", 2, count("Needs Android 14 or newer."))
         text("Sponsored posts").assertIsNotEnabled()
-        // Decision 0059: no special case works there, so the switch cannot go off.
+        text("Start of Reels and Shorts").assertIsNotEnabled()
+        // Full-screen ads are a special case there, so the switch can go off.
+        compose.onNodeWithTag(HIDE_PEOPLE_TAG).performScrollTo().performClick()
+        assertEquals(false, settings.state.value!!.hidePeople)
+    }
+
+    @Test
+    fun `android 11 to 13 refuse the switch off when cover full-screen ads is off`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, coverAds = false)
+        show(sdkInt = 33)
         compose.onNodeWithTag(HIDE_PEOPLE_TAG).performScrollTo().performClick()
         compose
             .onNodeWithText(
-                "On Android 13 and older the shield cannot cover first, so without Hide people while scrolling it would do nothing. " +
+                "On Android 13 and older, without Hide people while scrolling, the shield checks people only in full-screen ads. " +
+                    "Cover full-screen ads is off now, so the shield would do nothing. " +
                     "You can pause the shield instead, until you turn it back on.",
             ).assertIsDisplayed()
         compose.onNodeWithText("Keep it on").performClick()
         assertEquals(true, settings.state.value!!.hidePeople)
+    }
+
+    @Test
+    fun `android 11 to 13 in blur after it shows say blur has no risky moments`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.BLUR)
+        show(sdkInt = 33)
+        compose.onNodeWithTag(COVER_ADS_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(HIDE_PEOPLE_TAG).performScrollTo().performClick()
+        compose.onNodeWithText(BLUR_BODY).assertIsDisplayed()
+    }
+
+    @Test
+    fun `android 14 shows no peek note`() {
+        show(sdkInt = 34)
+        assertEquals(0, count("On Android 13 and older the shield lifts the cover for a moment to check the ad. The ad may flash."))
     }
 
     // Decision 0011 fallback: a build that may not cover ads (AD_COVER_ALLOWED false).

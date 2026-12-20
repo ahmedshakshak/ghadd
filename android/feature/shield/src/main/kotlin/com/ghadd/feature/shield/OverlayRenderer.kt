@@ -22,6 +22,9 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import com.ghadd.core.model.BoundingBox
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.android.awaitFrame
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -44,6 +47,26 @@ internal class OverlayRenderer(
         v.scene = scene
         // A hidden window has no surface, so an empty overlay costs no composition.
         v.visibility = if (scene.isEmpty) View.GONE else View.VISIBLE
+    }
+
+    /**
+     * Decision 0060: watches the window's next frame. Call it right after [render]. Its
+     * [OverlayFrame.awaitShown] waits until the frame went to the system, then one display frame
+     * more, so it is on screen. It returns when the frame went out, on [System.nanoTime]. Null with
+     * no visible window; the wait gives null after [DRAWN_TIMEOUT_MILLIS].
+     */
+    fun watchFrame(): OverlayFrame? {
+        val v = view ?: return null
+        if (v.visibility != View.VISIBLE || !v.isAttachedToWindow) return null
+        val committed = CompletableDeferred<Long>()
+        // Runs on a render thread once the next frame went out.
+        v.viewTreeObserver.registerFrameCommitCallback { committed.complete(System.nanoTime()) }
+        v.invalidate()
+        return OverlayFrame {
+            val at = withTimeoutOrNull(DRAWN_TIMEOUT_MILLIS) { committed.await() }
+            awaitFrame()
+            at
+        }
     }
 
     /** Removes the window. The next non-empty scene adds it again. */
@@ -150,6 +173,8 @@ internal class OverlayRenderer(
 
         private fun drawScene(canvas: Canvas) {
             val current = scene
+            // Decision 0060: an ad peek. The window keeps its surface, so the covers come back in one frame.
+            if (current.peek) return
             used.clear()
             for (patch in current.patches) {
                 rect.set(patch.box)
@@ -349,10 +374,13 @@ internal class OverlayRenderer(
         }
     }
 
-    private companion object {
-        const val TAG = "GhaddOverlay"
+    companion object {
+        private const val TAG = "GhaddOverlay"
 
-        /** Calm slate green, fully opaque. */
+        /** Decision 0060: a frame is drawn within a few display frames; past this the peek goes on without the time. */
+        const val DRAWN_TIMEOUT_MILLIS = 100L
+
+        /** Calm slate green, fully opaque. [CoverInFrame] looks for it in a peek frame (decision 0060). */
         const val COVER_COLOR = 0xFF3E4A47.toInt()
 
         /** Mutes the blur's colors a little more. */

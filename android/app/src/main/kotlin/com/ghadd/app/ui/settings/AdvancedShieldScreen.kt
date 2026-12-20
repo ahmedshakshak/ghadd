@@ -84,22 +84,19 @@ private fun AdsGroup(
     s: FilterSettings,
     viewModel: SettingsViewModel,
 ) {
-    // The ad cover is cover-first: Android 14 and a cover-first mode.
-    val why =
-        when {
-            !viewModel.coverFirstSupported -> R.string.advanced_needs_android_14
-            s.shieldMode == ShieldMode.BLUR -> R.string.advanced_blur_no_ads
-            else -> null
-        }
+    // The ad cover needs a cover-first mode. Android 11 to 13 cover ads too, with a short peek (decision 0060).
+    val why = R.string.advanced_blur_no_ads.takeIf { s.shieldMode == ShieldMode.BLUR }
     val usable = why == null
     val parts = usable && s.coverAds
+    val details = mutableListOf(stringResource(R.string.advanced_cover_ads_desc))
+    if (!viewModel.coverFirstSupported) details.add(stringResource(R.string.advanced_ads_peek_note))
     GroupLabel(stringResource(R.string.advanced_group_ads))
     GroupCard {
         SwitchRow(
             checked = s.coverAds,
             onChange = viewModel::setCoverAds,
             title = stringResource(R.string.advanced_cover_ads),
-            details = listOf(stringResource(R.string.advanced_cover_ads_desc)),
+            details = details,
             enabled = usable,
             note = why?.let { stringResource(it) },
             modifier = Modifier.testTag(COVER_ADS_TAG),
@@ -305,8 +302,9 @@ private fun NothingLeftDialog(
                 stringResource(
                     when {
                         !viewModel.adCoverAllowed -> R.string.advanced_both_off_body_no_ads
-                        !viewModel.coverFirstSupported -> R.string.advanced_both_off_body_old
                         mode == ShieldMode.BLUR -> R.string.advanced_both_off_body_blur
+                        // Decision 0060: there only full-screen ads are checked with the switch off.
+                        !viewModel.coverFirstSupported -> R.string.advanced_both_off_body_old
                         else -> R.string.advanced_both_off_body
                     },
                 ),

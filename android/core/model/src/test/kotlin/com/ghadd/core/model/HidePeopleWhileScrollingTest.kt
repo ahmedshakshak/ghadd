@@ -48,9 +48,20 @@ class HidePeopleWhileScrollingTest {
 
     @ParameterizedTest
     @EnumSource(ShieldMode::class)
-    fun `android 11 to 13 and a build without ad covering have no special case`(mode: ShieldMode) {
-        assertFalse(off(mode).hasSpecialCases(coverFirstSupported = false))
+    fun `a build without ad covering has no special case`(mode: ShieldMode) {
         assertFalse(off(mode).hasSpecialCases(coverFirstSupported = true, adCoverAllowed = false))
+        assertFalse(off(mode).hasSpecialCases(coverFirstSupported = false, adCoverAllowed = false))
+    }
+
+    /** Decision 0060: Android 11 to 13 cover full-screen ads with a peek. Reels and Sponsored posts need Android 14. */
+    @Test
+    fun `android 11 to 13 have only the full-screen ad, in both cover-first modes`() {
+        assertTrue(off(ShieldMode.SMART_STRICT).hasSpecialCases(coverFirstSupported = false))
+        assertTrue(off(ShieldMode.STRICT_EVERYWHERE).hasSpecialCases(coverFirstSupported = false))
+        assertFalse(off(ShieldMode.BLUR).hasSpecialCases(coverFirstSupported = false))
+        assertFalse(off(ads = false).hasSpecialCases(coverFirstSupported = false))
+        assertTrue(off(ads = false).doesNothing(coverFirstSupported = false))
+        assertFalse(off(ShieldMode.STRICT_EVERYWHERE, ads = false).hasSpecialCases(coverFirstSupported = false))
     }
 
     @ParameterizedTest
@@ -66,7 +77,10 @@ class HidePeopleWhileScrollingTest {
         assertEquals(blur.copy(hidePeople = true), blur.asRun(coverFirstSupported = true, adCoverAllowed = true))
         val smart = off()
         assertEquals(smart, smart.asRun(coverFirstSupported = true, adCoverAllowed = true))
-        assertEquals(smart.copy(hidePeople = true), smart.asRun(coverFirstSupported = false, adCoverAllowed = true))
+        // Decision 0060: Android 11 to 13 keep the switch off while full-screen ads are covered.
+        assertEquals(smart, smart.asRun(coverFirstSupported = false, adCoverAllowed = true))
+        val adsOff = off(ads = false)
+        assertEquals(adsOff.copy(hidePeople = true), adsOff.asRun(coverFirstSupported = false, adCoverAllowed = true))
         // Decision 0011 fallback: as before, Hide people on and Cover ads off.
         assertEquals(smart.copy(hidePeople = true, coverAds = false), smart.asRun(coverFirstSupported = true, adCoverAllowed = false))
     }

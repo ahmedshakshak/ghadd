@@ -55,6 +55,8 @@ sealed interface CoverState {
  *
  * Decision 0047: with [keepCovered] the ad is flagged from the start, so it stays covered until it
  * ends: the user chose "Keep it covered to the end". With [cornerPeek] off the corners never open.
+ * Decision 0060: Android 11 to 13 peek at the ad instead of checking it 3 times, so one safe check
+ * there reveals it ([settleChecks] 1). The 2 s still hold.
  */
 class AdCoverController(
     private val clock: Clock,
@@ -62,7 +64,12 @@ class AdCoverController(
     rewarded: Boolean = false,
     keepCovered: Boolean = false,
     private val cornerPeek: Boolean = true,
+    private val settleChecks: Int = SETTLE_CHECKS,
 ) {
+    init {
+        require(settleChecks >= 1) { "settleChecks must be at least 1" }
+    }
+
     private val startedAt = clock.nowMillis()
 
     /** When the ad opened, on the [clock]. */
@@ -121,7 +128,7 @@ class AdCoverController(
         when (result) {
             CheckResult.SAFE -> {
                 safeInARow++
-                if (safeInARow >= SETTLE_CHECKS && clock.nowMillis() - startedAt >= SETTLE_MILLIS) revealed = true
+                if (safeInARow >= settleChecks && clock.nowMillis() - startedAt >= SETTLE_MILLIS) revealed = true
             }
             CheckResult.FLAGGED -> flagged = true
             CheckResult.UNSURE -> safeInARow = 0

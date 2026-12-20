@@ -53,7 +53,7 @@ enum class RiskReason {
     /** The user picked Blur. Risk never changes behaviour. */
     BLUR_MODE,
 
-    /** Android 11 to 13 cannot cover first (decisions 0005, 0009). Falls back to Blur. */
+    /** Android 11 to 13 cannot cover first (decisions 0005, 0009). Falls back to Blur. A full-screen ad still is covered (decision 0060). */
     COVER_FIRST_UNSUPPORTED,
     STRICT_EVERYWHERE,
     AD_SCREEN,

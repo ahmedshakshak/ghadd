@@ -14,7 +14,8 @@ import com.ghadd.core.model.ShieldMode
  * [specialCase], as with the switch on (decision 0059). Without [adCoverAllowed] an ad window and a
  * Sponsored label are hints too. A Sponsored post with a frame of its own raises no window-wide
  * risk: [sponsoredFrames] (decision 0049). A label that scrolled off with its whole post raises
- * none. Not thread-safe.
+ * none. Android 11 to 13 cover only a full-screen ad first, and peek at it ([AdPeek], decision
+ * 0060). Not thread-safe.
  */
 class RiskEvaluator(
     private val rules: AdRules,
@@ -81,6 +82,9 @@ class RiskEvaluator(
     private val framesOn: Boolean get() = labelsOn && sponsoredFramed
 
     private val coverFirstSupported: Boolean get() = apiLevel >= MIN_COVER_FIRST_API
+
+    /** Decision 0060: Android 11 to 13 cover a full-screen ad first and peek at it. Nothing else covers first there. */
+    private val adPeek: Boolean get() = AdPeek.appliesTo(apiLevel)
     private val smartTriggersMatter: Boolean get() = mode == ShieldMode.SMART_STRICT && coverFirstSupported
     private val onShortVideo: Boolean get() = shortVideoWindow || shortVideoInTree
     private val adCoverOn: Boolean get() = adCoverAllowed && coverAds
@@ -99,13 +103,15 @@ class RiskEvaluator(
      * Decision 0059: the special case on screen, strongest first, or null. Each is a moment the mode
      * covers first: a full-screen ad (not in Blur after it shows), then a Reels or Shorts player
      * while it shows, then Sponsored posts (both in Cover risky moments first only). With
-     * [hidePeople] off the shield checks people only then. Android 11 to 13 have none.
+     * [hidePeople] off the shield checks people only then. Android 11 to 13 have only the
+     * full-screen ad (decision 0060).
      */
     val specialCase: SpecialCase?
         get() =
             when {
-                !coverFirstSupported || mode == ShieldMode.BLUR -> null
-                adCoverOn && currentAdScreen != null -> SpecialCase.AD
+                mode == ShieldMode.BLUR -> null
+                adCoverOn && currentAdScreen != null && (coverFirstSupported || adPeek) -> SpecialCase.AD
+                !coverFirstSupported -> null
                 smartTriggersMatter && coverFirstShortVideoStart && onShortVideo -> SpecialCase.SHORT_VIDEO
                 labelsOn -> SpecialCase.SPONSORED
                 else -> null
@@ -127,10 +133,11 @@ class RiskEvaluator(
     /** The risk at [nowMillis]. Call it again later: timed triggers end without new events. */
     fun assess(nowMillis: Long): RiskAssessment =
         when {
-            !hidePeople && !coverFirstSupported -> normal(RiskReason.COVER_FIRST_UNSUPPORTED)
             // Decision 0059: outside a special case nothing is checked. Inside one, as with the switch on.
             !hidePeople && specialCase == null -> normal(RiskReason.PEOPLE_OFF)
             mode == ShieldMode.BLUR -> normal(RiskReason.BLUR_MODE)
+            // Decision 0060: Android 11 to 13 cover a full-screen ad first, in both cover-first modes.
+            adPeek && adCoverOn && currentAdScreen != null -> high(RiskReason.AD_SCREEN, null)
             !coverFirstSupported -> normal(RiskReason.COVER_FIRST_UNSUPPORTED)
             mode == ShieldMode.STRICT_EVERYWHERE -> high(RiskReason.STRICT_EVERYWHERE, null)
             adCoverOn && currentAdScreen != null -> high(RiskReason.AD_SCREEN, null)

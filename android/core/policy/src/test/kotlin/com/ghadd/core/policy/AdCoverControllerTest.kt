@@ -46,6 +46,19 @@ class AdCoverControllerTest {
         ad.onChecked(CheckResult.SAFE)
     }
 
+    /** Decision 0060: on Android 11 to 13 one safe peek reveals the ad, once its 2 s have passed. */
+    @Test
+    fun `with one settle check a single safe check reveals the ad after 2 s`() {
+        val early = AdCoverController(clock, CloseButtonDelay.THIRTY, settleChecks = 1)
+        early.onChecked(CheckResult.SAFE)
+        assertEquals(Covered, early.state)
+        val ad = AdCoverController(clock, CloseButtonDelay.THIRTY, settleChecks = 1)
+        clock.now += AdCoverController.SETTLE_MILLIS
+        ad.onChecked(CheckResult.SAFE)
+        assertEquals(Revealed, ad.state)
+        assertThrows<IllegalArgumentException> { AdCoverController(clock, CloseButtonDelay.THIRTY, settleChecks = 0) }
+    }
+
     @Test
     fun `a new ad is covered`() {
         val ad = cover()

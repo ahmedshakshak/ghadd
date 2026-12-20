@@ -4,19 +4,19 @@ package com.ghadd.core.model
  * Decision 0059: "Hide people while scrolling" ([FilterSettings.hidePeople]) off still leaves a
  * special case. Each is a moment the mode covers first with the switch on: a full-screen ad, a
  * Reel or Short, a Sponsored post. True when one of them can happen in this mode, on this phone
- * ([coverFirstSupported], Android 14 or newer) and in this build ([adCoverAllowed], decision 0011).
- * Without ad covering the switch stays on (decision 0011), so this is false there.
+ * and in this build ([adCoverAllowed], decision 0011). Reels and Sponsored posts need Android 14
+ * or newer ([coverFirstSupported]). A full-screen ad works on every phone: Android 11 to 13 peek at
+ * it (decision 0060). Without ad covering the switch stays on (decision 0011), so this is false there.
  */
 fun FilterSettings.hasSpecialCases(
     coverFirstSupported: Boolean,
     adCoverAllowed: Boolean = true,
 ): Boolean =
     adCoverAllowed &&
-        coverFirstSupported &&
         when (shieldMode) {
             ShieldMode.BLUR -> false
             ShieldMode.STRICT_EVERYWHERE -> coverAds
-            ShieldMode.SMART_STRICT -> coverAds || coverFirstSponsored || coverFirstShortVideoStart
+            ShieldMode.SMART_STRICT -> coverAds || (coverFirstSupported && (coverFirstSponsored || coverFirstShortVideoStart))
         }
 
 /** Decision 0059: the switch is off and no special case can happen, so the shield would do nothing. */

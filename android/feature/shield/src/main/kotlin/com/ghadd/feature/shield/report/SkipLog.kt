@@ -71,6 +71,12 @@ internal enum class SkipReason(
      * only makes the shield check sooner.
      */
     AD_COVER_NOT_ALLOWED("ad_cover_not_allowed"),
+
+    /**
+     * Android 11 to 13: a full-screen ad is covered. A display screenshot would show the cover, so
+     * only the ad's peeks capture (decision 0060).
+     */
+    AD_COVERED("ad_covered"),
 }
 
 /**

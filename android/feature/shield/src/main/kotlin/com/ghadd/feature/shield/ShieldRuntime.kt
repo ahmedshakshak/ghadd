@@ -9,6 +9,8 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
@@ -100,6 +102,9 @@ internal class ShieldRuntime(
 
     private val renderer = OverlayRenderer(service) { pauseButton.raise() }
 
+    /** Decision 0060: brings an ad peek's covers back the moment Android answers. */
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     /** Decision 0058: the floating pause button. Its own window; the controller never hears of it. */
     private val pauseButton = PauseButton(service, host.settingsRepository, host.darkAppearance)
     private val metrics = ShieldDiagnostics.metrics
@@ -163,7 +168,8 @@ internal class ShieldRuntime(
             treeDispatcher = treeDispatcher,
             clock = Clock { SystemClock.elapsedRealtime() },
             uptime = { SystemClock.uptimeMillis() },
-            apiLevel = Build.VERSION.SDK_INT,
+            // Decision 0060: a debug build may act as Android 13. Real API checks below still read SDK_INT.
+            apiLevel = host.shieldApiLevel,
             rules = loadAdRules(service, host),
             platform = this,
             ownPackage = service.packageName,
@@ -172,6 +178,7 @@ internal class ShieldRuntime(
             metrics = metrics,
             warn = { message, e -> Log.w(TAG, message, e) },
             trace = { message -> if (debug) Log.d(TAG, message()) },
+            info = { Log.i(TAG, it) },
             // Read on each change of front app: the user can pick another launcher at any time.
             homeScreen = { ShieldWindows.isNoAppInFront(it, homePackages(service)) },
             debug = recorder,
@@ -575,6 +582,27 @@ internal class ShieldRuntime(
             service.takeScreenshot(Display.DEFAULT_DISPLAY, executor, callback)
         }
 
+    /**
+     * Decision 0060: the display screenshot of an ad peek. The peek lifted every cover, so the
+     * frame does not count as showing the overlay. The pause button is still painted out.
+     * [onRequested] runs here, on the main thread, once the request went out. [onAnswered] goes
+     * to the front of the main thread's queue when Android answers.
+     */
+    override suspend fun capturePeek(
+        frame: PixelFrame,
+        onRequested: () -> Unit,
+        onAnswered: () -> Unit,
+    ): CaptureResult =
+        suspendCancellableCoroutine { continuation ->
+            val answered: () -> Unit = { mainHandler.postAtFrontOfQueue(onAnswered) }
+            val callback =
+                ScreenshotCallback(null, screenBounds, includesOverlay = false, frame, answered) { continuation.resume(it) }
+            service.takeScreenshot(Display.DEFAULT_DISPLAY, executor, callback)
+            onRequested()
+        }
+
+    override fun watchOverlayFrame(): OverlayFrame? = renderer.watchFrame()
+
     /** Converts the screenshot on the inference thread, where the callback runs. */
     private inner class ScreenshotCallback(
         /** The window's visible bounds, or null for a display screenshot. */
@@ -582,11 +610,14 @@ internal class ShieldRuntime(
         private val screen: BoundingBox,
         private val includesOverlay: Boolean,
         private val frame: PixelFrame,
+        /** Decision 0060: called first when Android answers, before the frame is read. */
+        private val answered: () -> Unit = {},
         private val done: (CaptureResult) -> Unit,
     ) : AccessibilityService.TakeScreenshotCallback {
         private val requestedAtNanos = System.nanoTime()
 
         override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+            answered()
             val arrivedAtNanos = System.nanoTime()
             metrics.record(ShieldMetric.STAGE_SCREENSHOT, ShieldController.nanosToMillis(arrivedAtNanos - requestedAtNanos))
             val buffer = result.hardwareBuffer
@@ -597,7 +628,7 @@ internal class ShieldRuntime(
                 try {
                     frameReader.read(buffer, result.colorSpace, left, top, includesOverlay, frame)
                     // Decision 0058: a display screenshot also shows the pause button. No check may see it.
-                    if (includesOverlay) FrameMask.paintOut(frame, pauseButton.boxes)
+                    if (window == null) FrameMask.paintOut(frame, pauseButton.boxes)
                     metrics.record(ShieldMetric.STAGE_FRAME, ShieldController.nanosToMillis(System.nanoTime() - arrivedAtNanos))
                     CaptureResult.CAPTURED
                 } catch (e: RuntimeException) {
@@ -612,6 +643,7 @@ internal class ShieldRuntime(
         // The platform's @IntDef for errorCode predates the secure-window error that Android 14 sends.
         @SuppressLint("SwitchIntDef")
         override fun onFailure(errorCode: Int) {
+            answered()
             done(
                 when (errorCode) {
                     AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> CaptureResult.RATE_LIMITED

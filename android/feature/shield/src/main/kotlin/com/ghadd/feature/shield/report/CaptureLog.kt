@@ -14,6 +14,7 @@ import com.ghadd.feature.shield.FrameAnalysis
 import com.ghadd.feature.shield.ShroudReason
 import com.ghadd.feature.shield.TrackLog
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -68,6 +69,8 @@ internal class CaptureEntry(
     val gpuGenderModel: Boolean = false,
     /** Decision 0059: Hide people while scrolling was off, and this special case started the capture. Null: the switch was on. */
     val specialCase: SpecialCase? = null,
+    /** Decision 0060: the ad peek that took this frame on Android 11 to 13. Null: a normal capture. */
+    val peek: PeekLog? = null,
 )
 
 /** Builds the log line of one capture: JSON for the report, a short line for logcat. Pure. */
@@ -131,6 +134,7 @@ internal object CaptureLog {
             put("genderModelMs", entry.genderModelMillis)
             put("genderModel", if (entry.gpuGenderModel) GenderModelStatus.GPU else GenderModelStatus.DEFAULT)
             put("specialCase", entry.specialCase?.label)
+            put("adPeek", entry.peek?.json() ?: JsonNull)
         }
 
     /** One line for logcat (tag `GhaddDebug`): the app, then each person's decision, rule and answer. */
@@ -149,6 +153,7 @@ internal object CaptureLog {
             " | risk $risk shroud ${shroudText(entry)}" +
             (if (entry.anchoredCovers > 0 || entry.veils > 0) " | anchored ${entry.anchoredCovers} veils ${entry.veils}" else "") +
             (if (entry.follow.isNotEmpty()) " | follow ${entry.follow}" else "") +
+            (entry.peek?.let { " | ${it.line()}" } ?: "") +
             " | ${entry.captureToResultMillis} ms"
     }
 

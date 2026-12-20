@@ -18,9 +18,11 @@ import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.AnswerSource
 import com.ghadd.core.policy.Clock
 import com.ghadd.core.policy.HideRule
+import com.ghadd.core.policy.PeekVerdict
 import com.ghadd.core.policy.SpecialCase
 import com.ghadd.core.policy.UiNode
 import com.ghadd.feature.shield.report.CaptureEntry
+import com.ghadd.feature.shield.report.CaptureLog
 import com.ghadd.feature.shield.report.DebugRecorder
 import com.ghadd.feature.shield.report.DebugSink
 import com.ghadd.feature.shield.report.DebugThumbnail
@@ -36,6 +38,10 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -109,7 +115,39 @@ class ShieldControllerTest {
 
         override fun render(scene: OverlayScene) {
             scenes.add(scene)
-            log.add("render ${scene.shroud?.reason ?: "-"}")
+            log.add("render ${scene.shroud?.reason ?: "-"}${if (scene.peek) " peek" else ""}")
+        }
+
+        /** Decision 0060: the test's virtual time, in ms. */
+        var clock: () -> Long = { 0L }
+
+        /** Decision 0060: display screenshots taken for ad peeks. */
+        var peeks = 0
+
+        /** Decision 0060: the peek's frame still shows Ghadd's cover. */
+        var peekShowsCover = false
+
+        override fun nanoTime(): Long = clock() * 1_000_000L
+
+        override fun watchOverlayFrame(): OverlayFrame = OverlayFrame { clock() * 1_000_000L }
+
+        override suspend fun capturePeek(
+            frame: PixelFrame,
+            onRequested: () -> Unit,
+            onAnswered: () -> Unit,
+        ): CaptureResult {
+            peeks++
+            captures.add(null)
+            log.add("peek")
+            onRequested()
+            if (captureMillis > 0) delay(captureMillis)
+            onAnswered()
+            frame.reset(540, 1200, screenScale = 2f, includesOverlay = false)
+            if (textured) System.arraycopy(TEXTURE, 0, frame.pixels, 0, TEXTURE.size)
+            if (peekShowsCover) frame.pixels.fill(OverlayRenderer.COVER_COLOR)
+            paint?.invoke(frame)
+            frame.pixels[0] = captures.size
+            return result
         }
 
         /** Item 16: views on screen and their visible bounds; null once gone. */
@@ -230,6 +268,7 @@ class ShieldControllerTest {
         val metrics = ShieldMetrics()
         val motionStats = MotionStats()
         val report = ShieldReportState()
+        val infos = ArrayList<String>()
         val controller =
             ShieldController(
                 // Foreground tasks for advanceUntilIdle, but not children of the test, so pending timers do not block it.
@@ -250,7 +289,12 @@ class ShieldControllerTest {
                 motionStats = motionStats,
                 adCoverAllowed = adCoverAllowed,
                 report = report,
+                info = { infos.add(it) },
             )
+
+        init {
+            platform.clock = { scope.testScheduler.currentTime }
+        }
 
         fun start(settings: FilterSettings? = settings()) {
             controller.updateSettings(settings)
@@ -1352,9 +1396,11 @@ class ShieldControllerTest {
         runTest {
             val h = harness(api = 33)
             h.start(settings(mode = ShieldMode.SMART_STRICT))
-            h.controller.onWindowChanged(app, adActivity, 7, true)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             advanceUntilIdle()
             assertTrue(h.platform.scenes.none { it.shroud != null })
+            assertEquals(0, h.platform.peeks)
         }
 
     @Test
@@ -2518,9 +2564,9 @@ class ShieldControllerTest {
                 assertTrue(name, h.platform.captures.isNotEmpty())
                 assertEquals(name, 1, h.platform.scene.patches.size)
             }
-            // Android 11 to 13 cannot cover first, so they have no special case either.
+            // Android 11 to 13 cover only full-screen ads first (decision 0060). With that off, nothing is left.
             val old = harness(api = 33)
-            old.start(settings(mode = ShieldMode.SMART_STRICT).copy(hidePeople = false))
+            old.start(settings(mode = ShieldMode.SMART_STRICT).copy(hidePeople = false, coverAds = false))
             old.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceTimeBy(2_000)
             assertEquals(1, old.platform.scene.patches.size)
@@ -3734,6 +3780,324 @@ class ShieldControllerTest {
                     .single()
                     .rule,
             )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    // Decision 0060: Android 11 to 13 cover a full-screen ad at once, then peek at it.
+
+    private fun TestScope.oldPhone(settings: FilterSettings = settings(mode = ShieldMode.SMART_STRICT)): Harness {
+        val h = harness(api = 33)
+        h.sink.recording = true
+        h.platform.textured = true
+        h.start(settings)
+        return h
+    }
+
+    @Test
+    fun `android 11 to 13 cover a full-screen ad at once, capture nothing under it, and peek after 2 s`() =
+        runTest {
+            val h = oldPhone()
+            h.detector.detections = emptyList()
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            runCurrent()
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertTrue(h.platform.captures.isEmpty())
+            // Changes under the cover start no capture: a display screenshot would show the cover.
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceTimeBy(1_900)
+            assertTrue(h.platform.captures.isEmpty())
+            assertTrue("${h.sink.notes}", h.sink.notes.any { it.startsWith("skip ad_covered $app") })
+            h.platform.log.clear()
+            advanceTimeBy(200)
+            assertEquals(1, h.platform.peeks)
+            val peek = h.platform.log.indexOf("peek")
+            assertEquals("the covers are lifted before the screenshot", "render AD peek", h.platform.log[peek - 1])
+            assertEquals("and come back after it", "render AD", h.platform.log[peek + 1])
+            // Nobody in it: the ad shows, and the normal checks go on while it shows.
+            assertNull(h.platform.scene.shroud)
+            val captures = h.platform.captures.size
+            advanceTimeBy(1_020)
+            assertEquals(captures + 3, h.platform.captures.size)
+            assertEquals("no more peeks", 1, h.platform.peeks)
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a target in the peek keeps the ad covered to the end, and the corners open after 5 s`() =
+        runTest {
+            val h = oldPhone()
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(2_200)
+            assertEquals(1, h.platform.peeks)
+            assertEquals(
+                LabelText.AD_STAYS_COVERED,
+                h.platform.scene.shroud!!
+                    .label!!
+                    .text,
+            )
+            val captures = h.platform.captures.size
+            advanceTimeBy(4_000)
+            assertEquals("no capture under a flagged cover", captures, h.platform.captures.size)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertTrue(
+                "the corners open",
+                h.platform.scene.shroud!!
+                    .cutouts
+                    .isNotEmpty(),
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            runCurrent()
+            assertNull(h.platform.scene.shroud)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `only people not sure yet get one more peek, then safety check first decides`() =
+        runTest {
+            for (safety in listOf(true, false)) {
+                val h = oldPhone(settings(mode = ShieldMode.SMART_STRICT, safetyCheckFirst = safety))
+                h.controller.onWindowChanged(app, adActivity, 7, true)
+                advanceTimeBy(2_200)
+                assertEquals("safety $safety", 1, h.platform.peeks)
+                assertEquals(
+                    "safety $safety",
+                    ShroudReason.AD,
+                    h.platform.scene.shroud
+                        ?.reason,
+                )
+                advanceTimeBy(2_200)
+                assertEquals("safety $safety", 2, h.platform.peeks)
+                if (safety) {
+                    assertEquals(
+                        LabelText.AD_STAYS_COVERED,
+                        h.platform.scene.shroud!!
+                            .label!!
+                            .text,
+                    )
+                } else {
+                    assertNull(h.platform.scene.shroud)
+                }
+                advanceTimeBy(4_000)
+                assertEquals("never a third peek", 2, h.platform.peeks)
+                h.controller.onWindowChanged(app, "MainActivity", 8, true)
+                advanceUntilIdle()
+            }
+        }
+
+    @Test
+    fun `a peek that sees the cover is tried once more, restoring at the answer, then the ad stays covered`() =
+        runTest {
+            val h = oldPhone()
+            h.detector.detections = emptyList()
+            h.platform.peekShowsCover = true
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(6_000)
+            assertEquals(2, h.platform.peeks)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertEquals(
+                LabelText.AD_STAYS_COVERED,
+                h.platform.scene.shroud!!
+                    .label!!
+                    .text,
+            )
+            assertTrue("${h.infos}", h.infos.all { it.contains("cover in frame") })
+            val peeks =
+                h.report.peeks
+                    .json(0)!!["last"]!!
+                    .jsonArray
+                    .map { it.jsonObject }
+            assertEquals(listOf("at request", "at answer"), peeks.map { it["restored"]!!.jsonPrimitive.content })
+            assertEquals(
+                2,
+                h.report.peeks
+                    .json(0)!!["failed"]!!
+                    .jsonPrimitive.int,
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `keep it covered to the end means no peek and no capture on android 11 to 13`() =
+        runTest {
+            val h = oldPhone(settings(mode = ShieldMode.SMART_STRICT).copy(adWithNobody = AdWithNobody.KEEP_COVERED))
+            h.detector.detections = emptyList()
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(8_000)
+            assertEquals(0, h.platform.peeks)
+            assertTrue(h.platform.captures.isEmpty())
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `after the peek showed the ad, a target later covers it to the end with no more peeks`() =
+        runTest {
+            val h = oldPhone()
+            h.detector.detections = emptyList()
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(2_300)
+            assertNull(h.platform.scene.shroud)
+            h.detector.detections = listOf(Detection(person, 0.9f))
+            advanceTimeBy(400)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            h.detector.detections = emptyList()
+            advanceTimeBy(5_000)
+            assertEquals(
+                "a later safe frame never lifts it",
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            assertEquals(1, h.platform.peeks)
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `each peek logs one line with its times, and the debug report keeps them`() =
+        runTest {
+            val h = oldPhone()
+            h.detector.detections = emptyList()
+            h.platform.captureMillis = 40
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(2_300)
+            val line = h.infos.single()
+            assertTrue(line, Regex("""ad peek 1: uncovered \d+ ms, screenshot 40 ms, people 0 \(nobody\), uncover""").matches(line))
+            assertTrue(h.sink.notes.contains(line))
+            val entry = h.sink.entries.single { it.peek != null }
+            assertEquals(PeekVerdict.UNCOVER, entry.peek!!.verdict)
+            assertTrue(CaptureLog.summary(entry), CaptureLog.summary(entry).contains(line))
+            val json = h.report.peeks.json(0)!!
+            assertEquals(1, json["count"]!!.jsonPrimitive.int)
+            assertEquals(40, json["screenshotMs"]!!.jsonObject["median"]!!.jsonPrimitive.int)
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `blur after it shows and cover ads off cover no ad on android 11 to 13`() =
+        runTest {
+            for (s in listOf(settings(mode = ShieldMode.BLUR), settings(mode = ShieldMode.SMART_STRICT).copy(coverAds = false))) {
+                val h = oldPhone(s)
+                h.controller.onWindowChanged(app, adActivity, 7, true)
+                advanceTimeBy(3_000)
+                assertTrue(h.platform.scenes.none { it.shroud != null })
+                assertEquals(0, h.platform.peeks)
+                h.controller.onWindowChanged(app, "MainActivity", 8, true)
+                advanceUntilIdle()
+            }
+        }
+
+    @Test
+    fun `strict everywhere covers and peeks at a full-screen ad on android 11 to 13 too`() =
+        runTest {
+            val h = oldPhone(settings(mode = ShieldMode.STRICT_EVERYWHERE))
+            h.detector.detections = emptyList()
+            h.controller.onWindowChanged(app, "MainActivity", 6, true)
+            h.controller.onContentChanged(app, 6, structural = true) { true }
+            advanceUntilIdle()
+            assertTrue("no cover-first outside the ad", h.platform.scenes.none { it.shroud != null })
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            runCurrent()
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            advanceTimeBy(2_300)
+            assertEquals(1, h.platform.peeks)
+            assertNull(h.platform.scene.shroud)
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `with the switch off android 11 to 13 check people only in a full-screen ad`() =
+        runTest {
+            val h = oldPhone(settings(mode = ShieldMode.SMART_STRICT).copy(hidePeople = false))
+            h.controller.onWindowChanged(app, "MainActivity", 6, true)
+            h.controller.onContentChanged(app, 6, structural = true) { true }
+            advanceTimeBy(2_000)
+            assertTrue(h.platform.captures.isEmpty())
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(2_300)
+            assertEquals(1, h.platform.peeks)
+            assertEquals(
+                LabelText.AD_STAYS_COVERED,
+                h.platform.scene.shroud!!
+                    .label!!
+                    .text,
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a capture from before the cover that found someone to hide keeps the ad covered without a peek`() =
+        runTest {
+            val h = oldPhone()
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.controller.onWindowChanged(app, "MainActivity", 6, true)
+            h.platform.gate = CompletableDeferred()
+            h.controller.onContentChanged(app, 6, structural = true) { true }
+            advanceTimeBy(200)
+            assertEquals(1, h.platform.captures.size)
+            // The ad opens while that capture runs. Its frame shows the ad's first frame.
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            runCurrent()
+            h.platform.gate!!.complete(Unit)
+            h.platform.gate = null
+            advanceTimeBy(4_000)
+            assertEquals(0, h.platform.peeks)
+            assertEquals(
+                LabelText.AD_STAYS_COVERED,
+                h.platform.scene.shroud!!
+                    .label!!
+                    .text,
+            )
+            assertTrue("${h.infos}", h.infos.single().startsWith("ad peek skipped"))
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `android 14 and newer never peek`() =
+        runTest {
+            val h = harness(api = 34)
+            h.platform.textured = true
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(5_000)
+            assertEquals(0, h.platform.peeks)
+            assertTrue("window captures under the cover", h.platform.captures.isNotEmpty() && h.platform.captures.all { it == 7 })
+            assertTrue(h.infos.isEmpty())
             h.controller.onWindowChanged(app, "MainActivity", 8, true)
             advanceUntilIdle()
         }

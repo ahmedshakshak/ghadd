@@ -20,9 +20,9 @@ interface SystemEnvironment {
 
 class AndroidSystemEnvironment(
     private val context: Context,
+    /** The phone's Android version, or the one the shield acts for in a debug build (decision 0060). */
+    override val sdkInt: Int = Build.VERSION.SDK_INT,
 ) : SystemEnvironment {
-    override val sdkInt: Int = Build.VERSION.SDK_INT
-
     override fun privateDnsMode(): PrivateDnsMode =
         parsePrivateDnsMode(Settings.Global.getString(context.contentResolver, "private_dns_mode"))
 

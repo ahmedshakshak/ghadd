@@ -11,6 +11,8 @@ import com.ghadd.core.model.RiskLevel
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.asRun
 import com.ghadd.core.policy.AdCoverController
+import com.ghadd.core.policy.AdPeek
+import com.ghadd.core.policy.AdPeekPlan
 import com.ghadd.core.policy.AdRules
 import com.ghadd.core.policy.AdScreenMatch
 import com.ghadd.core.policy.CheckResult
@@ -19,6 +21,8 @@ import com.ghadd.core.policy.CloseButtonFinder
 import com.ghadd.core.policy.CoverState
 import com.ghadd.core.policy.FrameMiss
 import com.ghadd.core.policy.HideRule
+import com.ghadd.core.policy.PeekFinding
+import com.ghadd.core.policy.PeekVerdict
 import com.ghadd.core.policy.RiskEvaluator
 import com.ghadd.core.policy.RiskEvent
 import com.ghadd.core.policy.RiskReason
@@ -29,6 +33,7 @@ import com.ghadd.core.policy.UiNode
 import com.ghadd.feature.shield.report.CaptureEntry
 import com.ghadd.feature.shield.report.DebugSink
 import com.ghadd.feature.shield.report.DebugThumbnail
+import com.ghadd.feature.shield.report.PeekLog
 import com.ghadd.feature.shield.report.ShieldReportState
 import com.ghadd.feature.shield.report.SkipLog
 import com.ghadd.feature.shield.report.SkipReason
@@ -118,6 +123,36 @@ internal interface ShieldPlatform {
 
     /** Item 27: screen pixels per dp. */
     val density: Float get() = 1f
+
+    /**
+     * Decision 0060: watches the overlay's next frame. Call it right after [render], before that
+     * frame is drawn. Null when there is no window to watch.
+     */
+    fun watchOverlayFrame(): OverlayFrame? = null
+
+    /**
+     * Decision 0060: a display screenshot for an ad peek on Android 11 to 13. The peek lifted every
+     * cover, so the frame does not count as showing the overlay. On the main thread, [onRequested]
+     * runs once the request went to Android, and [onAnswered] as soon as Android answers, before
+     * the frame is read: the covers can come back at once.
+     */
+    suspend fun capturePeek(
+        frame: PixelFrame,
+        onRequested: () -> Unit,
+        onAnswered: () -> Unit,
+    ): CaptureResult {
+        onRequested()
+        return capture(null, allowFullScreen = true, frame).also { onAnswered() }
+    }
+
+    /** Decision 0060: the clock of [OverlayFrame.awaitShown], in nanoseconds. */
+    fun nanoTime(): Long = System.nanoTime()
+}
+
+/** Decision 0060: one overlay frame being watched ([ShieldPlatform.watchOverlayFrame]). */
+internal fun interface OverlayFrame {
+    /** Suspends until the frame is on screen. Returns when it went to the system, on [ShieldPlatform.nanoTime], or null after a timeout. */
+    suspend fun awaitShown(): Long?
 }
 
 /**
@@ -148,6 +183,8 @@ internal class ShieldController(
     private val warn: (String, Throwable?) -> Unit = { _, _ -> },
     /** Debug log of each analysis. The message is built only when the log is on. */
     private val trace: (() -> String) -> Unit = {},
+    /** Always-on log lines, such as one per ad peek (decision 0060). */
+    private val info: (String) -> Unit = {},
     /** True for the launcher, recents and system UI ([ShieldWindows.isNoAppInFront]). Asked when the front app changes. */
     private val homeScreen: (String) -> Boolean = { false },
     /** Debug reports (decision 0046): gets every checked capture while the user keeps them. */
@@ -219,6 +256,56 @@ internal class ShieldController(
 
     /** Item 27: the open corners last logged, "tl tr bl br" with "-" for a closed one. */
     private var peekNote: String? = null
+
+    /** Decision 0060: Android 11 to 13 cover a full-screen ad and peek at it, instead of capturing it under the cover. */
+    private val adPeek = AdPeek.appliesTo(apiLevel)
+
+    /** Decision 0060: the peeks of the covered ad on Android 11 to 13; null otherwise. */
+    private var peekPlan: AdPeekPlan? = null
+    private var peekJob: Job? = null
+
+    /** Decision 0060: every cover is lifted for a peek. */
+    private var peeking = false
+
+    /** Decision 0060: the frames that lifted the covers and brought them back. */
+    private var hiddenFrame: OverlayFrame? = null
+    private var restoredFrame: OverlayFrame? = null
+
+    /** Decision 0060: the last peek, for the debug report of its capture. */
+    private var lastPeek: PeekLog? = null
+
+    /** Decision 0060: a peek of this ad saw Ghadd's cover in its frame, so the next one waits for Android's answer. */
+    private var peekSawCover = false
+
+    /** Decision 0060: what a peek needs from the overlay and from Android. */
+    private val peekSteps =
+        object : PeekSteps {
+            override fun hide() {
+                peeking = true
+                restoredFrame = null
+                render()
+                hiddenFrame = platform.watchOverlayFrame()
+            }
+
+            override fun restore() {
+                if (!peeking) return
+                peeking = false
+                render()
+                restoredFrame = platform.watchOverlayFrame()
+            }
+
+            override suspend fun awaitHidden(): Long? = hiddenFrame?.awaitShown()
+
+            override suspend fun awaitRestored(): Long? = restoredFrame?.awaitShown()
+
+            override suspend fun screenshot(
+                frame: PixelFrame,
+                onRequested: () -> Unit,
+                onAnswered: () -> Unit,
+            ): CaptureResult = platform.capturePeek(frame, onRequested, onAnswered)
+
+            override fun nanos(): Long = platform.nanoTime()
+        }
     private var adScreen: AdScreenMatch? = null
     private var adWindow: Int? = null
 
@@ -1131,6 +1218,7 @@ internal class ShieldController(
         clearUnknownScroll()
         clearAnchors()
         forgetPosts()
+        stopPeeks()
         adCover = null
         setPatches(emptyList())
         show(OverlayScene.EMPTY)
@@ -1161,6 +1249,12 @@ internal class ShieldController(
         atMillis: Long,
         motion: Boolean = false,
     ): Boolean {
+        // Decision 0060: a covered ad on Android 11 to 13 is captured only by its peeks.
+        if (peekWaits()) {
+            logSkip(foregroundPackage, SkipReason.AD_COVERED)
+            if (peekDue()) requestCapture(urgent = true)
+            return false
+        }
         generation++
         if (uncheckedSince == null) uncheckedSince = atMillis
         scheduleStaleCheck()
@@ -1371,14 +1465,18 @@ internal class ShieldController(
         if (screen != null && running && adsOn && riskIsHigh()) {
             if (adCover == null || screen != adScreen) {
                 val s = settings!!
-                adCover =
+                val keep = s.adWithNobody == AdWithNobody.KEEP_COVERED
+                val ad =
                     AdCoverController(
                         clock,
                         s.closeButtonDelay,
                         screen.rewarded,
-                        keepCovered = s.adWithNobody == AdWithNobody.KEEP_COVERED,
+                        keepCovered = keep,
                         cornerPeek = s.adCornerPeek,
+                        // Decision 0060: one peek decides on Android 11 to 13.
+                        settleChecks = if (adPeek) 1 else AdCoverController.SETTLE_CHECKS,
                     )
+                adCover = ad
                 if (!holeOn) logSkip(foregroundPackage, SkipReason.X_HOLE_OFF)
                 // Decision 0049: the ad covers the app area; the posts are found again when it ends.
                 posts.clear()
@@ -1387,6 +1485,7 @@ internal class ShieldController(
                 adWindow = windowId
                 resetCloseButtons()
                 coverFirst = false
+                if (adPeek) startPeeks(ad, keep)
             }
         } else if (adCover != null) {
             adCover?.onAdEnded()
@@ -1394,7 +1493,115 @@ internal class ShieldController(
             adScreen = null
             adWindow = null
             resetCloseButtons()
+            stopPeeks()
         }
+    }
+
+    /**
+     * Decision 0060: a full-screen ad was covered on Android 11 to 13. The old screen's covers go:
+     * the peek checks the ad afresh. With [keepCovered] no peek comes.
+     */
+    private fun startPeeks(
+        ad: AdCoverController,
+        keepCovered: Boolean,
+    ) {
+        peekPlan = AdPeekPlan(ad.openedAtMillis, keepCovered)
+        peekSawCover = false
+        setPatches(emptyList())
+        heldFrames = emptyMap()
+        schedulePeek()
+    }
+
+    private fun stopPeeks() {
+        peekPlan = null
+        peekJob?.cancel()
+        peekJob = null
+        peeking = false
+    }
+
+    /** Decision 0060: asks for a capture when the next peek is due. The capture scheduler keeps Android's rate limit. */
+    private fun schedulePeek() {
+        peekJob?.cancel()
+        val at = peekPlan?.nextPeekAtMillis ?: return
+        val ad = adCover
+        peekJob =
+            scope.launch {
+                delay((at - clock.nowMillis()).coerceAtLeast(0))
+                if (adCover === ad) requestCapture(urgent = true)
+            }
+    }
+
+    /**
+     * Decision 0060: a capture that started before the ad's cover rose found someone to hide. Android
+     * 14 would flag the ad on it too. The ad stays covered, and no peek comes.
+     */
+    private fun keepAdCovered(ad: AdCoverController) {
+        if (ad.isFlagged) return
+        ad.onChecked(CheckResult.FLAGGED)
+        peekPlan?.keepCovered()
+        peekJob?.cancel()
+        val line = "ad peek skipped: a capture from before the cover found someone to hide, keep covered"
+        info(line)
+        note(line)
+    }
+
+    /** Decision 0060: a covered ad on Android 11 to 13. A display screenshot would show the cover, so only peeks capture. */
+    private fun peekWaits(): Boolean = adPeek && adCovering()
+
+    /** Decision 0060: a peek at the covered ad is due now. */
+    private fun peekDue(): Boolean = peekWaits() && peekPlan?.due(clock.nowMillis()) == true
+
+    /** Decision 0060: Ghadd's ad cover shows in [frame]: the peek failed. */
+    private fun coverInFrame(frame: PixelFrame): Boolean {
+        val shroud = currentShroud(platform.appArea) ?: return false
+        return CoverInFrame.shows(frame, shroud.bounds, shroud.cutouts)
+    }
+
+    /**
+     * Decision 0060: a peek ended with [finding]. The plan says what follows: keep the ad covered to
+     * its end, uncover it, or peek once more. One `GhaddShield` line per peek; the debug report keeps it too.
+     */
+    private fun onPeekDone(
+        finding: PeekFinding,
+        shot: PeekShot,
+        people: Int?,
+        blank: Boolean = false,
+    ) {
+        val ad = adCover ?: return
+        val plan = peekPlan ?: return
+        if (shot.coverInFrame) peekSawCover = true
+        val attempt = plan.peeks + 1
+        val verdict = plan.onPeek(finding, clock.nowMillis(), settings?.safetyCheckFirstEffective != false)
+        when (verdict) {
+            PeekVerdict.KEEP_COVERED -> ad.onChecked(CheckResult.FLAGGED)
+            PeekVerdict.UNCOVER -> ad.onChecked(CheckResult.SAFE)
+            PeekVerdict.PEEK_AGAIN -> schedulePeek()
+        }
+        val log =
+            PeekLog(
+                attempt,
+                shot.uncoveredMillis,
+                shot.screenshotMillis,
+                shot.coverInFrame,
+                shot.result.name,
+                people,
+                blank,
+                finding,
+                verdict,
+                shot.restoredEarly,
+            )
+        lastPeek = log
+        report.peeks.add(log, uptime())
+        val line = log.line()
+        info(line)
+        note(line)
+        trace {
+            "ad peek frames: hidden at ${shot.hiddenAtNanos} ns, restored at ${shot.restoredAtNanos} ns, " +
+                "restored ${if (shot.restoredEarly) "at the request" else "at the answer"}"
+        }
+        render()
+        // The ad shows now: check it as often as Android allows, as on Android 14 (items 15, 23).
+        if (verdict == PeekVerdict.UNCOVER) requestCapture(urgent = true)
     }
 
     private fun resetCloseButtons() {
@@ -1412,6 +1619,12 @@ internal class ShieldController(
         val off = offReason()
         if (off != null) {
             logSkip(foregroundPackage, off)
+            return CaptureOutcome.DONE
+        }
+        // Decision 0060: under a covered ad on Android 11 to 13 only a due peek captures.
+        val peek = peekDue()
+        if (!peek && peekWaits()) {
+            logSkip(foregroundPackage, SkipReason.AD_COVERED)
             return CaptureOutcome.DONE
         }
         val special = if (peopleOn) null else specialCase()
@@ -1435,8 +1648,15 @@ internal class ShieldController(
         val window = if (apiLevel >= MIN_WINDOW_CAPTURE_API) windowId else null
         val shroudAtCapture = shroudReason()
         val region = peopleRegion(special)
-        val result = platform.capture(window, allowFullScreen = shroudAtCapture == null, frame)
+        val shot = if (peek) AdPeekSequence.run(peekSteps, frame, restoreEarly = !peekSawCover, ::coverInFrame) else null
+        val result = shot?.result ?: platform.capture(window, allowFullScreen = shroudAtCapture == null, frame)
         if (!running || epoch != startEpoch) return CaptureOutcome.DONE
+        if (shot != null && !shot.usable) {
+            // Decision 0060: no frame to check. The plan peeks once more, or keeps the ad covered.
+            motion = frameMotion.then(motion)
+            onPeekDone(PeekFinding.FAILED, shot, people = null)
+            return CaptureOutcome.DONE
+        }
         if (result != CaptureResult.CAPTURED) {
             // No frame: the next one is compared with the last analyzed frame.
             motion = frameMotion.then(motion)
@@ -1500,6 +1720,10 @@ internal class ShieldController(
                     warn("detection failed", e)
                     if (since != null) uncheckedSince = minOf(since, uncheckedSince ?: since)
                     motion = frameMotion.then(motion)
+                    if (shot != null) {
+                        onPeekDone(PeekFinding.FAILED, shot, people = null)
+                        return CaptureOutcome.DONE
+                    }
                     scheduleStaleCheck()
                     return onCaptureFailed()
                 }
@@ -1513,13 +1737,27 @@ internal class ShieldController(
             }
             if (!running || epoch != startEpoch) return CaptureOutcome.DONE
             onAnalyzed(analysis, captureStart)
-            apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud }, captureNo)
+            apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud }, captureNo, shot)
             if (analysis.times.finishedAtNanos > 0L) {
                 metrics.record(ShieldMetric.STAGE_OVERLAY, nanosToMillis(System.nanoTime() - analysis.times.finishedAtNanos))
             }
             if (recorder != null) {
                 val millis = uptime() - captureStart
-                val entry = captureEntry(settings, request, analysis, window != null, frameMotion, shroudAtCapture, millis, special)
+                val entry =
+                    captureEntry(
+                        settings,
+                        request,
+                        analysis,
+                        window != null,
+                        frameMotion,
+                        shroudAtCapture,
+                        millis,
+                        special,
+                        lastPeek.takeIf {
+                            shot !=
+                                null
+                        },
+                    )
                 val recorded = thumbnail
                 thumbnail = null
                 recorder.record(entry, recorded)
@@ -1557,6 +1795,7 @@ internal class ShieldController(
         shroudAtCapture: ShroudReason?,
         millis: Long,
         special: SpecialCase?,
+        peek: PeekLog?,
     ): CaptureEntry =
         CaptureEntry(
             packageName = foregroundPackage,
@@ -1586,6 +1825,7 @@ internal class ShieldController(
             genderModelMillis = genderModelMillis,
             gpuGenderModel = gpuGenderModel,
             specialCase = special,
+            peek = peek,
         )
 
     private fun recordStages(times: AnalysisTimes) {
@@ -1606,7 +1846,8 @@ internal class ShieldController(
 
     /**
      * [measureFrom]: event time of the oldest change this check covers, if the user could see it.
-     * [captureNo]: the number of this check's capture, from [capturesStarted].
+     * [captureNo]: the number of this check's capture, from [capturesStarted]. [shot]: the ad peek
+     * that took this frame (decision 0060), or null.
      */
     private fun apply(
         analysis: FrameAnalysis,
@@ -1614,6 +1855,7 @@ internal class ShieldController(
         settings: FilterSettings,
         measureFrom: Long?,
         captureNo: Long,
+        shot: PeekShot? = null,
     ) {
         val shownBefore = patches.mapTo(HashSet()) { it.trackId }
         heldValid = true
@@ -1647,7 +1889,7 @@ internal class ShieldController(
                         else -> 0
                     }
             }
-        adCover?.let { checkAd(it, analysis, settings) }
+        adCover?.let { checkAd(it, analysis, settings, shot) }
         coverLapsed = false
         // Decision 0049: this check saw the Sponsored posts on screen when its capture started.
         markChecked(captureNo)
@@ -1699,15 +1941,27 @@ internal class ShieldController(
      * with content. A person who needs hiding (a target answer, or still unsure after two frames,
      * or anyone under All people) flags it: covered until the ad screen closes, also after a
      * reveal, where any hidden person flags it at once. A check also looks for an unlabeled close button.
+     * Decision 0060: on Android 11 to 13 a covered ad is decided by its peeks ([shot]). Once shown,
+     * it follows the Android 14 rules.
      */
     private fun checkAd(
         ad: AdCoverController,
         analysis: FrameAnalysis,
         settings: FilterSettings,
+        shot: PeekShot?,
     ) {
         val revealed = ad.state == CoverState.Revealed
         val hideAll = settings.hideAllPeople || settings.genderTarget == GenderTarget.BOTH
         when {
+            shot != null -> {
+                val finding = PeekFinding.of(analysis.hidden.map { it.rule }, analysis.shownRules, frameBlank)
+                onPeekDone(finding, shot, analysis.people, frameBlank)
+            }
+            // Decision 0060: a capture from before the cover went up can only keep the ad covered.
+            adPeek && !revealed -> {
+                val finding = PeekFinding.of(analysis.hidden.map { it.rule }, emptyList(), blank = false)
+                if (finding == PeekFinding.TARGET) keepAdCovered(ad)
+            }
             // Item 23: a blank or black frame is the ad loading; it proves nothing.
             analysis.hidden.isEmpty() -> ad.onChecked(if (frameBlank && !revealed) CheckResult.UNSURE else CheckResult.SAFE)
             // Once shown, anyone who needs hiding covers the ad again, for good (item 15, option B).
@@ -1717,7 +1971,8 @@ internal class ShieldController(
             else -> ad.onChecked(CheckResult.UNSURE)
         }
         // While the ad settles and while it shows, check it as often as Android allows (items 15, 23).
-        if (!ad.isFlagged) requestCapture(urgent = true)
+        // Decision 0060: a covered ad on Android 11 to 13 waits for its peeks instead.
+        if (!ad.isFlagged && !peekWaits()) requestCapture(urgent = true)
         val glyphs = analysis.glyphs ?: return
         note("ad x ${glyphs.describe()} | tree $treeNote")
         val found = glyphs.best
@@ -1730,7 +1985,8 @@ internal class ShieldController(
         }
         if (treeCloseButton == null) ad.onCloseButton(glyphCloseButton)
         // Item 27: the Close button often shows only after a countdown. Look again without screen events.
-        if (ad.isFlagged && treeCloseButton == null && glyphCloseButton == null) scheduleGlyphRecheck()
+        // Decision 0060: not on Android 11 to 13, where a covered ad gets no more captures.
+        if (!adPeek && ad.isFlagged && treeCloseButton == null && glyphCloseButton == null) scheduleGlyphRecheck()
         // Item 27: the tree is read again too, for Close buttons drawn in a web view.
         if (treeCloseButton == null) requestTree(uptime())
     }
@@ -2136,7 +2392,7 @@ internal class ShieldController(
         val veils = veilRects(clip)
         timeVeil(veils.isNotEmpty())
         val shroud = currentShroud(area)
-        show(OverlayScene(HideStyle.forMode(mode), visible, shroud, debug, veils, postShrouds(clip)))
+        show(OverlayScene(HideStyle.forMode(mode), visible, shroud, debug, veils, postShrouds(clip), peek = peeking))
         scheduleRedraw()
     }
 
@@ -2410,6 +2666,7 @@ internal class ShieldController(
     private fun expectsCapture(packageName: String): Boolean =
         userPause == null &&
             checksPeople() &&
+            !peekWaits() &&
             screenOn &&
             settings != null &&
             analyzer != null &&
@@ -2462,6 +2719,7 @@ internal class ShieldController(
             onHomeScreen -> SkipReason.HOME_SCREEN
             isAllowlisted(foregroundPackage) -> SkipReason.APP_IGNORED
             offReason() != null -> offReason()
+            peekWaits() -> SkipReason.AD_COVERED
             analyzer == null -> if (modelsMissing) SkipReason.MODELS_MISSING else SkipReason.MODELS_LOADING
             scheduler.capturing -> SkipReason.CAPTURE_IN_FLIGHT
             scheduler.rateLimited -> SkipReason.RATE_LIMIT

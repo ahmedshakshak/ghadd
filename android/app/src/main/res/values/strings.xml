@@ -204,7 +204,7 @@
     </plurals>
     <string name="settings_mode">How the shield hides</string>
     <string name="warn_old_android_title">Android 11 to 13</string>
-    <string name="warn_old_android_body">Cover-first needs Android 14. On this phone the shield works like Blur after it shows: content may show for a moment before it is hidden.</string>
+    <string name="warn_old_android_body">On this phone only full-screen ads are covered first. The shield lifts the cover for a moment to check the ad, so the ad may flash. Everything else works like Blur after it shows: content may show for a moment before it is hidden.</string>
     <string name="settings_delay">Show an ad\'s close button after</string>
     <string name="settings_delay_body">A covered ad shows its edges again, so you can close it. Ghadd never taps for you.</string>
     <plurals name="settings_delay_seconds">
@@ -238,7 +238,7 @@
     <string name="advanced_needs_android_14">Needs Android 14 or newer.</string>
     <string name="advanced_both_off_title">The shield would do nothing</string>
     <string name="advanced_both_off_body">Without Hide people while scrolling, the shield checks people only in full-screen ads, Reels and Shorts, and Sponsored posts. None of them is on now, so the shield would do nothing. You can pause the shield instead, until you turn it back on.</string>
-    <string name="advanced_both_off_body_old">On Android 13 and older the shield cannot cover first, so without Hide people while scrolling it would do nothing. You can pause the shield instead, until you turn it back on.</string>
+    <string name="advanced_both_off_body_old">On Android 13 and older, without Hide people while scrolling, the shield checks people only in full-screen ads. Cover full-screen ads is off now, so the shield would do nothing. You can pause the shield instead, until you turn it back on.</string>
     <string name="advanced_both_off_body_no_ads">This copy of Ghadd does not cover ads, so Hide people while scrolling stays on. You can pause the shield instead, until you turn it back on.</string>
     <string name="advanced_both_off_pause">Pause the shield</string>
     <string name="advanced_both_off_keep">Keep it on</string>

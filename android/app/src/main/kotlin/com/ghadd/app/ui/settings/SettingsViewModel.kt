@@ -94,8 +94,8 @@ class SettingsViewModel(
     /** Cover-first needs Android 14 (decisions 0005, 0009). */
     val coverFirstSupported: Boolean get() = sdkInt >= COVER_FIRST_MIN_SDK
 
-    /** The ad cover is cover-first, and this build must allow it (decision 0011). */
-    val adsCanBeCovered: Boolean get() = adCoverAllowed && coverFirstSupported
+    /** This build must allow the ad cover (decision 0011). Android 11 to 13 cover ads too, with a peek (decision 0060). */
+    val adsCanBeCovered: Boolean get() = adCoverAllowed
 
     /** The settings as the shield runs them here (decisions 0011, 0059). Changes still go to the stored ones. */
     val state: StateFlow<SettingsUiState> =

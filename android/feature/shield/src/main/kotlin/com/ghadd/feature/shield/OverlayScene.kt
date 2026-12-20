@@ -128,7 +128,8 @@ object DetectionLabel {
  * Everything the overlay draws. [marks] are the developer view; empty unless it is on. [veils] hide
  * scrolled content no check has seen yet (item 16): new content entering a list, or a whole list
  * whose scroll could not be measured. [posts] cover Sponsored posts first, each at its own frame
- * (decision 0049).
+ * (decision 0049). [peek] lifts every cover for one ad peek on Android 11 to 13 (decision 0060):
+ * the window stays, and draws nothing.
  */
 data class OverlayScene(
     val style: HideStyle,
@@ -137,6 +138,7 @@ data class OverlayScene(
     val marks: List<DetectionMark> = emptyList(),
     val veils: List<BoundingBox> = emptyList(),
     val posts: List<Shroud> = emptyList(),
+    val peek: Boolean = false,
 ) {
     val isEmpty: Boolean get() = patches.isEmpty() && shroud == null && marks.isEmpty() && veils.isEmpty() && posts.isEmpty()
 
