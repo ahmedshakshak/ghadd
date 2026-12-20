@@ -1,5 +1,6 @@
 package com.ghadd.feature.shield
 
+import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.ShieldMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,14 +43,15 @@ data class ShieldPause(
 }
 
 /**
- * Process-wide shield status. The service writes [state], [lastApp] and [genderModelMillis]; the app reads them and
- * sets the user's [pause]. The pause is kept in memory only: a restart of the app ends it.
+ * Process-wide shield status. The service writes [state], [lastApp], [genderModelMillis] and [genderModel]; the app
+ * reads them and sets the user's [pause]. The pause is kept in memory only: a restart of the app ends it.
  */
 object ShieldStatus {
     private val mutableState = MutableStateFlow<ShieldState>(ShieldState.Disabled)
     private val mutablePause = MutableStateFlow<ShieldPause?>(null)
     private val mutableLastApp = MutableStateFlow<String?>(null)
     private val mutableGenderModelMillis = MutableStateFlow<Long?>(null)
+    private val mutableGenderModel = MutableStateFlow<GenderModelStatus?>(null)
 
     val state: StateFlow<ShieldState> = mutableState.asStateFlow()
 
@@ -67,6 +69,12 @@ object ShieldStatus {
      * models. Light mode on Automatic decides from it. Null while the shield is off or loading.
      */
     val genderModelMillis: StateFlow<Long?> = mutableGenderModelMillis.asStateFlow()
+
+    /**
+     * Decision 0057: which gender model the shield runs, the default one or the one for the graphics
+     * chip, and why. Null while the shield is off or loading.
+     */
+    val genderModel: StateFlow<GenderModelStatus?> = mutableGenderModel.asStateFlow()
 
     /** Stops captures and removes covers for [duration], or until [resume] when it is null. */
     fun pause(
@@ -95,5 +103,9 @@ object ShieldStatus {
 
     internal fun setGenderModelMillis(millis: Long?) {
         mutableGenderModelMillis.value = millis
+    }
+
+    internal fun setGenderModel(status: GenderModelStatus?) {
+        mutableGenderModel.value = status
     }
 }

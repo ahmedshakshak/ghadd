@@ -26,6 +26,9 @@ class ModelSpecException(
  * The face path (decision 0043) is optional: [faceDetector] and [faceGender] come together or not at
  * all. Missing or invalid face sections turn the face path off and leave the rest usable;
  * [faceProblem] then says why, for logs.
+ *
+ * [gpu] is optional too (decision 0057): a second encoder file for the graphics chip, with its own
+ * heads. A missing or invalid `gpu` section leaves the rest usable; [gpuProblem] then says why.
  */
 @Serializable
 data class ModelSpec(
@@ -34,7 +37,9 @@ data class ModelSpec(
     val genderClassifier: Classifier,
     val faceDetector: FaceDetector? = null,
     val faceGender: Classifier? = null,
+    val gpu: Gpu? = null,
     @Transient val faceProblem: String? = null,
+    @Transient val gpuProblem: String? = null,
 ) {
     @Serializable
     enum class InputType {
@@ -259,6 +264,20 @@ data class ModelSpec(
         val bodySure: Float,
     )
 
+    /**
+     * The gender encoder for the graphics chip (decision 0057). [genderClassifier] and [faceGender]
+     * name one file. Each has its own head, and [faceGender] its own fusion. They replace the default
+     * pair together, never one alone.
+     */
+    @Serializable
+    data class Gpu(
+        val genderClassifier: Classifier,
+        val faceGender: Classifier,
+    ) {
+        val file: String get() = genderClassifier.file
+        val sha256: String get() = genderClassifier.sha256
+    }
+
     /** File names and sha256 of the detector and the body classifier. Both are required. */
     val files: List<Pair<String, String>> get() = listOf(detector.file to detector.sha256, genderClassifier.file to genderClassifier.sha256)
 
@@ -280,12 +299,16 @@ data class ModelSpec(
     /** This spec with the face path turned off, and the reason. */
     fun withoutFaces(problem: String): ModelSpec = copy(faceDetector = null, faceGender = null, faceProblem = problem)
 
+    /** This spec with no model for the graphics chip, and the reason. */
+    fun withoutGpu(problem: String): ModelSpec = copy(gpu = null, gpuProblem = problem)
+
     companion object {
         const val SUPPORTED_VERSION = 1
         const val FILE_NAME = "models.json"
         const val DEFAULT_LOGIT_SCALE = 100f
         const val FACE_DETECTOR = "faceDetector"
         const val FACE_GENDER = "faceGender"
+        const val GPU = "gpu"
         val DEFAULT_PAD_COLOR = listOf(114, 114, 114)
 
         private val json = Json { ignoreUnknownKeys = true }
@@ -294,15 +317,16 @@ data class ModelSpec(
 
         /**
          * Parses and validates [text]. Throws [ModelSpecException] when the detector or the body
-         * classifier is missing or invalid. Bad face sections only turn the face path off.
+         * classifier is missing or invalid. Bad face sections only turn the face path off. A bad
+         * `gpu` section only drops the model for the graphics chip.
          */
         fun parse(text: String): ModelSpec {
             val root =
                 decoding { json.parseToJsonElement(text) as? JsonObject }
                     ?: throw ModelSpecException("malformed models.json: not an object")
-            val spec = decoding { json.decodeFromJsonElement(serializer(), JsonObject(root - FACE_DETECTOR - FACE_GENDER)) }
+            val spec = decoding { json.decodeFromJsonElement(serializer(), JsonObject(root - FACE_DETECTOR - FACE_GENDER - GPU)) }
             spec.validate()
-            return spec.withFaceSections(root)
+            return spec.withFaceSections(root).withGpuSection(root)
         }
 
         private fun <T> decoding(block: () -> T): T =
@@ -335,6 +359,22 @@ data class ModelSpec(
                 withFaces
             } catch (e: ModelSpecException) {
                 withoutFaces(e.message ?: "invalid face sections")
+            }
+        }
+
+        private fun ModelSpec.withGpuSection(root: JsonObject): ModelSpec {
+            val gpuJson = root[GPU] ?: return this
+            val withGpu =
+                try {
+                    decoding { copy(gpu = json.decodeFromJsonElement(Gpu.serializer(), gpuJson)) }
+                } catch (e: ModelSpecException) {
+                    return withoutGpu(e.message ?: "malformed $GPU section")
+                }
+            return try {
+                withGpu.validateGpu()
+                withGpu
+            } catch (e: ModelSpecException) {
+                withoutGpu(e.message ?: "invalid $GPU section")
             }
         }
     }
@@ -381,11 +421,7 @@ data class ModelSpec(
         check(d.scoreThreshold > 0f && d.scoreThreshold < 1f) { "$FACE_DETECTOR.scoreThreshold must be in (0, 1)" }
         check(d.iouThreshold > 0f && d.iouThreshold <= 1f) { "$FACE_DETECTOR.iouThreshold must be in (0, 1]" }
         validateClassifier(FACE_GENDER, g)
-        val expand = g.crop?.expand ?: 0f
-        check(expand in 0f..1f) { "$FACE_GENDER.crop.expand must be in [0, 1]" }
-        val f = g.fusion ?: fail("$FACE_GENDER needs fusion")
-        check(f.minFaceScore in 0f..1f && f.minFaceSize >= 0f) { "$FACE_GENDER.fusion face limits are invalid" }
-        check(f.faceSure in 0.5f..1f && f.bodySure in 0.5f..1f) { "$FACE_GENDER.fusion sure values must be in [0.5, 1]" }
+        validateFaceHead(FACE_GENDER, g)
         val names = listOf(detector.file, genderClassifier.file, d.file)
         check(names.toSet().size == names.size) { "two models use the same file" }
         // The face head may run on the body classifier's encoder, if both describe that file the same way.
@@ -393,6 +429,33 @@ data class ModelSpec(
         check(g.file != genderClassifier.file || g.sharesEncoderWith(genderClassifier)) {
             "$FACE_GENDER shares ${g.file} with genderClassifier but describes it differently"
         }
+    }
+
+    /** Checks the `gpu` section (decision 0057). Call only when it is set. */
+    internal fun validateGpu() {
+        val g = gpu ?: fail("$GPU missing")
+        val body = g.genderClassifier
+        val face = g.faceGender
+        validateClassifier("$GPU.genderClassifier", body)
+        validateClassifier("$GPU.$FACE_GENDER", face)
+        // The graphics chip takes float input only.
+        check(body.inputType == InputType.FLOAT32 && face.inputType == InputType.FLOAT32) { "$GPU models need float32 input" }
+        validateFaceHead("$GPU.$FACE_GENDER", face)
+        check(face.sharesEncoderWith(body)) { "$GPU.$FACE_GENDER and $GPU.genderClassifier must describe one file the same way" }
+        val others = listOfNotNull(detector.file, genderClassifier.file, faceDetector?.file, faceGender?.file)
+        check(body.file !in others) { "$GPU uses another model's file" }
+    }
+
+    /** The crop and fusion values of a face head. */
+    private fun validateFaceHead(
+        name: String,
+        g: Classifier,
+    ) {
+        val expand = g.crop?.expand ?: 0f
+        check(expand in 0f..1f) { "$name.crop.expand must be in [0, 1]" }
+        val f = g.fusion ?: fail("$name needs fusion")
+        check(f.minFaceScore in 0f..1f && f.minFaceSize >= 0f) { "$name.fusion face limits are invalid" }
+        check(f.faceSure in 0.5f..1f && f.bodySure in 0.5f..1f) { "$name.fusion sure values must be in [0.5, 1]" }
     }
 
     private fun validateClassifier(

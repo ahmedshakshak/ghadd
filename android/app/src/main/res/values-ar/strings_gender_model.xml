@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- التشخيص: نموذج تمييز الجنس الذي يستخدمه ستر الشاشة (القرار 0057). -->
+<resources>
+    <string name="diag_section_gender_model">نموذج تمييز الجنس</string>
+    <string name="diag_gender_model_default">المستخدَم الآن: النموذج الأساسي</string>
+    <string name="diag_gender_model_gpu">المستخدَم الآن: نموذج معالج الرسوميات</string>
+    <string name="diag_gender_model_preparing">جارٍ تجهيز نموذج معالج الرسوميات…</string>
+    <string name="diag_gender_model_no_file">نموذج معالج الرسوميات غير موجود على هذا الهاتف.</string>
+    <string name="diag_gender_model_fast_phone">هذا الهاتف سريع، فلا يلزمه نموذج معالج الرسوميات.</string>
+    <string name="diag_gender_model_compile_failed">لم يستطع معالج الرسوميات تشغيل نموذجه.</string>
+    <string name="diag_gender_model_not_faster">لم يكن نموذج معالج الرسوميات أسرع.</string>
+    <string name="diag_gender_model_crash_guard">أوقفت المحاولة السابقة تطبيق غضّ، وستُعاد المحاولة بعد التحديث.</string>
+    <string name="diag_gender_model_times_first">جُهّز في %1$s، لأول مرة. التشغيل الواحد: %2$s. النموذج الأساسي: %3$s.</string>
+    <string name="diag_gender_model_times_saved">جُهّز في %1$s، من الملفات المحفوظة. التشغيل الواحد: %2$s. النموذج الأساسي: %3$s.</string>
+    <string name="diag_gender_model_default_time">التشغيل الواحد: %1$s.</string>
+</resources>

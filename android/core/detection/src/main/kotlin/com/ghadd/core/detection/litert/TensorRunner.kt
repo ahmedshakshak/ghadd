@@ -14,6 +14,8 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorService
 
 /** Runs one LiteRT model with one input and reads its outputs as floats. Not thread-safe. */
 internal interface TensorRunner : Closeable {
@@ -109,6 +111,15 @@ internal interface TensorRunner : Closeable {
             input: TensorInput,
         ): Long = runNanos(runner, input, runs = 1)
 
+        /**
+         * Decision 0057: the time of one run of a runner on the graphics chip, as [openFastestTimed]
+         * times one: a warm-up run, then the median of [AcceleratorChoice.TIMED_RUNS] runs.
+         */
+        fun timeGpuRun(
+            runner: TensorRunner,
+            input: TensorInput,
+        ): Long = runNanos(runner, input, AcceleratorChoice.TIMED_RUNS)
+
         /** One warm-up run, then the median of [runs] timed runs, in nanoseconds. */
         private fun runNanos(
             runner: TensorRunner,
@@ -148,6 +159,49 @@ internal class SharedTensorRunner(
         if (users > 0 && --users == 0) inner.close()
     }
 }
+
+/**
+ * Decision 0057: a runner that lives on one thread. GPU contexts stay on the thread that made them,
+ * so [run], [runAll] and [close] from another thread hop to that thread and wait. Make it on its
+ * thread, the only one of [executor].
+ */
+internal class ThreadBoundRunner(
+    private val inner: TensorRunner,
+    private val executor: ExecutorService,
+) : TensorRunner {
+    private val thread: Thread = Thread.currentThread()
+
+    override val accelerator: String = inner.accelerator
+    override val outputSizes: IntArray = inner.outputSizes
+
+    override fun run(
+        input: TensorInput,
+        output: FloatArray,
+    ) = onThread { inner.run(input, output) }
+
+    override fun runAll(
+        input: TensorInput,
+        outputs: Array<FloatArray>,
+    ) = onThread { inner.runAll(input, outputs) }
+
+    override fun close() = onThread { inner.close() }
+
+    private fun onThread(block: () -> Unit) {
+        if (Thread.currentThread() === thread) return block()
+        try {
+            executor.submit(Runnable { block() }).get()
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
+    }
+}
+
+/** Where the model runtime keeps what it compiled for the graphics chip (decision 0057). */
+internal class GpuSerialization(
+    val dir: File,
+    /** Names the model: its file's sha256. */
+    val key: String,
+)
 
 /** Picks the model accelerator from measured run times (decision 0039). Pure. */
 internal object AcceleratorChoice {
@@ -285,9 +339,15 @@ internal class CpuTensorRunner(
 /**
  * GPU path: LiteRT's compiled model API with the GPU accelerator from `litert-gpu`.
  * Input and output tensor buffers are reused; reading the output copies it once per frame.
+ *
+ * The accelerator set is the GPU alone. LiteRT 2.4.2 then refuses a model the GPU cannot run
+ * whole; it adds the CPU by itself only for the NPU. Check that again when LiteRT is upgraded.
+ * With [serialization], LiteRT saves the compiled programs there and loads them on later starts
+ * (decision 0057).
  */
 internal class GpuTensorRunner(
     model: File,
+    serialization: GpuSerialization? = null,
 ) : TensorRunner {
     private val environment: Environment = Environment.create()
     private val compiled: CompiledModel
@@ -300,7 +360,16 @@ internal class GpuTensorRunner(
     init {
         try {
             check(Accelerator.GPU in environment.getAvailableAccelerators()) { "no GPU accelerator" }
-            compiled = CompiledModel.create(model.absolutePath, CompiledModel.Options(Accelerator.GPU), environment)
+            val options = CompiledModel.Options(Accelerator.GPU)
+            if (serialization != null) {
+                options.gpuOptions =
+                    CompiledModel.GpuOptions(
+                        serializationDir = serialization.dir.absolutePath,
+                        modelCacheKey = serialization.key,
+                        serializeProgramCache = true,
+                    )
+            }
+            compiled = CompiledModel.create(model.absolutePath, options, environment)
             inputs = compiled.createInputBuffers()
             outputs = compiled.createOutputBuffers()
             outputSizes = IntArray(outputs.size) { outputs[it].readFloat().size }

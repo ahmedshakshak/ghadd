@@ -42,6 +42,7 @@ class CaptureLogTest {
         lightMode: Boolean = false,
         coverRest: Boolean = true,
         genderModelMillis: Long? = null,
+        gpuGenderModel: Boolean = false,
     ): CaptureEntry {
         val track =
             TrackLog(
@@ -89,6 +90,7 @@ class CaptureLogTest {
             lightMode = lightMode,
             coverRest = coverRest,
             genderModelMillis = genderModelMillis,
+            gpuGenderModel = gpuGenderModel,
         )
     }
 
@@ -227,6 +229,20 @@ class CaptureLogTest {
         assertEquals("AGREEING_HEADS", p.text("rule"))
         assertTrue(p["provisional"]!!.jsonPrimitive.boolean)
         assertTrue(CaptureLog.summary(agreed).contains("#3 SHOW AGREEING_HEADS now"))
+    }
+
+    /** Decision 0057: each capture says which gender model ran, the default one or the one for the graphics chip. */
+    @Test
+    fun `the gender model in use is logged`() {
+        val default = CaptureLog.json(entry(faceAnswer, genderModelMillis = 1217L), 0L, "x")
+        assertEquals("default", default.text("genderModel"))
+        assertFalse(CaptureLog.summary(entry(faceAnswer)).contains("gender-gpu"))
+        val gpu = entry(null, rule = HideRule.REST_SHOWN, lightMode = true, genderModelMillis = 233L, gpuGenderModel = true)
+        val json = CaptureLog.json(gpu, 0L, "x")
+        assertEquals("gpu", json.text("genderModel"))
+        assertEquals("233", json.text("genderModelMs"))
+        val line = CaptureLog.summary(gpu)
+        assertTrue(line, line.startsWith("capture com.android.chrome detected 1 people 1 light gender-gpu: #3"))
     }
 
     /** Decision 0055: light mode, Cover the rest and the measured gender-model time are logged; so is the rest rule. */

@@ -2,6 +2,7 @@ package com.ghadd.feature.shield.report
 
 import android.os.SystemClock
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.feature.shield.ShieldPause
 import com.ghadd.feature.shield.ShieldState
 import com.ghadd.feature.shield.ShieldStatus
@@ -21,16 +22,38 @@ internal sealed interface ModelState {
 
     /**
      * [backend]: where each model runs, such as "detector gpu, classifier cpu, face path off".
-     * [genderModelMillis]: one gender-model run when the models opened (decision 0055).
+     * [genderModelMillis]: one run of the gender model in use (decision 0055).
+     * [genderModel]: which gender model that is, and what the attempt on the graphics chip did
+     * (decision 0057). [chip]: the phone's chip, to tell which chips fail.
      */
     data class Ready(
         val backend: String,
         val genderModelMillis: Long? = null,
+        val genderModel: GenderModelStatus? = null,
+        val chip: ChipIdentity? = null,
     ) : ModelState
 
     data class Missing(
         val reason: String,
     ) : ModelState
+}
+
+/**
+ * The phone's chip, from Android's public build fields (decision 0057). [socManufacturer] and
+ * [socModel] exist from Android 12 on. Says which chips cannot run the gender model for the
+ * graphics chip. Not personal: every phone of one model has the same values.
+ */
+internal data class ChipIdentity(
+    val socManufacturer: String?,
+    val socModel: String?,
+    val hardware: String?,
+) {
+    /** For the log line: "soc Samsung Exynos 9611, hardware exynos9611". */
+    override fun toString(): String =
+        listOfNotNull(
+            listOfNotNull(socManufacturer, socModel).takeIf { it.isNotEmpty() }?.joinToString(" ", prefix = "soc "),
+            hardware?.let { "hardware $it" },
+        ).joinToString(", ").ifEmpty { "unknown" }
 }
 
 /**
@@ -69,6 +92,7 @@ class ShieldReportState internal constructor() {
                     // Decision 0055: the measured time and, with settings, whether light mode runs.
                     put("genderModelMs", models.genderModelMillis)
                     if (settings != null) put("lightModeActive", settings.lightMode.isOn(models.genderModelMillis))
+                    models.genderModel?.let { put("genderModel", genderModel(it, models.chip)) }
                 }
                 is ModelState.Missing -> {
                     put("models", "missing")
@@ -97,6 +121,34 @@ class ShieldReportState internal constructor() {
             }
             putJsonObject("skipsLastMinute") {
                 for ((reason, count) in skips.counts(uptimeMillis)) put(reason, count)
+            }
+        }
+
+    /**
+     * Decision 0057: the gender model in use, and what the attempt on the graphics chip did. Fields
+     * with nothing to say are left out. The phone's model and Android version are already in `report.json`.
+     */
+    private fun genderModel(
+        status: GenderModelStatus,
+        chip: ChipIdentity?,
+    ): JsonObject =
+        buildJsonObject {
+            put("inUse", status.inUse)
+            if (status.preparing) put("preparing", true)
+            status.skip?.let { put("gpuNotUsed", it.label) }
+            status.detail?.let { put("detail", it) }
+            status.compileMillis?.let { put("compileMs", it) }
+            status.cacheHit?.let { put("cache", if (it) "hit" else "miss") }
+            status.cacheSaved?.let { put("cacheSaved", it) }
+            status.runMillis?.let { put("runMs", it) }
+            status.defaultMillis?.let { put("defaultMs", it) }
+            status.backend?.let { put("gpuBackend", it) }
+            if (chip != null) {
+                putJsonObject("chip") {
+                    put("socManufacturer", chip.socManufacturer)
+                    put("socModel", chip.socModel)
+                    put("hardware", chip.hardware)
+                }
             }
         }
 

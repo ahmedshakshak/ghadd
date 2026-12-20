@@ -20,6 +20,8 @@ import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.SwitchRow
+import com.ghadd.core.model.GenderModelStatus
+import com.ghadd.core.model.GpuGenderSkip
 import com.ghadd.feature.shield.MetricSummary
 import com.ghadd.feature.shield.MotionSummary
 import com.ghadd.feature.shield.MoveSource
@@ -43,6 +45,7 @@ fun DiagnosticsScreen(
         SectionTitle(stringResource(R.string.diag_section_stages))
         Hint(stringResource(R.string.diag_stages_intro))
         state.metrics.filter { it.metric.isStage }.forEach { MetricRow(it) }
+        state.genderModel?.let { GenderModelRows(it) }
         state.motion?.let { MotionRows(it) }
         FilterSpeed(state.dns)
         OutlinedButton(onClick = viewModel::refresh) { Text(stringResource(R.string.diag_refresh)) }
@@ -83,6 +86,36 @@ private fun MetricRow(summary: MetricSummary) {
         }
     }
 }
+
+/** Decision 0057: which gender model the shield runs, the default one or the one for the graphics chip, and why. */
+@Composable
+private fun GenderModelRows(model: GenderModelStatus) {
+    SectionTitle(stringResource(R.string.diag_section_gender_model))
+    Column {
+        val inUse = if (model.gpu) R.string.diag_gender_model_gpu else R.string.diag_gender_model_default
+        Text(stringResource(inUse), style = MaterialTheme.typography.bodyLarge)
+        val why = if (model.preparing) R.string.diag_gender_model_preparing else model.skip?.label()
+        why?.let { Hint(stringResource(it)) }
+        val compile = model.compileMillis
+        val run = model.runMillis
+        if (compile != null && run != null) {
+            val times = if (model.cacheHit == true) R.string.diag_gender_model_times_saved else R.string.diag_gender_model_times_first
+            Hint(stringResource(times, millis(compile), millis(run), millis(model.defaultMillis)))
+        } else {
+            model.defaultMillis?.let { Hint(stringResource(R.string.diag_gender_model_default_time, millis(it))) }
+        }
+    }
+}
+
+@StringRes
+private fun GpuGenderSkip.label(): Int =
+    when (this) {
+        GpuGenderSkip.NO_FILE -> R.string.diag_gender_model_no_file
+        GpuGenderSkip.FAST_PHONE -> R.string.diag_gender_model_fast_phone
+        GpuGenderSkip.COMPILE_FAILED -> R.string.diag_gender_model_compile_failed
+        GpuGenderSkip.NOT_FASTER -> R.string.diag_gender_model_not_faster
+        GpuGenderSkip.CRASH_GUARD -> R.string.diag_gender_model_crash_guard
+    }
 
 /** Phone review item 24: how covers followed scrolling. */
 @Composable

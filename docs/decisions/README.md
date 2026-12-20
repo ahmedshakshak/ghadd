@@ -27,12 +27,12 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0021](0021-shield-policy-and-ad-rules.md) | Shield policy thresholds and ad rules format | Technical | Accepted (reveal rule amended by 0042; Sponsored trigger covers the post, 0049) |
 | [0022](0022-dns-filter-answers.md) | DNS filter answers and bypass protection | Technical | Accepted (amended by 0028) |
 | [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted (refined by 0034) |
-| [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted |
-| [0025](0025-detection-models.md) | Detection models: YOLO11n and TinyCLIP with a gender head | Technical | Accepted (gender classifier amended by 0043) |
+| [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted (amended by 0057: GPU-only compile, compile cache) |
+| [0025](0025-detection-models.md) | Detection models: YOLO11n and TinyCLIP with a gender head | Technical | Accepted (gender classifier amended by 0043; by 0057: float16 copy for the graphics chip) |
 | [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted (amended by 0040; first run, Home, Settings replaced by 0045; amended 2026-12-18: real app icons, letter fallback) |
 | [0027](0027-observe-only-ad-hints.md) | Observe-only ad hints for the Play build | Policy | Accepted |
 | [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Amended 2026-12-16: pause rule superseded by 0031; refusals, DoH race, serve stale. The user's own server: 0048 |
-| [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Amended by 0036, 0039, 0040, 0046; shroud labels, corner X search; no "Close ad" window (see 0014) |
+| [0029](0029-shield-runtime.md) | Shield runtime: capture, rendering, models, battery | Technical | Amended by 0036, 0039, 0040, 0046, 0057; shroud labels, corner X search; no "Close ad" window (see 0014) |
 | [0030](0030-apk-abi-splits.md) | APK ABI splits; Play uses App Bundles | Technical | Accepted |
 | [0031](0031-pause-behaviour.md) | Pausing the filter and the shield | Technical | Accepted (amended by 0044, 0045, 0058) |
 | [0032](0032-never-block-and-app-bypass.md) | Never-block list and per-app VPN bypass | Technical | Accepted |
@@ -49,7 +49,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0043](0043-face-path.md) | Face path; one TinyCLIP 39M encoder for face and body | Technical | Accepted (numbers from the shipping models run; amended 2026-12-18: face first, stop early; by 0055: light mode runs the face path alone) |
 | [0044](0044-phone-review-logic-fixes.md) | Phone review fixes: app blocks at once, home screen, sensitivity, developer view | Technical | Amended 2026-12-16: default 0.60; share sheets count as system UI. Amended by 0055: the rest in light mode |
 | [0045](0045-ux-redesign.md) | UX redesign: first run, Home with per-feature pause, settings by feature | Business | Amended 2026-12-16: slider direction and default 0.60; about credits from `models.json`; Home loading state; 2026-12-17: Appearance setting; 2026-12-18: real app icons, letter fallback |
-| [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Amended 2026-12-16: skip lines in logcat; by 0055: light mode fields |
+| [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Amended 2026-12-16: skip lines in logcat; by 0055: light mode fields; by 0057: gender model fields |
 | [0047](0047-shield-advanced-settings.md) | Advanced shield settings: the user chooses the shield's parts | Business | Accepted (amended 2026-12-17: ads-only mode on Play; ad rows hidden with `AD_COVER_ALLOWED` off. Amended 2026-12-18: ads-only mode covers Sponsored posts; by 0053 (proposed): Safety check first row; by 0055: Light mode and Cover the rest rows; by 0058: Floating pause button switch) |
 | [0048](0048-user-dns-server.md) | The user's own DNS-over-HTTPS server for the site filter | Policy | Accepted |
 | [0049](0049-sponsored-post-frame-cover.md) | Sponsored posts: cover the post, not the window | Technical | Accepted (amended: Instagram rows, each post checked once, no sticky covers; ads-only mode covers posts with no check) |
@@ -58,5 +58,6 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0052](0052-settings-guide-sheet.md) | A short guide before Android settings open, per phone maker and Android version | Business | Accepted |
 | [0053](0053-agreeing-heads-early-reveal.md) | New people: agreeing heads show them at once; Safety check first | Technical | Proposed (part 1 pending the models CI wrong-reveal numbers) |
 | [0054](0054-reset-settings-per-feature.md) | Reset settings for the screen shield and the site filter, each on its own | Business | Accepted (amended by 0055: Light mode and Cover the rest reset too; by 0058: the floating pause button too) |
-| [0055](0055-light-mode-for-slow-phones.md) | Light mode for slow phones: faces only, the 2 biggest people; Cover the rest | Technical | Accepted 2026-12-19 (not shipped yet) |
+| [0055](0055-light-mode-for-slow-phones.md) | Light mode for slow phones: faces only, the 2 biggest people; Cover the rest | Technical | Accepted 2026-12-19 (not shipped yet; amended by 0057) |
+| [0057](0057-gpu-gender-model-on-slow-phones.md) | Slow phones run the gender model on the graphics chip, only when it is faster | Technical | Accepted 2026-12-20 (not shipped yet; not measured on a phone) |
 | [0058](0058-floating-pause-button.md) | Floating pause button for the screen shield: tap to pause 15 minutes, drag to the X to hide | Business | Accepted 2026-12-20 (not shipped yet) |

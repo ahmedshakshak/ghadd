@@ -3,6 +3,7 @@ package com.ghadd.feature.shield.report
 import com.ghadd.core.detection.GenderResult
 import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.HideRule
@@ -60,8 +61,10 @@ internal class CaptureEntry(
     val lightMode: Boolean = false,
     /** Decision 0055: "Cover the rest" as the shield ran it. */
     val coverRest: Boolean = true,
-    /** Decision 0055: one gender-model run when the models opened, in ms. Null: not measured. */
+    /** Decision 0055: one run of the gender model in use, in ms. Null: not measured. */
     val genderModelMillis: Long? = null,
+    /** Decision 0057: the gender model for the graphics chip was in use for this capture. */
+    val gpuGenderModel: Boolean = false,
 )
 
 /** Builds the log line of one capture: JSON for the report, a short line for logcat. Pure. */
@@ -123,6 +126,7 @@ internal object CaptureLog {
             }
             put("backend", backend)
             put("genderModelMs", entry.genderModelMillis)
+            put("genderModel", if (entry.gpuGenderModel) GenderModelStatus.GPU else GenderModelStatus.DEFAULT)
         }
 
     /** One line for logcat (tag `GhaddDebug`): the app, then each person's decision, rule and answer. */
@@ -135,6 +139,7 @@ internal object CaptureLog {
         val risk = entry.risk?.let { "${it.level} ${it.reason}" } ?: "none"
         return "capture ${entry.packageName} detected ${entry.analysis.detections.size} people ${entry.analysis.tracks.size}" +
             (if (entry.lightMode) " light" else "") +
+            (if (entry.gpuGenderModel) " gender-gpu" else "") +
             (if (people.isEmpty()) "" else ": $people") +
             " | risk $risk shroud ${shroudText(entry)}" +
             (if (entry.anchoredCovers > 0 || entry.veils > 0) " | anchored ${entry.anchoredCovers} veils ${entry.veils}" else "") +

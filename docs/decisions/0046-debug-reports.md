@@ -1,6 +1,6 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`, `SkipCounts`, `ShieldReportState`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`, `ShieldDiagnostics`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen and `ReportShare`, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
@@ -106,6 +106,33 @@ Example:
 - New rules per person: `REST_COVERED` and `REST_SHOWN`, for people light mode does not check.
 - The logcat line says `light` after the people count.
 - No new personal data: a time in ms and two settings.
+
+## Amended by 0057 (2026-12-20): which gender model runs
+
+- `report.json`, `shield.genderModel`, once the models are open:
+  - `inUse`: `default` or `gpu`. `preparing`: true while the graphics chip compiles in the background.
+  - `gpuNotUsed`: `no file`, `fast phone`, `compile failed`, `not faster` or `crash guard`.
+  - `detail`: the file problem, or LiteRT's error text. One line, at most 300 characters.
+  - `compileMs`, `cache` (`hit` or `miss`), `cacheSaved`, `runMs`, `defaultMs`.
+  - `gpuBackend`: the backend the app asked LiteRT for (`automatic`).
+  - `chip`: `socManufacturer` and `socModel` (Android 12 and later, else null) and `hardware`, from `android.os.Build`.
+- `shield.genderModelMs` is the time of the model in use. After a switch that is the graphics chip's time.
+- `report.json` already has the phone's model and Android version. They are not repeated.
+- `log.json`, per capture: `genderModel` (`default` or `gpu`). The logcat line says `gender-gpu` after the people count.
+- No new personal data. Every phone of one model has the same chip names. Nothing is sent automatically.
+
+Example after a failed compile:
+
+```json
+"genderModel": {
+  "inUse": "default",
+  "gpuNotUsed": "compile failed",
+  "detail": "LiteRtException: Failed to compile model",
+  "defaultMs": 1217,
+  "gpuBackend": "automatic",
+  "chip": { "socManufacturer": "Samsung", "socModel": "Exynos 9611", "hardware": "exynos9611" }
+}
+```
 
 ## Amended by 0058 (2026-12-20): the floating pause button
 

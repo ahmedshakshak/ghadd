@@ -36,7 +36,9 @@ import com.ghadd.app.ui.settings.SettingsViewModel
 import com.ghadd.app.ui.theme.GhaddTheme
 import com.ghadd.core.model.Distribution
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.GpuGenderSkip
 import com.ghadd.feature.shield.MetricSummary
 import com.ghadd.feature.shield.MotionSummary
 import com.ghadd.feature.shield.MoveSource
@@ -150,6 +152,62 @@ class ShieldV1ScreensTest {
         text("Frame updates: 58 a second. Cost: p50 0.4 ms, p95 1.5 ms.").performScrollTo().assertIsDisplayed()
         text("Scrolls measured on screenshots: 8 of 9 clear. Cost: p50 2.1 ms.").performScrollTo().assertIsDisplayed()
         text("Views found for covers: 5. Not found: 3.").performScrollTo().assertIsDisplayed()
+    }
+
+    /** Decision 0057: which gender model the shield runs, the default one or the one for the graphics chip. */
+    @Test
+    fun `diagnostics show which gender model runs and why`() {
+        var status: GenderModelStatus? = null
+        val source =
+            object : DiagnosticsSource {
+                override fun metrics() = emptyList<MetricSummary>()
+
+                override fun genderModel() = status
+            }
+        val vm = DiagnosticsViewModel(source, wrongCovers, FakeInstalledApps(SampleData.apps), settings)
+        show { DiagnosticsScreen(vm, onBack = {}) }
+        // The shield has no models open: no row.
+        text("Gender model").assertDoesNotExist()
+
+        fun shown(next: GenderModelStatus) {
+            status = next
+            vm.refresh()
+            compose.waitForIdle()
+        }
+
+        // A fast phone, such as a Galaxy S942B.
+        shown(GenderModelStatus(skip = GpuGenderSkip.FAST_PHONE, defaultMillis = 39))
+        text("Gender model").performScrollTo().assertIsDisplayed()
+        text("In use: the default model").assertIsDisplayed()
+        text("This phone is fast. It does not need the graphics chip model.").assertIsDisplayed()
+        text("One run: 39 ms.").assertIsDisplayed()
+
+        // A slow phone while the graphics chip compiles.
+        shown(GenderModelStatus(preparing = true, defaultMillis = 1217))
+        text("In use: the default model").assertIsDisplayed()
+        text("Preparing the graphics chip model…").assertIsDisplayed()
+
+        // A Galaxy M31 after the switch.
+        val used = GenderModelStatus(gpu = true, compileMillis = 13_900, cacheHit = false, runMillis = 233, defaultMillis = 1217)
+        shown(used)
+        text("In use: the graphics chip model").assertIsDisplayed()
+        text("Prepared in 13900 ms, for the first time. One run: 233 ms. Default model: 1217 ms.").assertIsDisplayed()
+        shown(used.copy(compileMillis = 640, cacheHit = true))
+        text("Prepared in 640 ms, from saved files. One run: 233 ms. Default model: 1217 ms.").assertIsDisplayed()
+
+        // Each reason to stay on the default model has its line.
+        val lines =
+            mapOf(
+                GpuGenderSkip.NO_FILE to "The graphics chip model is not on this phone.",
+                GpuGenderSkip.COMPILE_FAILED to "The graphics chip could not run its model.",
+                GpuGenderSkip.NOT_FASTER to "The graphics chip model was not faster.",
+                GpuGenderSkip.CRASH_GUARD to "The last try stopped Ghadd. Ghadd tries again after an update.",
+            )
+        for ((skip, line) in lines) {
+            shown(GenderModelStatus(skip = skip, defaultMillis = 1217))
+            text("In use: the default model").assertIsDisplayed()
+            text(line).assertIsDisplayed()
+        }
     }
 
     /** Phone review 2026-12-16, item 2a (decision 0044). */

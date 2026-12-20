@@ -57,10 +57,29 @@ sealed interface ModelAvailability {
 }
 
 /**
+ * The result of looking for the gender model for the graphics chip (decision 0057). A missing or bad
+ * file never makes the models [ModelAvailability.Missing]: the shield keeps the default pair.
+ */
+sealed interface GpuModelAvailability {
+    data class Ready(
+        val gpu: ModelSpec.Gpu,
+        val file: File,
+    ) : GpuModelAvailability
+
+    /** [reason] is for logs and reports, not for users. */
+    data class Missing(
+        val reason: String,
+    ) : GpuModelAvailability
+}
+
+/**
  * Finds the detector and classifier, and the optional face models (decision 0043). Looks in
  * [downloadedDir] first, then in the bundled assets.
  * Every file must match the sha256 in its `models.json`. Bundled files are copied once into
  * [bundledCacheDir], because the runtime loads models from files.
+ *
+ * [load] does not look at the model for the graphics chip. [findGpuModel] does, on request
+ * (decision 0057).
  *
  * Never throws for missing or bad models; it returns [ModelAvailability.Missing]. Does disk I/O:
  * call it off the main thread.
@@ -78,6 +97,28 @@ class ModelStore(
         val first = (downloaded as ModelAvailability.Missing).reason
         val second = (fromAssets as ModelAvailability.Missing).reason
         return ModelAvailability.Missing("downloaded: $first; bundled: $second")
+    }
+
+    /**
+     * Decision 0057: the file `spec.gpu` names. Looks in [downloadedDir] first, then in the bundled
+     * assets, and checks its sha256. The hash fixes the content, so the file may come from either
+     * place, whatever the origin of [spec]. Reads the whole file: call it off the shield's threads.
+     */
+    fun findGpuModel(spec: ModelSpec): GpuModelAvailability {
+        val gpu = spec.gpu ?: return GpuModelAvailability.Missing(spec.gpuProblem ?: NO_GPU_SECTION)
+        return try {
+            val downloaded = checkDownloaded(gpu.file, gpu.sha256) ?: return GpuModelAvailability.Ready(gpu, File(downloadedDir, gpu.file))
+            if (!bundledCacheDir.isDirectory && !bundledCacheDir.mkdirs()) {
+                return GpuModelAvailability.Missing("downloaded: $downloaded; bundled: cannot create $bundledCacheDir")
+            }
+            val cached = File(bundledCacheDir, gpu.file)
+            val bundled = cacheBundled(gpu.file, gpu.sha256) ?: return GpuModelAvailability.Ready(gpu, cached)
+            // A copy from an older models release has the wrong hash now.
+            cached.delete()
+            GpuModelAvailability.Missing("downloaded: $downloaded; bundled: $bundled")
+        } catch (e: IOException) {
+            GpuModelAvailability.Missing("cannot read ${gpu.file}: ${e.message}")
+        }
     }
 
     private fun loadDownloaded(): ModelAvailability {
@@ -128,8 +169,8 @@ class ModelStore(
         // Face models are optional: a bad one only turns the face path off.
         val faceProblem = spec.faceFiles.firstNotNullOfOrNull { (name, sha256) -> cacheBundled(name, sha256) }
         val kept = if (faceProblem == null) spec else spec.withoutFaces(faceProblem)
-        // Files from an older app version are no longer needed.
-        val wanted = (kept.files + kept.faceFiles).map { it.first }.toSet()
+        // Files from an older app version are no longer needed. The copy for the graphics chip stays (decision 0057).
+        val wanted = (kept.files + kept.faceFiles).map { it.first }.toSet() + listOfNotNull(kept.gpu?.file)
         bundledCacheDir.listFiles()?.filter { it.name !in wanted }?.forEach { it.delete() }
         return ready(kept, bundledCacheDir, ModelAvailability.Origin.BUNDLED)
     }
@@ -183,6 +224,9 @@ class ModelStore(
     companion object {
         /** Asset folder of bundled models. The build fetches them there (decision 0029). */
         const val ASSET_DIRECTORY = "models"
+
+        /** Why there is no model for the graphics chip when `models.json` names none (decision 0057). */
+        const val NO_GPU_SECTION = "${ModelSpec.FILE_NAME} has no ${ModelSpec.GPU} section"
 
         /** Downloaded models in `filesDir/models`, then bundled assets via `noBackupFilesDir/models-bundled`. */
         fun create(context: Context): ModelStore =

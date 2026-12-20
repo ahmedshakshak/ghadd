@@ -1,6 +1,6 @@
 # 0029. Shield runtime: capture, rendering, models and battery
 
-- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046; shroud labels added 2026-12-16, phone review item 18; the corner X search, item 27; a touchable "Close ad" window was added and removed the same day; 0058 adds the floating pause button's windows)
+- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046; shroud labels added 2026-12-16, phone review item 18; the corner X search, item 27; a touchable "Close ad" window was added and removed the same day; amended by 0057: a second model thread, the graphics-chip gender file in the build; 0058 adds the floating pause button's windows)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `core:detection` (`ModelSpec`, `ModelStore`, LiteRT runners, `fetchModels` task), `feature:shield` (`CaptureScheduler`, `ShieldController`, `FrameAnalyzer`, `OverlayRenderer`, `GhaddAccessibilityService`)
@@ -116,6 +116,12 @@ Decision 0014 (amended) adds ways out of a covered ad. The runtime changes:
 - **Close buttons.** The X check runs on every capture under an ad cover, on all four corners, in dp-sized areas, also after the element tree found a button (for the debug log). The 4 x 4 grid of 12% squares is gone. A found X goes after 3 checks in a row miss it.
 - **Captures.** A flagged ad with no close button is captured once a second for its first minute, without screen events. Each capture under an ad cover asks for an element-tree read (at most two a second, as before).
 - **Corners.** 5 s after the ad opened, 56 dp squares at the corners of the ad window inside the app area are cut out of the cover, except where a hidden person's cover reaches.
+
+## Amended by 0057 (2026-12-20): the gender model for the graphics chip
+
+- **Threads.** On a slow phone a second thread, "ghadd-gpu-model", compiles and runs the gender encoder for the graphics chip. The inference thread sends each run to it and waits. Every other model stays on "ghadd-shield".
+- **`ModelStore`.** `load` is unchanged. `findGpuModel` finds the optional file on request: the downloaded folder first, then the assets, with the sha256 check. A missing or bad file never makes the models missing.
+- **Build-time fetch.** The tasks also take `gender-gpu.tflite` when `models.json` has a `gpu` section. It is optional: the build passes without it. `-Pghadd.bundleGpuModel=false` leaves it out. Builds from `-Pghadd.modelsDir` keep their files in their own folder.
 
 ## Amended by 0058 (2026-12-20): the floating pause button's windows
 

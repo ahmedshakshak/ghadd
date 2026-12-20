@@ -1,6 +1,6 @@
 # 0025. Detection models: YOLO11n and TinyCLIP 8M with a gender head
 
-- **Status:** Accepted (gender classifier amended by 0043: TinyCLIP ViT-39M/16, one encoder for the body and face heads, heads in `models.json`)
+- **Status:** Accepted (gender classifier amended by 0043: TinyCLIP ViT-39M/16, one encoder for the body and face heads, heads in `models.json`; amended by 0057: slow phones run a float16 copy on the graphics chip)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `ml/`, `.github/workflows/models.yml`, `android/core/detection`, `docs/architecture/model-format.md`, app licenses screen
@@ -103,3 +103,14 @@ Why TinyCLIP ViT-8M/16:
 - **OpenAI CLIP:** its model card calls any deployed use out of scope.
 - **PA-100K** for the head: its repo states CC BY 4.0, but it is surveillance footage of pedestrians, a poor match for screen content, and it downloads only by hand from Google Drive or Baidu. Not used now.
 - **Zero-shot prompts instead of a trained head:** within three points of the trained head for every candidate, and better for two (OpenCLIP ViT-B/32, PE-Core S16 at 224 px). The head wins for TinyCLIP 8M. The contract still supports zero-shot (`output.format = "embedding"`).
+
+## Amended by 0057 (2026-12-20): a float16 copy for the graphics chip
+
+This record says the classifier's int8 layers run on the CPU, and that the app should run the classifier there. That stays true for `gender.tflite`.
+
+- On a Galaxy M31 the graphics chip does not compile `gender.tflite` at all. It runs on the processor: 1.2 to 1.6 s per run.
+- A float16 file of the same encoder, `gender-gpu.tflite` (77.8 MB, decision 0056), runs on that graphics chip in 233 ms.
+- On the processor the float16 file takes 2,040 ms. So the app uses it on the graphics chip only (0057).
+- `models.json` names it in an optional `gpu` object, with its own heads and fusion values.
+- Release assets and bundled models gain `gender-gpu.tflite`. `models.lock.json` may list it.
+- The bundled models are then about 121 MB, not 43.6 MB.

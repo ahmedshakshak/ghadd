@@ -60,6 +60,12 @@ fun ModuleDependency.excludeGooglePlay() {
  * the build (decision 0040). Skip the fetch with `-Pghadd.fetchModels=false`. Take the files from
  * a local folder instead with `-Pghadd.modelsDir=<path>`, for example in an offline F-Droid build;
  * the same checks apply.
+ *
+ * The gender model for the graphics chip (decision 0057) is bundled when `models.json` has a `gpu`
+ * section. It is optional: with no section, or no such file in the release, the build passes and
+ * bundles the rest. Its sha256 comes from `models.json`, which a release build pins. A release
+ * build fails only when `models.lock.json` lists the file and it cannot be taken. Leave the file
+ * out with `-Pghadd.bundleGpuModel=false`.
  */
 abstract class FetchModelsTask : DefaultTask() {
     @get:Input
@@ -71,6 +77,10 @@ abstract class FetchModelsTask : DefaultTask() {
     /** File name to sha256 from `models.lock.json`. Empty for debug builds. */
     @get:Input
     abstract val pinned: MapProperty<String, String>
+
+    /** False leaves the gender model for the graphics chip out of the build. */
+    @get:Input
+    abstract val bundleGpu: Property<Boolean>
 
     /** A local folder with the files, used instead of [baseUrl]. */
     @get:Optional
@@ -84,7 +94,8 @@ abstract class FetchModelsTask : DefaultTask() {
     fun run() {
         val dir = outputDir.get().asFile.resolve("models")
         dir.mkdirs()
-        if (!fetch.get() && !localDir.isPresent) {
+        val canRead = fetch.get() || localDir.isPresent
+        if (!canRead) {
             if (pinned.get().isEmpty()) {
                 logger.info("ghadd: model fetch disabled; the build bundles only the files already in $dir")
             } else if (!complete(dir)) {
@@ -92,35 +103,98 @@ abstract class FetchModelsTask : DefaultTask() {
                 dir.listFiles()?.forEach { it.delete() }
                 logger.warn("ghadd: model fetch disabled; this release build has no models")
             }
-            return
-        }
-        if (complete(dir)) {
+        } else if (complete(dir)) {
             logger.info("ghadd: models present in $dir")
-            return
-        }
-        try {
-            download(dir)
-        } catch (e: Exception) {
-            dir.listFiles()?.forEach { it.delete() }
-            if (pinned.get().isNotEmpty()) {
-                throw GradleException("ghadd: pinned models not taken from ${source()}: ${e.message}", e)
+        } else {
+            try {
+                download(dir)
+            } catch (e: Exception) {
+                dir.listFiles()?.forEach { it.delete() }
+                if (pinned.get().isNotEmpty()) {
+                    throw GradleException("ghadd: pinned models not taken from ${source()}: ${e.message}", e)
+                }
+                logger.warn("ghadd: models not downloaded (${e.javaClass.simpleName}: ${e.message}). The app will report models missing.")
             }
-            logger.warn("ghadd: models not downloaded (${e.javaClass.simpleName}: ${e.message}). The app will report models missing.")
         }
+        syncGpuModel(dir, canRead)
     }
 
     private fun complete(dir: File): Boolean {
-        val lock = pinned.get()
+        // The lock's entry for the graphics chip is optional: syncGpuModel handles it.
+        val lock = pinned.get() - GPU_MODEL
         if (lock.isNotEmpty()) {
             return lock.all { (name, sha) -> dir.resolve(name).let { it.isFile && sha256(it.readBytes()).equals(sha, ignoreCase = true) } }
         }
         val manifest = dir.resolve("models.json")
         if (!manifest.isFile || !dir.resolve(NOTICE).isFile) return false
+        // A changed local folder is copied again.
+        val local = localDir.orNull?.asFile?.resolve("models.json")
+        if (local != null && !(local.isFile && local.readBytes().contentEquals(manifest.readBytes()))) return false
         return try {
             modelFiles(manifest.readText()).all { (name, _) -> dir.resolve(name).let { it.isFile && it.length() > 0 } }
         } catch (e: Exception) {
             false
         }
+    }
+
+    /**
+     * Decision 0057: puts the gender model for the graphics chip next to the others, when `models.json`
+     * in [dir] names one. Optional: a file that cannot be taken is left out with a warning, and the
+     * app keeps the default model. Only a file `models.lock.json` lists must be there.
+     */
+    private fun syncGpuModel(
+        dir: File,
+        canRead: Boolean,
+    ) {
+        val manifest = dir.resolve("models.json")
+        if (!manifest.isFile) return
+        val locked = pinned.get()[GPU_MODEL]
+        val entry =
+            try {
+                gpuModelFile(manifest.readText())
+            } catch (e: Exception) {
+                logger.warn("ghadd: models.json has a bad gpu section (${e.message}); no model for the graphics chip is bundled")
+                null
+            }
+        if (entry == null) {
+            val promised = locked != null && bundleGpu.get()
+            if (promised) throw GradleException("ghadd: models.lock.json lists $GPU_MODEL, but models.json names none")
+            return
+        }
+        val (name, sha) = entry
+        val target = dir.resolve(name)
+        if (!bundleGpu.get()) {
+            target.delete()
+            logger.lifecycle("ghadd: $name left out of the build (ghadd.bundleGpuModel=false)")
+            return
+        }
+        try {
+            check(locked == null || locked.equals(sha, ignoreCase = true)) { "$name: models.json and models.lock.json disagree" }
+            if (target.isFile && sha256(target.readBytes()).equals(sha, ignoreCase = true)) return
+            target.delete()
+            check(canRead) { "model fetch disabled" }
+            val bytes = readSource(name)
+            val actual = sha256(bytes)
+            check(actual.equals(sha, ignoreCase = true)) { "$name: sha256 $actual does not match models.json" }
+            writeAtomically(target, bytes)
+            logger.lifecycle("ghadd: copied $name (${bytes.size / 1_000_000} MB, for the graphics chip) from ${source()} into $dir")
+        } catch (e: Exception) {
+            target.delete()
+            if (locked != null) throw GradleException("ghadd: pinned $name not taken from ${source()}: ${e.message}", e)
+            logger.warn("ghadd: $name not bundled (${e.javaClass.simpleName}: ${e.message}). The app keeps the default gender model.")
+        }
+    }
+
+    private fun readSource(name: String): ByteArray {
+        val local = localDir.orNull?.asFile
+        if (local != null) return local.resolve(name).readBytes()
+        val client =
+            HttpClient
+                .newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build()
+        return get(client, "${baseUrl.get().trimEnd('/')}/$name")
     }
 
     private fun download(dir: File) {
@@ -133,7 +207,7 @@ abstract class FetchModelsTask : DefaultTask() {
         val local = localDir.orNull?.asFile
         val base = baseUrl.get().trimEnd('/')
         val read = { name: String -> if (local != null) local.resolve(name).readBytes() else get(client, "$base/$name") }
-        val lock = pinned.get()
+        val lock = pinned.get() - GPU_MODEL
         val manifestBytes = read("models.json")
         checkPinned("models.json", manifestBytes)
         val files = modelFiles(manifestBytes.decodeToString())
@@ -202,6 +276,28 @@ abstract class FetchModelsTask : DefaultTask() {
         return unique
     }
 
+    /**
+     * File name and sha256 of the gender model for the graphics chip, or null when models.json has
+     * no `gpu` section (decision 0057). Its two entries must name one file.
+     */
+    private fun gpuModelFile(json: String): Pair<String, String>? {
+        val root = JsonSlurper().parseText(json) as Map<*, *>
+        val gpu = root["gpu"] ?: return null
+        val entries =
+            listOf("genderClassifier", "faceGender").map { key ->
+                val entry = (gpu as? Map<*, *>)?.get(key) as? Map<*, *> ?: error("gpu.$key missing")
+                val name = entry["file"] as? String ?: error("gpu.$key.file missing")
+                val sha = entry["sha256"] as? String ?: error("gpu.$key.sha256 missing")
+                name to sha
+            }
+        val (name, sha) = entries.first()
+        check(entries.all { it == entries.first() }) { "gpu entries name different files" }
+        check(Regex("[A-Za-z0-9._-]+").matches(name) && name != "models.json" && name != NOTICE) { "bad file name: $name" }
+        check(Regex("[0-9a-fA-F]{64}").matches(sha)) { "gpu sha256 must be 64 hex digits" }
+        check(modelFiles(json).none { it.first == name }) { "gpu uses another model's file" }
+        return name to sha
+    }
+
     private fun writeAtomically(
         target: File,
         bytes: ByteArray,
@@ -213,6 +309,9 @@ abstract class FetchModelsTask : DefaultTask() {
 
     private companion object {
         const val NOTICE = "NOTICE.txt"
+
+        /** The name `models.lock.json` may list for the graphics chip model (decision 0057). */
+        const val GPU_MODEL = "gender-gpu.tflite"
     }
 }
 
@@ -226,9 +325,10 @@ val modelsLock: Pair<String, Map<String, String>> =
         val files = entries.associate { (name, sha) -> name.toString() to sha.toString() }
         val required = setOf("models.json", "detector.tflite", "gender.tflite", "NOTICE.txt")
         // The face path (decision 0043) adds the face detector, and a face encoder unless it shares gender.tflite.
-        val faces = setOf("face_detector.tflite", "face_gender.tflite")
-        check(files.keys.containsAll(required) && (files.keys - required).all { it in faces }) {
-            "models.lock.json: files must be $required, plus any of $faces for the face path"
+        // Decision 0057 adds the gender model for the graphics chip.
+        val optional = setOf("face_detector.tflite", "face_gender.tflite", "gender-gpu.tflite")
+        check(files.keys.containsAll(required) && (files.keys - required).all { it in optional }) {
+            "models.lock.json: files must be $required, plus any of $optional"
         }
         check(files.values.all { Regex("[0-9a-f]{64}").matches(it) }) { "models.lock.json: every sha256 must be 64 lowercase hex digits" }
         tag to files
@@ -242,6 +342,9 @@ val fetchModelsEnabled =
 
 val localModelsDir = providers.gradleProperty("ghadd.modelsDir").map { rootProject.layout.projectDirectory.dir(it) }
 
+/** Decision 0057: on by default. `-Pghadd.bundleGpuModel=false` leaves the graphics chip model out. */
+val bundleGpuModel = providers.gradleProperty("ghadd.bundleGpuModel").map { it.toBoolean() }.orElse(true)
+
 val fetchModels =
     tasks.register<FetchModelsTask>("fetchModels") {
         description = "Debug builds: models from the rolling models-latest release."
@@ -252,8 +355,12 @@ val fetchModels =
         )
         fetch.set(fetchModelsEnabled)
         pinned.set(emptyMap())
+        bundleGpu.set(bundleGpuModel)
         localDir.set(localModelsDir)
-        outputDir.set(layout.buildDirectory.dir("generated/ghadd/modelAssets"))
+        // Files from a local folder stay apart from downloaded ones, so neither is taken for the other.
+        outputDir.set(
+            layout.buildDirectory.dir(if (localModelsDir.isPresent) "generated/ghadd/modelAssetsLocal" else "generated/ghadd/modelAssets"),
+        )
         // Runs every build, but only downloads when files are absent.
         outputs.upToDateWhen { false }
     }
@@ -264,6 +371,7 @@ val fetchPinnedModels =
         baseUrl.set("https://github.com/ahmedshakshak/ghadd/releases/download/${modelsLock.first}")
         fetch.set(fetchModelsEnabled)
         pinned.set(modelsLock.second)
+        bundleGpu.set(bundleGpuModel)
         localDir.set(localModelsDir)
         outputDir.set(layout.buildDirectory.dir("generated/ghadd/modelAssetsPinned"))
         outputs.upToDateWhen { false }
