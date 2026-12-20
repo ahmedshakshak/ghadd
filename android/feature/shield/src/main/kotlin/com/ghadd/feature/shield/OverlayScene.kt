@@ -129,7 +129,8 @@ object DetectionLabel {
  * scrolled content no check has seen yet (item 16): new content entering a list, or a whole list
  * whose scroll could not be measured. [posts] cover Sponsored posts first, each at its own frame
  * (decision 0049). [peek] lifts every cover for one ad peek on Android 11 to 13 (decision 0060):
- * the window stays, and draws nothing.
+ * the window stays, and draws nothing. [frost] frosts the covers where the phone can (decision 0061);
+ * null keeps the look of [style].
  */
 data class OverlayScene(
     val style: HideStyle,
@@ -139,6 +140,7 @@ data class OverlayScene(
     val veils: List<BoundingBox> = emptyList(),
     val posts: List<Shroud> = emptyList(),
     val peek: Boolean = false,
+    val frost: Frost? = null,
 ) {
     val isEmpty: Boolean get() = patches.isEmpty() && shroud == null && marks.isEmpty() && veils.isEmpty() && posts.isEmpty()
 

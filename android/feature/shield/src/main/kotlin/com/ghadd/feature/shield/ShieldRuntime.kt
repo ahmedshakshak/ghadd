@@ -32,6 +32,7 @@ import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.detection.litert.DetectionModels
 import com.ghadd.core.detection.litert.GpuGenderModel
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.GpuGenderChoice
 import com.ghadd.core.model.GpuGenderSkip
@@ -100,7 +101,13 @@ internal class ShieldRuntime(
             SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.e(TAG, "shield error", e) },
         )
 
-    private val renderer = OverlayRenderer(service) { pauseButton.raise() }
+    private val renderer =
+        OverlayRenderer(
+            service,
+            onAttached = { pauseButton.raise() },
+            onFrost = { Log.i(TAG, it) },
+            onBlurChange = { report.frost = it },
+        )
 
     /** Decision 0060: brings an ad peek's covers back the moment Android answers. */
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -217,8 +224,10 @@ internal class ShieldRuntime(
             }
         ContextCompat.registerReceiver(service, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         host.settingsRepository.settings
-            .onEach(controller::updateSettings)
-            .catch { Log.e(TAG, "settings stream failed", it) }
+            .onEach {
+                renderer.prepare(it?.coverLook == CoverLook.FROSTED)
+                controller.updateSettings(it)
+            }.catch { Log.e(TAG, "settings stream failed", it) }
             .launchIn(scope)
         host.coverProtectedScreens
             .onEach(controller::setCoverProtectedScreens)
@@ -239,6 +248,7 @@ internal class ShieldRuntime(
         }
         scope.launch { loadModels() }
         pauseButton.start()
+        renderer.start()
     }
 
     fun stop() {
@@ -249,6 +259,7 @@ internal class ShieldRuntime(
         pauseButton.stop()
         ShieldStatus.setGenderModel(null)
         renderer.detach()
+        report.frost = null
         recorder?.close()
         try {
             service.unregisterReceiver(screenReceiver)
@@ -716,7 +727,7 @@ internal class ShieldRuntime(
         if (debug) {
             Log.d(
                 TAG,
-                "render ${scene.style} patches ${scene.patches.map {
+                "render ${scene.style} frost ${scene.frost?.radiusPx} patches ${scene.patches.map {
                     it.box
                 }} shroud ${scene.shroud?.reason} posts ${scene.posts.map { it.bounds }}",
             )

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How covers look: Solid or Frosted, with a strength slider and a preview (decision 0061). -->
+<resources>
+    <string name="cover_look_title">How covers look</string>
+    <string name="cover_look_solid">Solid</string>
+    <string name="cover_look_solid_desc">A calm solid colour. Nothing shows through.</string>
+    <string name="cover_look_coarse">Coarse blur</string>
+    <string name="cover_look_coarse_desc">People get a coarse blur. Other covers are solid.</string>
+    <string name="cover_look_frosted">Frosted</string>
+    <string name="cover_look_frosted_desc">What is behind a cover shows heavily blurred, like frosted glass. A video keeps moving under it.</string>
+    <string name="cover_look_strength">Blur strength</string>
+    <string name="cover_look_strength_slider">Frosted blur strength</string>
+    <string name="cover_look_strength_less">Lighter</string>
+    <string name="cover_look_strength_more">Stronger</string>
+    <string name="cover_look_strength_hint">Even the lightest stop hides faces and body shapes.</string>
+    <string name="cover_look_preview">Preview</string>
+    <string name="cover_look_preview_desc">A drawn landscape with a cover in the middle, in the chosen look</string>
+    <string name="cover_look_unavailable_old">Frosted is not available on this phone. It needs Android 12 or newer. Covers look as with %1$s.</string>
+    <string name="cover_look_unavailable_phone">Frosted is not available on this phone now. Until it is, covers look as with %1$s.</string>
+    <string name="cover_look_unavailable_battery">Battery saver turned blur off. Until it is off, covers look as with %1$s.</string>
+    <string name="diag_section_frost">Frosted covers</string>
+    <string name="diag_frost_available">Available now.</string>
+    <string name="diag_frost_old">Not available: Android 11 cannot blur behind a window.</string>
+    <string name="diag_frost_battery">Off now: battery saver turned blur off.</string>
+    <string name="diag_frost_phone">Off now: the phone turned blur off. Some phones never allow it. Heat or a phone setting can also turn it off.</string>
+    <string name="diag_frost_choice">Chosen look: %1$s. Blur radius: %2$d dp.</string>
+</resources>

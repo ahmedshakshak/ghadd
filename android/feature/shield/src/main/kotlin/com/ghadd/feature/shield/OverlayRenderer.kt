@@ -8,6 +8,10 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
@@ -17,11 +21,13 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.FrostAvailability
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.withTimeoutOrNull
@@ -37,16 +43,114 @@ internal class OverlayRenderer(
     private val context: Context,
     /** Called after the overlay window is added. Windows added before it are now below it (decision 0058). */
     private val onAttached: () -> Unit = {},
+    /** Decision 0061: frosted windows shown now and blur on or off, for logs. */
+    private val onFrost: (String) -> Unit = {},
+    /** Decision 0061: blur across windows went on or off. */
+    private val onBlurChange: (FrostAvailability) -> Unit = {},
 ) {
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private var view: OverlayView? = null
 
+    // Decision 0061: frosted covers. A few windows under the overlay blur what is behind each cover.
+    private val handler = Handler(Looper.getMainLooper())
+    private val blur =
+        CrossWindowBlur(context) {
+            onBlurChange(availability())
+            replan()
+        }
+    private val planner = FrostPlanner()
+    private var pool: List<FrostWindow>? = null
+    private var frostWanted = false
+
+    /** Android refused a frosted window: the covers stay solid until the shield starts again. */
+    private var poolFailed = false
+    private var current: OverlayScene = OverlayScene.EMPTY
+    private val retry = Runnable { replan() }
+    private var frostNote: String? = null
+
+    /** Decision 0061: listens for blur going on or off, and reports where it stands now. */
+    fun start() {
+        blur.start()
+        onBlurChange(availability())
+    }
+
+    private fun availability(): FrostAvailability = blur.availability
+
     fun render(scene: OverlayScene) {
+        current = scene
+        // An empty scene from the controller still says the look, so the windows are ready before the first cover.
+        if (scene.frost != null) {
+            frostWanted = true
+        } else if (!scene.isEmpty) {
+            frostWanted = false
+        }
+        val glass = frost(scene)
         if (scene.isEmpty && view == null) return
         val v = view ?: attach() ?: return
-        v.scene = scene
+        v.show(scene, glass)
         // A hidden window has no surface, so an empty overlay costs no composition.
         v.visibility = if (scene.isEmpty) View.GONE else View.VISIBLE
+    }
+
+    /**
+     * Decision 0061: the user's look. Frosted adds the windows now if the overlay shows nothing, so
+     * the first cover does not wait for them.
+     */
+    fun prepare(frosted: Boolean) {
+        if (!frosted || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        frostWanted = true
+        if (pool == null && !poolFailed) addPool()
+    }
+
+    private fun replan() {
+        handler.removeCallbacks(retry)
+        render(current)
+    }
+
+    /**
+     * Decision 0061: plans the frosted windows for [scene] and returns where each cover is glass.
+     * The windows must sit under the overlay, so they are added while the overlay shows nothing.
+     */
+    private fun frost(scene: OverlayScene): Map<FrostKey, BoundingBox> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return emptyMap()
+        if (frostWanted && pool == null && !poolFailed) addPool()
+        val windows = pool ?: return emptyMap()
+        val available = blur.enabled
+        val corner = PERSON_CORNER_DP * context.resources.displayMetrics.density
+        val frame = planner.plan(FrostTargets.of(scene, corner), available, SystemClock.uptimeMillis(), scene.frost?.radiusPx ?: 0)
+        for (op in frame.ops) {
+            val window = windows.getOrNull(op.slot) ?: continue
+            when (op) {
+                is FrostOp.Place -> window.place(op.rect, op.cornerPx, op.radiusPx) { if (planner.confirm(op.slot, op.rect)) replan() }
+                is FrostOp.Hide -> window.hide()
+            }
+        }
+        handler.removeCallbacks(retry)
+        // Never sooner than the next frame: a plan must not spin the main thread.
+        frame.retryAtMillis?.let { handler.postAtTime(retry, maxOf(it, SystemClock.uptimeMillis() + MIN_RETRY_MILLIS)) }
+        val note = "frost windows ${planner.windowsUp}, glass ${frame.glass.size}, blur ${if (available) "on" else "off"}"
+        if (scene.frost != null && note != frostNote) {
+            frostNote = note
+            onFrost(note)
+        }
+        return frame.glass
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun addPool() {
+        val v = view
+        // A shown overlay cannot go below new windows without a gap, so wait until it shows nothing.
+        if (v != null && v.visibility == View.VISIBLE) return
+        if (v != null) detachOverlay()
+        val start = SystemClock.uptimeMillis()
+        val windows = List(FrostTargets.MAX_WINDOWS) { FrostWindow(context, COVER_COLOR) }
+        if (windows.all { it.add() }) {
+            pool = windows
+            onFrost("frost windows added: ${windows.size} in ${SystemClock.uptimeMillis() - start} ms")
+        } else {
+            windows.forEach { it.remove() }
+            poolFailed = true
+        }
     }
 
     /**
@@ -69,8 +173,19 @@ internal class OverlayRenderer(
         }
     }
 
-    /** Removes the window. The next non-empty scene adds it again. */
+    /** Removes the windows. The next non-empty scene adds them again. */
     fun detach() {
+        detachOverlay()
+        handler.removeCallbacks(retry)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) pool?.forEach { it.remove() }
+        pool = null
+        planner.reset()
+        blur.stop()
+        poolFailed = false
+        current = OverlayScene.EMPTY
+    }
+
+    private fun detachOverlay() {
         val v = view ?: return
         view = null
         try {
@@ -113,13 +228,21 @@ internal class OverlayRenderer(
     private class OverlayView(
         context: Context,
     ) : View(context) {
-        var scene: OverlayScene = OverlayScene.EMPTY
-            set(value) {
-                if (field == value) return
-                field = value
-                announce(value.shroud?.label ?: value.posts.firstOrNull()?.label)
-                invalidate()
-            }
+        private var scene: OverlayScene = OverlayScene.EMPTY
+
+        /** Decision 0061: where each frosted cover is glass. Solid everywhere else. */
+        private var glass: Map<FrostKey, BoundingBox> = emptyMap()
+
+        fun show(
+            scene: OverlayScene,
+            glass: Map<FrostKey, BoundingBox>,
+        ) {
+            if (this.scene == scene && this.glass == glass) return
+            this.scene = scene
+            this.glass = glass
+            announce(scene.shroud?.label ?: scene.posts.firstOrNull()?.label)
+            invalidate()
+        }
 
         init {
             // Item 18: TalkBack reads a new label once. Countdowns tick without a new announcement.
@@ -129,6 +252,7 @@ internal class OverlayRenderer(
         private val density = resources.displayMetrics.density
         private val coverPaint = Paint().apply { color = COVER_COLOR }
         private val tintPaint = Paint().apply { color = BLUR_TINT }
+        private val frostPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = FROST_TINT }
         private val veilPaint = Paint().apply { color = VEIL_COLOR }
         private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
@@ -175,6 +299,10 @@ internal class OverlayRenderer(
             val current = scene
             // Decision 0060: an ad peek. The window keeps its surface, so the covers come back in one frame.
             if (current.peek) return
+            if (glass.isNotEmpty()) {
+                drawFrosted(canvas, current)
+                return
+            }
             used.clear()
             for (patch in current.patches) {
                 rect.set(patch.box)
@@ -184,7 +312,7 @@ internal class OverlayRenderer(
                     canvas.drawBitmap(blurBitmap(patch.trackId, blur), null, rect, bitmapPaint)
                     canvas.drawRect(rect, tintPaint)
                 } else {
-                    val radius = 8 * density
+                    val radius = PERSON_CORNER_DP * density
                     canvas.drawRoundRect(rect, radius, radius, coverPaint)
                     drawIcon(canvas, rect)
                 }
@@ -199,6 +327,113 @@ internal class OverlayRenderer(
             current.shroud?.let { drawShroud(canvas, it) }
             // Developer view last, on top of every cover: outlines and text only (decision 0044).
             for (mark in current.marks) drawMark(canvas, mark)
+        }
+
+        /**
+         * Decision 0061: the scene with frosted covers. Glass parts show the blur of the window below,
+         * under a light tint. Every other part of a cover is drawn solid, as before. Icons and labels
+         * go on top.
+         */
+        private fun drawFrosted(
+            canvas: Canvas,
+            current: OverlayScene,
+        ) {
+            used.clear()
+            val radius = PERSON_CORNER_DP * density
+            canvas.withSave {
+                for (g in glass.values) {
+                    rect.set(g)
+                    clipOutRect(rect)
+                }
+                for (patch in current.patches) {
+                    rect.set(patch.box)
+                    val blur = patch.blur
+                    if (current.style == HideStyle.BLUR && blur != null) {
+                        used.add(patch.trackId)
+                        drawBitmap(blurBitmap(patch.trackId, blur), null, rect, bitmapPaint)
+                        drawRect(rect, tintPaint)
+                    } else {
+                        drawRoundRect(rect, radius, radius, coverPaint)
+                    }
+                }
+                for (veil in current.veils) {
+                    rect.set(veil)
+                    drawRect(rect, veilPaint)
+                }
+                for (post in current.posts) fillShroud(this, post)
+                current.shroud?.let { fillShroud(this, it) }
+            }
+            blurBitmaps.keys.retainAll(used)
+            for ((key, g) in glass) {
+                val cover = coverOf(current, key) ?: continue
+                canvas.withSave {
+                    rect.set(g)
+                    clipRect(rect)
+                    rect.set(cover)
+                    val r = if (key is FrostKey.Person) radius else 0f
+                    drawRoundRect(rect, r, r, frostPaint)
+                }
+            }
+            val shroud = current.shroud
+            for (patch in current.patches) {
+                if (current.style == HideStyle.BLUR && patch.blur != null && FrostKey.Person(patch.trackId) !in glass) continue
+                // The window cover is drawn over people: their icons must not show on it.
+                if (shroud != null && underShroud(patch.box, shroud)) continue
+                rect.set(patch.box)
+                drawIcon(canvas, rect)
+            }
+            for (post in current.posts) {
+                // The window cover is drawn over the posts: a post's label must not show on it.
+                if (shroud == null || shroud.bounds.intersection(post.bounds) == 0f) labelShroud(canvas, post)
+            }
+            shroud?.let { labelShroud(canvas, it) }
+            for (mark in current.marks) drawMark(canvas, mark)
+        }
+
+        private fun underShroud(
+            box: BoundingBox,
+            shroud: Shroud,
+        ): Boolean {
+            val x = (box.left + box.right) / 2
+            val y = (box.top + box.bottom) / 2
+            val b = shroud.bounds
+            if (x < b.left || x >= b.right || y < b.top || y >= b.bottom) return false
+            return shroud.cutouts.none { x >= it.left && x < it.right && y >= it.top && y < it.bottom }
+        }
+
+        private fun coverOf(
+            current: OverlayScene,
+            key: FrostKey,
+        ): BoundingBox? =
+            when (key) {
+                is FrostKey.Person -> current.patches.firstOrNull { it.trackId == key.trackId }?.box
+                is FrostKey.Post -> current.posts.getOrNull(key.index)?.bounds
+                is FrostKey.Shroud -> current.shroud?.bounds
+            }
+
+        private fun fillShroud(
+            canvas: Canvas,
+            shroud: Shroud,
+        ) {
+            canvas.withSave {
+                for (cutout in shroud.cutouts) {
+                    rect.set(cutout)
+                    clipOutRect(rect)
+                }
+                rect.set(shroud.bounds)
+                drawRect(rect, coverPaint)
+            }
+        }
+
+        private fun labelShroud(
+            canvas: Canvas,
+            shroud: Shroud,
+        ) {
+            val label = shroud.label
+            if (label == null || !drawLabel(canvas, shroud, label)) {
+                rect.set(shroud.bounds)
+                drawIcon(canvas, rect)
+            }
         }
 
         private fun drawMark(
@@ -220,19 +455,8 @@ internal class OverlayRenderer(
             canvas: Canvas,
             shroud: Shroud,
         ) {
-            canvas.withSave {
-                for (cutout in shroud.cutouts) {
-                    rect.set(cutout)
-                    clipOutRect(rect)
-                }
-                rect.set(shroud.bounds)
-                drawRect(rect, coverPaint)
-            }
-            val label = shroud.label
-            if (label == null || !drawLabel(canvas, shroud, label)) {
-                rect.set(shroud.bounds)
-                drawIcon(canvas, rect)
-            }
+            fillShroud(canvas, shroud)
+            labelShroud(canvas, shroud)
         }
 
         /**
@@ -381,10 +605,13 @@ internal class OverlayRenderer(
         const val DRAWN_TIMEOUT_MILLIS = 100L
 
         /** Calm slate green, fully opaque. [CoverInFrame] looks for it in a peek frame (decision 0060). */
-        const val COVER_COLOR = 0xFF3E4A47.toInt()
+        const val COVER_COLOR = CoverColors.SOLID
 
-        /** Mutes the blur's colors a little more. */
-        const val BLUR_TINT = 0x553E4A47
+        private const val MIN_RETRY_MILLIS = 16L
+
+        const val BLUR_TINT = CoverColors.BLUR_TINT
+        const val FROST_TINT = CoverColors.FROST_TINT
+        const val PERSON_CORNER_DP = CoverColors.PERSON_CORNER_DP
 
         /**
          * Item 16: unchecked scrolled content. The cover's slate at 90%: only a faint shadow of the

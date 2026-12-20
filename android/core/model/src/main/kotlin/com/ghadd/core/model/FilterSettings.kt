@@ -159,7 +159,17 @@ data class FilterSettings(
      * opened again. Read it through [pauseButtonShown].
      */
     val pauseButtonHidden: Boolean = false,
+    /**
+     * "How covers look" (decision 0061). Standard keeps the mode's look: solid covers, or a coarse
+     * pixel blur in Blur after it shows. Frosted blurs what is behind every cover, where the phone can.
+     */
+    val coverLook: CoverLook = CoverLook.STANDARD,
+    /** The frosted strength, 0 to 100 ([FrostStrength]). Read it through [frostRadiusDp]. */
+    val frostStrength: Int = FrostStrength.DEFAULT,
 ) {
+    /** The blur radius of frosted covers in dp, from [frostStrength] (decision 0061). */
+    val frostRadiusDp: Float get() = FrostStrength.radiusDp(frostStrength)
+
     /** The user's choice, else the build's default: true for test builds only (decision 0046). */
     fun keepsReports(testBuild: Boolean): Boolean = keepReports ?: testBuild
 
@@ -206,6 +216,8 @@ data class FilterSettings(
             coverRest = fresh.coverRest,
             pauseButton = fresh.pauseButton,
             pauseButtonHidden = fresh.pauseButtonHidden,
+            coverLook = fresh.coverLook,
+            frostStrength = fresh.frostStrength,
             shieldAllowlist = if (clearLists) fresh.shieldAllowlist else shieldAllowlist,
         )
     }

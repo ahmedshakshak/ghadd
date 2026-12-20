@@ -2,7 +2,9 @@ package com.ghadd.core.data
 
 import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.CloseButtonDelay
+import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.FrostStrength
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
@@ -119,6 +121,16 @@ class SettingsRepositoryTest {
             assertEquals(true, loaded.adCornerPeek)
             assertEquals(true, loaded.coverFirstSponsored)
             assertEquals(true, loaded.coverFirstShortVideoStart)
+        }
+
+    @Test
+    fun fileWrittenBeforeTheCoverLookLoadsWithTheStandardLook() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Decision 0061: an older build saved no cover look.
+            tmp.root.resolve("old.json").writeText("""{"settings":{"genderTarget":"WOMEN","shieldMode":"BLUR"}}""")
+            val loaded = repo("old.json").settings.first()!!
+            assertEquals(CoverLook.STANDARD, loaded.coverLook)
+            assertEquals(FrostStrength.DEFAULT, loaded.frostStrength)
         }
 
     @Test
