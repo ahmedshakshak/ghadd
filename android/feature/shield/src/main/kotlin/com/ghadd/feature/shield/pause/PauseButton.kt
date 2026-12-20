@@ -1,5 +1,6 @@
 package com.ghadd.feature.shield.pause
 
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -29,6 +30,7 @@ import com.ghadd.feature.shield.ShieldStatus
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.io.IOException
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -109,6 +112,7 @@ internal class PauseButton(
     private var target = EMPTY
     private var overX = false
     private var raiseAfterDrag = false
+    private var unlockWatch: Job? = null
 
     /**
      * Where Ghadd's floating views are on screen now. A display screenshot (Android 11 to 13) shows
@@ -142,13 +146,16 @@ internal class PauseButton(
         started = true
         screenOn = context.getSystemService(PowerManager::class.java).isInteractive
         locked = isLocked()
-        val filter =
+        watchUnlock()
+        val screen =
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
-                addAction(Intent.ACTION_USER_PRESENT)
             }
-        ContextCompat.registerReceiver(context, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(context, screenReceiver, screen, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // System UI sends "user present", and a receiver that is not exported hears only Android's own
+        // process (emulator, 2026-12-20). The broadcast is protected: no other app can send it.
+        ContextCompat.registerReceiver(context, screenReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_EXPORTED)
         context.getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         scope.launch {
             settings.catch { Log.e(TAG, "settings stream failed", it) }.collect {
@@ -205,6 +212,19 @@ internal class PauseButton(
         locked = if (unlocked) false else isLocked()
         if (on) setLook(PauseButtonLook.of(state.value, clock()))
         sync()
+        watchUnlock()
+    }
+
+    /** In case no "user present" arrives: while the lock screen shows, ask Android once a second. */
+    private fun watchUnlock() {
+        unlockWatch?.cancel()
+        if (!screenOn || !locked) return
+        unlockWatch =
+            scope.launch {
+                while (isLocked()) delay(UNLOCK_CHECK_MILLIS)
+                locked = false
+                sync()
+            }
     }
 
     private fun isLocked(): Boolean = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
@@ -239,6 +259,7 @@ internal class PauseButton(
         }
     }
 
+    @SuppressLint("RtlHardcoded")
     private fun attach() {
         if (button != null) return
         painter.reload()
@@ -387,7 +408,7 @@ internal class PauseButton(
                         WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     PixelFormat.TRANSLUCENT,
                 ).apply {
-                    gravity = Gravity.TOP or Gravity.LEFT
+                    gravity = Gravity.TOP or Gravity.START
                     layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                     fitInsetsTypes = 0
                     title = "Ghadd pause button drag"
@@ -454,7 +475,15 @@ internal class PauseButton(
         val copy = layer
         copy?.showMessage(context.getString(R.string.pause_button_hidden), area)
         publishBoxes()
-        scope.launch { update { it.withPauseButtonOnX() } }
+        scope.launch {
+            try {
+                update { it.withPauseButtonOnX() }
+            } catch (e: IOException) {
+                // The flag was not saved, so the button stays. It must not stay invisible.
+                Log.w(TAG, "cannot hide the pause button", e)
+                button?.ghost = false
+            }
+        }
         scope.launch {
             delay(MESSAGE_MILLIS)
             removeLayer(copy)
@@ -485,6 +514,8 @@ internal class PauseButton(
     private companion object {
         const val TAG = "GhaddPauseButton"
         const val MINUTE_MILLIS = 60_000.0
+
+        const val UNLOCK_CHECK_MILLIS = 1_000L
 
         /** How long "Pause button hidden…" stays. */
         const val MESSAGE_MILLIS = 4_000L

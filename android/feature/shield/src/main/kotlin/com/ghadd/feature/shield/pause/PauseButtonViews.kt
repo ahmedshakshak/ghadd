@@ -112,7 +112,7 @@ internal class PauseButtonPainter(
     ) {
         val radius = PauseButtonSizes.DISC_DP * density / 2f
         when (look) {
-            PauseButtonLook.On -> drawQuiet(canvas, cx, cy, radius, if (lifted) OPAQUE else QUIET_ALPHA)
+            PauseButtonLook.On -> drawQuiet(canvas, cx, cy, radius, lifted)
             is PauseButtonLook.Paused -> {
                 drawAlertDisc(canvas, cx, cy, radius)
                 drawPauseMark(canvas, cx, cy, look.minutesLeft)
@@ -129,20 +129,21 @@ internal class PauseButtonPainter(
         cx: Float,
         cy: Float,
         radius: Float,
-        alpha: Int,
+        lifted: Boolean,
     ) {
         fill.color = quietFill
-        fill.alpha = alpha
+        fill.alpha = if (lifted) OPAQUE else QUIET_FILL_ALPHA
         canvas.drawCircle(cx, cy, radius, fill)
+        val markAlpha = if (lifted) OPAQUE else QUIET_MARK_ALPHA
         line.color = quietLine
-        line.alpha = alpha
+        line.alpha = markAlpha
         line.strokeWidth = density
         canvas.drawCircle(cx, cy, radius - density / 2f, line)
         val drawable = shield ?: return
         val half = (SHIELD_DP * density / 2f).roundToInt()
         drawable.setBounds(cx.roundToInt() - half, cy.roundToInt() - half, cx.roundToInt() + half, cy.roundToInt() + half)
         drawable.setTint(quietMark)
-        drawable.alpha = alpha
+        drawable.alpha = markAlpha
         drawable.draw(canvas)
     }
 
@@ -236,8 +237,9 @@ internal class PauseButtonPainter(
     private companion object {
         const val OPAQUE = 255
 
-        /** "A little bit hidden": the quiet look lets the app show through. */
-        const val QUIET_ALPHA = 140
+        /** "A little bit hidden": the quiet look lets the app show through. Its outline and mark stay easier to find. */
+        const val QUIET_FILL_ALPHA = 140
+        const val QUIET_MARK_ALPHA = 200
         const val SHIELD_DP = 26f
         const val RING_DP = 2f
         const val SHADOW_DP = 3f

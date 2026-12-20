@@ -129,6 +129,19 @@ class PauseButtonTest {
     }
 
     @Test
+    fun `the words for a screen reader and the hidden message, in English`() {
+        assertEquals("Ghadd screen shield is on", app.getString(R.string.pause_button_on))
+        assertEquals("Ghadd screen shield is paused", app.getString(R.string.pause_button_paused))
+        assertEquals(
+            "Ghadd screen shield cannot find people. Open Ghadd to fix it.",
+            app.getString(R.string.pause_button_not_working),
+        )
+        assertEquals("pause it for 15 minutes", app.getString(R.string.pause_button_action_pause))
+        assertEquals("turn it back on", app.getString(R.string.pause_button_action_resume))
+        assertEquals("Pause button hidden. Open Ghadd to show it again.", app.getString(R.string.pause_button_hidden))
+    }
+
+    @Test
     fun `the look follows the state at once and counts the minutes down`() {
         val view = start()
         assertEquals(PauseButtonLook.On, view.look)
@@ -177,6 +190,18 @@ class PauseButtonTest {
         assertNull(buttonView())
         app.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
         idle()
+        assertNotNull(buttonView())
+    }
+
+    @Test
+    fun `it comes back after an unlock even when no broadcast says so`() {
+        val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        button.start()
+        idle()
+        assertNull(buttonView())
+        keyguard.setKeyguardLocked(false)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
         assertNotNull(buttonView())
     }
 

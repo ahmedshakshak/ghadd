@@ -1,6 +1,6 @@
 # 0047. Advanced shield settings: the user chooses the shield's parts
 
-- **Status:** Accepted (amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false. Amended 2026-12-18: the ads-only mode covers Sponsored posts. Amended by 0053 (proposed): a Safety check first row. Amended by 0055: Light mode and Cover the rest rows)
+- **Status:** Accepted (amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false. Amended 2026-12-18: the ads-only mode covers Sponsored posts. Amended by 0053 (proposed): a Safety check first row. Amended by 0055: Light mode and Cover the rest rows. Amended by 0058: a Floating pause button switch on the main Settings screen)
 - **Date:** 2026-12-17
 - **Type:** Business
 - **Affects:** `core:model` (`FilterSettings`, `AdWithNobody`), `core:policy` (`RiskEvaluator`, `AdCoverController`), `feature:shield` (`ShieldController`, `FrameAnalyzer`, `SkipLog`), `android/app` (Settings, Advanced shield settings, Home). Refines 0009, 0011, 0014 and 0021.
@@ -103,3 +103,10 @@ Two rows join the first group, under Safety check first:
 | Cover the rest | Follows the mode | In light mode, people outside the 2 biggest are not checked. On: they stay covered. Off: they show. |
 
 Both rows are dimmed with Hide people off and under All people. Cover the rest is also dimmed with Light mode Off.
+
+## Amended by 0058 (2026-12-20): the Floating pause button switch
+
+- Settings, Screen shield has a new switch, "Floating pause button". It sits above the Advanced row, not on the Advanced screen.
+- It is on by default. Off: the button never shows.
+- It is never dimmed. The button pauses the whole shield, so it also works with Hide people off (rule 2).
+- Rule 1 is unchanged. "Pause the shield" in its dialog uses the same pause, so the button then shows the paused look.

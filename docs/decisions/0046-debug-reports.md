@@ -106,3 +106,8 @@ Example:
 - New rules per person: `REST_COVERED` and `REST_SHOWN`, for people light mode does not check.
 - The logcat line says `light` after the people count.
 - No new personal data: a time in ms and two settings.
+
+## Amended by 0058 (2026-12-20): the floating pause button
+
+- `report.json`, `shield.settings` adds `pauseButton` (the switch) and `pauseButtonHidden` (the user dragged the button to its X).
+- No new personal data: two settings.
