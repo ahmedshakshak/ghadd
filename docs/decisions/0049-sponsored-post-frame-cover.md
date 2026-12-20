@@ -1,6 +1,6 @@
 # 0049. Sponsored posts: cover the post, not the window
 
-- **Status:** Accepted (amended 2026-12-17 after phone test build 10: Instagram's rows, each post checked once, no sticky covers. Amended 2026-12-18: the ads-only mode)
+- **Status:** Accepted (amended 2026-12-17 after phone test build 10: Instagram's rows, each post checked once, no sticky covers. Amended 2026-12-18: the ads-only mode. Amended by 0059: with Hide people while scrolling off, people are checked inside the post only)
 - **Date:** 2026-12-17
 - **Type:** Technical
 - **Affects:** `core:policy` (`RiskEvaluator`, `SponsoredFrames`, `SponsoredLabel`, `RiskEvent.TreeSnapshot`, `UiNode.isScrollable`, `UiNode.isVisibleToUser`), `feature:shield` (`ShieldController`, `PostCover`, `PostKey`, `UiSnapshot`, `ShieldRuntime`, `OverlayScene`, `OverlayRenderer`), `docs/store/play-console.md` sections 3 and 8, `docs/testing/real-phone-test-guide.md` (S4). Amends 0009 and 0021.
@@ -172,3 +172,15 @@ Ahmed's report (Play build, Android 17): with Hide people off and Cover full-scr
 - "Hide people switched off forgets every post" still holds. The next tree read then covers each post again.
 - A capture under a full-screen ad cover looks only for the X. It marks no post as checked.
 - Unit tests: `SponsoredFramesTest`, `RiskEvaluatorTest`, `ShieldControllerTest`.
+
+## Amended by 0059 (2026-12-20): Hide people while scrolling off
+
+The ads-only amendment of 2026-12-18 is replaced. With "Hide people while scrolling" off, a Sponsored post is a special case in Cover risky moments first.
+
+- The post is covered first at its frame and checked, as with the switch on. "Checking this for you…" shows on it.
+- Only people mostly inside a post's frame are checked: half their box or more. People in the rest of the feed are not.
+- A checked post stays in the shield's list, shown, so its frame follows the feed. Back on screen, it asks for a capture.
+- A label with no frame covers the window first and checks it, as with the switch on. The whole window is checked while the label shows.
+- In Blur after it shows and Cover every change first, a Sponsored post is no special case with the switch off.
+- The "Sponsored post covered" label is gone.
+- Unit tests: `SponsoredFramesTest`, `FrameAnalyzerTest`, `ShieldControllerTest`.

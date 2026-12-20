@@ -33,12 +33,20 @@ class AdvancedShieldArabicTest {
 
     @Test
     fun `the advanced screen and the both-off dialog read in Arabic`() {
-        val settings = FakeSettingsStore(FilterSettings(GenderTarget.WOMEN, coverAds = false))
+        // Decision 0059: no special case left, so the switch cannot go off.
+        val settings =
+            FakeSettingsStore(
+                FilterSettings(GenderTarget.WOMEN, coverAds = false, coverFirstSponsored = false, coverFirstShortVideoStart = false),
+            )
         val shield = FakeShieldStatus(true).apply { genderMillis.value = 1614L }
         val vm = SettingsViewModel(settings, shield = shield)
         compose.setContent { GhaddTheme { AdvancedShieldScreen(vm, onBack = {}) } }
         compose.onNodeWithText("إعدادات متقدّمة لستر الشاشة").assertIsDisplayed()
-        compose.onNodeWithText("إخفاء الأشخاص").assertIsDisplayed()
+        compose.onNodeWithText("إخفاء الأشخاص أثناء التمرير").assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "عند الإيقاف يظل غضّ يُخفي الأشخاص في إعلانات ملء الشاشة ومقاطع Reels وShorts والمنشورات المموّلة، إن كانت مفعّلة.",
+            ).assertIsDisplayed()
         compose.onNodeWithText("تغطية إعلانات ملء الشاشة").assertIsDisplayed()
         // Decision 0053: Safety check first, on in the default mode.
         compose.onNodeWithText("الفحص قبل الإظهار").assertIsDisplayed()
@@ -64,6 +72,11 @@ class AdvancedShieldArabicTest {
         compose.onNodeWithText("يتبع «طريقة الإخفاء»: يُغطَّون في هذا الوضع.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(HIDE_PEOPLE_TAG).performScrollTo().performClick()
         compose.onNodeWithText("لن يفعل ستر الشاشة شيئًا").assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "من دون «إخفاء الأشخاص أثناء التمرير» لا يفحص ستر الشاشة الأشخاص إلا في إعلانات ملء الشاشة ومقاطع Reels وShorts " +
+                    "والمنشورات المموّلة. ولا يعمل أيٌّ منها الآن، فلن يفعل ستر الشاشة شيئًا. ويمكن بدلًا من ذلك إيقافه مؤقتًا حتى استئنافه يدويًا.",
+            ).assertIsDisplayed()
         compose.onNodeWithText("إيقاف مؤقت").assertIsDisplayed()
         compose.onNodeWithText("إبقاؤه يعمل").performClick()
     }

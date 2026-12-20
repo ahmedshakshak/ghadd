@@ -69,6 +69,25 @@ class AdvancedShieldScreenTest {
 
     private companion object {
         const val NEEDS_GENDER = "Needs Women or Men in Who to hide. All people hides everyone at once."
+        const val SWITCH_DESC =
+            "Off: people are still hidden in full-screen ads, Reels and Shorts, and Sponsored posts, if those are on."
+        const val SMART_BODY =
+            "Without Hide people while scrolling, the shield checks people only in full-screen ads, Reels and Shorts, " +
+                "and Sponsored posts. None of them is on now, so the shield would do nothing. " +
+                "You can pause the shield instead, until you turn it back on."
+        const val BLUR_BODY =
+            "Blur after it shows has no risky moments, so without Hide people while scrolling the shield would do nothing. " +
+                "You can pause the shield instead, until you turn it back on."
+
+        /** Decision 0059: the switch off with no special case left. The app never stores it; tests start one step before. */
+        val NO_SPECIAL_CASE =
+            FilterSettings(
+                GenderTarget.WOMEN,
+                hidePeople = false,
+                coverAds = false,
+                coverFirstSponsored = false,
+                coverFirstShortVideoStart = false,
+            )
     }
 
     private fun count(value: String) = compose.onAllNodesWithText(value, useUnmergedTree = true).fetchSemanticsNodes().size
@@ -225,10 +244,11 @@ class AdvancedShieldScreenTest {
 
     @Test
     fun `switching off the last part asks first, and Pause the shield pauses it`() {
-        settings.state.value = FilterSettings(GenderTarget.WOMEN, coverAds = false)
+        settings.state.value = NO_SPECIAL_CASE.copy(hidePeople = true)
         show()
         compose.onNodeWithTag(HIDE_PEOPLE_TAG).performClick()
         compose.onNodeWithText("The shield would do nothing").assertIsDisplayed()
+        compose.onNodeWithText(SMART_BODY).assertIsDisplayed()
         compose.onNodeWithText("Keep it on").performClick()
         compose.onNodeWithText("The shield would do nothing").assertDoesNotExist()
         compose.onNodeWithTag(HIDE_PEOPLE_TAG).assertIsOn()
@@ -243,9 +263,32 @@ class AdvancedShieldScreenTest {
         assertEquals(true, settings.state.value!!.hidePeople)
     }
 
+    /** Decision 0059: with the switch off, the last special case left cannot go off. */
     @Test
-    fun `cover ads cannot go off while hide people is off`() {
-        settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
+    fun `the last special case cannot go off while the switch is off`() {
+        settings.state.value = NO_SPECIAL_CASE.copy(coverFirstShortVideoStart = true)
+        show()
+        text("Start of Reels and Shorts").performClick()
+        compose.onNodeWithText("The shield would do nothing").assertIsDisplayed()
+        compose.onNodeWithText("Keep it on").performClick()
+        assertEquals(true, settings.state.value!!.coverFirstShortVideoStart)
+        // With one more special case on, the first can go off.
+        text("Sponsored posts").performClick()
+        compose.waitForIdle()
+        assertEquals(true, settings.state.value!!.coverFirstSponsored)
+        text("Start of Reels and Shorts").performClick()
+        compose.waitForIdle()
+        assertEquals(false, settings.state.value!!.coverFirstShortVideoStart)
+        compose.onNodeWithTag(COVER_ADS_TAG).performScrollTo().assertIsOff()
+        text("Sponsored posts").performClick()
+        compose.onNodeWithText("The shield would do nothing").assertIsDisplayed()
+        compose.onNodeWithText("Keep it on").performClick()
+        assertEquals(false, settings.state.value!!.hidePeople)
+    }
+
+    @Test
+    fun `cover ads cannot go off when it is the last special case`() {
+        settings.state.value = NO_SPECIAL_CASE.copy(coverAds = true)
         show()
         compose.onNodeWithTag(COVER_ADS_TAG).performScrollTo().performClick()
         compose.onNodeWithText("The shield would do nothing").assertIsDisplayed()
@@ -254,46 +297,80 @@ class AdvancedShieldScreenTest {
     }
 
     @Test
-    fun `with hide people off the rows about people are dimmed with a note`() {
+    fun `with the switch off the rows about people are not dimmed`() {
         settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
         show()
-        // An ad is kept covered to the end: there is no person check.
-        text("Show it").assertIsNotEnabled()
-        text("Keep it covered to the end").assertIsNotEnabled()
-        assertEquals("ad, Reels, Safety check first, Light mode and Cover the rest notes", 5, count("Needs Hide people."))
-        compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithTag(COVER_REST_TAG).performScrollTo().assertIsNotEnabled()
-        text("Automatic").assertIsNotEnabled()
-        // The X hole, the corner peek and the delay still apply.
+        compose.onNodeWithTag(HIDE_PEOPLE_TAG).assertIsOff()
+        text("Hide people while scrolling").assertIsDisplayed()
+        text(SWITCH_DESC).assertIsDisplayed()
+        // Ads are checked for people as with the switch on, so the ad choices apply.
+        text("Show it").assertIsEnabled()
+        text("Keep it covered to the end").assertIsEnabled()
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag(COVER_REST_TAG).performScrollTo().assertIsEnabled()
+        text("Automatic").assertIsEnabled()
         text("Hole over the ad's X").assertIsEnabled()
         text("Corner peek after 5 s").assertIsEnabled()
         text("10 s").assertIsEnabled()
-        // Decision 0047, amended 2026-12-18: Sponsored posts are covered in the ads-only mode too, in every mode.
         text("Sponsored posts").assertIsEnabled()
-        text("Start of Reels and Shorts").assertIsNotEnabled()
-        text("Sponsored posts").performClick()
+        text("Start of Reels and Shorts").assertIsEnabled()
+        assertEquals(0, count("Needs Hide people."))
+        text("Keep it covered to the end").performClick()
         compose.waitForIdle()
-        assertEquals(false, settings.state.value!!.coverFirstSponsored)
+        assertEquals(AdWithNobody.KEEP_COVERED, settings.state.value!!.adWithNobody)
     }
 
     @Test
-    fun `with hide people off the sponsored row works in every mode`() {
-        settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false, shieldMode = ShieldMode.BLUR)
+    fun `with the switch off the risky moments still apply only in cover risky moments first`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false, shieldMode = ShieldMode.STRICT_EVERYWHERE)
         show()
-        text("Sponsored posts").assertIsEnabled()
+        compose.onNodeWithTag(HIDE_PEOPLE_TAG).assertIsOff()
+        text("Sponsored posts").assertIsNotEnabled()
         text("Start of Reels and Shorts").assertIsNotEnabled()
-        assertEquals(0, count("Only in Cover risky moments first. You can change it in How the shield hides."))
+        assertEquals(2, count("Only in Cover risky moments first. You can change it in How the shield hides."))
+        // The full-screen ad is its only special case there.
+        compose.onNodeWithTag(COVER_ADS_TAG).performScrollTo().performClick()
+        compose.onNodeWithText("The shield would do nothing").assertIsDisplayed()
     }
 
     @Test
-    fun `with hide people off Settings dims who to hide, sensitivity and how the shield hides`() {
+    fun `with the switch off Settings keeps who to hide, sensitivity, the mode and protected screens usable`() {
         settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
         show { SettingsScreen(it, SettingsNavigation()) }
-        text("Women").assertIsNotEnabled()
-        text("How the shield hides").assertIsNotEnabled()
-        assertTrue(count("Needs Hide people, in Advanced.") >= 3)
+        text("Women").assertIsEnabled()
+        text("How the shield hides").assertIsEnabled()
+        text("Apps that block screenshots").assertIsEnabled()
         text("Apps the shield ignores").assertIsEnabled()
-        text("Covers only full-screen ads and Sponsored posts").assertIsDisplayed()
+        text("Hides people at risky moments only").assertIsDisplayed()
+        assertEquals(0, count("Needs Hide people, in Advanced."))
+        text("Men").performClick()
+        compose.waitForIdle()
+        assertEquals(GenderTarget.MEN, settings.state.value!!.genderTarget)
+    }
+
+    /** Decision 0059: a mode with no special case turns the switch on, so the shield never does nothing. */
+    @Test
+    fun `picking blur after it shows with the switch off turns it on`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
+        show { ShieldModeScreen(it, onBack = {}) }
+        text("Blur after it shows").performClick()
+        compose.waitForIdle()
+        assertEquals(ShieldMode.BLUR, settings.state.value!!.shieldMode)
+        assertEquals(true, settings.state.value!!.hidePeople)
+    }
+
+    /** Settings stored before decision 0059 may have the switch off in Blur after it shows. It reads as on. */
+    @Test
+    fun `stored switch-off settings with no special case read as on, and stay stored`() {
+        val stored = FilterSettings(GenderTarget.WOMEN, hidePeople = false, shieldMode = ShieldMode.BLUR)
+        settings.state.value = stored
+        show()
+        compose.onNodeWithTag(HIDE_PEOPLE_TAG).assertIsOn()
+        assertEquals(stored, settings.state.value)
+        compose.onNodeWithTag(HIDE_PEOPLE_TAG).performClick()
+        compose.onNodeWithText(BLUR_BODY).assertIsDisplayed()
+        compose.onNodeWithText("Keep it on").performClick()
+        assertEquals(stored, settings.state.value)
     }
 
     @Test
@@ -323,11 +400,12 @@ class AdvancedShieldScreenTest {
         show()
         compose.onNodeWithTag(COVER_ADS_TAG).assertIsNotEnabled()
         text("Blur after it shows does not cover ads. You can change it in How the shield hides.").assertIsDisplayed()
-        // Hide people can still go off: then the mode does not apply and ads are covered.
+        // Decision 0059: Blur after it shows has no special case, so the switch cannot go off.
         compose.onNodeWithTag(HIDE_PEOPLE_TAG).performClick()
-        compose.waitForIdle()
-        assertEquals(false, settings.state.value!!.hidePeople)
-        compose.onNodeWithTag(COVER_ADS_TAG).assertIsEnabled()
+        compose.onNodeWithText(BLUR_BODY).assertIsDisplayed()
+        compose.onNodeWithText("Keep it on").performClick()
+        assertEquals(true, settings.state.value!!.hidePeople)
+        compose.onNodeWithTag(COVER_ADS_TAG).assertIsNotEnabled()
     }
 
     @Test
@@ -336,6 +414,15 @@ class AdvancedShieldScreenTest {
         compose.onNodeWithTag(COVER_ADS_TAG).assertIsNotEnabled()
         assertEquals("the ad switch and both risky-moment rows", 3, count("Needs Android 14 or newer."))
         text("Sponsored posts").assertIsNotEnabled()
+        // Decision 0059: no special case works there, so the switch cannot go off.
+        compose.onNodeWithTag(HIDE_PEOPLE_TAG).performScrollTo().performClick()
+        compose
+            .onNodeWithText(
+                "On Android 13 and older the shield cannot cover first, so without Hide people while scrolling it would do nothing. " +
+                    "You can pause the shield instead, until you turn it back on.",
+            ).assertIsDisplayed()
+        compose.onNodeWithText("Keep it on").performClick()
+        assertEquals(true, settings.state.value!!.hidePeople)
     }
 
     // Decision 0011 fallback: a build that may not cover ads (AD_COVER_ALLOWED false).
@@ -361,7 +448,7 @@ class AdvancedShieldScreenTest {
         compose.onNodeWithText("The shield would do nothing").assertIsDisplayed()
         compose
             .onNodeWithText(
-                "This copy of Ghadd does not cover ads, so without Hide people the shield does nothing. " +
+                "This copy of Ghadd does not cover ads, so Hide people while scrolling stays on. " +
                     "You can pause the shield instead, until you turn it back on.",
             ).assertIsDisplayed()
         compose.onNodeWithText("Keep it on").performClick()

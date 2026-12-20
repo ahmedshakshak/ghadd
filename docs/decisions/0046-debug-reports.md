@@ -1,6 +1,6 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields; amended by 0059: Hide people while scrolling)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`, `SkipCounts`, `ShieldReportState`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`, `ShieldDiagnostics`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen and `ReportShare`, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
@@ -138,3 +138,11 @@ Example after a failed compile:
 
 - `report.json`, `shield.settings` adds `pauseButton` (the switch) and `pauseButtonHidden` (the user dragged the button to its X).
 - No new personal data: two settings.
+
+## Amended by 0059 (2026-12-20): Hide people while scrolling
+
+- `report.json`, `shield.settings.hidePeople` keeps its name. It now means "Hide people while scrolling", as the shield runs it.
+- False: people are checked only in special cases, a full-screen ad, a Reels player or a Sponsored post. Switch-off settings with no special case left report true.
+- `log.json`, per capture: a new field `specialCase`, `"ad"`, `"short_video"` or `"sponsored"`. Null with the switch on.
+- The logcat capture line adds `people_off <case>` then.
+- A new debug line: `capture people_off <case> <package>`, at most every 2 s per case and app.

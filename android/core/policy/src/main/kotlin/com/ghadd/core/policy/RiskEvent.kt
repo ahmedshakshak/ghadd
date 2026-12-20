@@ -61,7 +61,7 @@ enum class RiskReason {
     SHORT_VIDEO_START,
     DNS_AD_HINT,
 
-    /** The user switched Hide people off (decision 0047). Only a full-screen ad raises risk. */
+    /** "Hide people while scrolling" is off and no special case is on screen (decisions 0047, 0059). */
     PEOPLE_OFF,
 
     /**

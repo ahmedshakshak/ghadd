@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- إخفاء الأشخاص أثناء التمرير (القرار 0059): عند إيقافه لا يُخفى الأشخاص إلا في اللحظات الخطرة. -->
+<resources>
+    <string name="home_shield_on_risky_women">يعمل، ويُخفي النساء في اللحظات الخطرة فقط.</string>
+    <string name="home_shield_on_risky_men">يعمل، ويُخفي الرجال في اللحظات الخطرة فقط.</string>
+    <string name="home_shield_on_risky_all">يعمل، ويُخفي الجميع في اللحظات الخطرة فقط.</string>
+    <string name="settings_advanced_risky_only">يُخفي الأشخاص في اللحظات الخطرة فقط</string>
+    <string name="advanced_both_off_body_blur">لا لحظات خطرة في «تمويه بعد الظهور»، فمن دون «إخفاء الأشخاص أثناء التمرير» لن يفعل ستر الشاشة شيئًا. ويمكن بدلًا من ذلك إيقافه مؤقتًا حتى استئنافه يدويًا.</string>
+</resources>

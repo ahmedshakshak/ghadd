@@ -1,6 +1,6 @@
 # 0021. Shield policy thresholds and the ad rules format
 
-- **Status:** Accepted (hide policy and re-classification amended by 0042: a reveal needs two agreeing votes; Sponsored trigger amended by 0049: it covers each post at its own frame, not the window)
+- **Status:** Accepted (hide policy and re-classification amended by 0042: a reveal needs two agreeing votes; Sponsored trigger amended by 0049: it covers each post at its own frame, not the window; amended by 0059: Reels with Hide people while scrolling off)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:policy`, `feature:shield`, `android/feature/shield/src/main/assets/ad_rules.json`, `docs/architecture/ad-rules-format.md`
@@ -69,3 +69,11 @@ Decisions 0006, 0009, 0011, 0012 and 0014 say what the shield does. They leave t
 - **Longer DNS window (10 s):** catches slow ads, but ad pings are frequent and scrolling would turn choppy.
 - **Substring label match:** catches "Sponsored · Paid partnership", but also user text that mentions "sponsored".
 - **Lenient parsing (ignore unknown fields):** simpler updates, but an old app could misread a newer file.
+
+## Amended by 0059 (2026-12-20): Reels with Hide people while scrolling off
+
+- The triggers and their times do not change.
+- With "Hide people while scrolling" off, a shown Reels or Shorts player is a special case. It counts while the player shows and fills half the window or more.
+- Each start and scroll still raises HIGH for 2 s. Changes are checked for as long as the player shows.
+- When a tree read no longer finds the player, checks stop and covers go.
+- `RiskEvaluator.specialCase` names the special case on screen.

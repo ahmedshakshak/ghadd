@@ -39,6 +39,7 @@ import com.ghadd.app.ui.home.customPause
 import com.ghadd.app.ui.theme.GhaddTheme
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.ShieldMode
 import com.ghadd.feature.shield.ShieldState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -133,32 +134,41 @@ class HomeScreenTest {
         compose.onNodeWithText("DNS server").assertDoesNotExist()
     }
 
-    /** Decision 0047: with Hide people off the row says what is on, not whom it hides. Sponsored posts too (amended 2026-12-18). */
+    /** Decision 0059: with Hide people while scrolling off the row says whom it hides, and only at risky moments. */
     @Test
-    fun `with hide people off the shield row says it covers full-screen ads and sponsored posts`() {
+    fun `with the switch off the shield row says it hides people at risky moments only`() {
         settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
         show()
-        compose.onNodeWithText("On. Covers full-screen ads and Sponsored posts.").assertIsDisplayed()
+        compose.onNodeWithText("On, hiding women at risky moments only.").assertIsDisplayed()
         compose.onNodeWithText("On, hiding women.").assertDoesNotExist()
         compose.onNodeWithText("You are protected").assertIsDisplayed()
     }
 
     @Test
-    fun `with hide people and sponsored posts off the shield row says it covers full-screen ads`() {
-        settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false, coverFirstSponsored = false)
+    fun `with the switch off the row names whom it hides, for each choice`() {
+        settings.state.value = FilterSettings(GenderTarget.MEN, hidePeople = false, coverAds = false, coverFirstSponsored = false)
         show()
-        compose.onNodeWithText("On. Covers full-screen ads.").assertIsDisplayed()
-        compose.onNodeWithText("On. Covers full-screen ads and Sponsored posts.").assertDoesNotExist()
+        compose.onNodeWithText("On, hiding men at risky moments only.").assertIsDisplayed()
+        settings.state.value = FilterSettings(GenderTarget.BOTH, hideAllPeople = true, hidePeople = false)
+        compose.waitForIdle()
+        compose.onNodeWithText("On, hiding all people at risky moments only.").assertIsDisplayed()
     }
 
-    /** Decision 0011 fallback: a build that may not cover ads never says it does, also for stored ads-only settings. */
+    /** Settings stored before decision 0059 may have the switch off with no special case left: it reads as on. */
     @Test
-    fun `without ad covering the shield row never says it covers full-screen ads`() {
+    fun `stored switch-off settings with no special case say whom the shield hides`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false, shieldMode = ShieldMode.BLUR)
+        show()
+        compose.onNodeWithText("On, hiding women.").assertIsDisplayed()
+    }
+
+    /** Decision 0011 fallback: a build that may not cover ads keeps the switch on, also for stored switch-off settings. */
+    @Test
+    fun `without ad covering the shield row says whom it hides, as with the switch on`() {
         settings.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
         show(adCoverAllowed = false)
         compose.onNodeWithText("On, hiding women.").assertIsDisplayed()
-        compose.onNodeWithText("On. Covers full-screen ads.").assertDoesNotExist()
-        compose.onNodeWithText("On. Covers full-screen ads and Sponsored posts.").assertDoesNotExist()
+        compose.onNodeWithText("On, hiding women at risky moments only.").assertDoesNotExist()
     }
 
     @Test

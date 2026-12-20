@@ -76,7 +76,7 @@ fun AdvancedShieldScreen(
             RiskyMomentsGroup(s, viewModel)
         }
     }
-    if (askPause) NothingLeftDialog(viewModel)
+    if (askPause) NothingLeftDialog(viewModel, state.settings?.shieldMode)
 }
 
 @Composable
@@ -84,11 +84,11 @@ private fun AdsGroup(
     s: FilterSettings,
     viewModel: SettingsViewModel,
 ) {
-    // The ad cover is cover-first: Android 14 and a cover-first mode, unless Hide people is off.
+    // The ad cover is cover-first: Android 14 and a cover-first mode.
     val why =
         when {
             !viewModel.coverFirstSupported -> R.string.advanced_needs_android_14
-            s.hidePeople && s.shieldMode == ShieldMode.BLUR -> R.string.advanced_blur_no_ads
+            s.shieldMode == ShieldMode.BLUR -> R.string.advanced_blur_no_ads
             else -> null
         }
     val usable = why == null
@@ -105,25 +105,22 @@ private fun AdsGroup(
             modifier = Modifier.testTag(COVER_ADS_TAG),
         )
         RowDivider()
-        // With Hide people off nothing checks an ad for people: it stays covered to the end.
-        val nobodyEnabled = parts && s.hidePeople
-        Block(R.string.advanced_ad_nobody, enabled = nobodyEnabled) {
+        Block(R.string.advanced_ad_nobody, enabled = parts) {
             Column(Modifier.selectableGroup()) {
                 RadioRow(
                     selected = s.adWithNobody == AdWithNobody.SHOW,
                     onSelect = { viewModel.setAdWithNobody(AdWithNobody.SHOW) },
                     title = stringResource(R.string.advanced_ad_nobody_show),
                     description = stringResource(R.string.advanced_ad_nobody_show_desc),
-                    enabled = nobodyEnabled,
+                    enabled = parts,
                 )
                 RadioRow(
                     selected = s.adWithNobody == AdWithNobody.KEEP_COVERED,
                     onSelect = { viewModel.setAdWithNobody(AdWithNobody.KEEP_COVERED) },
                     title = stringResource(R.string.advanced_ad_nobody_keep),
-                    enabled = nobodyEnabled,
+                    enabled = parts,
                 )
             }
-            if (parts && !s.hidePeople) Hint(stringResource(R.string.advanced_needs_people))
         }
         RowDivider()
         SwitchRow(
@@ -184,14 +181,12 @@ private fun SafetyCheckRow(
     )
 }
 
-/** Why a row about the gender check does nothing now: Hide people is off, or All people hides everyone with no check. */
+/**
+ * Why a row about the gender check does nothing now: All people hides everyone with no check. With
+ * Hide people while scrolling off the special cases still check people, so it applies (decision 0059).
+ */
 @StringRes
-private fun genderCheckWhy(s: FilterSettings): Int? =
-    when {
-        !s.hidePeople -> R.string.advanced_needs_people
-        HideChoice.of(s) == HideChoice.ALL -> R.string.safety_check_needs_gender
-        else -> null
-    }
+private fun genderCheckWhy(s: FilterSettings): Int? = R.string.safety_check_needs_gender.takeIf { HideChoice.of(s) == HideChoice.ALL }
 
 /**
  * Decision 0055: light mode for slow phones. Automatic decides from one gender-model run, which the
@@ -267,18 +262,10 @@ private fun RiskyMomentsGroup(
     s: FilterSettings,
     viewModel: SettingsViewModel,
 ) {
-    // With Hide people off, Sponsored posts are covered in every mode with no check (decision 0047,
-    // amended 2026-12-18). The start of Reels and Shorts still needs Hide people and Smart Strict.
-    val sponsoredWhy =
+    // Decision 0059: the same with Hide people while scrolling off. These moments are then special cases.
+    val why =
         when {
             !viewModel.coverFirstSupported -> R.string.advanced_needs_android_14
-            s.hidePeople && s.shieldMode != ShieldMode.SMART_STRICT -> R.string.advanced_needs_smart
-            else -> null
-        }
-    val shortVideoWhy =
-        when {
-            !viewModel.coverFirstSupported -> R.string.advanced_needs_android_14
-            !s.hidePeople -> R.string.advanced_needs_people
             s.shieldMode != ShieldMode.SMART_STRICT -> R.string.advanced_needs_smart
             else -> null
         }
@@ -289,8 +276,8 @@ private fun RiskyMomentsGroup(
                 checked = s.coverFirstSponsored,
                 onChange = viewModel::setCoverFirstSponsored,
                 title = stringResource(R.string.advanced_sponsored),
-                enabled = sponsoredWhy == null,
-                note = sponsoredWhy?.let { stringResource(it) },
+                enabled = why == null,
+                note = why?.let { stringResource(it) },
             )
             RowDivider()
         }
@@ -298,15 +285,18 @@ private fun RiskyMomentsGroup(
             checked = s.coverFirstShortVideoStart,
             onChange = viewModel::setCoverFirstShortVideoStart,
             title = stringResource(R.string.advanced_short_video),
-            enabled = shortVideoWhy == null,
-            note = shortVideoWhy?.let { stringResource(it) },
+            enabled = why == null,
+            note = why?.let { stringResource(it) },
         )
     }
 }
 
-/** Both parts off would leave a shield that does nothing (decision 0047). Pause it instead. */
+/** The shield would do nothing (decisions 0047, 0059): the switch off and no special case left. Pause it instead. */
 @Composable
-private fun NothingLeftDialog(viewModel: SettingsViewModel) {
+private fun NothingLeftDialog(
+    viewModel: SettingsViewModel,
+    mode: ShieldMode?,
+) {
     AlertDialog(
         onDismissRequest = viewModel::keepOn,
         title = { Text(stringResource(R.string.advanced_both_off_title)) },
@@ -316,6 +306,7 @@ private fun NothingLeftDialog(viewModel: SettingsViewModel) {
                     when {
                         !viewModel.adCoverAllowed -> R.string.advanced_both_off_body_no_ads
                         !viewModel.coverFirstSupported -> R.string.advanced_both_off_body_old
+                        mode == ShieldMode.BLUR -> R.string.advanced_both_off_body_blur
                         else -> R.string.advanced_both_off_body
                     },
                 ),

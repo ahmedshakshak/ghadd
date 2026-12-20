@@ -14,6 +14,7 @@ import com.ghadd.app.data.SettingsStore
 import com.ghadd.app.data.SharedPreferencesAppPrefs
 import com.ghadd.app.data.StoreListCatalog
 import com.ghadd.app.integration.AndroidSystemEnvironment
+import com.ghadd.app.integration.COVER_FIRST_MIN_SDK
 import com.ghadd.app.integration.ProtectionController
 import com.ghadd.app.integration.ServiceShieldStatus
 import com.ghadd.app.integration.ShieldStatus
@@ -33,6 +34,7 @@ import com.ghadd.app.work.WorkManagerListRefreshScheduler
 import com.ghadd.core.data.BlocklistStore
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.model.Distribution
+import com.ghadd.core.model.asRun
 import com.ghadd.feature.shield.ShieldDiagnostics
 import com.ghadd.feature.shield.report.DebugReportStore
 import com.ghadd.feature.vpn.DnsServerCheck
@@ -127,7 +129,8 @@ class AppContainer(
                     "phone" to "${Build.MANUFACTURER} ${Build.MODEL}",
                     "android" to "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
                 ),
-            shieldState = { ShieldDiagnostics.report.toJson(it?.withAdCoverAllowed(adCoverAllowed)) },
+            // As the shield runs them (decisions 0011, 0059).
+            shieldState = { ShieldDiagnostics.report.toJson(it?.asRun(Build.VERSION.SDK_INT >= COVER_FIRST_MIN_SDK, adCoverAllowed)) },
         )
     val debugReportNotifier = DebugReportNotifier(appContext)
 

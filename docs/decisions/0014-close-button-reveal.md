@@ -1,6 +1,6 @@
 # 0014. Close button on covered ads
 
-- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s before it shows, item 23; ways out when no close button is found, item 27; the Close ad button was removed the same day)
+- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s before it shows, item 23; ways out when no close button is found, item 27; the Close ad button was removed the same day; amended by 0059: a late event of a gone window does not end a covered ad)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:policy` (`CloseButtonFinder`, `XShapeDetector`, `AdCoverController`), `feature:shield` (`CornerGlyphSearch`, `ShieldController`, `OverlayRenderer`), `app` settings
@@ -95,3 +95,15 @@ A Vungle ad in CapCut stayed covered from 21:50:13 to 21:50:54 (log `phone-debug
 ## Amended (2026-12-16, later): the Close ad button was removed
 
 Item 27 first added a "Close ad" button that sent Back on the user's tap, and then Home. It was built and then removed at Ahmed's request (2026-12-16). Ghadd performs no accessibility actions: no `performGlobalAction`, `performAction` or gesture. The ways out are the X cut-out, the 5 s corner peek and the edge uncover after the user's delay. The better X detector, the four-corner search and its debug log stay. This replaces the "Never auto-tap" narrowing above: the rule is back to "Ghadd never acts".
+
+## Amended by 0059 (2026-12-20): a late window event on a cold start
+
+On the Android 16 emulator, a cold start of a test ad app ended the ad cover after 0.3 s.
+
+- Android sent the app's starting window (`android.widget.FrameLayout`) after the ad's own window.
+- The shield took it for another window coming to the front.
+- With the switch on, person covers hid the portrait a moment later. With Hide people while scrolling off, nothing did.
+- Now a window event of the covered ad's app is ignored when Android no longer lists its window, and still lists the ad's.
+- Another listed window of the app still ends the ad. So does the ad's window leaving the list.
+- Debug log: `ad window event ignored: window <id> is gone`.
+- Unit test: `ShieldControllerTest`, a late event of a window Android no longer lists.

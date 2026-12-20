@@ -79,6 +79,7 @@ import com.ghadd.app.ui.common.onLabel
 import com.ghadd.app.ui.common.openAccessibilitySettings
 import com.ghadd.app.ui.common.openUrl
 import com.ghadd.app.ui.common.rememberVpnPermissionRequester
+import com.ghadd.app.ui.common.riskyOnLabel
 import com.ghadd.app.ui.common.uiLocale
 import com.ghadd.app.ui.guide.GuideTopic
 import com.ghadd.app.ui.guide.rememberSettingsOpener
@@ -417,12 +418,9 @@ private fun ShieldRow(
         status =
             when (status) {
                 ShieldRowStatus.ON ->
-                    when {
-                        // Decision 0047: say what is on when the shield hides nobody.
-                        !state.hidePeople && state.coversSponsored -> stringResource(R.string.home_shield_on_ads_sponsored)
-                        !state.hidePeople -> stringResource(R.string.home_shield_on_ads)
-                        else -> state.choice?.let { stringResource(it.onLabel()) } ?: stringResource(R.string.status_on)
-                    }
+                    // Decision 0059: with Hide people while scrolling off, whom it hides, and only at risky moments.
+                    state.choice?.let { stringResource(if (state.hidePeople) it.onLabel() else it.riskyOnLabel()) }
+                        ?: stringResource(R.string.status_on)
                 ShieldRowStatus.LOADING -> stringResource(R.string.home_shield_loading)
                 ShieldRowStatus.PAUSED -> pausedText(state.shieldPausedUntil)
                 ShieldRowStatus.NOT_SET_UP -> stringResource(R.string.feature_not_set_up)

@@ -24,6 +24,8 @@ import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.YouTubeRestriction
+import com.ghadd.core.model.asRun
+import com.ghadd.core.model.doesNothing
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -95,7 +97,7 @@ class SettingsViewModel(
     /** The ad cover is cover-first, and this build must allow it (decision 0011). */
     val adsCanBeCovered: Boolean get() = adCoverAllowed && coverFirstSupported
 
-    /** The settings as this build runs them (decision 0011 fallback). Changes still go to the stored ones. */
+    /** The settings as the shield runs them here (decisions 0011, 0059). Changes still go to the stored ones. */
     val state: StateFlow<SettingsUiState> =
         combine(
             store.settings,
@@ -110,7 +112,7 @@ class SettingsViewModel(
             ),
         ) { s, lang, m, saved, (details, theme, genderMillis) ->
             SettingsUiState(
-                s?.withAdCoverAllowed(adCoverAllowed),
+                s?.asRun(coverFirstSupported, adCoverAllowed),
                 lang,
                 theme,
                 m?.let { enabledCategories(it, s) },
@@ -131,7 +133,12 @@ class SettingsViewModel(
     fun setSensitivity(value: Float) =
         change { it.copy(hideSensitivity = SENSITIVITY_STOPS[sensitivityStop(value)], hideSensitivityChosen = true) }
 
-    fun setShieldMode(mode: ShieldMode) = change { it.copy(shieldMode = mode) }
+    /** Decision 0059: a mode with no special case for the switch off turns Hide people while scrolling on. */
+    fun setShieldMode(mode: ShieldMode) =
+        change {
+            val next = it.copy(shieldMode = mode)
+            if (next.doesNothing(coverFirstSupported)) next.copy(hidePeople = true) else next
+        }
 
     fun setCloseButtonDelay(delay: CloseButtonDelay) = change { it.copy(closeButtonDelay = delay) }
 
@@ -141,10 +148,10 @@ class SettingsViewModel(
 
     // Advanced shield settings (decision 0047).
 
-    /** Off is refused while nothing else would be left on: the dialog offers a pause instead. */
+    /** "Hide people while scrolling". Off is refused when no special case would be left (decision 0059). */
     fun setHidePeople(on: Boolean) = changePart { it.copy(hidePeople = on) }
 
-    /** Off is refused while Hide people is off: the dialog offers a pause instead. */
+    /** Off is refused when it is the last special case left with the switch off (decision 0059). */
     fun setCoverAds(on: Boolean) = changePart { it.copy(coverAds = on) }
 
     fun setAdWithNobody(choice: AdWithNobody) = change { it.copy(adWithNobody = choice) }
@@ -153,9 +160,11 @@ class SettingsViewModel(
 
     fun setAdCornerPeek(on: Boolean) = change { it.copy(adCornerPeek = on) }
 
-    fun setCoverFirstSponsored(on: Boolean) = change { it.copy(coverFirstSponsored = on) }
+    /** Off is refused when it is the last special case left with the switch off (decision 0059). */
+    fun setCoverFirstSponsored(on: Boolean) = changePart { it.copy(coverFirstSponsored = on) }
 
-    fun setCoverFirstShortVideoStart(on: Boolean) = change { it.copy(coverFirstShortVideoStart = on) }
+    /** Off is refused when it is the last special case left with the switch off (decision 0059). */
+    fun setCoverFirstShortVideoStart(on: Boolean) = changePart { it.copy(coverFirstShortVideoStart = on) }
 
     /** Decision 0053: a flip is the user's choice, kept whatever the mode. */
     fun setSafetyCheckFirst(on: Boolean) = change { it.copy(safetyCheckFirst = on) }
@@ -186,16 +195,20 @@ class SettingsViewModel(
         nothingLeft.value = false
     }
 
-    /** Applies [transform] unless the shield would then do nothing: no people to hide, no ad it can cover. */
+    /**
+     * Applies [transform] unless the shield would then do nothing (decisions 0047, 0059): Hide people
+     * while scrolling off, and no special case left in this mode, on this phone, in this build. It
+     * judges the settings as the screen shows them, so a switch that reads as on can still go off.
+     */
     private fun changePart(transform: (FilterSettings) -> FilterSettings) {
         viewModelScope.launch {
             store.update { current ->
-                val next = transform(current)
-                if (next.hidePeople || (next.coverAds && adsCanBeCovered)) {
-                    next
-                } else {
+                val shown = transform(current.asRun(coverFirstSupported, adCoverAllowed))
+                if (shown.doesNothing(coverFirstSupported, adCoverAllowed)) {
                     nothingLeft.value = true
                     current
+                } else {
+                    transform(current)
                 }
             }
         }

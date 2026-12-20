@@ -162,11 +162,9 @@ private fun ShieldGroup(
     viewModel: SettingsViewModel,
 ) {
     val choice = HideChoice.of(s)
-    // Decision 0047: with Hide people off these rows do nothing. They stay, dimmed, with a note.
-    val people = s.hidePeople
-    val needsPeople = stringResource(R.string.settings_needs_people)
+    // Decision 0059: with Hide people while scrolling off the special cases still check people, so these rows apply.
     GroupCard {
-        Block(R.string.settings_who, enabled = people) {
+        Block(R.string.settings_who) {
             Column(Modifier.selectableGroup()) {
                 HideChoice.entries.forEach { option ->
                     RadioRow(
@@ -174,36 +172,24 @@ private fun ShieldGroup(
                         onSelect = { viewModel.setChoice(option) },
                         title = stringResource(option.label()),
                         description = option.description()?.let { stringResource(it) },
-                        enabled = people,
                     )
                 }
             }
-            if (!people) Hint(needsPeople)
         }
         // Sensitivity has no effect when every person is hidden (decision 0044).
         if (choice != HideChoice.ALL) {
             RowDivider()
-            SensitivityBlock(s.hideThreshold, viewModel::setSensitivity, enabled = people, note = needsPeople)
+            SensitivityBlock(s.hideThreshold, viewModel::setSensitivity)
         }
         RowDivider()
         NavRow(stringResource(R.string.settings_allowlist), appsCount(s.shieldAllowlist.size), navigation.shieldIgnored)
         RowDivider()
-        NavRow(
-            stringResource(R.string.settings_mode),
-            if (people) stringResource(s.shieldMode.label()) else needsPeople,
-            navigation.shieldMode,
-            enabled = people,
-        )
+        NavRow(stringResource(R.string.settings_mode), stringResource(s.shieldMode.label()), navigation.shieldMode)
         RowDivider()
         NavRow(
             stringResource(R.string.settings_protected),
-            if (people) {
-                stringResource(if (s.coverProtectedScreens) R.string.settings_protected_cover else R.string.settings_protected_leave)
-            } else {
-                needsPeople
-            },
+            stringResource(if (s.coverProtectedScreens) R.string.settings_protected_cover else R.string.settings_protected_leave),
             navigation.protectedScreens,
-            enabled = people,
         )
         RowDivider()
         // Decision 0058: it also works with Hide people off, so it is never dimmed.
@@ -221,12 +207,11 @@ private fun ShieldGroup(
     }
 }
 
-/** What the Advanced row says is on (decision 0047). The app never saves both parts off. */
+/** What the Advanced row says is on (decisions 0047, 0059). */
 @StringRes
 private fun advancedSummary(s: FilterSettings): Int =
     when {
-        !s.hidePeople && s.coverFirstSponsored -> R.string.settings_advanced_ads_only_sponsored
-        !s.hidePeople -> R.string.settings_advanced_ads_only
+        !s.hidePeople -> R.string.settings_advanced_risky_only
         !s.coverAds -> R.string.settings_advanced_people_only
         else -> R.string.settings_advanced_all
     }

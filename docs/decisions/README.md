@@ -14,17 +14,17 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0008](0008-youtube-restricted-moderate.md) | YouTube Restricted Mode default: Moderate | Business | Accepted |
 | [0009](0009-shield-modes.md) | Shield modes: Blur, Smart Strict (default), Strict everywhere (beta) | Business | Accepted (amended: DNS ad hints check sooner, no cover; Sponsored posts covered at their own frame, 0049) |
 | [0010](0010-default-lists.md) | Default blocklists per build | Business | Accepted |
-| [0011](0011-cover-first-ads-on-play.md) | Cover-first for ads on Play too | Policy | Amended 2026-12-16: a flagged ad stays covered until it ends; settles 2 s first; corner peek and X search; the Close ad button was removed. Amended 2026-12-17: ads-only mode ships on Play; fallback switch `AD_COVER_ALLOWED` built |
+| [0011](0011-cover-first-ads-on-play.md) | Cover-first for ads on Play too | Policy | Amended 2026-12-16: a flagged ad stays covered until it ends; settles 2 s first; corner peek and X search; the Close ad button was removed. Amended 2026-12-17: ads-only mode ships on Play; fallback switch `AD_COVER_ALLOWED` built. Amended by 0059: the ads-only mode is gone |
 | [0012](0012-gender-setting.md) | Gender setting: women, men or both | Business | Accepted (amended by 0045) |
 | [0013](0013-no-pin-on-by-default.md) | No PIN or lock; on by default | Business | Accepted |
-| [0014](0014-close-button-reveal.md) | Close button on covered ads | Technical | Amended 2026-12-16: same changes; Ghadd performs no accessibility actions |
+| [0014](0014-close-button-reveal.md) | Close button on covered ads | Technical | Amended 2026-12-16: same changes; Ghadd performs no accessibility actions; by 0059: a late event of a gone window does not end a covered ad |
 | [0015](0015-release-plan.md) | Release plan: Prototype, v1, v2 | Business | Accepted |
 | [0016](0016-ios-no-org-account.md) | iOS: no Apple organization account for now | Business | Accepted |
 | [0017](0017-min-sdk-30.md) | `minSdk = 30` (Android 11) | Technical | Accepted |
 | [0018](0018-filtered-browser.md) | Filtered browser (v2) | Technical | Accepted |
 | [0019](0019-android-toolchain-baseline.md) | Android toolchain baseline | Technical | Accepted |
 | [0020](0020-blocklist-compiler-go.md) | Blocklist compiler in Go | Technical | Accepted |
-| [0021](0021-shield-policy-and-ad-rules.md) | Shield policy thresholds and ad rules format | Technical | Accepted (reveal rule amended by 0042; Sponsored trigger covers the post, 0049) |
+| [0021](0021-shield-policy-and-ad-rules.md) | Shield policy thresholds and ad rules format | Technical | Accepted (reveal rule amended by 0042; Sponsored trigger covers the post, 0049; by 0059: with Hide people while scrolling off, Reels are checked while the player shows) |
 | [0022](0022-dns-filter-answers.md) | DNS filter answers and bypass protection | Technical | Accepted (amended by 0028) |
 | [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted (refined by 0034) |
 | [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted (amended by 0057: GPU-only compile, compile cache) |
@@ -49,16 +49,17 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0043](0043-face-path.md) | Face path; one TinyCLIP 39M encoder for face and body | Technical | Accepted (numbers from the shipping models run; amended 2026-12-18: face first, stop early; by 0055: light mode runs the face path alone) |
 | [0044](0044-phone-review-logic-fixes.md) | Phone review fixes: app blocks at once, home screen, sensitivity, developer view | Technical | Amended 2026-12-16: default 0.60; share sheets count as system UI. Amended by 0055: the rest in light mode |
 | [0045](0045-ux-redesign.md) | UX redesign: first run, Home with per-feature pause, settings by feature | Business | Amended 2026-12-16: slider direction and default 0.60; about credits from `models.json`; Home loading state; 2026-12-17: Appearance setting; 2026-12-18: real app icons, letter fallback |
-| [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Amended 2026-12-16: skip lines in logcat; by 0055: light mode fields; by 0057: gender model fields |
-| [0047](0047-shield-advanced-settings.md) | Advanced shield settings: the user chooses the shield's parts | Business | Accepted (amended 2026-12-17: ads-only mode on Play; ad rows hidden with `AD_COVER_ALLOWED` off. Amended 2026-12-18: ads-only mode covers Sponsored posts; by 0053 (proposed): Safety check first row; by 0055: Light mode and Cover the rest rows; by 0058: Floating pause button switch) |
+| [0046](0046-debug-reports.md) | Opt-in debug reports with screenshots | Policy | Amended 2026-12-16: skip lines in logcat; by 0055: light mode fields; by 0057: gender model fields; by 0059: `hidePeople` means Hide people while scrolling, a `specialCase` field per capture |
+| [0047](0047-shield-advanced-settings.md) | Advanced shield settings: the user chooses the shield's parts | Business | Accepted (amended by 0059: Hide people becomes Hide people while scrolling; the ads-only mode is gone. Amended 2026-12-17: ads-only mode on Play; ad rows hidden with `AD_COVER_ALLOWED` off. Amended 2026-12-18: ads-only mode covers Sponsored posts; by 0053 (proposed): Safety check first row; by 0055: Light mode and Cover the rest rows; by 0058: Floating pause button switch) |
 | [0048](0048-user-dns-server.md) | The user's own DNS-over-HTTPS server for the site filter | Policy | Accepted |
-| [0049](0049-sponsored-post-frame-cover.md) | Sponsored posts: cover the post, not the window | Technical | Accepted (amended: Instagram rows, each post checked once, no sticky covers; ads-only mode covers posts with no check) |
+| [0049](0049-sponsored-post-frame-cover.md) | Sponsored posts: cover the post, not the window | Technical | Accepted (amended: Instagram rows, each post checked once, no sticky covers; ads-only mode covers posts with no check; by 0059: with the switch off, people are checked inside the post only) |
 | [0050](0050-arabic-voice.md) | Arabic voice, terms, digits and plurals | Business | Accepted (native review 2026-12-17) |
 | [0051](0051-privacy-policy-on-github-pages.md) | Privacy policy on GitHub Pages, data safety declares DNS lookups | Policy | Accepted |
 | [0052](0052-settings-guide-sheet.md) | A short guide before Android settings open, per phone maker and Android version | Business | Accepted |
 | [0053](0053-agreeing-heads-early-reveal.md) | New people: agreeing heads show them at once; Safety check first | Technical | Proposed (part 1 pending the models CI wrong-reveal numbers) |
 | [0054](0054-reset-settings-per-feature.md) | Reset settings for the screen shield and the site filter, each on its own | Business | Accepted (amended by 0055: Light mode and Cover the rest reset too; by 0058: the floating pause button too) |
-| [0055](0055-light-mode-for-slow-phones.md) | Light mode for slow phones: faces only, the 2 biggest people; Cover the rest | Technical | Accepted 2026-12-19 (not shipped yet; amended by 0057) |
+| [0055](0055-light-mode-for-slow-phones.md) | Light mode for slow phones: faces only, the 2 biggest people; Cover the rest | Technical | Accepted 2026-12-19 (not shipped yet; amended by 0057; by 0059: its rows apply with Hide people while scrolling off) |
 | [0056](0056-gpu-gender-encoder.md) | A second gender encoder for phone GPUs, with calibrated heads | Technical | Accepted 2026-12-20 (not shipped yet) |
 | [0057](0057-gpu-gender-model-on-slow-phones.md) | Slow phones run the gender model on the graphics chip, only when it is faster | Technical | Accepted 2026-12-20 (not shipped yet; not measured on a phone) |
 | [0058](0058-floating-pause-button.md) | Floating pause button for the screen shield: tap to pause 15 minutes, drag to the X to hide | Business | Accepted 2026-12-20 (not shipped yet) |
+| [0059](0059-hide-people-while-scrolling.md) | Hide people while scrolling: off stops checks while scrolling; full-screen ads, Reels and Sponsored posts are still checked | Business | Accepted 2026-12-20 (not shipped yet) |

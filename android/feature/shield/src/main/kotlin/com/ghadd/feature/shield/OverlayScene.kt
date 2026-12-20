@@ -70,9 +70,6 @@ enum class LabelText {
     /** Strict everywhere: "Checking…". */
     CHECKING,
 
-    /** Hide people off: a Sponsored post stays covered while it shows, with no check (decision 0047, amended): "Sponsored post covered". */
-    SPONSORED_COVERED,
-
     /** A protected screen the user asked to cover: "This screen can't be checked. It stays covered." */
     PROTECTED,
 }
@@ -181,8 +178,6 @@ object ShroudLabels {
         ShroudLabel(if (mode == ShieldMode.STRICT_EVERYWHERE) LabelText.CHECKING else LabelText.CHECKING_FOR_YOU)
 
     val protectedScreen: ShroudLabel = ShroudLabel(LabelText.PROTECTED)
-
-    val sponsoredPost: ShroudLabel = ShroudLabel(LabelText.SPONSORED_COVERED)
 }
 
 /** Geometry for the overlay. Pure functions, screen pixels. */

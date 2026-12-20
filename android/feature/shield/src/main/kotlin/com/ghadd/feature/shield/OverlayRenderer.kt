@@ -277,7 +277,6 @@ internal class OverlayRenderer(
                     LabelText.AD_STAYS_COVERED -> R.string.shield_label_ad_stays_covered
                     LabelText.CHECKING_FOR_YOU -> R.string.shield_label_checking_for_you
                     LabelText.CHECKING -> R.string.shield_label_checking
-                    LabelText.SPONSORED_COVERED -> R.string.shield_label_sponsored_covered
                     LabelText.PROTECTED -> R.string.shield_label_protected
                 },
             )

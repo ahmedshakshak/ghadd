@@ -212,11 +212,14 @@ class SettingsViewModelTest {
         assertFalse(vm.askPauseInstead.value)
     }
 
+    /** Decision 0059: the switch off needs a special case: a full-screen ad, Sponsored posts or Reels and Shorts. */
     @Test
-    fun `hide people and cover ads are never both off, and pause the shield is offered instead`() {
+    fun `the switch never goes off with no special case left, and pause the shield is offered instead`() {
         val shield = FakeShieldStatus(true)
         val vm = SettingsViewModel(store, shield = shield)
         vm.setCoverAds(false)
+        vm.setCoverFirstSponsored(false)
+        vm.setCoverFirstShortVideoStart(false)
         vm.setHidePeople(false)
         assertTrue(vm.askPauseInstead.value)
         assertTrue(store.state.value!!.hidePeople)
@@ -224,17 +227,77 @@ class SettingsViewModelTest {
         assertFalse(vm.askPauseInstead.value)
         assertEquals(FakeShieldStatus.RUNNING, shield.current.value)
 
-        // The other way round: Hide people off first, then Cover full-screen ads.
-        vm.setCoverAds(true)
+        // The other way round: the switch off first, then each special case. The last one is refused.
+        vm.setCoverFirstShortVideoStart(true)
         vm.setHidePeople(false)
-        vm.setCoverAds(false)
+        assertFalse(store.state.value!!.hidePeople)
+        vm.setCoverFirstShortVideoStart(false)
         assertTrue(vm.askPauseInstead.value)
-        assertTrue(store.state.value!!.coverAds)
+        assertTrue(store.state.value!!.coverFirstShortVideoStart)
         vm.pauseInstead()
         assertFalse(vm.askPauseInstead.value)
         assertEquals("paused until the user turns it back on", ShieldState.PausedByUser(null), shield.current.value)
         assertFalse(store.state.value!!.hidePeople)
+    }
+
+    @Test
+    fun `with the switch off any one special case keeps it valid`() {
+        val off =
+            FilterSettings(
+                GenderTarget.WOMEN,
+                hidePeople = false,
+                coverAds = false,
+                coverFirstSponsored = false,
+                coverFirstShortVideoStart = false,
+            )
+        store.state.value = off.copy(coverFirstShortVideoStart = true)
+        vm.setCoverFirstSponsored(true)
+        vm.setCoverFirstShortVideoStart(false)
+        assertFalse(vm.askPauseInstead.value)
+        vm.setCoverAds(true)
+        vm.setCoverFirstSponsored(false)
+        assertFalse(vm.askPauseInstead.value)
+        assertEquals(off.copy(coverAds = true), store.state.value)
+        vm.setCoverAds(false)
+        assertTrue(vm.askPauseInstead.value)
+    }
+
+    /** Decision 0059: in cover every change first the full-screen ad is the only special case. */
+    @Test
+    fun `in cover every change first the switch off needs cover full-screen ads`() {
+        store.state.value = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.STRICT_EVERYWHERE, hidePeople = false)
+        vm.setCoverAds(false)
+        assertTrue(vm.askPauseInstead.value)
         assertTrue(store.state.value!!.coverAds)
+    }
+
+    /** Decision 0059: a mode with no special case turns the switch on. A mode with one keeps it off. */
+    @Test
+    fun `a mode change that would leave nothing to do turns the switch on`() {
+        store.state.value = FilterSettings(GenderTarget.WOMEN, hidePeople = false)
+        vm.setShieldMode(ShieldMode.STRICT_EVERYWHERE)
+        assertFalse("the full-screen ad is left", store.state.value!!.hidePeople)
+        vm.setShieldMode(ShieldMode.BLUR)
+        assertTrue(store.state.value!!.hidePeople)
+        assertEquals(ShieldMode.BLUR, store.state.value!!.shieldMode)
+        assertFalse(vm.askPauseInstead.value)
+        // Blur after it shows has no special case: the switch cannot go off there.
+        vm.setHidePeople(false)
+        assertTrue(vm.askPauseInstead.value)
+    }
+
+    /** Settings stored before decision 0059 may have the switch off in Blur after it shows. They read as on and stay stored. */
+    @Test
+    fun `stored switch-off settings with no special case read as on`() {
+        val stored = FilterSettings(GenderTarget.WOMEN, hidePeople = false, shieldMode = ShieldMode.BLUR)
+        store.state.value = stored
+        val vm = SettingsViewModel(store)
+        assertTrue(
+            vm.state.value.settings!!
+                .hidePeople,
+        )
+        vm.setCoverProtectedScreens(true)
+        assertEquals(stored.copy(coverProtectedScreens = true), store.state.value)
     }
 
     @Test
@@ -260,8 +323,9 @@ class SettingsViewModelTest {
         vm.setHidePeople(false)
         assertTrue(vm.askPauseInstead.value)
         vm.keepOn()
-        vm.setCoverAds(false)
-        assertTrue(vm.askPauseInstead.value)
-        assertEquals("stored settings do not change", adsOnly, store.state.value)
+        // Decision 0059: the switch reads as on, so another row can change. Hide people stays stored as it was.
+        vm.setCoverFirstShortVideoStart(false)
+        assertFalse(vm.askPauseInstead.value)
+        assertEquals("stored settings keep the user's choices", adsOnly.copy(coverFirstShortVideoStart = false), store.state.value)
     }
 }
