@@ -358,14 +358,15 @@ class TrackerTest {
     }
 
     @Test
-    fun `a partial box takes over the votes once it overlaps enough`() {
+    fun `a partial box inside the one who left takes over the votes at once`() {
         val tracker = Tracker()
         tracker.update(listOf(box(0f, 1000f, 400f)))
         tracker.classify(1, Gender.FEMALE, 0.9f)
         repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES) { tracker.update(emptyList()) }
-        // Coming in from the bottom edge: a quarter first (IoU 0.25), then most of the person (IoU 0.55).
+        // Coming in from the bottom edge: a quarter first (IoU 0.25). It lies inside her old box, so it
+        // takes over her votes at once (2026-12-20), not only once the overlap reaches 0.3.
         val partial = tracker.update(listOf(BoundingBox(0f, 1300f, 400f, 1400f))).single()
-        assertFalse(partial.votes.female)
+        assertTrue(partial.votes.female)
         tracker.update(listOf(BoundingBox(0f, 1180f, 400f, 1400f)))
         assertEquals(partial, tracker.tracks.single())
         assertTrue(partial.votes.female)
@@ -523,5 +524,40 @@ class TrackerTest {
         assertThrows<IllegalArgumentException> { Tracker(inheritIou = 0f) }
         assertThrows<IllegalArgumentException> { Tracker().classify(1, Gender.MALE, 2f) }
         assertThrows<IllegalArgumentException> { Tracker().classify(1, Gender.MALE, 0.9f, agreement = -0.1f) }
+    }
+
+    /** 2026-12-20: her head scrolled off the top. The rest of her is the same person, still hidden. */
+    @Test
+    fun `a person whose head scrolled off keeps her id and her target vote`() {
+        val tracker = Tracker()
+        tracker.update(listOf(BoundingBox(100f, 300f, 400f, 1900f)))
+        tracker.classify(1, Gender.FEMALE, 0.98f)
+        // A scroll of 1,400 px up. The track moves with it; the detector now sees only her lower body.
+        tracker.shift(0f, -1400f, null, null)
+        val body = BoundingBox(110f, 0f, 390f, 480f)
+        assertTrue(body.iou(BoundingBox(100f, -1100f, 400f, 500f)) < Tracker.IOU_THRESHOLD, "overlap alone would start a new track")
+        val tracks = tracker.update(listOf(body))
+        assertEquals(listOf(1), tracks.map { it.id })
+        assertEquals(body, tracks.single().box)
+        assertTrue(HidePolicy.targetVoted(tracks.single().votes, GenderTarget.WOMEN))
+    }
+
+    @Test
+    fun `a box inside a track that left takes over her votes`() {
+        val tracker = Tracker()
+        tracker.update(listOf(BoundingBox(100f, 0f, 400f, 1000f)))
+        tracker.classify(1, Gender.FEMALE, 0.98f)
+        repeat(Tracker.EXPIRE_AFTER_MISSED_FRAMES) { tracker.update(emptyList()) }
+        val tracks = tracker.update(listOf(BoundingBox(120f, 500f, 380f, 950f)))
+        assertTrue(tracks.single().id > 1)
+        assertTrue(HidePolicy.targetVoted(tracks.single().votes, GenderTarget.WOMEN))
+    }
+
+    @Test
+    fun `two people side by side are not merged by the inside rule`() {
+        val tracker = Tracker()
+        tracker.update(listOf(BoundingBox(0f, 0f, 300f, 900f)))
+        val tracks = tracker.update(listOf(BoundingBox(20f, 0f, 300f, 900f), BoundingBox(600f, 0f, 900f, 900f)))
+        assertEquals(listOf(1, 2), tracks.map { it.id })
     }
 }

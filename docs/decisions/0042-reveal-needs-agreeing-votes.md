@@ -76,3 +76,10 @@ On the emulator (Chrome, Wikipedia "Marie Curie", target Women, Smart Strict), t
 - The rest are never asked while they stay outside the 2 biggest. Their rule is `REST_COVERED` or `REST_SHOWN`, set by "Cover the rest".
 - Their votes from before still count: a target vote keeps them hidden for good, and two sure votes keep them shown.
 - The answers come from the face head alone. A reveal still needs two sure votes from different captures.
+
+## Amended 2026-12-20: a person partly gone keeps her track
+
+- Galaxy S26 test: a woman hidden for good lost her cover when her head scrolled off the top. The box of the rest was much smaller, so its overlap with her track fell below 0.3. The tracker started a new person, checked from the body alone, and the body was visible until that check ended.
+- 11 such cases in 4 minutes of Instagram. The body answers leaned "man" (0.51 to 0.94).
+- Now a box left over after the overlap match, with at least 80% of it inside a live track's box, is that track (`Tracker.matchContained`, `CONTAINED_SHARE`). The smallest such track wins.
+- A remembered track that left gives its votes to a new box that lies mostly inside its old box, also below 0.3 overlap.

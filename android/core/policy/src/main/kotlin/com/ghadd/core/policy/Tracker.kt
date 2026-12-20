@@ -175,11 +175,18 @@ class Tracker(
     /** A track born after a person left, where they were, takes over their sticky votes. */
     private fun inherit(track: Track) {
         for (g in gone) {
-            if (track.id >= g.firstNewId && track.box.iou(g.box) >= inheritIou) track.votes = track.votes.inherit(g.votes)
+            if (track.id >= g.firstNewId && (track.box.iou(g.box) >= inheritIou || track.box.mostlyInside(g.box))) {
+                track.votes = track.votes.inherit(g.votes)
+            }
         }
     }
 
     private fun matchGreedy(detections: List<BoundingBox>) {
+        matchByOverlap(detections)
+        matchContained(detections)
+    }
+
+    private fun matchByOverlap(detections: List<BoundingBox>) {
         while (true) {
             var bestTrack = -1
             var bestDetection = -1
@@ -198,14 +205,46 @@ class Tracker(
                 }
             }
             if (bestTrack < 0) return
-            trackMatched[bestTrack] = true
-            detectionMatched[bestDetection] = true
-            val track = live[bestTrack]
-            track.box = detections[bestDetection]
-            track.framesSeen++
-            track.missedFrames = 0
+            take(bestTrack, detections[bestDetection], bestDetection)
         }
     }
+
+    /**
+     * A box left over by [matchByOverlap] that lies mostly inside a track's box is that person, partly
+     * gone (2026-12-20). A scroll took her head off the screen: the box of the rest is much smaller, so
+     * its overlap is low. Without this she became a new person, checked again from her body alone.
+     */
+    private fun matchContained(detections: List<BoundingBox>) {
+        for (d in detections.indices) {
+            if (detectionMatched[d]) continue
+            var best = -1
+            var bestArea = Float.MAX_VALUE
+            for (t in live.indices) {
+                if (trackMatched[t]) continue
+                val box = live[t].box
+                if (detections[d].mostlyInside(box) && box.area < bestArea) {
+                    best = t
+                    bestArea = box.area
+                }
+            }
+            if (best >= 0) take(best, detections[d], d)
+        }
+    }
+
+    private fun take(
+        t: Int,
+        box: BoundingBox,
+        d: Int,
+    ) {
+        trackMatched[t] = true
+        detectionMatched[d] = true
+        val track = live[t]
+        track.box = box
+        track.framesSeen++
+        track.missedFrames = 0
+    }
+
+    private fun BoundingBox.mostlyInside(other: BoundingBox): Boolean = area > 0f && intersection(other) / area >= CONTAINED_SHARE
 
     private fun needsClassification(track: Track): Boolean {
         if (!track.isVisible) return false
@@ -269,6 +308,9 @@ class Tracker(
 
         /** A box this many times larger or smaller than when it was classified is classified again. */
         const val RECLASSIFY_AREA_CHANGE = 1.5f
+
+        /** A box with at least this share inside a track's box is that track's person, partly gone. */
+        const val CONTAINED_SHARE = 0.8f
 
         /** After a shift, a track with less than this share of its box on screen is dropped. */
         const val MIN_VISIBLE_SHARE = 0.25f
