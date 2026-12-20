@@ -23,4 +23,5 @@ Ahmed adds changes here while he tests on his phone and on the Play closed test.
 
 Resolved without a change:
 
+- Android 11 to 13 (M31 test, 2026-12-20): a screenshot there shows Ghadd's own covers, so a person covered as "not sure yet" cannot get a second check and stays covered until gone. Options were one check at 95% or a one-frame peek. Ahmed kept two checks.
 - Light and dark theme: the option exists in Settings → Appearance («المظهر»), under Language. Ahmed found it (2026-12-18).
