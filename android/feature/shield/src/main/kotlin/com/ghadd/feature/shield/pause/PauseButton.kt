@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.io.IOException
 import kotlin.math.ceil
@@ -64,11 +65,39 @@ internal class PauseButtonPrefs(
     }
 }
 
+/** Opens Ghadd's main screen from the service (decision 0058). A normal activity start, not an accessibility action. */
+internal object GhaddScreen {
+    private const val TAG = "GhaddPauseButton"
+
+    /**
+     * The app's launcher intent as a fresh start of its screen. So Home comes up, whatever screen was
+     * open. Null when the app has no launcher screen.
+     */
+    fun intent(context: Context): Intent? =
+        context.packageManager
+            .getLaunchIntentForPackage(context.packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+    fun open(context: Context) {
+        val intent = intent(context)
+        if (intent == null) {
+            Log.w(TAG, "no launcher screen to open")
+            return
+        }
+        try {
+            context.startActivity(intent)
+        } catch (e: RuntimeException) {
+            // Android refused a start from the background; the user opens Ghadd by hand.
+            Log.w(TAG, "cannot open Ghadd", e)
+        }
+    }
+}
+
 /**
  * The floating pause button (decision 0058). The accessibility service draws it as its own
  * `TYPE_ACCESSIBILITY_OVERLAY` window, so it needs no "Display over other apps" permission. A tap
- * pauses the shield for [QuickPause.DURATION], or resumes it, through [ShieldStatus]. A drag moves
- * it; a drop on the X hides it until Ghadd is opened.
+ * pauses the shield for [QuickPause.DURATION], or resumes it, through [ShieldStatus]. With no
+ * models a tap opens Ghadd instead. A drag moves it; a drop on the X hides it until Ghadd is opened.
  *
  * It is Ghadd's own view only: it performs no accessibility action. The shield's controller never
  * hears of it, and [boxes] keeps it out of display screenshots.
@@ -79,19 +108,28 @@ internal class PauseButton(
     private val context: Context,
     private val settings: Flow<FilterSettings?>,
     private val update: suspend ((FilterSettings) -> FilterSettings) -> Unit,
+    /** Ghadd's Appearance choice: true is Dark, false is Light, null follows the phone. */
+    private val appearance: Flow<Boolean?> = flowOf(null),
     private val state: StateFlow<ShieldState> = ShieldStatus.state,
-    private val actions: PauseButtonActions = PauseButtonActions(),
+    private val actions: PauseButtonActions = PauseButtonActions(openGhadd = { GhaddScreen.open(context) }),
     private val prefs: PauseButtonPrefs = PauseButtonPrefs(context),
     private val clock: () -> Long = System::currentTimeMillis,
 ) : PauseButtonView.Listener {
-    constructor(context: Context, repository: SettingsRepository) : this(context, repository.settings, repository::update)
+    constructor(
+        context: Context,
+        repository: SettingsRepository,
+        appearance: Flow<Boolean?>,
+    ) : this(context, repository.settings, repository::update, appearance)
 
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private val scope =
         CoroutineScope(
             SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.e(TAG, "pause button error", e) },
         )
-    private val painter = PauseButtonPainter(context)
+    internal val painter = PauseButtonPainter(context)
+
+    /** The shield has no usable models. Its state does not say so while it is paused. */
+    private var modelsMissing = false
 
     private var current: FilterSettings? = null
     private var screenOn = true
@@ -164,6 +202,19 @@ internal class PauseButton(
             }
         }
         scope.launch { state.collectLatest(::followState) }
+        scope.launch {
+            appearance.catch { Log.e(TAG, "appearance stream failed", it) }.collect {
+                painter.dark = it
+                button?.invalidate()
+                layer?.invalidate()
+            }
+        }
+    }
+
+    /** The shield's models loaded, or did not. From [com.ghadd.feature.shield.ShieldRuntime]. */
+    fun setModelsMissing(missing: Boolean) {
+        modelsMissing = missing
+        setLook(PauseButtonLook.of(state.value, clock(), missing))
     }
 
     fun stop() {
@@ -210,7 +261,7 @@ internal class PauseButton(
     ) {
         screenOn = on
         locked = if (unlocked) false else isLocked()
-        if (on) setLook(PauseButtonLook.of(state.value, clock()))
+        if (on) setLook(PauseButtonLook.of(state.value, clock(), modelsMissing))
         sync()
         watchUnlock()
     }
@@ -233,7 +284,7 @@ internal class PauseButton(
     private suspend fun followState(state: ShieldState) {
         while (true) {
             val now = clock()
-            setLook(PauseButtonLook.of(state, now))
+            setLook(PauseButtonLook.of(state, now, modelsMissing))
             val until = (state as? ShieldState.PausedByUser)?.untilMillis ?: return
             val left = until - now
             if (left <= 0) return
@@ -378,7 +429,7 @@ internal class PauseButton(
 
     override fun onTap() {
         button?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        actions.onTap(state.value)
+        actions.onTap(state.value, modelsMissing)
     }
 
     override fun onDragStart() {

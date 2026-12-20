@@ -64,12 +64,11 @@ class PauseButtonArabicTest {
     fun `the button's words for a screen reader and the hidden message read in Arabic`() {
         assertEquals("غضّ: ستر الشاشة يعمل", app.getString(ShieldR.string.pause_button_on))
         assertEquals("غضّ: ستر الشاشة متوقف مؤقتًا", app.getString(ShieldR.string.pause_button_paused))
-        assertEquals(
-            "غضّ: ستر الشاشة لا يستطيع اكتشاف الأشخاص. يلزم فتح تطبيق غضّ لإصلاحه.",
-            app.getString(ShieldR.string.pause_button_not_working),
-        )
+        assertEquals("غضّ: ستر الشاشة لا يستطيع اكتشاف الأشخاص", app.getString(ShieldR.string.pause_button_not_working))
         assertEquals("إيقافه مؤقتًا 15 دقيقة", app.getString(ShieldR.string.pause_button_action_pause))
         assertEquals("استئنافه", app.getString(ShieldR.string.pause_button_action_resume))
+        // No models: a double-tap opens Ghadd.
+        assertEquals("فتح تطبيق غضّ لإصلاحه", app.getString(ShieldR.string.pause_button_action_open))
         assertEquals("أُخفي زر الإيقاف المؤقت. يكفي فتح تطبيق غضّ ليظهر من جديد.", app.getString(ShieldR.string.pause_button_hidden))
     }
 
@@ -88,6 +87,7 @@ class PauseButtonArabicTest {
                 res.getString(ShieldR.string.pause_button_on),
                 res.getString(ShieldR.string.pause_button_paused),
                 res.getString(ShieldR.string.pause_button_not_working),
+                res.getString(ShieldR.string.pause_button_action_open),
             )
         assertEquals("إيقافه مؤقتًا 15 دقيقة", texts[3])
         for (text in texts) assertFalse(text, text.any { it in '\u0660'..'\u0669' || it in '\u06F0'..'\u06F9' })

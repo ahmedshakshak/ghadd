@@ -1,5 +1,7 @@
 package com.ghadd.feature.shield.pause
 
+import android.content.Context
+import android.content.res.Configuration
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.feature.shield.ShieldState
@@ -36,7 +38,7 @@ internal sealed interface PauseButtonLook {
         val minutesLeft: Int?,
     ) : PauseButtonLook
 
-    /** The shield cannot hide people (no models): a strong colour and an attention mark. */
+    /** The shield cannot hide people (no models): a strong colour and an attention mark. A pause does not change it. */
     data object NotWorking : PauseButtonLook
 
     companion object {
@@ -45,15 +47,17 @@ internal sealed interface PauseButtonLook {
 
         private const val MINUTE_MILLIS = 60_000.0
 
+        /** [modelsMissing]: the shield has no usable models. A paused shield does not say so in its [state]. */
         fun of(
             state: ShieldState,
             nowMillis: Long,
+            modelsMissing: Boolean = false,
         ): PauseButtonLook =
-            when (state) {
-                is ShieldState.PausedByUser -> paused(state.untilMillis, nowMillis)
-                ShieldState.ModelsMissing, ShieldState.Disabled -> NotWorking
+            when {
+                modelsMissing || state == ShieldState.ModelsMissing || state == ShieldState.Disabled -> NotWorking
+                state is ShieldState.PausedByUser -> paused(state.untilMillis, nowMillis)
                 // Resting (the home screen, an ignored app, Ghadd in front) is the shield doing its job.
-                is ShieldState.Running, ShieldState.Paused -> On
+                else -> On
             }
 
         private fun paused(
@@ -74,26 +78,81 @@ internal sealed interface PauseButtonLook {
 internal enum class PauseButtonTap {
     PAUSE,
     RESUME,
+
+    /** No models: a pause or a resume would change nothing. Home names the fix. */
+    OPEN_GHADD,
     ;
 
     companion object {
-        /** A pause of any kind is resumed. Every other state is paused for [QuickPause.DURATION]. */
-        fun of(state: ShieldState): PauseButtonTap = if (state is ShieldState.PausedByUser) RESUME else PAUSE
+        /**
+         * No models: Ghadd opens, also when the shield is paused. Else a pause of any kind is resumed,
+         * and every other state is paused for [QuickPause.DURATION].
+         */
+        fun of(
+            state: ShieldState,
+            modelsMissing: Boolean = false,
+        ): PauseButtonTap =
+            when {
+                modelsMissing || state == ShieldState.ModelsMissing -> OPEN_GHADD
+                state is ShieldState.PausedByUser -> RESUME
+                else -> PAUSE
+            }
     }
 }
 
-/** Runs a tap through the shield's one pause path, [ShieldStatus]. Home and the notification use the same. */
+/**
+ * Runs a tap. Pause and resume go through the shield's one pause path, [ShieldStatus]; Home and the
+ * notification use the same. [openGhadd] is a normal activity start, not an accessibility action.
+ */
 internal class PauseButtonActions(
     private val pause: (Duration) -> Unit = { ShieldStatus.pause(it) },
     private val resume: () -> Unit = ShieldStatus::resume,
+    private val openGhadd: () -> Unit = {},
 ) {
-    fun onTap(state: ShieldState): PauseButtonTap {
-        val tap = PauseButtonTap.of(state)
+    fun onTap(
+        state: ShieldState,
+        modelsMissing: Boolean = false,
+    ): PauseButtonTap {
+        val tap = PauseButtonTap.of(state, modelsMissing)
         when (tap) {
             PauseButtonTap.PAUSE -> pause(QuickPause.DURATION)
             PauseButtonTap.RESUME -> resume()
+            PauseButtonTap.OPEN_GHADD -> openGhadd()
         }
         return tap
+    }
+}
+
+/**
+ * The light or dark look of Ghadd's floating views (decision 0058). They follow Ghadd's own
+ * Appearance choice: true is Dark, false is Light, null follows the phone.
+ */
+internal object PauseButtonTheme {
+    /** True when the views are drawn dark. [phoneNight]: the phone's own dark mode. */
+    fun isDark(
+        choice: Boolean?,
+        phoneNight: Boolean,
+    ): Boolean = choice ?: phoneNight
+
+    /** [uiMode] with its night bits set from [choice]. Null leaves the phone's bits. */
+    fun uiMode(
+        uiMode: Int,
+        choice: Boolean?,
+    ): Int {
+        if (choice == null) return uiMode
+        val night = if (choice) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        return (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+    }
+
+    /** A context whose colours are those of [choice]. Null gives [base] back: the phone decides. */
+    fun context(
+        base: Context,
+        choice: Boolean?,
+    ): Context {
+        if (choice == null) return base
+        val config = Configuration(base.resources.configuration)
+        config.uiMode = uiMode(config.uiMode, choice)
+        return base.createConfigurationContext(config)
     }
 }
 

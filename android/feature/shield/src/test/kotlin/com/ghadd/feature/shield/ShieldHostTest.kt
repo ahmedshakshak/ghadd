@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,5 +31,7 @@ class ShieldHostTest {
             assertFalse(host.coverProtectedScreens.first())
             repo.update { it.copy(coverProtectedScreens = true) }
             assertTrue(host.coverProtectedScreens.first())
+            // Decision 0058: a host that names no Appearance choice follows the phone.
+            assertNull(host.darkAppearance.first())
         }
 }

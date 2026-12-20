@@ -1,5 +1,6 @@
 package com.ghadd.feature.shield.pause
 
+import android.content.res.Configuration
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
@@ -81,26 +82,40 @@ class PauseButtonRulesTest {
     }
 
     @Test
-    fun `no models gives the attention look`() {
+    fun `no models gives the attention look, also while the shield is paused`() {
         assertEquals(PauseButtonLook.NotWorking, PauseButtonLook.of(ShieldState.ModelsMissing, now))
         assertEquals(PauseButtonLook.NotWorking, PauseButtonLook.of(ShieldState.Disabled, now))
+        // A paused shield does not say "no models" in its state. The runtime tells the button.
+        val paused = ShieldState.PausedByUser(now + 15 * minute)
+        assertEquals(PauseButtonLook.NotWorking, PauseButtonLook.of(paused, now, modelsMissing = true))
+        assertEquals(PauseButtonLook.NotWorking, PauseButtonLook.of(ShieldState.PausedByUser(null), now, modelsMissing = true))
+        assertEquals(PauseButtonLook.NotWorking, PauseButtonLook.of(running, now, modelsMissing = true))
+        assertEquals(PauseButtonLook.Paused(15), PauseButtonLook.of(paused, now, modelsMissing = false))
     }
 
     @Test
-    fun `a tap resumes any pause and pauses every other state`() {
+    fun `a tap resumes any pause and pauses every other state that has models`() {
         assertEquals(PauseButtonTap.RESUME, PauseButtonTap.of(ShieldState.PausedByUser(now + minute)))
         assertEquals(PauseButtonTap.RESUME, PauseButtonTap.of(ShieldState.PausedByUser(null)))
         assertEquals(PauseButtonTap.PAUSE, PauseButtonTap.of(running))
         assertEquals(PauseButtonTap.PAUSE, PauseButtonTap.of(loading))
         assertEquals(PauseButtonTap.PAUSE, PauseButtonTap.of(ShieldState.Paused))
-        assertEquals(PauseButtonTap.PAUSE, PauseButtonTap.of(ShieldState.ModelsMissing))
+    }
+
+    @Test
+    fun `with no models a tap opens Ghadd, also while the shield is paused`() {
+        assertEquals(PauseButtonTap.OPEN_GHADD, PauseButtonTap.of(ShieldState.ModelsMissing))
+        assertEquals(PauseButtonTap.OPEN_GHADD, PauseButtonTap.of(ShieldState.PausedByUser(now + minute), modelsMissing = true))
+        assertEquals(PauseButtonTap.OPEN_GHADD, PauseButtonTap.of(ShieldState.PausedByUser(null), modelsMissing = true))
+        assertEquals(PauseButtonTap.OPEN_GHADD, PauseButtonTap.of(running, modelsMissing = true))
     }
 
     @Test
     fun `a tap pauses for 15 minutes or resumes, through the given pause path`() {
         val pauses = ArrayList<Duration>()
         var resumes = 0
-        val actions = PauseButtonActions(pause = { pauses.add(it) }, resume = { resumes++ })
+        var opens = 0
+        val actions = PauseButtonActions(pause = { pauses.add(it) }, resume = { resumes++ }, openGhadd = { opens++ })
         assertEquals(15.minutes, QuickPause.DURATION)
         assertEquals(PauseButtonTap.PAUSE, actions.onTap(running))
         assertEquals(listOf(15.minutes), pauses)
@@ -109,6 +124,31 @@ class PauseButtonRulesTest {
         assertEquals(PauseButtonTap.RESUME, actions.onTap(ShieldState.PausedByUser(null)))
         assertEquals(listOf(15.minutes), pauses)
         assertEquals(2, resumes)
+        assertEquals(0, opens)
+        // No models: Ghadd opens. Nothing is paused or resumed.
+        assertEquals(PauseButtonTap.OPEN_GHADD, actions.onTap(ShieldState.ModelsMissing))
+        assertEquals(PauseButtonTap.OPEN_GHADD, actions.onTap(ShieldState.PausedByUser(null), modelsMissing = true))
+        assertEquals(2, opens)
+        assertEquals(listOf(15.minutes), pauses)
+        assertEquals(2, resumes)
+    }
+
+    /** Ghadd's Appearance choice decides the look. Only "follow the phone" leaves it to the phone. */
+    @Test
+    fun `the Appearance choice wins over the phone's dark mode`() {
+        assertEquals(true, PauseButtonTheme.isDark(choice = true, phoneNight = false))
+        assertEquals(false, PauseButtonTheme.isDark(choice = false, phoneNight = true))
+        assertEquals(true, PauseButtonTheme.isDark(choice = null, phoneNight = true))
+        assertEquals(false, PauseButtonTheme.isDark(choice = null, phoneNight = false))
+        val night = Configuration.UI_MODE_NIGHT_YES
+        val day = Configuration.UI_MODE_NIGHT_NO
+        val car = Configuration.UI_MODE_TYPE_CAR
+        // Only the night bits change. The type bits stay.
+        assertEquals(car or night, PauseButtonTheme.uiMode(car or day, choice = true))
+        assertEquals(car or day, PauseButtonTheme.uiMode(car or night, choice = false))
+        assertEquals(car or night, PauseButtonTheme.uiMode(car or night, choice = null))
+        assertEquals(car or day, PauseButtonTheme.uiMode(car or day, choice = null))
+        assertEquals(night, PauseButtonTheme.uiMode(Configuration.UI_MODE_NIGHT_UNDEFINED, choice = true))
     }
 
     @Test

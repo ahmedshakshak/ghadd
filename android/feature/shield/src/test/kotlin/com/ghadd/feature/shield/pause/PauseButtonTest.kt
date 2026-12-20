@@ -2,8 +2,10 @@ package com.ghadd.feature.shield.pause
 
 import android.app.Application
 import android.app.KeyguardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -41,8 +43,10 @@ class PauseButtonTest {
     private val windowManager = app.getSystemService(WindowManager::class.java)
     private val settings = MutableStateFlow<FilterSettings?>(FilterSettings(GenderTarget.WOMEN))
     private val state = MutableStateFlow<ShieldState>(RUNNING)
+    private val appearance = MutableStateFlow<Boolean?>(null)
     private val pauses = ArrayList<KotlinDuration>()
     private var resumes = 0
+    private var opens = 0
     private var now = 1_000_000L
     private val prefs = PauseButtonPrefs(app.getSharedPreferences("pause_button_test", Context.MODE_PRIVATE))
 
@@ -51,8 +55,9 @@ class PauseButtonTest {
             context = app,
             settings = settings,
             update = { transform -> settings.value = settings.value?.let(transform) },
+            appearance = appearance,
             state = state,
-            actions = PauseButtonActions(pause = { pauses.add(it) }, resume = { resumes++ }),
+            actions = PauseButtonActions(pause = { pauses.add(it) }, resume = { resumes++ }, openGhadd = { opens++ }),
             prefs = prefs,
             clock = { now },
         )
@@ -120,6 +125,7 @@ class PauseButtonTest {
                 ShieldState.PausedByUser(null) to R.string.pause_button_paused,
                 ShieldState.ModelsMissing to R.string.pause_button_not_working,
             )
+        assertEquals("Ghadd screen shield cannot find people", app.getString(R.string.pause_button_not_working))
         for ((shield, words) in looks) {
             state.value = shield
             idle()
@@ -132,12 +138,10 @@ class PauseButtonTest {
     fun `the words for a screen reader and the hidden message, in English`() {
         assertEquals("Ghadd screen shield is on", app.getString(R.string.pause_button_on))
         assertEquals("Ghadd screen shield is paused", app.getString(R.string.pause_button_paused))
-        assertEquals(
-            "Ghadd screen shield cannot find people. Open Ghadd to fix it.",
-            app.getString(R.string.pause_button_not_working),
-        )
+        assertEquals("Ghadd screen shield cannot find people", app.getString(R.string.pause_button_not_working))
         assertEquals("pause it for 15 minutes", app.getString(R.string.pause_button_action_pause))
         assertEquals("turn it back on", app.getString(R.string.pause_button_action_resume))
+        assertEquals("open Ghadd for the fix", app.getString(R.string.pause_button_action_open))
         assertEquals("Pause button hidden. Open Ghadd to show it again.", app.getString(R.string.pause_button_hidden))
     }
 
@@ -223,6 +227,88 @@ class PauseButtonTest {
         // A screen reader's double-tap is a click.
         view.performClick()
         assertEquals(2, resumes)
+    }
+
+    @Test
+    fun `with no models a tap opens Ghadd and pauses nothing, also while paused`() {
+        val view = start()
+        state.value = ShieldState.ModelsMissing
+        button.setModelsMissing(true)
+        assertEquals(PauseButtonLook.NotWorking, view.look)
+        assertEquals(app.getString(R.string.pause_button_not_working), view.contentDescription.toString())
+        touch(view, MotionEvent.ACTION_DOWN, 60f, 60f)
+        touch(view, MotionEvent.ACTION_UP, 60f, 60f)
+        assertEquals(1, opens)
+        assertTrue(pauses.isEmpty())
+        assertEquals(0, resumes)
+        // Paused from Home or the notification: the state says "paused", the models are still missing.
+        state.value = ShieldState.PausedByUser(now + 15 * 60_000L)
+        assertEquals(PauseButtonLook.NotWorking, view.look)
+        view.performClick()
+        assertEquals(2, opens)
+        assertEquals(0, resumes)
+        // The models load in a new try: the button pauses and resumes again.
+        button.setModelsMissing(false)
+        assertEquals(PauseButtonLook.Paused(15), view.look)
+        view.performClick()
+        assertEquals(1, resumes)
+        assertEquals(2, opens)
+    }
+
+    @Test
+    fun `the button follows Ghadd's Appearance choice at once, without a restart`() {
+        val view = start()
+        val light = app.getColor(R.color.pause_button_alert_fill)
+        assertEquals(LIGHT_AMBER, light)
+        // The phone is in light mode, and the choice follows the phone.
+        assertEquals(LIGHT_AMBER, button.painter.alertFill)
+        assertEquals(LIGHT_SURFACE, button.painter.quietFill)
+        appearance.value = true
+        assertTrue(buttonView() === view)
+        assertEquals(DARK_AMBER, button.painter.alertFill)
+        assertEquals(DARK_SURFACE, button.painter.quietFill)
+        // The X target and the message read the same colours.
+        assertEquals(DARK_X, button.painter.xFill)
+        assertEquals(DARK_X, button.painter.messageFill)
+        appearance.value = false
+        assertEquals(LIGHT_AMBER, button.painter.alertFill)
+        assertEquals(LIGHT_X, button.painter.xFill)
+        appearance.value = null
+        assertEquals(LIGHT_AMBER, button.painter.alertFill)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h914dp-night-420dpi")
+    fun `a light Appearance choice holds on a phone in dark mode`() {
+        start()
+        // Follow the phone: dark.
+        assertEquals(DARK_AMBER, button.painter.alertFill)
+        appearance.value = false
+        assertEquals(LIGHT_AMBER, button.painter.alertFill)
+        assertEquals(LIGHT_SURFACE, button.painter.quietFill)
+        assertEquals(LIGHT_X, button.painter.messageFill)
+        appearance.value = true
+        assertEquals(DARK_AMBER, button.painter.alertFill)
+        appearance.value = null
+        assertEquals(DARK_AMBER, button.painter.alertFill)
+    }
+
+    @Test
+    fun `opening Ghadd is a fresh start of its launcher screen`() {
+        // A library has no launcher screen: nothing to open, and no crash.
+        assertNull(GhaddScreen.intent(app))
+        GhaddScreen.open(app)
+        assertNull(shadowOf(app).nextStartedActivity)
+        val home = ComponentName(app, "com.ghadd.app.MainActivity")
+        val launcher = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+        shadowOf(app.packageManager).addActivityIfNotPresent(home)
+        shadowOf(app.packageManager).addIntentFilterForActivity(home, launcher)
+        GhaddScreen.open(app)
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(home, started.component)
+        assertEquals(Intent.ACTION_MAIN, started.action)
+        val wanted = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        assertEquals(wanted, started.flags and wanted)
     }
 
     @Test
@@ -328,5 +414,13 @@ class PauseButtonTest {
 
     private companion object {
         val RUNNING = ShieldState.Running(ShieldMode.SMART_STRICT, modelsReady = true)
+
+        // The app's fixed palette (decision 0045), as in colors_pause_button.xml.
+        const val LIGHT_AMBER = 0xFF8A6100.toInt()
+        const val DARK_AMBER = 0xFFEBC248.toInt()
+        const val LIGHT_SURFACE = 0xFFFFFFFF.toInt()
+        const val DARK_SURFACE = 0xFF1B2524.toInt()
+        const val LIGHT_X = 0xFF2B3231.toInt()
+        const val DARK_X = 0xFFDDE4E2.toInt()
     }
 }

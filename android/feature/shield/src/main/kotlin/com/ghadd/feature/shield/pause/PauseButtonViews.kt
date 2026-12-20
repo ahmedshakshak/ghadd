@@ -64,10 +64,20 @@ internal class PauseButtonPainter(
     private val shield: Drawable? = ContextCompat.getDrawable(context, R.drawable.ghadd_shield_cover)?.mutate()
     private val rect = RectF()
 
-    private var quietFill = 0
+    /** Ghadd's Appearance choice: true is Dark, false is Light, null follows the phone. */
+    var dark: Boolean? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            reload()
+        }
+
+    var quietFill = 0
+        private set
     private var quietMark = 0
     private var quietLine = 0
-    private var alertFill = 0
+    var alertFill = 0
+        private set
     private var alertMark = 0
     var xFill = 0
         private set
@@ -86,20 +96,21 @@ internal class PauseButtonPainter(
         reload()
     }
 
-    /** Reads the colours and the density again: the theme or the display changed. */
+    /** Reads the colours and the density again: the Appearance choice, the phone's theme or the display changed. */
     fun reload() {
         density = context.resources.displayMetrics.density
-        quietFill = context.getColor(R.color.pause_button_quiet_fill)
-        quietMark = context.getColor(R.color.pause_button_quiet_mark)
-        quietLine = context.getColor(R.color.pause_button_quiet_line)
-        alertFill = context.getColor(R.color.pause_button_alert_fill)
-        alertMark = context.getColor(R.color.pause_button_alert_mark)
-        xFill = context.getColor(R.color.pause_button_x_fill)
-        xMark = context.getColor(R.color.pause_button_x_mark)
-        xHoverFill = context.getColor(R.color.pause_button_x_hover_fill)
-        xHoverMark = context.getColor(R.color.pause_button_x_hover_mark)
-        messageFill = context.getColor(R.color.pause_button_message_fill)
-        messageText = context.getColor(R.color.pause_button_message_text)
+        val themed = PauseButtonTheme.context(context, dark)
+        quietFill = themed.getColor(R.color.pause_button_quiet_fill)
+        quietMark = themed.getColor(R.color.pause_button_quiet_mark)
+        quietLine = themed.getColor(R.color.pause_button_quiet_line)
+        alertFill = themed.getColor(R.color.pause_button_alert_fill)
+        alertMark = themed.getColor(R.color.pause_button_alert_mark)
+        xFill = themed.getColor(R.color.pause_button_x_fill)
+        xMark = themed.getColor(R.color.pause_button_x_mark)
+        xHoverFill = themed.getColor(R.color.pause_button_x_hover_fill)
+        xHoverMark = themed.getColor(R.color.pause_button_x_hover_mark)
+        messageFill = themed.getColor(R.color.pause_button_message_fill)
+        messageText = themed.getColor(R.color.pause_button_message_text)
     }
 
     /** The button centred on ([cx], [cy]). [lifted]: under the finger, so the quiet look is drawn opaque. */
@@ -317,7 +328,12 @@ internal class PauseButtonView(
     /** The state, never the minutes: a ticking number would be read again and again. */
     private fun describe() {
         contentDescription = context.getString(describes(look))
-        val action = if (look is PauseButtonLook.Paused) R.string.pause_button_action_resume else R.string.pause_button_action_pause
+        val action =
+            when (look) {
+                PauseButtonLook.On -> R.string.pause_button_action_pause
+                is PauseButtonLook.Paused -> R.string.pause_button_action_resume
+                PauseButtonLook.NotWorking -> R.string.pause_button_action_open
+            }
         ViewCompat.replaceAccessibilityAction(this, AccessibilityActionCompat.ACTION_CLICK, context.getString(action), null)
     }
 
@@ -509,6 +525,7 @@ internal class PauseDragLayer(
         val density = painter.density
         pill.set(box.left, box.top, box.right, box.bottom)
         pillPaint.color = painter.messageFill
+        messagePaint.color = painter.messageText
         val corner = MESSAGE_CORNER_DP * density
         canvas.drawRoundRect(pill, corner, corner, pillPaint)
         canvas.withTranslation(box.left + MESSAGE_PAD_X_DP * density, box.top + MESSAGE_PAD_Y_DP * density) { layout.draw(this) }
