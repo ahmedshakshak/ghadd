@@ -101,7 +101,7 @@ internal class ShieldRuntime(
     private val renderer = OverlayRenderer(service) { pauseButton.raise() }
 
     /** Decision 0058: the floating pause button. Its own window; the controller never hears of it. */
-    private val pauseButton = PauseButton(service, host.settingsRepository)
+    private val pauseButton = PauseButton(service, host.settingsRepository, host.darkAppearance)
     private val metrics = ShieldDiagnostics.metrics
     private val report = ShieldDiagnostics.report
 
@@ -364,6 +364,8 @@ internal class ShieldRuntime(
             } else {
                 controller.onModelsMissing()
             }
+            // Decision 0058: with no models, a tap on the pause button opens Ghadd.
+            pauseButton.setModelsMissing(ready == null)
         }
     }
 

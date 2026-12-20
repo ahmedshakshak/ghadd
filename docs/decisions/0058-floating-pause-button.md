@@ -3,7 +3,7 @@
 - **Status:** Accepted 2026-12-20 (not shipped yet)
 - **Date:** 2026-12-20
 - **Type:** Business
-- **Affects:** `core:model` (`FilterSettings.pauseButton`, `FilterSettings.pauseButtonHidden`), `feature:shield` (`pause/PauseButton`, `pause/PauseButtonViews`, `pause/PauseButtonRules`, `pause/FrameMask`, `ShieldRuntime`, `OverlayRenderer`, `report/ShieldReportState`), `app` (`SettingsScreen`, `SettingsViewModel`, `MainActivity`, `SettingsStore`, `ShieldNotificationAction`, `strings_pause_button.xml` and `strings_reset.xml` in English and Arabic), `docs/store/play-console.md`, `docs/store/play-disclosures.md`. Amends 0029, 0031, 0045, 0046, 0047 and 0054.
+- **Affects:** `core:model` (`FilterSettings.pauseButton`, `FilterSettings.pauseButtonHidden`), `feature:shield` (`pause/PauseButton`, `pause/PauseButtonViews`, `pause/PauseButtonRules`, `pause/FrameMask`, `ShieldRuntime`, `ShieldHost.darkAppearance`, `OverlayRenderer`, `report/ShieldReportState`), `app` (`SettingsScreen`, `SettingsViewModel`, `MainActivity`, `GhaddApp`, `SettingsStore`, `AppPrefs.darkAppearance`, `ThemeChoice.dark`, `ShieldNotificationAction`, `strings_pause_button.xml` and `strings_reset.xml` in English and Arabic), `docs/store/play-console.md`, `docs/store/play-disclosures.md`. Amends 0029, 0031, 0045, 0046, 0047 and 0054.
 
 ## Context
 
@@ -24,6 +24,9 @@ Change request 12 (2026-12-18) asked for a quick way to switch the shield off fo
 
 - Shield not paused: a tap pauses it for 15 minutes (`QuickPause.DURATION`).
 - Shield paused in any way: a tap resumes it at once. That includes "Until I turn it back on".
+- No models: a tap opens Ghadd's main screen instead. Home names the fix there.
+- That holds also while the shield is paused. A pause or a resume changes nothing without models.
+- Opening Ghadd is a normal activity start from the service. It is not an accessibility action.
 - Both use `ShieldStatus.pause` and `ShieldStatus.resume`. Home and the notification use the same calls.
 - So Home and the notification show the same state as always.
 - The notification's "Pause shield 15 min" now reads the same `QuickPause.DURATION`.
@@ -43,14 +46,17 @@ Change request 12 (2026-12-18) asked for a quick way to switch the shield off fo
 | --- | --- |
 | On. Also while it rests or loads its models | Quiet: a neutral surface colour, partly see-through, with the Ghadd shield mark |
 | Paused by the user | Noticeable: opaque amber, a pause mark, and the minutes left |
-| No models | Noticeable: opaque amber, an attention mark |
+| No models, paused or not | Noticeable: opaque amber, an attention mark |
 
 - Amber is the theme's attention colour (0045). Home's grey for "paused" is too quiet over other apps.
 - The minutes are rounded up, in Latin digits, up to 99. A longer pause, or one with no end, shows the pause mark alone.
 - The look follows `ShieldStatus.state`. It changes at once, also when a pause ends by itself.
 - Resting counts as on: the home screen, an ignored app, or Ghadd in front. The shield does what the user set.
-- The colours follow the phone's light or dark theme, from the app's fixed palette.
-- They do not follow Ghadd's own Appearance choice. The button sits over other apps (0045 keeps the overlay's look).
+- The colours come from the app's fixed palette. They follow Ghadd's own Appearance setting: Light, Dark or the phone's setting (0045).
+- So do the X target and the message. The shield's covers keep their look.
+- The app tells the service through `ShieldHost.darkAppearance`. A change in Settings reaches the button at once.
+- With "the phone's setting" the button follows the phone's light or dark mode.
+- A paused shield's state does not say "no models". So the runtime tells the button when the models load or fail.
 
 ### When it shows
 
@@ -108,9 +114,10 @@ A screen reader says the state, then what a double-tap does. It never says the t
 | Under the switch | Drag it to the X to hide it until you open Ghadd again. | سحبه إلى علامة × يُخفيه حتى فتح تطبيق غضّ من جديد. |
 | Button, shield on | Ghadd screen shield is on | غضّ: ستر الشاشة يعمل |
 | Button, paused | Ghadd screen shield is paused | غضّ: ستر الشاشة متوقف مؤقتًا |
-| Button, no models | Ghadd screen shield cannot find people. Open Ghadd to fix it. | غضّ: ستر الشاشة لا يستطيع اكتشاف الأشخاص. يلزم فتح تطبيق غضّ لإصلاحه. |
+| Button, no models | Ghadd screen shield cannot find people | غضّ: ستر الشاشة لا يستطيع اكتشاف الأشخاص |
 | Double-tap, shield on | pause it for 15 minutes | إيقافه مؤقتًا 15 دقيقة |
 | Double-tap, paused | turn it back on | استئنافه |
+| Double-tap, no models | open Ghadd for the fix | فتح تطبيق غضّ لإصلاحه |
 | After a drop on the X | Pause button hidden. Open Ghadd to show it again. | أُخفي زر الإيقاف المؤقت. يكفي فتح تطبيق غضّ ليظهر من جديد. |
 
 The Arabic follows 0050: verbal nouns, the passive, Latin digits. The reset dialog (0054) now names the button.
@@ -125,7 +132,7 @@ The Arabic follows 0050: verbal nouns, the passive, Latin digits. The reset dial
 - The button hides a 44 dp circle of the app below, and takes the touches on 56 dp.
 - It can sit on another app's button. The user drags it away, or to the X.
 - Android 11 to 13: the shield cannot check the 56 dp under the button. The button itself covers 44 dp of it.
-- No models: Ghadd cannot fix that by a tap. The fix is the latest version. The tap still pauses and resumes.
+- No models: Ghadd cannot fix that by a tap. The fix is the latest version. So the tap opens Ghadd, and the button cannot pause then.
 - In an ignored app the button keeps the quiet look. The shield is on, and the user chose to ignore that app.
 - The Play Accessibility declaration needs the new sentences in `docs/store/play-console.md`, section 3. Ahmed changes Play Console himself.
 - The in-app disclosure is unchanged. "Your taps pass through to the app below" is about the covers.
@@ -136,6 +143,9 @@ Checked on the emulator (Android 16, 2026-12-20):
 - The button shows, drags, and keeps its place after a restart of the service.
 - A tap pauses, and Home says "Paused until …". The next tap resumes.
 - Both looks, in the light and the dark theme. Arabic puts a new button at the left edge.
+- Appearance set to Dark on a phone in light mode: the button, the X and the message were dark. Light on a phone in dark mode: all three were light.
+- The change reached the button at once. The service did not restart.
+- A build without models: the button showed the attention mark. A tap opened Ghadd's Home, which named the fix.
 - After a rotation the button is inside the new app area. Back in portrait it is at its old place.
 - A drop on the X hides it, also across a restart of the service. Opening Ghadd brings it back.
 - The lock screen shows no button. It is back after the unlock.
@@ -145,7 +155,7 @@ Checked on the emulator (Android 16, 2026-12-20):
 - The button's window was above the shield's cover window.
 - Found and fixed: Android sends "user present" from System UI. A receiver that is not exported never got it, so the button stayed away after an unlock.
 
-Not checked on a device: Android 11 to 13, a real phone and TalkBack. Also not checked: the no-models look, and the notification next to the button.
+Not checked on a device: Android 11 to 13, a real phone and TalkBack. Also not checked: the notification next to the button, and a paused shield without models.
 
 ## Alternatives considered
 
@@ -157,4 +167,5 @@ Not checked on a device: Android 11 to 13, a real phone and TalkBack. Also not c
 - **Keep the place in the settings:** every drag would change the settings, and the shield captures after each settings change.
 - **Grey for the paused look, as on Home:** not noticeable over other apps.
 - **Android 11 to 13, drop detections that overlap the button:** the models would still see it. Painting it out keeps it from them.
-- **The no-models tap opens Ghadd:** proposed, not built. Home names the fix there.
+- **No models, and the tap pauses and resumes as always:** the first build. A pause changes nothing then, so Ahmed chose to open Ghadd.
+- **Colours that follow only the phone's light or dark mode:** the first build. Ahmed chose Ghadd's own Appearance setting, as in the app.

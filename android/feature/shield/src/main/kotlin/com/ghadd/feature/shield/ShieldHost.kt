@@ -6,6 +6,7 @@ import com.ghadd.feature.shield.report.DebugReportStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -54,6 +55,12 @@ interface ShieldHost {
      * readable `version` wins (decision 0036).
      */
     val adRulesProviders: List<AdRulesProvider> get() = emptyList()
+
+    /**
+     * Ghadd's own Appearance choice (decision 0045, amended): true for Dark, false for Light, null to
+     * follow the phone. The floating pause button follows it (decision 0058).
+     */
+    val darkAppearance: Flow<Boolean?> get() = flowOf(null)
 
     /**
      * "Help improve detection" (decision 0046): the rolling buffer and the saved reports, or null when

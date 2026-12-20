@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.ghadd.app.MainDispatcherRule
 import com.ghadd.app.data.SharedPreferencesAppPrefs
+import com.ghadd.app.data.darkAppearance
 import com.ghadd.app.fakes.FakeAppPrefs
 import com.ghadd.app.fakes.FakeSettingsStore
 import com.ghadd.app.ui.settings.AppearanceScreen
@@ -20,6 +21,11 @@ import com.ghadd.app.ui.theme.GhaddTheme
 import com.ghadd.app.ui.theme.ThemeChoice
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -29,6 +35,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** The Appearance setting: phone's setting, light or dark (decision 0045, amended). */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class, sdk = [34], qualifiers = "w411dp-h2400dp")
 class AppearanceTest {
@@ -55,6 +62,26 @@ class AppearanceTest {
         assertEquals(ThemeChoice.DARK, prefs.state.value.themeChoice)
         assertEquals(listOf(AppCompatDelegate.MODE_NIGHT_YES), applied)
     }
+
+    /** Decision 0058: the floating pause button follows the Appearance choice, at once. */
+    @Test
+    fun `the choice maps to dark, light or the phone for Ghadd's floating views`() =
+        runTest {
+            assertEquals(null, ThemeChoice.SYSTEM.dark)
+            assertEquals(false, ThemeChoice.LIGHT.dark)
+            assertEquals(true, ThemeChoice.DARK.dark)
+            // Old installs follow the phone.
+            assertEquals(null, ThemeChoice.fromStored(null).dark)
+            val seen = mutableListOf<Boolean?>()
+            val job = launch(UnconfinedTestDispatcher(testScheduler)) { prefs.darkAppearance().toList(seen) }
+            vm.setTheme(ThemeChoice.DARK)
+            vm.setTheme(ThemeChoice.LIGHT)
+            // The same choice again says nothing new.
+            vm.setTheme(ThemeChoice.LIGHT)
+            vm.setTheme(ThemeChoice.SYSTEM)
+            assertEquals(listOf(null, true, false, null), seen)
+            job.cancel()
+        }
 
     @Test
     fun `the stored choice survives a new preferences object`() {

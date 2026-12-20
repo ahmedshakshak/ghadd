@@ -2,6 +2,7 @@ package com.ghadd.app
 
 import android.app.Application
 import androidx.appcompat.app.AppCompatDelegate
+import com.ghadd.app.data.darkAppearance
 import com.ghadd.app.work.FilterCheckScheduler
 import com.ghadd.app.work.ListRefreshWorker
 import com.ghadd.core.data.SettingsRepository
@@ -40,6 +41,9 @@ class GhaddApp :
     /** The `ad_rules.json` that came with the lists (decision 0034). The shield also reads its asset. */
     override val adRulesProviders: List<AdRulesProvider> =
         listOf(AdRulesProvider { container.blocklistStore.downloadedAdRules() })
+
+    /** The Appearance choice from Settings. The floating pause button follows it (decision 0058). */
+    override val darkAppearance: Flow<Boolean?> get() = container.appPrefs.darkAppearance()
 
     /** "Help improve detection" (decision 0046): the shield writes its rolling minute here while it is on. */
     override val debugReports: DebugReportStore get() = container.debugReports.store

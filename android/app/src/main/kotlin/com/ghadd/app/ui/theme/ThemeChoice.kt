@@ -23,6 +23,18 @@ enum class ThemeChoice(
                 DARK -> R.string.appearance_dark
             }
 
+    /**
+     * True for a dark look, false for a light one, null to follow the phone. For Ghadd's views that
+     * sit outside its screens: the floating pause button (decision 0058).
+     */
+    val dark: Boolean?
+        get() =
+            when (this) {
+                SYSTEM -> null
+                LIGHT -> false
+                DARK -> true
+            }
+
     companion object {
         /** The stored name. A missing or unknown name reads as [SYSTEM]. */
         fun fromStored(name: String?): ThemeChoice = entries.firstOrNull { it.name == name } ?: SYSTEM

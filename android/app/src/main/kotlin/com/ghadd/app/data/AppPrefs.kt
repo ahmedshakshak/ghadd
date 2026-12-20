@@ -2,8 +2,11 @@ package com.ghadd.app.data
 
 import android.content.Context
 import com.ghadd.app.ui.theme.ThemeChoice
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** App-level flags that are not filter settings. */
 data class AppPrefsState(
@@ -23,6 +26,12 @@ interface AppPrefs {
 
     fun update(transform: (AppPrefsState) -> AppPrefsState)
 }
+
+/**
+ * The Appearance choice for Ghadd's views outside its screens (decision 0058): true is Dark, false
+ * is Light, null follows the phone. A change in Settings reaches them at once.
+ */
+fun AppPrefs.darkAppearance(): Flow<Boolean?> = state.map { it.themeChoice.dark }.distinctUntilChanged()
 
 class SharedPreferencesAppPrefs(
     context: Context,

@@ -3,9 +3,10 @@
 <resources>
     <string name="pause_button_on">Ghadd screen shield is on</string>
     <string name="pause_button_paused">Ghadd screen shield is paused</string>
-    <string name="pause_button_not_working">Ghadd screen shield cannot find people. Open Ghadd to fix it.</string>
+    <string name="pause_button_not_working">Ghadd screen shield cannot find people</string>
     <!-- After "Double-tap to". -->
     <string name="pause_button_action_pause">pause it for 15 minutes</string>
     <string name="pause_button_action_resume">turn it back on</string>
+    <string name="pause_button_action_open">open Ghadd for the fix</string>
     <string name="pause_button_hidden">Pause button hidden. Open Ghadd to show it again.</string>
 </resources>
