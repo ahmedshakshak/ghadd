@@ -50,6 +50,19 @@ class SettingsViewModelTest {
         assertFalse(vm.state.value.keepReports)
     }
 
+    /** Decision 0058: the floating pause button. */
+    @Test
+    fun `the floating pause button is on by default and the switch is stored`() {
+        fun shown() = vm.state.value.settings!!
+        assertTrue(shown().pauseButton)
+        vm.setPauseButton(false)
+        assertEquals(false, store.state.value!!.pauseButton)
+        assertFalse(shown().pauseButtonShown)
+        vm.setPauseButton(true)
+        assertEquals(true, store.state.value!!.pauseButton)
+        assertTrue(shown().pauseButtonShown)
+    }
+
     @Test
     fun `no state before onboarding and updates do nothing`() {
         val empty = FakeSettingsStore(null)

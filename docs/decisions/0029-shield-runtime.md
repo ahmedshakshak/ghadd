@@ -1,6 +1,6 @@
 # 0029. Shield runtime: capture, rendering, models and battery
 
-- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046; shroud labels added 2026-12-16, phone review item 18; the corner X search, item 27; a touchable "Close ad" window was added and removed the same day)
+- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046; shroud labels added 2026-12-16, phone review item 18; the corner X search, item 27; a touchable "Close ad" window was added and removed the same day; 0058 adds the floating pause button's windows)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `core:detection` (`ModelSpec`, `ModelStore`, LiteRT runners, `fetchModels` task), `feature:shield` (`CaptureScheduler`, `ShieldController`, `FrameAnalyzer`, `OverlayRenderer`, `GhaddAccessibilityService`)
@@ -116,3 +116,11 @@ Decision 0014 (amended) adds ways out of a covered ad. The runtime changes:
 - **Close buttons.** The X check runs on every capture under an ad cover, on all four corners, in dp-sized areas, also after the element tree found a button (for the debug log). The 4 x 4 grid of 12% squares is gone. A found X goes after 3 checks in a row miss it.
 - **Captures.** A flagged ad with no close button is captured once a second for its first minute, without screen events. Each capture under an ad cover asks for an element-tree read (at most two a second, as before).
 - **Corners.** 5 s after the ad opened, 56 dp squares at the corners of the ad window inside the app area are cut out of the cover, except where a hidden person's cover reaches.
+
+## Amended by 0058 (2026-12-20): the floating pause button's windows
+
+- The cover window is no longer the service's only overlay window. The floating pause button has its own small window, and it takes the touches on itself.
+- While the button is dragged, a third window shows the X target. It takes no touches.
+- The cover window still takes no touches. The service still performs no accessibility actions.
+- A display screenshot (Android 11 to 13, or the fallback on Android 14 and later) shows these windows. `FrameMask` paints them out of the frame before any check.
+- The button's window is added again after the cover window is added, so it stays on top.

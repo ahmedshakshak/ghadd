@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The floating pause button (decision 0058). The app's fixed palette (decision 0045), light theme. -->
+<resources>
+    <!-- Shield on: neutral surface, drawn partly see-through. -->
+    <color name="pause_button_quiet_fill">#FFFFFFFF</color>
+    <color name="pause_button_quiet_mark">#FF4A6360</color>
+    <color name="pause_button_quiet_line">#FF74807E</color>
+    <!-- Shield paused or not working: the theme's amber, opaque. -->
+    <color name="pause_button_alert_fill">#FF8A6100</color>
+    <color name="pause_button_alert_mark">#FFFFFFFF</color>
+    <!-- The X target while the button is dragged. -->
+    <color name="pause_button_x_fill">#FF2B3231</color>
+    <color name="pause_button_x_mark">#FFECF2F0</color>
+    <color name="pause_button_x_hover_fill">#FFB3261E</color>
+    <color name="pause_button_x_hover_mark">#FFFFFFFF</color>
+    <!-- "Pause button hidden" message. -->
+    <color name="pause_button_message_fill">#FF2B3231</color>
+    <color name="pause_button_message_text">#FFECF2F0</color>
+</resources>

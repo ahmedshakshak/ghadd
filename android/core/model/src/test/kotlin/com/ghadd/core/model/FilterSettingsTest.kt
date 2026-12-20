@@ -2,6 +2,7 @@ package com.ghadd.core.model
 
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
@@ -180,6 +181,8 @@ class FilterSettingsTest {
                 safetyCheckFirst = false,
                 lightMode = LightMode.ON,
                 coverRest = false,
+                pauseButton = false,
+                pauseButtonHidden = true,
             )
         val json = Json.encodeToString(FilterSettings.serializer(), settings)
         assertEquals(settings, Json.decodeFromString(FilterSettings.serializer(), json))
@@ -245,6 +248,45 @@ class FilterSettingsTest {
         assertEquals(false, old.coverRestEffective)
     }
 
+    /** Decision 0058: the floating pause button is on by default, also for settings saved before it. */
+    @Test
+    fun `the pause button is on by default and for settings stored before it existed`() {
+        val fresh = FilterSettings(GenderTarget.WOMEN)
+        assertEquals(true, fresh.pauseButton)
+        assertEquals(false, fresh.pauseButtonHidden)
+        assertEquals(true, fresh.pauseButtonShown)
+        val old = Json.decodeFromString(FilterSettings.serializer(), """{"genderTarget":"WOMEN","shieldMode":"BLUR"}""")
+        assertEquals(true, old.pauseButton)
+        assertEquals(false, old.pauseButtonHidden)
+        assertEquals(true, old.pauseButtonShown)
+    }
+
+    /** Decision 0058: the X hides the button until Ghadd is opened. The switch always wins. */
+    @Test
+    fun `the X hides the pause button until Ghadd opens, and the switch decides`() {
+        val on = FilterSettings(GenderTarget.WOMEN)
+        // A drop on the X sets the flag. The switch stays on.
+        val dropped = on.withPauseButtonOnX()
+        assertEquals(true, dropped.pauseButton)
+        assertEquals(true, dropped.pauseButtonHidden)
+        assertEquals(false, dropped.pauseButtonShown)
+        assertSame(dropped, dropped.withPauseButtonOnX())
+        // Opening Ghadd clears the flag. With no flag nothing changes.
+        assertEquals(on, dropped.withPauseButtonBack())
+        assertSame(on, on.withPauseButtonBack())
+        // Switch off: never shown, whatever the flag says. Opening Ghadd does not bring it back.
+        val off = on.withPauseButton(false)
+        assertEquals(false, off.pauseButtonShown)
+        assertEquals(false, off.withPauseButtonBack().pauseButtonShown)
+        assertEquals(false, off.copy(pauseButtonHidden = true).pauseButtonShown)
+        assertEquals(false, off.copy(pauseButtonHidden = true).withPauseButtonBack().pauseButtonShown)
+        // Switch on: shown at once, and the flag goes.
+        assertEquals(on, dropped.withPauseButton(true))
+        assertEquals(on, off.copy(pauseButtonHidden = true).withPauseButton(true))
+        // Switch off after a drop on the X, then on again: shown.
+        assertEquals(true, dropped.withPauseButton(false).withPauseButton(true).pauseButtonShown)
+    }
+
     /** Every field away from its default. */
     private val custom =
         FilterSettings(
@@ -275,6 +317,8 @@ class FilterSettingsTest {
             safetyCheckFirst = true,
             lightMode = LightMode.OFF,
             coverRest = true,
+            pauseButton = false,
+            pauseButtonHidden = true,
         )
 
     /** Decision 0054: Reset screen shield settings. */
@@ -299,6 +343,8 @@ class FilterSettingsTest {
                 safetyCheckFirst = null,
                 lightMode = LightMode.AUTOMATIC,
                 coverRest = null,
+                pauseButton = true,
+                pauseButtonHidden = false,
             ),
             kept,
         )

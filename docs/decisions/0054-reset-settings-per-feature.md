@@ -1,6 +1,6 @@
 # 0054. Reset settings for the screen shield and the site filter, each on its own
 
-- **Status:** Accepted (amended by 0055: Light mode and Cover the rest reset too)
+- **Status:** Accepted (amended by 0055: Light mode and Cover the rest reset too; by 0058: the floating pause button resets too)
 - **Date:** 2026-12-18
 - **Type:** Business
 - **Affects:** `core:model` (`FilterSettings.resetShield`, `FilterSettings.resetSiteFilter`), `app` (Settings: `ResetSettings.kt`, `SettingsScreen`, `SettingsViewModel`; `strings_reset.xml` in English and Arabic). Refines 0045 (Settings by feature) and 0047.
@@ -43,3 +43,9 @@ Ahmed asked for a way to put the settings back (2026-12-18). The screen shield a
 - **One reset for all of Ghadd:** the two features are separate, and a user who fixes one should keep the other.
 - **Reset Who to hide to All people:** safe, but a silent change of whom the shield hides. First run asks for it, so the user should choose it again by hand.
 - **Clear the lists always:** the lists are the user's own work. They are cleared only on request.
+
+## Amended by 0058 (2026-12-20): the floating pause button
+
+- "Reset screen shield settings" puts the Floating pause button switch back on.
+- A button hidden with its X shows again. Its saved place stays.
+- The dialog's text names "the floating pause button" (Arabic: «زر عائم للإيقاف المؤقت»).

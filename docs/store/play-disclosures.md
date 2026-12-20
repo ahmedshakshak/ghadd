@@ -4,6 +4,8 @@ Texts for the Play Console forms. The in-app disclosure screens use the same wor
 
 Sections 1 to 3 are generated from the string files, so they match the app word for word. The screens group every fact under three headings: what it does, what it never does, how to turn it off (decision 0045). Rewording them needs a new Play demo video.
 
+The floating pause button (decision 0058) changes section 4 only. Sections 1 to 3 are unchanged: "Your taps pass through to the app below" is about the covers, and the button is Ghadd's own control.
+
 Rules we keep:
 
 - The app never sets `android:isAccessibilityTool`. It is not an accessibility tool.
@@ -136,7 +138,7 @@ Buttons: "Agree and open settings" and "Not now".
 
 **Core functionality that needs the API (short description):**
 
-Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot`), find people in them with an on-device model, and draw an overlay that blurs or covers those people. It reads the labels and class names of on-screen elements (for example Close, Skip, Sponsored) to decide when to check sooner, to cover a Sponsored post in a feed while it checks that post for people, and to leave a gap over a Close button so the user can close an ad. It covers a full-screen ad while it checks the ad for people, and keeps it covered if a person in it needs hiding. The user can also choose to hide no people and only cover full-screen ads; each full-screen ad then stays covered until it closes. While an ad is covered, the screenshot is also searched for the ad's close button (X). The service performs no actions: it never taps, scrolls, types or sends Back or Home.
+Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot`), find people in them with an on-device model, and draw an overlay that blurs or covers those people. It reads the labels and class names of on-screen elements (for example Close, Skip, Sponsored) to decide when to check sooner, to cover a Sponsored post in a feed while it checks that post for people, and to leave a gap over a Close button so the user can close an ad. It covers a full-screen ad while it checks the ad for people, and keeps it covered if a person in it needs hiding. The user can also choose to hide no people and only cover full-screen ads; each full-screen ad then stays covered until it closes. While an ad is covered, the screenshot is also searched for the ad's close button (X). It also draws a small floating button, in the same kind of overlay. The user taps it to pause the shield for 15 minutes, or to turn the shield back on. The button acts on Ghadd only, and Settings can switch it off. The service performs no actions: it never taps, scrolls, types or sends Back or Home.
 
 **Why the API is needed:** Android offers no other way to see other apps' screens without asking for screen recording consent in every session. The overlay must sit above other apps.
 
@@ -145,14 +147,14 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 
 **What the service does not do:**
 
-- It never taps, scrolls, types or performs any action, and it never acts on its own. It does not send Back or Home. Touches pass through the overlay to the app below. The user closes ads with the ad's own close button (through the cut-out or a corner peek) or with Android's own Back.
+- It never taps, scrolls, types or performs any action, and it never acts on its own. It does not send Back or Home. Touches pass through the covers to the app below. Only Ghadd's own small pause button takes the touches on itself (decision 0058). The user closes ads with the ad's own close button (through the cut-out or a corner peek) or with Android's own Back.
 - It does not record or store what the user types, and never reads password fields.
 - Screenshots are processed in memory on the device and discarded. The only exception is the optional "Help improve detection" switch (decision 0046): while it is on, the last minute of scaled-down screenshots, screen text and detection notes stays in private storage for a report. Nothing is sent by the app.
 - It does not change settings, install apps or grant permissions.
 
 **Data handling:** No data leaves the device through this service by itself. A debug report leaves it only when the user shares it through Android's share sheet. The app has no account and no analytics.
 
-**User control:** The user turns the service on in Android settings and off there. Home has a Pause button for the screen shield (15 minutes, 1 hour, a custom time, or until the user turns it back on). Its pause sheet links to Android's accessibility settings.
+**User control:** The user turns the service on in Android settings and off there. Home has a Pause button for the screen shield (15 minutes, 1 hour, a custom time, or until the user turns it back on). Its pause sheet links to Android's accessibility settings. A floating pause button, on by default, pauses the shield for 15 minutes with one tap and turns it back on with the next. The user can drag it to an X to hide it, or switch it off in Settings (decision 0058).
 
 **Declared as an accessibility tool?** No. The service is declared with `isAccessibilityTool` unset (false). It is not designed to help people with disabilities.
 

@@ -99,7 +99,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 **Core functionality that needs the API (paste):**
 
-> Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot` and `takeScreenshotOfWindow`), find people in them with a model that runs on the device, and draw an overlay (`TYPE_ACCESSIBILITY_OVERLAY`) that blurs or covers those people. It reads the class names and labels of on-screen elements (for example Close, Skip, Sponsored) to decide when to check sooner, to cover a Sponsored post in a feed while it checks that post for people, and to leave a gap over a Close button so the user can close an ad. It covers a full-screen ad while it checks the ad for people, and keeps it covered if a person in it needs hiding. The user can also choose to hide no people and only cover full-screen ads; each full-screen ad then stays covered until it closes. While an ad is covered, the screenshot is also searched for the ad's close button (X), so the cover can leave a gap over it. The service performs no actions: it never taps, scrolls, types or sends Back or Home. Only if the user switches on "Help improve detection" in Settings, the app keeps the last minute of scaled-down screenshots, the screen text (password fields left out) and detection notes in its private storage, so the user can report a detection mistake. A report leaves the device only when the user shares it through Android's share sheet.
+> Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot` and `takeScreenshotOfWindow`), find people in them with a model that runs on the device, and draw an overlay (`TYPE_ACCESSIBILITY_OVERLAY`) that blurs or covers those people. It reads the class names and labels of on-screen elements (for example Close, Skip, Sponsored) to decide when to check sooner, to cover a Sponsored post in a feed while it checks that post for people, and to leave a gap over a Close button so the user can close an ad. It covers a full-screen ad while it checks the ad for people, and keeps it covered if a person in it needs hiding. The user can also choose to hide no people and only cover full-screen ads; each full-screen ad then stays covered until it closes. While an ad is covered, the screenshot is also searched for the ad's close button (X), so the cover can leave a gap over it. It also draws a small floating button, in the same kind of overlay. The user taps it to pause the shield for 15 minutes, or to turn the shield back on. The button acts on Ghadd only, and Settings can switch it off. The service performs no actions: it never taps, scrolls, types or sends Back or Home. Only if the user switches on "Help improve detection" in Settings, the app keeps the last minute of scaled-down screenshots, the screen text (password fields left out) and detection notes in its private storage, so the user can report a detection mistake. A report leaves the device only when the user shares it through Android's share sheet.
 
 **Why the API is needed:** no other Android API shows the content of other apps' screens without asking for screen-recording consent in every session. The overlay must sit above other apps.
 
@@ -136,12 +136,12 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 **What the service does not do:**
 
-- It never taps, scrolls, types or performs any action, and it never acts on its own. It does not send Back or Home. Touches pass through the overlay to the app below. The user closes ads with the ad's own close button (through the cut-out or a corner peek) or with Android's own Back.
+- It never taps, scrolls, types or performs any action, and it never acts on its own. It does not send Back or Home. Touches pass through the covers to the app below. Only Ghadd's own small pause button takes the touches on itself (decision 0058). The user closes ads with the ad's own close button (through the cut-out or a corner peek) or with Android's own Back.
 - It does not record or store what the user types. It never reads password fields.
 - It never sends screenshots or screen text by itself. It keeps them only while the user has "Help improve detection" on: the last minute, and the reports the user saves (at most 20, each deleted after 24 hours). Switching it off deletes them. A report leaves the device only when the user shares it.
 - It does not change settings, install apps or grant permissions.
 
-**User control:** the user turns the service on in Android settings and off there. Home has a Pause button next to "Screen shield" (15 minutes, 1 hour, a custom time, or until turned back on); its pause sheet links to the accessibility settings (decisions 0031, 0045).
+**User control:** the user turns the service on in Android settings and off there. Home has a Pause button next to "Screen shield" (15 minutes, 1 hour, a custom time, or until turned back on); its pause sheet links to the accessibility settings (decisions 0031, 0045). A floating pause button, on by default, pauses the shield for 15 minutes with one tap and turns it back on with the next. The user can drag it to an X to hide it, or switch it off in Settings → Screen shield (decision 0058).
 
 **In-app disclosure:** the Accessibility disclosure screen with **Agree** and **Not now**, before the system step. Text: `docs/store/play-disclosures.md`, section 2.
 
@@ -163,6 +163,8 @@ Record on a phone with Android 14 or later. Use screen recording with no voice. 
 | 1:25 to 1:30 | End card: "No screenshot or screen text leaves the phone, unless the user shares a report." | |
 
 If the video must be shorter, drop the pause shot and keep the shots from 0:05 to 1:15.
+
+The floating pause button (decision 0058) is on by default, so a new recording shows it over other apps. The video approved on 2026-12-18 does not show it. In a new take, either tap it in the 1:15 shot ("One tap pauses the shield"), or switch it off in Settings first.
 
 The video shows the default settings. If the reviewer asks to see the ads-only mode, record a short extra clip. Open Advanced and switch Hide people off. Open a full-screen test ad: it stays covered, with the gap over its close button. The user closes it with that button.
 

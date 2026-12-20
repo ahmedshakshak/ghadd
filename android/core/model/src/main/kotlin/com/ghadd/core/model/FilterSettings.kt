@@ -148,6 +148,16 @@ data class FilterSettings(
      * covered. Off: the rest show. Null follows [shieldMode]. Read it through [coverRestEffective].
      */
     val coverRest: Boolean? = null,
+    /**
+     * The floating pause button (decision 0058): a small button over other apps. A tap pauses the
+     * shield for 15 minutes, or turns it back on. On by default. Off: it never shows.
+     */
+    val pauseButton: Boolean = true,
+    /**
+     * The user dragged the pause button to the X (decision 0058). It stays away until Ghadd is
+     * opened again. Read it through [pauseButtonShown].
+     */
+    val pauseButtonHidden: Boolean = false,
 ) {
     /** The user's choice, else the build's default: true for test builds only (decision 0046). */
     fun keepsReports(testBuild: Boolean): Boolean = keepReports ?: testBuild
@@ -157,6 +167,18 @@ data class FilterSettings(
 
     /** The user's [coverRest] choice, else the default of [shieldMode]. */
     val coverRestEffective: Boolean get() = coverRest ?: coverRestDefault(shieldMode)
+
+    /** Decision 0058: the switch decides. The X only hides the button while the switch is on. */
+    val pauseButtonShown: Boolean get() = pauseButton && !pauseButtonHidden
+
+    /** The switch in Settings. Turning it on also brings back a button that went to the X. */
+    fun withPauseButton(on: Boolean): FilterSettings = copy(pauseButton = on, pauseButtonHidden = false)
+
+    /** The user dropped the pause button on the X: hidden until Ghadd is opened again. */
+    fun withPauseButtonOnX(): FilterSettings = if (pauseButtonHidden) this else copy(pauseButtonHidden = true)
+
+    /** Ghadd came to the front: a button that went to the X comes back. The switch stays as it is. */
+    fun withPauseButtonBack(): FilterSettings = if (pauseButtonHidden) copy(pauseButtonHidden = false) else this
 
     /**
      * "Reset screen shield settings" (decision 0054): every shield setting as a fresh install has it.
@@ -181,6 +203,8 @@ data class FilterSettings(
             safetyCheckFirst = fresh.safetyCheckFirst,
             lightMode = fresh.lightMode,
             coverRest = fresh.coverRest,
+            pauseButton = fresh.pauseButton,
+            pauseButtonHidden = fresh.pauseButtonHidden,
             shieldAllowlist = if (clearLists) fresh.shieldAllowlist else shieldAllowlist,
         )
     }

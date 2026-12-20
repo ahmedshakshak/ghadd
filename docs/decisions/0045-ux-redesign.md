@@ -1,6 +1,6 @@
 # 0045. UX redesign: first run, Home with per-feature pause, Settings by feature
 
-- **Status:** Accepted (amended 2026-12-16 by phone review items 13 and 17: slider direction, default 0.60; item 12: about credits; Home loading state; 2026-12-17: Appearance setting; 2026-12-18: real app icons)
+- **Status:** Accepted (amended 2026-12-16 by phone review items 13 and 17: slider direction, default 0.60; item 12: about credits; Home loading state; 2026-12-17: Appearance setting; 2026-12-18: real app icons; by 0058: a Floating pause button switch in Settings)
 - **Date:** 2026-12-16
 - **Type:** Business
 - **Affects:** `android/app` (first run, Home, pause sheet, Settings, block lists, ignored apps, Keep Ghadd running, theme, language), `feature:vpn` (`FilterPause`, `FilterIntent`, `VpnState.Paused`, notification), `docs/store/*`, `fastlane/metadata`. Amends 0012 and 0026; refines 0031.
@@ -71,3 +71,5 @@ A part that never ran reads as "Not set up" (`AppPrefs.filterSetUp`, `shieldSetU
 **Amended 2026-12-17 (Appearance).** Settings has an Appearance row next to Language: Phone's setting (default), Light or Dark. The choice lives in `AppPrefs`, not in `FilterSettings`. Old installs read as Phone's setting. `GhaddApp` applies it at start with `AppCompatDelegate.setDefaultNightMode`, so it holds after a restart. The shield overlay and the notifications keep their look.
 
 **Amended 2026-12-18 (app icons).** "App tiles use letters, not icons" under Theme no longer holds. App tiles show the app's own launcher icon, read on the phone through PackageManager. Nothing is downloaded. The letter tile stays as the fallback: the app is gone or hidden, or its icon fails to load. Why: Ahmed's choice (change request 1). Accepted risk: a few app icons show a person; they are small, 20 to 34 dp. Details are in 0026, amended.
+
+**Amended by 0058 (2026-12-20).** Settings, Screen shield has a "Floating pause button" switch above Advanced. The floating button is a third way to pause the shield, next to Home and the notification. Its paused look is amber, not Home's grey: grey is too quiet over other apps.

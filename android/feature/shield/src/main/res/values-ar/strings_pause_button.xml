@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- زر الإيقاف المؤقت العائم (القرار 0058): ما يقرؤه قارئ الشاشة، والرسالة بعد سحب الزر إلى علامة ×. -->
+<resources>
+    <string name="pause_button_on">غضّ: ستر الشاشة يعمل</string>
+    <string name="pause_button_paused">غضّ: ستر الشاشة متوقف مؤقتًا</string>
+    <string name="pause_button_not_working">غضّ: ستر الشاشة لا يستطيع اكتشاف الأشخاص. يلزم فتح تطبيق غضّ لإصلاحه.</string>
+    <!-- بعد «انقر مرّتين لـ». -->
+    <string name="pause_button_action_pause">إيقافه مؤقتًا 15 دقيقة</string>
+    <string name="pause_button_action_resume">استئنافه</string>
+    <string name="pause_button_hidden">أُخفي زر الإيقاف المؤقت. يكفي فتح تطبيق غضّ ليظهر من جديد.</string>
+</resources>
