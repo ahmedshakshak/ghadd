@@ -645,6 +645,21 @@ class ShieldControllerTest {
             assertEquals(1, h.platform.scene.patches.size)
         }
 
+    /** 2026-12-21: Home's last app is only an app the shield checked, not a quick pass on the way home. */
+    @Test
+    fun `an app in front for an instant is not the last app`() =
+        runTest {
+            val h = harness()
+            h.start()
+            h.controller.onWindowChanged("com.whatsapp", "HomeActivity", 5, true)
+            advanceUntilIdle()
+            assertEquals(listOf("com.whatsapp"), h.appsInFront)
+            h.controller.onWindowChanged("com.google.android.googlequicksearchbox", "SearchActivity", 9, true)
+            h.controller.onWindowChanged(launcher, "Launcher", 3, true)
+            advanceUntilIdle()
+            assertEquals(listOf("com.whatsapp"), h.appsInFront)
+        }
+
     /** Phone review 2026-12-16, item 2a (decision 0044). */
     @Test
     fun `the developer view draws marks on top of covers only while it is on`() =
@@ -719,17 +734,21 @@ class ShieldControllerTest {
         }
 
     @Test
-    fun `other apps coming to the front are reported, ours is not`() =
+    fun `checked apps are reported, ours is not, and a paused shield reports nothing`() =
         runTest {
             val h = harness()
             h.start()
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             h.controller.onWindowChanged(app, "DetailActivity", 7, true)
+            advanceUntilIdle()
             h.controller.onWindowChanged("com.ghadd.app", "MainActivity", 8, true)
+            advanceUntilIdle()
             h.controller.onWindowChanged("com.android.systemui", "Shade", 9, isAppWindow = false)
             h.controller.setUserPause(ShieldPause(null))
             h.controller.onWindowChanged("com.example.bank", "Login", 10, true)
-            assertEquals(listOf(app, "com.example.bank"), h.appsInFront)
+            advanceUntilIdle()
+            // Checked apps only (2026-12-21): ours never, and a paused shield looks at nothing.
+            assertEquals(listOf(app), h.appsInFront)
         }
 
     @Test
@@ -2106,8 +2125,9 @@ class ShieldControllerTest {
             h.platform.front = FrontApp(app, 7)
             advanceTimeBy(800)
             assertEquals(4, h.platform.frontReads)
-            assertEquals(listOf(app), h.appsInFront)
             advanceUntilIdle()
+            // Home's last app is reported once the shield checked it (2026-12-21).
+            assertEquals(listOf(app), h.appsInFront)
             assertEquals(captures + 1, h.platform.captures.size)
             assertEquals(1, h.platform.scene.patches.size)
             advanceTimeBy(60_000)
@@ -2133,8 +2153,9 @@ class ShieldControllerTest {
             off.platform.front = FrontApp(app, 7)
             off.controller.onScreenOn(true)
             assertEquals(1, off.platform.frontReads)
-            assertEquals(listOf(app), off.appsInFront)
             advanceUntilIdle()
+            // Home's last app is reported once the shield checked it (2026-12-21).
+            assertEquals(listOf(app), off.appsInFront)
         }
 
     /**
@@ -2158,8 +2179,9 @@ class ShieldControllerTest {
             assertEquals("2.9 s: not yet", captures, h.platform.captures.size)
             assertEquals(listOf("com.whatsapp"), h.appsInFront)
             h.controller.onContentChanged(app, 7, structural = true) { true }
-            assertEquals(listOf("com.whatsapp", app), h.appsInFront)
+            assertEquals("not checked yet", listOf("com.whatsapp"), h.appsInFront)
             advanceUntilIdle()
+            assertEquals(listOf("com.whatsapp", app), h.appsInFront)
             assertEquals(captures + 1, h.platform.captures.size)
             assertEquals(1, h.platform.scene.patches.size)
             assertTrue(h.sink.notes.contains("skip not_front_app $app front com.whatsapp"))

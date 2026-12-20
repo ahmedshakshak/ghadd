@@ -668,7 +668,6 @@ internal class ShieldController(
             foregroundPackage = packageName
             report.frontApp = packageName
             onHomeScreen = homeScreen(packageName)
-            if (packageName != ownPackage && !onHomeScreen) appInFront(packageName)
             epoch++
             setPatches(emptyList())
             heldFrames = emptyMap()
@@ -1737,6 +1736,7 @@ internal class ShieldController(
             }
             if (!running || epoch != startEpoch) return CaptureOutcome.DONE
             onAnalyzed(analysis, captureStart)
+            lookedAtFrontApp()
             apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud }, captureNo, shot)
             if (analysis.times.finishedAtNanos > 0L) {
                 metrics.record(ShieldMetric.STAGE_OVERLAY, nanosToMillis(System.nanoTime() - analysis.times.finishedAtNanos))
@@ -2007,6 +2007,7 @@ internal class ShieldController(
     }
 
     private fun onProtectedScreen() {
+        lookedAtFrontApp()
         protectedScreen = coverProtectedScreens
         if (!coverProtectedScreens) {
             // Leave protected screens alone (decision 0005): nothing to check, nothing to cover.
@@ -2447,6 +2448,20 @@ internal class ShieldController(
             movedAtCapture[p.trackId] = movedBy[p.trackId] ?: 0
         }
     }
+
+    /**
+     * Home's "last app" (2026-12-21): only an app the shield really looked at, by a checked screenshot
+     * or a screenshot it refused. A quick pass in front on the way home, such as the Google app, is
+     * never looked at, so it never counts.
+     */
+    private fun lookedAtFrontApp() {
+        val app = foregroundPackage ?: return
+        if (app == ownPackage || onHomeScreen || app == lastAppReported) return
+        lastAppReported = app
+        appInFront(app)
+    }
+
+    private var lastAppReported: String? = null
 
     /**
      * Item 24, before a check moves the covers: the frame shift gives the velocity, and each cover
