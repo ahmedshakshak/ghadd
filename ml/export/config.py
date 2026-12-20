@@ -278,6 +278,55 @@ def face_data_key() -> str:
     return "ml-faces-" + digest.hexdigest()[:16]
 
 
+# Classifier speed variants (export/variants.py, export/variants_report.py). Benchmark files, except
+# SHIP_GPU_VARIANT below. Weak Mali phones (Galaxy A13, M31) run the shipped encoder on the CPU: 1.2-2.9 s per
+# person (2026-12-18).
+
+
+@dataclass(frozen=True)
+class SpeedVariant:
+    input_size: int
+    precision: str  # "fp16", "w8a32" or "int8" (int8 weights and activations, float input and output)
+    plain: bool  # plain ops only: LayerNorm written out, tanh-form GELU (export/clip_rewrite.py)
+    target: str  # where the variant should run on the phone: "gpu" or "cpu"
+    range_method: str = "min_max"  # int8 only: how calibration sets the activation ranges
+    note: str = ""
+
+
+SPEED_VARIANTS: dict[str, SpeedVariant] = {
+    "gpu-fp16": SpeedVariant(224, "fp16", True, "gpu", note="plain ops, float16 weights, for the GPU"),
+    "gpu-fp16-160": SpeedVariant(160, "fp16", True, "gpu", note="as gpu-fp16 at 160 px"),
+    "int8": SpeedVariant(224, "int8", False, "cpu", note="int8 weights and activations, min/max ranges"),
+    "int8-mse": SpeedVariant(
+        224, "int8", False, "cpu", range_method="histogram_mse", note="as int8, ranges that minimize the error"
+    ),
+    "w8a32-160": SpeedVariant(160, "w8a32", False, "cpu", note="shipped precision at 160 px"),
+}
+SPEED_CALIBRATION_CROPS = 150  # int8: train crops per set (body, face) for activation ranges
+SPEED_SURE = (0.92, 0.95)  # report the share of answers at least this sure
+SPEED_HARMFUL = 0.92  # a wrong label this sure is a vote that can reveal someone (decision 0042)
+SPEED_THREADS = (2, 4)  # the app uses 2 CPU threads (DetectionModels.DEFAULT_CPU_THREADS)
+SPEED_TIMED_RUNS = 30
+SPEED_HALF_CHECK_CROPS = 96  # per set: the plain graph in float16 math on the CPU, like a GPU
+# "OK to try on a phone" needs all of these against the shipped file:
+SPEED_MAX_ACCURACY_DROP = 0.01  # accuracy on each test set (body, face, small face) may fall at most 1 point
+SPEED_MAX_EXTRA_HARMFUL = 2  # at most 2 more harmful errors per set (500 women + 500 men on the body set)
+SPEED_MIN_CPU_SPEEDUP = 1.3  # cpu variants: at 2 threads
+SPEED_MIN_HALF_AGREEMENT = 0.99  # gpu variants: same label in float16 math
+# Seen in the debug reports of the Galaxy A13 and M31 (2026-12-18).
+PHONE_ACCELERATORS = {"detector": "gpu", "face-detector": "gpu", "shipped": "cpu"}
+
+# The GPU pair (decision 0056, export/gpu_pair.py): this variant ships as a second encoder file with its own
+# heads, under `gpu` in models.json. The app uses it only where it is faster than gender.tflite.
+SHIP_GPU_VARIANT = "gpu-fp16"
+GPU_CLASSIFIER_FILE = "gender-gpu.tflite"
+# Calibration: each GPU head's logits are multiplied by the largest of these factors that passes on validation
+# answers. Passing: no more sure errors than the default head in GPU_CONFIDENCE of GPU_DRAWS random draws.
+GPU_SCALES = tuple(round(1.0 - 0.01 * step, 2) for step in range(71))  # 1.00 down to 0.30
+GPU_DRAWS = 2000
+GPU_CONFIDENCE = 0.99
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--candidates"]:
         print(json.dumps(sorted(CANDIDATES)))
@@ -289,3 +338,8 @@ if __name__ == "__main__":
         print(SHIP_FACE_GENDER)
     elif sys.argv[1:] == ["--face-data-key"]:
         print(face_data_key())
+    elif sys.argv[1:] == ["--speed-variants"]:
+        # The benchmark matrix. The GPU pair's variant has its own job.
+        print(json.dumps([name for name in SPEED_VARIANTS if name != SHIP_GPU_VARIANT]))
+    elif sys.argv[1:] == ["--ship-gpu-variant"]:
+        print(SHIP_GPU_VARIANT)

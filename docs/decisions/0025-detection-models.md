@@ -1,6 +1,6 @@
 # 0025. Detection models: YOLO11n and TinyCLIP 8M with a gender head
 
-- **Status:** Accepted (gender classifier amended by 0043: TinyCLIP ViT-39M/16, one encoder for the body and face heads, heads in `models.json`; amended by 0057: slow phones run a float16 copy on the graphics chip)
+- **Status:** Accepted (gender classifier amended by 0043: TinyCLIP ViT-39M/16, one encoder for the body and face heads, heads in `models.json`; amended by 0057: slow phones run a float16 copy on the graphics chip; release assets amended by 0056: `gender-gpu.tflite`)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `ml/`, `.github/workflows/models.yml`, `android/core/detection`, `docs/architecture/model-format.md`, app licenses screen
@@ -76,7 +76,7 @@ Why TinyCLIP ViT-8M/16:
 ### Delivery
 
 - `models.json` describes both files exactly ([model format](../architecture/model-format.md)). The app learns sizes, layouts and output formats only from this file.
-- On `main`, the workflow publishes a dated release `models-YYYYMMDD` and updates the rolling release `models-latest`, as for blocklists (0023). Assets: `models.json`, `detector.tflite`, `gender.tflite`, `NOTICE.txt`, `report.md`.
+- On `main`, the workflow publishes a dated release `models-YYYYMMDD` and updates the rolling release `models-latest`, as for blocklists (0023). Assets: `models.json`, `detector.tflite`, `gender.tflite`, `NOTICE.txt`, `report.md`. Amended: 0043 added `face_detector.tflite`. 0056 added `gender-gpu.tflite`, the same gender encoder for phone GPUs; it is there only when `models.json` has a `gpu` section.
 - `ml/export/config.py` holds every choice above. Changing it and pushing runs the whole measurement again.
 - The `export` extra pins exact versions (torch 2.14.1, torchvision 0.29.2, Ultralytics 8.4.239, litert-torch 0.11.1, ai-edge-litert 2.4.1). The NHWC export depends on their internals, so upgrade them on purpose and compare `report.md` before and after.
 

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from ghadd_ml.gender import ensemble, female_probability, softmax, zero_shot_logits
+from ghadd_ml.gender import ensemble, female_probability, head_logits, softmax, zero_shot_logits
 
 
 def test_softmax_rows_sum_to_one_and_resist_overflow():
@@ -52,5 +52,6 @@ def test_linear_head_in_models_json_is_used_before_prompts():
     p = female_probability(np.array([[3.0, 0.0], [0.0, 2.0]]), spec)
     # Embeddings are L2-normalized first: logits 4.5 and -3.5.
     np.testing.assert_allclose(p, [1 / (1 + np.exp(-4.5)), 1 / (1 + np.exp(3.5))])
+    np.testing.assert_allclose(head_logits(np.array([[3.0, 0.0], [0.0, 2.0]]), spec["head"]), [4.5, -3.5])
     del spec["head"]
     assert female_probability(np.array([[3.0, 0.0]]), spec)[0] < 0.01

@@ -63,3 +63,16 @@ def fit_with_validation(
         if accuracy > best_accuracy:
             best_l2, best_accuracy = l2, accuracy
     return fit(features, labels, best_l2), best_l2
+
+
+def out_of_fold_logits(
+    features: np.ndarray, labels: np.ndarray, l2: float, folds: int = 5, seed: int = 0
+) -> np.ndarray:
+    """Each row's logit from a head fitted without that row's fold. These are validation answers on the train data."""
+    features, labels = np.asarray(features, dtype=np.float64), np.asarray(labels)
+    order = np.random.default_rng(seed).permutation(len(labels))
+    logits = np.empty(len(labels))
+    for held in np.array_split(order, folds):
+        rest = np.setdiff1d(order, held)
+        logits[held] = fit(features[rest], labels[rest], l2).logits(features[held])
+    return logits

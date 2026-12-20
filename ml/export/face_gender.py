@@ -30,12 +30,13 @@ from PIL import Image
 from export import backbones, config
 from export.classifier import BATCH, Exported, batched, embed, head_json, tensors, torch_runner
 from export.datasets import load_crops
+from export.gpu_pair import LOGITS, HeadAnswers, crop_ids, save_logits
 from export.litert import convert, latency_ms
 from ghadd_ml.boxes import crop, letterbox
 from ghadd_ml.contract import sha256_file
 from ghadd_ml.faces import FaceDetector, FaceGender, search_region
-from ghadd_ml.gender import ensemble, female_probability, l2_normalize, softmax, zero_shot_logits
-from ghadd_ml.linear import fit_with_validation
+from ghadd_ml.gender import ensemble, female_probability, head_logits, l2_normalize, softmax, zero_shot_logits
+from ghadd_ml.linear import fit_with_validation, out_of_fold_logits
 from ghadd_ml.metrics import accuracy
 from ghadd_ml.shield import tflite_outputs_runner, tflite_runner
 from ghadd_ml.tensors import to_input
@@ -193,9 +194,16 @@ def main() -> None:
         "head": head_json(head),
         "fusion": config.FACE_FUSION,
     }
-    for name in ("test", "test-small"):
+    # For the GPU pair (decision 0056): validation answers to calibrate against, test answers for its gate.
+    train_ids = [*crop_ids("fairface", sets["train"]), *crop_ids("openimages", person_train)]
+    held_out = out_of_fold_logits(l2_normalize(train_embeddings), labels, l2)
+    logits = {"face_validation": HeadAnswers(held_out, labels, train_ids)}
+    for name, key in (("test", "face"), ("test-small", "face_small")):
         shipped = embeddings[name] if args.ship_only else embed(lite, tensors(folders[name], sets[name], spec))
         metrics[f"ship/{name}"] = face_scores(female_probability(shipped, fragment), sets[name])
+        women = np.array([e["gender"] == "female" for e in sets[name]])
+        logits[key] = HeadAnswers(head_logits(shipped, fragment["head"]), women, crop_ids("fairface", sets[name]))
+    save_logits(out / LOGITS, **logits)
 
     gender = FaceGender(fragment, lite)
     views = [("crop", 0.0), *config.REVEAL_VIEWS]

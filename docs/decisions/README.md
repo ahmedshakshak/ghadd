@@ -28,7 +28,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0022](0022-dns-filter-answers.md) | DNS filter answers and bypass protection | Technical | Accepted (amended by 0028) |
 | [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted (refined by 0034) |
 | [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted (amended by 0057: GPU-only compile, compile cache) |
-| [0025](0025-detection-models.md) | Detection models: YOLO11n and TinyCLIP with a gender head | Technical | Accepted (gender classifier amended by 0043; by 0057: float16 copy for the graphics chip) |
+| [0025](0025-detection-models.md) | Detection models: YOLO11n and TinyCLIP with a gender head | Technical | Accepted (gender classifier amended by 0043; by 0056: release assets; by 0057: float16 copy for the graphics chip) |
 | [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted (amended by 0040; first run, Home, Settings replaced by 0045; amended 2026-12-18: real app icons, letter fallback) |
 | [0027](0027-observe-only-ad-hints.md) | Observe-only ad hints for the Play build | Policy | Accepted |
 | [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Amended 2026-12-16: pause rule superseded by 0031; refusals, DoH race, serve stale. The user's own server: 0048 |
@@ -59,5 +59,6 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0053](0053-agreeing-heads-early-reveal.md) | New people: agreeing heads show them at once; Safety check first | Technical | Proposed (part 1 pending the models CI wrong-reveal numbers) |
 | [0054](0054-reset-settings-per-feature.md) | Reset settings for the screen shield and the site filter, each on its own | Business | Accepted (amended by 0055: Light mode and Cover the rest reset too; by 0058: the floating pause button too) |
 | [0055](0055-light-mode-for-slow-phones.md) | Light mode for slow phones: faces only, the 2 biggest people; Cover the rest | Technical | Accepted 2026-12-19 (not shipped yet; amended by 0057) |
+| [0056](0056-gpu-gender-encoder.md) | A second gender encoder for phone GPUs, with calibrated heads | Technical | Accepted 2026-12-20 (not shipped yet) |
 | [0057](0057-gpu-gender-model-on-slow-phones.md) | Slow phones run the gender model on the graphics chip, only when it is faster | Technical | Accepted 2026-12-20 (not shipped yet; not measured on a phone) |
 | [0058](0058-floating-pause-button.md) | Floating pause button for the screen shield: tap to pause 15 minutes, drag to the X to hide | Business | Accepted 2026-12-20 (not shipped yet) |

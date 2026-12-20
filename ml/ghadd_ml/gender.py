@@ -39,11 +39,15 @@ def zero_shot_logits(
     return np.stack(columns, axis=1)
 
 
+def head_logits(embeddings: np.ndarray, head: Mapping) -> np.ndarray:
+    """Logit of female = weights . e + bias, with e the L2-normalized embedding."""
+    weights = np.asarray(head["weights"], dtype=np.float64)
+    return l2_normalize(np.atleast_2d(embeddings)) @ weights + float(head["bias"])
+
+
 def head_probability(embeddings: np.ndarray, head: Mapping) -> np.ndarray:
     """P(female) = sigmoid(weights . e + bias), with e the L2-normalized embedding."""
-    weights = np.asarray(head["weights"], dtype=np.float64)
-    logits = l2_normalize(np.atleast_2d(embeddings)) @ weights + float(head["bias"])
-    return 1.0 / (1.0 + np.exp(-logits))
+    return 1.0 / (1.0 + np.exp(-head_logits(embeddings, head)))
 
 
 def female_probability(output: np.ndarray, classifier: Mapping) -> np.ndarray:
