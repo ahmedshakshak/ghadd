@@ -8,6 +8,7 @@ import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.RiskAssessment
+import com.ghadd.core.policy.SpecialCase
 import com.ghadd.feature.shield.AnswerLog
 import com.ghadd.feature.shield.FrameAnalysis
 import com.ghadd.feature.shield.ShroudReason
@@ -65,6 +66,8 @@ internal class CaptureEntry(
     val genderModelMillis: Long? = null,
     /** Decision 0057: the gender model for the graphics chip was in use for this capture. */
     val gpuGenderModel: Boolean = false,
+    /** Decision 0059: Hide people while scrolling was off, and this special case started the capture. Null: the switch was on. */
+    val specialCase: SpecialCase? = null,
 )
 
 /** Builds the log line of one capture: JSON for the report, a short line for logcat. Pure. */
@@ -127,6 +130,7 @@ internal object CaptureLog {
             put("backend", backend)
             put("genderModelMs", entry.genderModelMillis)
             put("genderModel", if (entry.gpuGenderModel) GenderModelStatus.GPU else GenderModelStatus.DEFAULT)
+            put("specialCase", entry.specialCase?.label)
         }
 
     /** One line for logcat (tag `GhaddDebug`): the app, then each person's decision, rule and answer. */
@@ -140,6 +144,7 @@ internal object CaptureLog {
         return "capture ${entry.packageName} detected ${entry.analysis.detections.size} people ${entry.analysis.tracks.size}" +
             (if (entry.lightMode) " light" else "") +
             (if (entry.gpuGenderModel) " gender-gpu" else "") +
+            (entry.specialCase?.let { " people_off ${it.label}" } ?: "") +
             (if (people.isEmpty()) "" else ": $people") +
             " | risk $risk shroud ${shroudText(entry)}" +
             (if (entry.anchoredCovers > 0 || entry.veils > 0) " | anchored ${entry.anchoredCovers} veils ${entry.veils}" else "") +

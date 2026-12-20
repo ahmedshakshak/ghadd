@@ -1,5 +1,6 @@
 package com.ghadd.feature.shield.report
 
+import com.ghadd.core.policy.SpecialCase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -27,6 +28,20 @@ class SkipLogTest {
         assertEquals("skip capture_in_flight $app", log.line(SkipReason.CAPTURE_IN_FLIGHT, app, app, 1_500))
         assertEquals("skip rate_limit com.whatsapp", log.line(SkipReason.RATE_LIMIT, "com.whatsapp", app, 1_500))
         assertEquals("skip rate_limit $app", log.line(SkipReason.RATE_LIMIT, app, app, 3_000))
+    }
+
+    /** Decision 0059: a capture a special case started with Hide people while scrolling off. */
+    @Test
+    fun `a special case capture gets its own line, rate-limited like the skip lines`() {
+        val log = SkipLog(everyMillis = 2_000)
+        val app = "com.instagram.android"
+        assertEquals("capture people_off sponsored $app", log.special(SpecialCase.SPONSORED, app, 1_000))
+        assertNull(log.special(SpecialCase.SPONSORED, app, 2_999))
+        assertEquals("capture people_off short_video $app", log.special(SpecialCase.SHORT_VIDEO, app, 1_500))
+        assertEquals("capture people_off ad -", log.special(SpecialCase.AD, null, 1_500))
+        // The skip line for the same app has its own interval.
+        assertEquals("skip people_off $app", log.line(SkipReason.PEOPLE_OFF, app, app, 1_600))
+        assertEquals("capture people_off sponsored $app", log.special(SpecialCase.SPONSORED, app, 3_000))
     }
 
     @Test

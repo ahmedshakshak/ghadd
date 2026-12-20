@@ -50,8 +50,12 @@ internal data class AnalysisRequest(
     val shiftRegion: BoundingBox? = null,
     /** Item 27: screen pixels per dp. The corner X search measures in dp. */
     val density: Float = 1f,
-    /** Decision 0047: false when Hide people is off. No model runs; only the corner X search, if asked. */
-    val detectPeople: Boolean = true,
+    /**
+     * Decision 0059: check only people mostly inside these boxes, in screen pixels: the frames of
+     * Sponsored posts with Hide people while scrolling off. People outside are not classified or
+     * hidden. Null: everyone.
+     */
+    val region: List<BoundingBox>? = null,
     /** Decision 0053: false shows a person not decided yet while checked ([FilterSettings.safetyCheckFirstEffective]). */
     val safetyCheckFirst: Boolean = true,
     /**
@@ -186,7 +190,6 @@ internal class FrameAnalyzer(
             epoch = request.epoch
             sameFrames.forget()
         }
-        if (!request.detectPeople) return glyphsOnly(frame, request)
         // A frame identical to the last one gives the same detections and crops: skip the models.
         val unchanged = sameFrames.matchesLast(frame)
         // Item 24: the frames measure a scroll the app reported without a distance.
@@ -220,7 +223,12 @@ internal class FrameAnalyzer(
         val skipClassifier = request.hideAllPeople || request.target == GenderTarget.BOTH
         val stopOn = targetLabel(request.target)
         // Decision 0055: light mode checks only the biggest people this frame shows. Ranked again each capture.
-        val checked = if (request.light && !skipClassifier) BiggestPeople.ids(tracks.filter { onScreen(it, motion) }) else null
+        val checked =
+            if (request.light && !skipClassifier) {
+                BiggestPeople.ids(tracks.filter { onScreen(it, motion) && inRegion(it.box, request.region) })
+            } else {
+                null
+            }
         val hidden = ArrayList<HiddenPerson>()
         val shown = ArrayList<String>(0)
         val answers = ArrayList<String>(0)
@@ -228,6 +236,8 @@ internal class FrameAnalyzer(
         val logs = ArrayList<TrackLog>(0)
         var classified = 0
         for (track in tracks) {
+            // Decision 0059: a person outside the Sponsored posts is not checked.
+            if (!inRegion(track.box, request.region)) continue
             val held = request.held.any { it === track.box }
             val rest = checked != null && track.id !in checked
             var answer: AnswerLog? = null
@@ -313,14 +323,11 @@ internal class FrameAnalyzer(
         motion: FrameMotion,
     ): Boolean = track.isVisible || (motion.isNone && track.missedFrames == 1 && sameFrames.regionStill(track.box))
 
-    /** Decision 0047: Hide people is off. No detector, tracker or classifier: only the corner X search. */
-    private fun glyphsOnly(
-        frame: PixelFrame,
-        request: AnalysisRequest,
-    ): FrameAnalysis {
-        val glyph = if (request.findCloseGlyph && !frame.includesOverlay) corners.search(frame, request.density) else null
-        return FrameAnalysis(hidden = emptyList(), people = 0, glyphs = glyph)
-    }
+    /** Decision 0059: [box] lies mostly inside one of [region]'s boxes, or there is no region. */
+    private fun inRegion(
+        box: BoundingBox,
+        region: List<BoundingBox>?,
+    ): Boolean = region == null || region.any { box.area > 0f && box.intersection(it) / box.area >= REGION_OVERLAP }
 
     /**
      * Where [result] came from (decision 0043). With the face path, [FaceAwareGenderClassifier.last]
@@ -375,5 +382,8 @@ internal class FrameAnalyzer(
     companion object {
         /** A detection this much inside a held box belongs to it. */
         const val HELD_OVERLAP = 0.6f
+
+        /** Decision 0059: a person at least this much inside a Sponsored post's frame is in the post. */
+        const val REGION_OVERLAP = 0.5f
     }
 }

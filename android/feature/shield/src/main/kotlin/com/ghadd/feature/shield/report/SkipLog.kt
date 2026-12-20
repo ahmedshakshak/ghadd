@@ -1,5 +1,7 @@
 package com.ghadd.feature.shield.report
 
+import com.ghadd.core.policy.SpecialCase
+
 /**
  * Item 25: why a screen event started no capture, or which part of the shield the user switched off
  * (decision 0047). [label] is the word in the debug log.
@@ -46,7 +48,7 @@ internal enum class SkipReason(
     /** Android allows about 3 captures a second; the next one waits. */
     RATE_LIMIT("rate_limit"),
 
-    /** Hide people is off (decision 0047): no screenshot and no model outside a covered ad. */
+    /** Hide people while scrolling is off (decisions 0047, 0059): no screenshot and no model outside a special case. */
     PEOPLE_OFF("people_off"),
 
     /** Cover full-screen ads is off: a full-screen ad window is not covered as a whole. */
@@ -95,6 +97,23 @@ internal class SkipLog(
         next[key] = nowMillis + everyMillis
         val line = "skip ${reason.label} ${packageName ?: "-"}"
         return if (reason == SkipReason.NOT_FRONT_APP) "$line front ${frontPackage ?: "-"}" else line
+    }
+
+    /**
+     * Decision 0059: `capture people_off <case> <package>`. A capture ran for a special case with Hide
+     * people while scrolling off. Null when the same case and app were logged too recently.
+     */
+    fun special(
+        case: SpecialCase,
+        packageName: String?,
+        nowMillis: Long,
+    ): String? {
+        val key = "special ${case.label} $packageName"
+        val due = next[key]
+        if (due != null && nowMillis < due) return null
+        if (next.size >= MAX_KEYS) next.clear()
+        next[key] = nowMillis + everyMillis
+        return "capture people_off ${case.label} ${packageName ?: "-"}"
     }
 
     companion object {

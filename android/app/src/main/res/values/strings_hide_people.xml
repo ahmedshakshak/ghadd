@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hide people while scrolling (decision 0059): off, people are hidden at risky moments only. -->
+<resources>
+    <string name="home_shield_on_risky_women">On, hiding women at risky moments only.</string>
+    <string name="home_shield_on_risky_men">On, hiding men at risky moments only.</string>
+    <string name="home_shield_on_risky_all">On, hiding all people at risky moments only.</string>
+    <string name="settings_advanced_risky_only">Hides people at risky moments only</string>
+    <string name="advanced_both_off_body_blur">Blur after it shows has no risky moments, so without Hide people while scrolling the shield would do nothing. You can pause the shield instead, until you turn it back on.</string>
+</resources>

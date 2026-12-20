@@ -54,8 +54,7 @@ sealed interface CoverState {
  * [PEEK_AFTER_MILLIS] the corners open (item 27). Never taps anything. Not thread-safe.
  *
  * Decision 0047: with [keepCovered] the ad is flagged from the start, so it stays covered until it
- * ends: the user chose "Keep it covered to the end", or Hide people is off and nothing checks for
- * people. With [cornerPeek] off the corners never open.
+ * ends: the user chose "Keep it covered to the end". With [cornerPeek] off the corners never open.
  */
 class AdCoverController(
     private val clock: Clock,

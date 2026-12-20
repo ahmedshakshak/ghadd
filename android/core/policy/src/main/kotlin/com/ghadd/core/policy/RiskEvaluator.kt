@@ -10,11 +10,11 @@ import com.ghadd.core.model.ShieldMode
  * Triggers, strongest first: a full-screen ad window, a Sponsored label on screen,
  * the start of a Reel or Short. A recent DNS ad lookup is a hint only: it stays NORMAL and makes
  * the shield check sooner, never cover the whole window (phone review item 15c). The user can
- * switch each trigger off (decision 0047). With [hidePeople] off only a full-screen ad raises risk,
- * in every mode. Without [adCoverAllowed] an ad window and a Sponsored label are hints too. A
- * Sponsored post with a frame of its own raises no window-wide risk: [sponsoredFrames] (decision 0049).
- * The ads-only mode gives these frames too, in every mode (decision 0047, amended 2026-12-18).
- * A label that scrolled off with its whole post raises none. Not thread-safe.
+ * switch each trigger off (decision 0047). With [hidePeople] off, risk rises only in a
+ * [specialCase], as with the switch on (decision 0059). Without [adCoverAllowed] an ad window and a
+ * Sponsored label are hints too. A Sponsored post with a frame of its own raises no window-wide
+ * risk: [sponsoredFrames] (decision 0049). A label that scrolled off with its whole post raises
+ * none. Not thread-safe.
  */
 class RiskEvaluator(
     private val rules: AdRules,
@@ -24,7 +24,7 @@ class RiskEvaluator(
     /** Decision 0011 fallback: false in a build that may not cover ads. */
     private val adCoverAllowed: Boolean = true,
 ) {
-    /** Off: the shield hides nobody. Only a full-screen ad and framed Sponsored posts are covered (decision 0047). */
+    /** "Hide people while scrolling" off: people are checked only in a [specialCase] (decision 0059). */
     var hidePeople = true
 
     /** Off: a full-screen ad window is no trigger. Strict everywhere still covers every change. */
@@ -76,19 +76,12 @@ class RiskEvaluator(
         get() = if (labelsOn) labels else emptyList()
 
     private val labelsOn: Boolean
-        get() = adCoverAllowed && coverFirstSponsored && (smartTriggersMatter || adsOnly) && sponsoredOnScreen
+        get() = adCoverAllowed && coverFirstSponsored && smartTriggersMatter && sponsoredOnScreen
 
     private val framesOn: Boolean get() = labelsOn && sponsoredFramed
 
     private val coverFirstSupported: Boolean get() = apiLevel >= MIN_COVER_FIRST_API
-    private val smartTriggersMatter: Boolean get() = hidePeople && mode == ShieldMode.SMART_STRICT && coverFirstSupported
-
-    /**
-     * Decision 0047 rule 2, amended 2026-12-18: Hide people off, ads covered. Sponsored posts are
-     * covered at their frames in every mode, and nothing checks them. A label without a frame
-     * covers nothing: no check could reveal the window.
-     */
-    private val adsOnly: Boolean get() = !hidePeople && adCoverOn && coverFirstSupported
+    private val smartTriggersMatter: Boolean get() = mode == ShieldMode.SMART_STRICT && coverFirstSupported
     private val onShortVideo: Boolean get() = shortVideoWindow || shortVideoInTree
     private val adCoverOn: Boolean get() = adCoverAllowed && coverAds
 
@@ -102,6 +95,22 @@ class RiskEvaluator(
                 !adCoverAllowed &&
                 (currentAdScreen != null || (smartTriggersMatter && coverFirstSponsored && sponsoredOnScreen))
 
+    /**
+     * Decision 0059: the special case on screen, strongest first, or null. Each is a moment the mode
+     * covers first: a full-screen ad (not in Blur after it shows), then a Reels or Shorts player
+     * while it shows, then Sponsored posts (both in Cover risky moments first only). With
+     * [hidePeople] off the shield checks people only then. Android 11 to 13 have none.
+     */
+    val specialCase: SpecialCase?
+        get() =
+            when {
+                !coverFirstSupported || mode == ShieldMode.BLUR -> null
+                adCoverOn && currentAdScreen != null -> SpecialCase.AD
+                smartTriggersMatter && coverFirstShortVideoStart && onShortVideo -> SpecialCase.SHORT_VIDEO
+                labelsOn -> SpecialCase.SPONSORED
+                else -> null
+            }
+
     fun onEvent(event: RiskEvent): RiskAssessment {
         when (event) {
             is RiskEvent.WindowChanged -> onWindowChanged(event)
@@ -113,14 +122,14 @@ class RiskEvaluator(
     }
 
     /** True while a DNS ad lookup is recent, or [adSignalHint], in every mode: the shield then checks changes sooner. */
-    fun adHintActive(nowMillis: Long): Boolean = (hidePeople && nowMillis < dnsHintUntil) || adSignalHint
+    fun adHintActive(nowMillis: Long): Boolean = ((hidePeople || specialCase != null) && nowMillis < dnsHintUntil) || adSignalHint
 
     /** The risk at [nowMillis]. Call it again later: timed triggers end without new events. */
     fun assess(nowMillis: Long): RiskAssessment =
         when {
             !hidePeople && !coverFirstSupported -> normal(RiskReason.COVER_FIRST_UNSUPPORTED)
-            // The mode is about hiding people; with nobody to hide only the ad cover is left.
-            !hidePeople -> if (adCoverOn && currentAdScreen != null) high(RiskReason.AD_SCREEN, null) else normal(RiskReason.PEOPLE_OFF)
+            // Decision 0059: outside a special case nothing is checked. Inside one, as with the switch on.
+            !hidePeople && specialCase == null -> normal(RiskReason.PEOPLE_OFF)
             mode == ShieldMode.BLUR -> normal(RiskReason.BLUR_MODE)
             !coverFirstSupported -> normal(RiskReason.COVER_FIRST_UNSUPPORTED)
             mode == ShieldMode.STRICT_EVERYWHERE -> high(RiskReason.STRICT_EVERYWHERE, null)
@@ -143,7 +152,7 @@ class RiskEvaluator(
     private fun onTreeSnapshot(event: RiskEvent.TreeSnapshot) {
         if (packageName == null) switchPackage(event.packageName)
         // Window changes decide the front app; a stale snapshot of another app is dropped.
-        if (event.packageName != packageName || !(smartTriggersMatter || adsOnly)) return
+        if (event.packageName != packageName || !smartTriggersMatter) return
         val pkg = event.packageName
         val checkSponsored = coverFirstSponsored && rules.hasSponsoredRules(pkg)
         val checkShortVideo = smartTriggersMatter && coverFirstShortVideoStart && rules.hasShortVideoRules(pkg)

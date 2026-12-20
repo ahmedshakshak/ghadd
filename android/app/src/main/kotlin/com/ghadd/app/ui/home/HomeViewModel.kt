@@ -6,6 +6,7 @@ import com.ghadd.app.data.AppEntry
 import com.ghadd.app.data.AppPrefs
 import com.ghadd.app.data.InstalledApps
 import com.ghadd.app.data.SettingsStore
+import com.ghadd.app.integration.COVER_FIRST_MIN_SDK
 import com.ghadd.app.integration.PrivateDnsMode
 import com.ghadd.app.integration.ProtectionController
 import com.ghadd.app.integration.ShieldStatus
@@ -17,6 +18,7 @@ import com.ghadd.app.shield.WrongCoverLog
 import com.ghadd.app.ui.common.Disclosure
 import com.ghadd.app.ui.common.DisclosureGate
 import com.ghadd.app.ui.common.HideChoice
+import com.ghadd.core.model.asRun
 import com.ghadd.feature.shield.ShieldState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -81,10 +83,8 @@ data class HomeUiState(
     val shieldPausedUntil: Long? = null,
     /** Whom the shield hides, once onboarding saved it. */
     val choice: HideChoice? = null,
-    /** False when the user switched Hide people off: the shield only covers full-screen ads (decision 0047). */
+    /** False when Hide people while scrolling is off: people are hidden at risky moments only (decision 0059). */
     val hidePeople: Boolean = true,
-    /** The Sponsored posts switch: with Hide people off, Sponsored posts are covered too (decision 0047, amended 2026-12-18). */
-    val coversSponsored: Boolean = true,
     val filterIgnoredApps: Int = 0,
     val shieldIgnoredApps: Int = 0,
     /** The last app the shield watched, for "Let the shield ignore". Null when unknown or not a launcher app. */
@@ -153,8 +153,7 @@ class HomeViewModel(
                 shield = shieldStatus(shieldState, p.shieldSetUp),
                 shieldPausedUntil = (shieldState as? ShieldState.PausedByUser)?.untilMillis,
                 choice = s?.let(HideChoice::of),
-                hidePeople = s?.withAdCoverAllowed(adCoverAllowed)?.hidePeople != false,
-                coversSponsored = s?.coverFirstSponsored != false,
+                hidePeople = s?.asRun(environment.sdkInt >= COVER_FIRST_MIN_SDK, adCoverAllowed)?.hidePeople != false,
                 filterIgnoredApps = s?.filterBypassApps?.size ?: 0,
                 shieldIgnoredApps = s?.shieldAllowlist?.size ?: 0,
                 lastApp = last,

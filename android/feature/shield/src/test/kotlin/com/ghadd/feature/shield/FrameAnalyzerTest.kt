@@ -54,6 +54,29 @@ class FrameAnalyzerTest {
         assertEquals(2, classifier.classified.size)
     }
 
+    /** Decision 0059: with Hide people while scrolling off, a Sponsored post's people are checked inside its frame only. */
+    @Test
+    fun `with a region only people mostly inside it are classified and hidden`() {
+        val inPost = BoundingBox(100f, 1300f, 400f, 1900f)
+        val astride = BoundingBox(600f, 1100f, 900f, 1500f)
+        detector.detections = listOf(Detection(person, 0.9f), Detection(inPost, 0.9f), Detection(astride, 0.9f))
+        val post = BoundingBox(0f, 1200f, 1080f, 2200f)
+        val analysis = analyzer.analyze(frame, request().copy(region = listOf(post), record = true))
+        assertEquals(listOf(inPost, astride), analysis.hidden.map { it.box })
+        assertEquals("the person above the post is not classified", listOf(inPost, astride), classifier.classified)
+        assertEquals(2, analysis.tracks.size)
+        // No region: everyone, as with the switch on.
+        val all = analyzer.analyze(changed(), request())
+        assertEquals(3, all.hidden.size)
+    }
+
+    @Test
+    fun `an empty region checks nobody`() {
+        val analysis = analyzer.analyze(frame, request().copy(region = emptyList()))
+        assertTrue(analysis.hidden.isEmpty())
+        assertTrue(classifier.classified.isEmpty())
+    }
+
     /** Decision 0053, part 2: with Safety check first off, new people show while the shield checks them. */
     @Test
     fun `with safety check first off a new person shows while checked, and a target answer hides for good`() {

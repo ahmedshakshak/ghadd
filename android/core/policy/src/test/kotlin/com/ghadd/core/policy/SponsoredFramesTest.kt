@@ -489,55 +489,66 @@ class SponsoredFramesTest {
         risk.coverFirstSponsored = false
         assertTrue(risk.sponsoredFrames.isEmpty())
         risk.coverFirstSponsored = true
-        // The ads-only mode keeps the frames (decision 0047, amended 2026-12-18); it needs Cover ads.
+        // Decision 0059: Hide people while scrolling off keeps the frames; Cover full-screen ads does not matter.
         risk.hidePeople = false
-        assertEquals(1, risk.sponsoredFrames.size)
         risk.coverAds = false
-        assertTrue(risk.sponsoredFrames.isEmpty())
+        assertEquals(1, risk.sponsoredFrames.size)
         // Without ad covering a label stays a hint: no frame, no cover.
         val hint = evaluator(adCoverAllowed = false)
         assertEquals(RiskReason.AD_HINT, hint.onEvent(snapshot(FACEBOOK, tree)).reason)
         assertTrue(hint.sponsoredFrames.isEmpty())
     }
 
-    // Decision 0047 rule 2, amended 2026-12-18: Hide people off, ads covered. Sponsored posts are
-    // covered at their frames in every mode, and nothing checks them.
+    // Decision 0059: "Hide people while scrolling" off. A Sponsored post is a special case in cover
+    // risky moments first only. Inside it the shield works as with the switch on.
 
-    private fun adsOnly(
+    private fun switchOff(
         mode: ShieldMode = ShieldMode.SMART_STRICT,
         api: Int = 34,
         adCoverAllowed: Boolean = true,
     ) = RiskEvaluator(rules, mode, api, adCoverAllowed).apply { hidePeople = false }
 
-    @ParameterizedTest
-    @EnumSource(ShieldMode::class)
-    fun `the ads-only mode gives each sponsored post its frame in every mode, with no window-wide risk`(mode: ShieldMode) {
-        val risk = adsOnly(mode)
+    @Test
+    fun `with the switch off each sponsored post gets its frame, with no window-wide risk`() {
+        val risk = switchOff()
         val assessment = risk.onEvent(snapshot(FACEBOOK, facebook(fbPost(300, 1000, sponsored = false), fbPost(1000, 2000))))
-        assertEquals(RiskAssessment(RiskLevel.NORMAL, RiskReason.PEOPLE_OFF, null), assessment)
+        assertEquals(RiskAssessment(RiskLevel.NORMAL, RiskReason.NONE, null), assessment)
         assertEquals(box(0, 1000, 1080, 2000), risk.sponsoredFrames.single().bounds)
         assertEquals(1, risk.sponsoredLabels.size)
+        assertEquals(SpecialCase.SPONSORED, risk.specialCase)
     }
 
     @Test
-    fun `in the ads-only mode a label with no frame covers nothing`() {
-        val risk = adsOnly()
+    fun `with the switch off a label with no frame covers the window, as with the switch on`() {
+        val risk = switchOff()
         val assessment = risk.onEvent(snapshot(FACEBOOK, facebook(fbPost(1000, 2000), scrollable = false)))
-        assertEquals(RiskAssessment(RiskLevel.NORMAL, RiskReason.PEOPLE_OFF, null), assessment)
+        assertEquals(RiskReason.SPONSORED_POST, assessment.reason)
+        assertEquals(RiskLevel.HIGH, assessment.level)
         assertTrue(risk.sponsoredFrames.isEmpty())
         assertEquals(FrameMiss.NO_LIST, risk.frameMiss)
+        assertEquals(SpecialCase.SPONSORED, risk.specialCase)
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ShieldMode::class, names = ["BLUR", "STRICT_EVERYWHERE"])
+    fun `with the switch off only cover risky moments first gets frames`(mode: ShieldMode) {
+        val risk = switchOff(mode)
+        risk.onEvent(snapshot(FACEBOOK, facebook(fbPost(1000, 2000))))
+        assertTrue(risk.sponsoredFrames.isEmpty())
+        assertTrue(risk.sponsoredLabels.isEmpty())
+        assertNull(risk.specialCase)
     }
 
     @Test
-    fun `the ads-only mode gives no frames without cover ads, the sponsored switch, ad covering or android 14`() {
+    fun `with the switch off no frames without the sponsored switch, ad covering or android 14`() {
         val tree = facebook(fbPost(1000, 2000))
-        val noAds = adsOnly().apply { coverAds = false }
-        val noSwitch = adsOnly().apply { coverFirstSponsored = false }
-        for (risk in listOf(noAds, noSwitch, adsOnly(adCoverAllowed = false), adsOnly(api = 33))) {
+        val noSwitch = switchOff().apply { coverFirstSponsored = false }
+        for (risk in listOf(noSwitch, switchOff(adCoverAllowed = false), switchOff(api = 33))) {
             risk.onEvent(snapshot(FACEBOOK, tree))
             assertTrue(risk.sponsoredFrames.isEmpty())
             assertTrue(risk.sponsoredLabels.isEmpty())
             assertEquals(RiskLevel.NORMAL, risk.assess(20).level)
+            assertNull(risk.specialCase)
         }
     }
 

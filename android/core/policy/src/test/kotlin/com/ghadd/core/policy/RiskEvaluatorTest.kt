@@ -12,6 +12,7 @@ import com.ghadd.core.policy.RiskEvent.TreeSnapshot
 import com.ghadd.core.policy.RiskEvent.WindowChanged
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -315,31 +316,90 @@ class RiskEvaluatorTest {
         assertRisk(high(RiskReason.AD_SCREEN), risk.onEvent(WindowChanged(10, GAME, "com.google.android.gms.ads.AdActivity")))
     }
 
-    @ParameterizedTest
-    @EnumSource(ShieldMode::class)
-    fun `with hide people off only a full-screen ad raises risk, in every mode`(mode: ShieldMode) {
-        val risk = evaluator(mode).apply { hidePeople = false }
+    // Decision 0059: "Hide people while scrolling" off. Risk rises only in a special case, as with the switch on.
+
+    @Test
+    fun `with the switch off smart strict raises risk only in a special case, as with the switch on`() {
+        val risk = evaluator().apply { hidePeople = false }
         assertRisk(normal(RiskReason.PEOPLE_OFF), risk.assess(0))
-        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(WindowChanged(0, TIKTOK, "com.ss.android.ugc.aweme.main.MainActivity")))
-        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(DnsAdDomain(100, "ads.example")))
-        assertFalse(risk.adHintActive(200))
-        risk.onEvent(WindowChanged(300, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
-        // Decision 0047, amended 2026-12-18: the walk looks for Sponsored posts only. A label raises no window-wide risk.
-        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(TreeSnapshot(350, INSTAGRAM, sponsoredTree)))
-        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(TreeSnapshot(360, INSTAGRAM, reelsTree)))
-        risk.coverFirstSponsored = false
-        val counting = CountingNode()
-        risk.onEvent(TreeSnapshot(400, INSTAGRAM, counting))
-        assertEquals(0, counting.childReads, "no tree walk for reels")
-        assertRisk(high(RiskReason.AD_SCREEN), risk.onEvent(WindowChanged(500, GAME, "com.google.android.gms.ads.AdActivity")))
+        assertNull(risk.specialCase)
+        risk.onEvent(DnsAdDomain(10, "ads.example"))
+        assertFalse(risk.adHintActive(20), "nothing to check sooner outside a special case")
+        // A Reels window: its start covers first, and the special case lasts while the player shows.
+        assertRisk(
+            high(RiskReason.SHORT_VIDEO_START, 1_000 + SHORT_VIDEO_HIGH_MILLIS),
+            risk.onEvent(WindowChanged(1_000, TIKTOK, "com.ss.android.ugc.aweme.main.MainActivity")),
+        )
+        assertEquals(SpecialCase.SHORT_VIDEO, risk.specialCase)
+        assertTrue(risk.adHintActive(1_000), "the dns hint counts inside a special case")
+        assertRisk(normal(), risk.assess(5_000))
+        assertEquals(SpecialCase.SHORT_VIDEO, risk.specialCase, "the player still shows after its start")
+        assertRisk(high(RiskReason.SHORT_VIDEO_START, 6_000 + SHORT_VIDEO_HIGH_MILLIS), risk.onEvent(Scrolled(6_000, TIKTOK)))
+        // A Sponsored label in a feed. With no frame it covers the window, as with the switch on.
+        risk.onEvent(WindowChanged(7_000, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        assertNull(risk.specialCase)
+        assertRisk(high(RiskReason.SPONSORED_POST), risk.onEvent(TreeSnapshot(7_100, INSTAGRAM, sponsoredTree)))
+        assertEquals(SpecialCase.SPONSORED, risk.specialCase)
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(TreeSnapshot(7_200, INSTAGRAM, node())))
+        assertNull(risk.specialCase)
+        // A full-screen ad.
+        assertRisk(high(RiskReason.AD_SCREEN), risk.onEvent(WindowChanged(8_000, GAME, "com.google.android.gms.ads.AdActivity")))
+        assertEquals(SpecialCase.AD, risk.specialCase)
         risk.coverAds = false
-        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.assess(600))
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.assess(8_100))
+        assertNull(risk.specialCase)
     }
 
     @Test
-    fun `with hide people off android 11 to 13 still cover nothing`() {
+    fun `with the switch off the reels player is a special case while it shows, and only then`() {
+        val risk = evaluator().apply { hidePeople = false }
+        risk.onEvent(WindowChanged(0, INSTAGRAM, "com.instagram.mainactivity.MainActivity"))
+        risk.onEvent(TreeSnapshot(10, INSTAGRAM, reelsTree))
+        assertEquals(SpecialCase.SHORT_VIDEO, risk.specialCase)
+        assertRisk(normal(), risk.assess(5_000))
+        // The player is gone: the special case ends.
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(TreeSnapshot(5_100, INSTAGRAM, node())))
+        assertNull(risk.specialCase)
+        // With its row off the player is no special case.
+        risk.coverFirstShortVideoStart = false
+        risk.onEvent(TreeSnapshot(5_200, INSTAGRAM, reelsTree))
+        assertNull(risk.specialCase)
+    }
+
+    @Test
+    fun `with the switch off cover every change first covers only a full-screen ad, as with the switch on`() {
+        val risk = evaluator(ShieldMode.STRICT_EVERYWHERE).apply { hidePeople = false }
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(WindowChanged(0, TIKTOK, "com.ss.android.ugc.aweme.main.MainActivity")))
+        assertNull(risk.specialCase, "the risky-moment rows apply only in cover risky moments first")
+        val counting = CountingNode()
+        risk.onEvent(TreeSnapshot(10, TIKTOK, counting))
+        assertEquals(0, counting.childReads, "no tree walk")
+        assertRisk(high(RiskReason.STRICT_EVERYWHERE), risk.onEvent(adWindow))
+        assertEquals(SpecialCase.AD, risk.specialCase)
+    }
+
+    @Test
+    fun `with the switch off blur after it shows has no special case`() {
+        val risk = evaluator(ShieldMode.BLUR).apply { hidePeople = false }
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(adWindow))
+        assertNull(risk.specialCase)
+    }
+
+    @Test
+    fun `with the switch off android 11 to 13 still cover nothing`() {
         val risk = evaluator(api = 33).apply { hidePeople = false }
         assertRisk(normal(RiskReason.COVER_FIRST_UNSUPPORTED), risk.onEvent(adWindow))
+        assertNull(risk.specialCase)
+    }
+
+    @ParameterizedTest
+    @EnumSource(ShieldMode::class)
+    fun `inside a special case the switch changes nothing`(mode: ShieldMode) {
+        val on = evaluator(mode)
+        val off = evaluator(mode).apply { hidePeople = false }
+        for (risk in listOf(on, off)) risk.onEvent(adWindow)
+        assertEquals(on.specialCase, off.specialCase)
+        if (off.specialCase != null) assertRisk(on.assess(1), off.assess(1))
     }
 
     // Decision 0011 fallback: a build that may not cover ads (AD_COVER_ALLOWED false).
@@ -393,8 +453,9 @@ class RiskEvaluatorTest {
             }
         assertRisk(expected, risk.onEvent(adWindow))
         assertTrue(risk.adHintActive(1))
-        // Ads-only settings (decision 0047) cover nothing either.
+        // Stored switch-off settings cover nothing either: no ad is a special case here (decision 0059).
         risk.hidePeople = false
+        assertNull(risk.specialCase)
         assertRisk(normal(RiskReason.PEOPLE_OFF), risk.assess(2))
     }
 

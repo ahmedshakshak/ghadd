@@ -13,11 +13,13 @@ import com.ghadd.core.policy.AnswerSource
 import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.RiskAssessment
 import com.ghadd.core.policy.RiskReason
+import com.ghadd.core.policy.SpecialCase
 import com.ghadd.feature.shield.AnalysisTimes
 import com.ghadd.feature.shield.AnswerLog
 import com.ghadd.feature.shield.FrameAnalysis
 import com.ghadd.feature.shield.ShroudReason
 import com.ghadd.feature.shield.TrackLog
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
@@ -43,6 +45,7 @@ class CaptureLogTest {
         coverRest: Boolean = true,
         genderModelMillis: Long? = null,
         gpuGenderModel: Boolean = false,
+        specialCase: SpecialCase? = null,
     ): CaptureEntry {
         val track =
             TrackLog(
@@ -91,6 +94,7 @@ class CaptureLogTest {
             coverRest = coverRest,
             genderModelMillis = genderModelMillis,
             gpuGenderModel = gpuGenderModel,
+            specialCase = specialCase,
         )
     }
 
@@ -265,6 +269,17 @@ class CaptureLogTest {
         val normal = CaptureLog.json(entry(faceAnswer), 0L, "x")
         assertFalse(normal.obj("settings")["lightMode"]!!.jsonPrimitive.boolean)
         assertFalse(CaptureLog.summary(entry(faceAnswer)).contains(" light"))
+    }
+
+    /** Decision 0059: a capture a special case started with Hide people while scrolling off. */
+    @Test
+    fun `a special case capture with the switch off is logged`() {
+        val special = entry(faceAnswer, specialCase = SpecialCase.SHORT_VIDEO)
+        assertEquals("short_video", CaptureLog.json(special, 0L, "x").text("specialCase"))
+        assertTrue(CaptureLog.summary(special).contains(" people_off short_video"))
+        val on = entry(faceAnswer)
+        assertTrue(CaptureLog.json(on, 0L, "x")["specialCase"] is JsonNull)
+        assertFalse(CaptureLog.summary(on).contains("people_off"))
     }
 
     /** Item 15a: the line showed only the shroud after the check, which hid that the ad was revealed by it. */

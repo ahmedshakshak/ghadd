@@ -114,8 +114,9 @@ data class FilterSettings(
      */
     val keepReports: Boolean? = null,
     /**
-     * Advanced shield settings (decision 0047). Off: the shield hides no person; it only covers
-     * full-screen ads, if [coverAds] is on. The app never saves both off.
+     * "Hide people while scrolling" (decisions 0047, 0059). Off: no checks while scrolling. People
+     * are still checked in a special case: a full-screen ad, a Reel or Short, a Sponsored post. The
+     * app never saves it off with no special case left ([doesNothing]).
      */
     val hidePeople: Boolean = true,
     /** Off: a full-screen ad is a screen like any other. Strict everywhere still covers every change. */
