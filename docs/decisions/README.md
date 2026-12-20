@@ -28,7 +28,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0022](0022-dns-filter-answers.md) | DNS filter answers and bypass protection | Technical | Accepted (amended by 0028) |
 | [0023](0023-blocklist-updates.md) | Blocklist updates from a rolling GitHub release | Technical | Accepted (refined by 0034) |
 | [0024](0024-litert-runtime.md) | On-device model runtime: LiteRT | Technical | Accepted |
-| [0025](0025-detection-models.md) | Detection models: YOLO11n and TinyCLIP with a gender head | Technical | Accepted (gender classifier amended by 0043) |
+| [0025](0025-detection-models.md) | Detection models: YOLO11n and TinyCLIP with a gender head | Technical | Accepted (gender classifier amended by 0043; release assets amended by 0056) |
 | [0026](0026-app-onboarding-and-settings.md) | App onboarding, disclosures and settings | Business | Accepted (amended by 0040; first run, Home, Settings replaced by 0045; amended 2026-12-18: real app icons, letter fallback) |
 | [0027](0027-observe-only-ad-hints.md) | Observe-only ad hints for the Play build | Policy | Accepted |
 | [0028](0028-vpn-routing-and-doh-upstream.md) | VPN routing and DoH upstream | Technical | Amended 2026-12-16: pause rule superseded by 0031; refusals, DoH race, serve stale. The user's own server: 0048 |
@@ -56,3 +56,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0050](0050-arabic-voice.md) | Arabic voice, terms, digits and plurals | Business | Accepted (native review 2026-12-17) |
 | [0051](0051-privacy-policy-on-github-pages.md) | Privacy policy on GitHub Pages, data safety declares DNS lookups | Policy | Accepted |
 | [0052](0052-settings-guide-sheet.md) | A short guide before Android settings open, per phone maker and Android version | Business | Accepted |
+| [0056](0056-gpu-gender-encoder.md) | A second gender encoder for phone GPUs, with calibrated heads | Technical | Accepted |

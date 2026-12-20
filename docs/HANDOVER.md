@@ -53,7 +53,7 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 | `android/feature/vpn` | DNS-only VPN, DoH race (Cloudflare first, Quad9 after 80 ms or on error), serve-stale cache, TCP reset / ICMP unreachable for routed resolver IPs, pause, per-app bypass, activity log, restore after kill (0028, 0031–0033, 0038) |
 | `android/feature/shield` | Accessibility shield: capture, detection, blur/cover overlays that follow scrolling, Smart Strict, ad cover, self-heal, skip-reason logs, debug reports, metrics (0029, 0035, 0036, 0039, 0046) |
 | `android/app` | Compose app, en + ar (0045): four-screen first run with Play disclosures, Home (one status, per-feature pause, "Checking your protection…" until the real state arrives), Settings by feature, block lists, ignored apps, Recent activity, Diagnostics, Reports |
-| `ml/` | Model export + eval harness; heavy work runs only in CI (`models.yml`). Ships YOLO11n 384 px int8, BlazeFace and TinyCLIP ViT-39M/16 (face and body heads), pinned in `android/core/detection/models.lock.json` (0025, 0042, 0043) |
+| `ml/` | Model export + eval harness; heavy work runs only in CI (`models.yml`). Ships YOLO11n 384 px int8, BlazeFace and TinyCLIP ViT-39M/16 (face and body heads), pinned in `android/core/detection/models.lock.json` (0025, 0042, 0043). The models release also carries `gender-gpu.tflite`, the same encoder for phone GPUs, with calibrated heads under `gpu` in `models.json` (0056) |
 | `.github/workflows/` | `ci.yml`, weekly `blocklists.yml` (rolling `lists-latest` release), `release.yml` (signed APKs + AAB on `v*` tags) |
 | `Makefile` | `make test`, `lint`, `build`, `lists`, `ml-venv`, `clean` |
 
