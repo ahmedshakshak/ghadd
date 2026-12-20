@@ -53,7 +53,7 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 | `android/feature/vpn` | DNS-only VPN, DoH race (Cloudflare first, Quad9 after 80 ms or on error), serve-stale cache, TCP reset / ICMP unreachable for routed resolver IPs, pause, per-app bypass, activity log, restore after kill (0028, 0031–0033, 0038) |
 | `android/feature/shield` | Accessibility shield: capture, detection, blur/cover overlays that follow scrolling, Smart Strict, ad cover, self-heal, skip-reason logs, debug reports, metrics (0029, 0035, 0036, 0039, 0046) |
 | `android/app` | Compose app, en + ar (0045): four-screen first run with Play disclosures, Home (one status, per-feature pause, "Checking your protection…" until the real state arrives), Settings by feature, block lists, ignored apps, Recent activity, Diagnostics, Reports |
-| `ml/` | Model export + eval harness; heavy work runs only in CI (`models.yml`). Ships YOLO11n 384 px int8, BlazeFace and TinyCLIP ViT-39M/16 (face and body heads), pinned in `android/core/detection/models.lock.json` (0025, 0042, 0043). The models release also carries `gender-gpu.tflite`, the same encoder for phone GPUs, with calibrated heads under `gpu` in `models.json` (0056) |
+| `ml/` | Model export + eval harness; heavy work runs only in CI (`models.yml`). Ships YOLO11n 384 px int8, BlazeFace and TinyCLIP ViT-39M/16 (face and body heads), pinned in `android/core/detection/models.lock.json` (0025, 0042, 0043). The models release also carries `gender-gpu.tflite`, the same encoder for phone GPUs, with calibrated heads under `gpu` in `models.json` (0056). Since 2026-12-20 the APK does not bundle it: slow phones download it on Wi-Fi only (0057, amended) |
 | `.github/workflows/` | `ci.yml`, weekly `blocklists.yml` (rolling `lists-latest` release), `release.yml` (signed APKs + AAB on `v*` tags) |
 | `Makefile` | `make test`, `lint`, `build`, `lists`, `ml-venv`, `clean` |
 
@@ -86,6 +86,7 @@ Each row is now a decision record in `docs/decisions/` (index: `docs/decisions/R
 - Emulator for tests: AVD `ghadd-api36` (Android 16, Pixel 7 profile) in `/opt/homebrew/share/android-commandlinetools`. Test reports in `docs/testing/` show how agents drove it (adb, screenshots; avoid `uiautomator dump` while checking the shield).
 - Python checks locally: `make ml-venv` (light tools only). PyTorch and model downloads run only in GitHub Actions.
 - Model releases: `models-latest` (rolling, debug builds) and immutable `models-YYYYMMDD-<sha7>`; release builds pin one in `android/core/detection/models.lock.json`.
+- 2026-12-20: `gender-gpu.tflite` is not in the APK. Slow phones download it on Wi-Fi from the pinned release (decision 0057, amended). A pinned release must keep that asset. Debug test: `-Pghadd.gpuModelUrl=<url>` and `adb shell setprop log.tag.GhaddActAsSlowPhone DEBUG`.
 - Local setup (macOS, Homebrew): `brew install openjdk@17 ktlint` and `brew install --cask android-commandlinetools`. Then `sdkmanager "platform-tools" "platforms;android-37.2" "build-tools;37.0.0"`.
 - Build: `cd android && JAVA_HOME=$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home ./gradlew build`. `local.properties` (git-ignored) holds `sdk.dir`.
 - The first Claude cloud session could not reach Google Maven, so it compiled nothing. The Claude GitHub App was not installed, so its push failed.

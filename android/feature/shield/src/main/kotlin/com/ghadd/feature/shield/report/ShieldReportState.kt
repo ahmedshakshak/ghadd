@@ -3,6 +3,7 @@ package com.ghadd.feature.shield.report
 import android.os.SystemClock
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderModelStatus
+import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.feature.shield.ShieldPause
 import com.ghadd.feature.shield.ShieldState
 import com.ghadd.feature.shield.ShieldStatus
@@ -82,6 +83,7 @@ class ShieldReportState internal constructor() {
         wallMillis: Long = System.currentTimeMillis(),
         state: ShieldState = ShieldStatus.state.value,
         pause: ShieldPause? = ShieldStatus.pause.value,
+        gpuDownload: GpuDownloadStatus? = ShieldStatus.gpuDownload.value,
     ): JsonObject =
         buildJsonObject {
             put("accessibilityConnected", state !is ShieldState.Disabled)
@@ -95,7 +97,7 @@ class ShieldReportState internal constructor() {
                     // Decision 0055: the measured time and, with settings, whether light mode runs.
                     put("genderModelMs", models.genderModelMillis)
                     if (settings != null) put("lightModeActive", settings.lightMode.isOn(models.genderModelMillis))
-                    models.genderModel?.let { put("genderModel", genderModel(it, models.chip)) }
+                    models.genderModel?.let { put("genderModel", genderModel(it, models.chip, gpuDownload)) }
                 }
                 is ModelState.Missing -> {
                     put("models", "missing")
@@ -136,6 +138,7 @@ class ShieldReportState internal constructor() {
     private fun genderModel(
         status: GenderModelStatus,
         chip: ChipIdentity?,
+        download: GpuDownloadStatus?,
     ): JsonObject =
         buildJsonObject {
             put("inUse", status.inUse)
@@ -143,8 +146,6 @@ class ShieldReportState internal constructor() {
             status.skip?.let { put("gpuNotUsed", it.label) }
             status.detail?.let { put("detail", it) }
             status.compileMillis?.let { put("compileMs", it) }
-            status.cacheHit?.let { put("cache", if (it) "hit" else "miss") }
-            status.cacheSaved?.let { put("cacheSaved", it) }
             status.runMillis?.let { put("runMs", it) }
             status.defaultMillis?.let { put("defaultMs", it) }
             status.backend?.let { put("gpuBackend", it) }
@@ -153,6 +154,15 @@ class ShieldReportState internal constructor() {
                     put("socManufacturer", chip.socManufacturer)
                     put("socModel", chip.socModel)
                     put("hardware", chip.hardware)
+                }
+            }
+            // Decision 0057, amended: the Wi-Fi download of the file.
+            if (download != null) {
+                putJsonObject("download") {
+                    put("state", download.phase.label)
+                    download.bytes?.let { put("bytes", it) }
+                    download.size?.let { put("size", it) }
+                    download.reason?.let { put("reason", it) }
                 }
             }
         }

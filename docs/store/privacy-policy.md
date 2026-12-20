@@ -7,9 +7,9 @@
 ## English
 
 **Ghadd: Gaze Guard. Privacy policy.**
-Last updated: 18 December 2026
+Last updated: 20 December 2026
 
-**Short version.** Ghadd has no server, no account, no ads and no analytics. The developer receives no data from your phone, unless you choose to send a report. Your settings stay on your phone, unless you send a report. Two things use the network: block-list downloads and encrypted DNS lookups. Both are explained below.
+**Short version.** Ghadd has no server, no account, no ads and no analytics. The developer receives no data from your phone, unless you choose to send a report. Your settings stay on your phone, unless you send a report. Three things use the network: block-list downloads, on slow phones one model download, and encrypted DNS lookups. All are explained below.
 
 **Who we are.** Ghadd is free software (AGPL-3.0) by Ahmed Shakshak. Source code: <https://github.com/ahmedshakshak/ghadd>. Contact: ghadd.support@gmail.com.
 
@@ -34,13 +34,14 @@ Last updated: 18 December 2026
 
     **Your own DNS server (optional).** In Settings, Site filter, DNS server, you can choose a DNS-over-HTTPS server instead. Then allowed lookups go, encrypted, to that server. It sees the website names you look up and your IP address. Its own privacy policy applies. Cloudflare and Quad9 then get only two things. They get your server's name, so Ghadd can reach it, unless you enter an IP address. They also get the lookups your server does not answer. Before Ghadd saves the server, it sends the server one test lookup for `example.com`.
 2. **Block-list downloads.** Ghadd downloads updated block lists from GitHub (releases of `ahmedshakshak/ghadd`). GitHub sees your IP address and the app's User-Agent, as any website would. Ghadd sends no identifier, account or setting. GitHub's privacy statement applies.
-3. **Reports you share.** Only when you tap Share on a report (see above). It goes to the app or person you choose, through Android's share sheet.
+3. **One model download, on slow phones only.** On a phone where detection is slow, Ghadd downloads one more detection model, about 78 MB, from the same GitHub releases. It downloads only on Wi-Fi or another unmetered network, never on mobile data. GitHub sees your IP address and the app's User-Agent, as for the block lists. Ghadd sends no identifier, account or setting. Ghadd checks the file before it uses it.
+4. **Reports you share.** Only when you tap Share on a report (see above). It goes to the app or person you choose, through Android's share sheet.
 
 Nothing else leaves your phone.
 
 ### What Ghadd stores on your phone
 
-Your settings (who to hide, how the shield hides, the apps each part ignores, list choices) and the downloaded block lists. While "Help improve detection" is on, also the last minute and your saved reports (see above). The detection models come inside the app. They stay on your phone. Uninstalling Ghadd deletes them. Backups are switched off for the app.
+Your settings (who to hide, how the shield hides, the apps each part ignores, list choices) and the downloaded block lists. While "Help improve detection" is on, also the last minute and your saved reports (see above). The detection models come inside the app. On a slow phone, the downloaded model is stored too. They stay on your phone. Uninstalling Ghadd deletes them. Backups are switched off for the app.
 
 ### What we collect
 
@@ -68,9 +69,9 @@ If this policy changes, the new version will be here with a new date, and the ch
 ## العربية
 
 **غضّ: عونك على غضّ البصر. سياسة الخصوصية.**
-آخر تحديث: 18 ديسمبر 2026
+آخر تحديث: 20 ديسمبر 2026
 
-**باختصار.** ليس لغضّ خادم ولا حساب ولا إعلانات ولا أدوات تحليل. ولا يتلقّى المطوّر أي بيانات من هاتفك، إلا إذا اخترت إرسال تقرير. وتبقى إعداداتك على هاتفك، إلا إذا أرسلت تقريرًا. ويستخدم غضّ الشبكة لأمرين: تنزيل قوائم الحجب، وطلبات DNS المشفّرة، ويأتي شرحهما أدناه.
+**باختصار.** ليس لغضّ خادم ولا حساب ولا إعلانات ولا أدوات تحليل. ولا يتلقّى المطوّر أي بيانات من هاتفك، إلا إذا اخترت إرسال تقرير. وتبقى إعداداتك على هاتفك، إلا إذا أرسلت تقريرًا. ويستخدم غضّ الشبكة لثلاثة أمور: تنزيل قوائم الحجب، وتنزيل نموذج واحد على الهواتف البطيئة، وطلبات DNS المشفّرة، ويأتي شرحها أدناه.
 
 **من نحن.** «غضّ» برنامج حر (AGPL-3.0) من تطوير أحمد شكشك. الكود المصدري: <https://github.com/ahmedshakshak/ghadd>. للتواصل: ghadd.support@gmail.com.
 
@@ -95,13 +96,14 @@ If this policy changes, the new version will be here with a new date, and the ch
 
     **خادم DNS الخاص بك (اختياري).** يمكنك بدلًا من ذلك اختيار خادم DNS عبر HTTPS، من «الإعدادات»، ثم «حجب المواقع»، ثم «خادم DNS». وحينها تُرسَل الطلبات المسموح بها مشفّرةً إلى ذلك الخادم. ويرى هذا الخادم أسماء المواقع التي يسأل عنها هاتفك وعنوان IP الخاص بك، وتسري عليه سياسة الخصوصية الخاصة به. ولا يصل إلى Cloudflare وQuad9 حينها إلا أمران. الأول اسم خادمك، ليتمكّن غضّ من الوصول إليه، إلا إذا أدخلت عنوان IP. والثاني الطلبات التي لا يجيب عنها خادمك. وقبل أن يحفظ غضّ الخادم، يرسل إليه طلب اختبار واحدًا عن `example.com`.
 2. **تنزيل قوائم الحجب.** يُنزّل غضّ قوائم الحجب المحدّثة من GitHub (إصدارات المستودع `ahmedshakshak/ghadd`). ويرى GitHub عنوان IP الخاص بك وترويسة User-Agent الخاصة بالتطبيق، كما يراهما أي موقع آخر. ولا يرسل غضّ أي معرِّف أو حساب أو إعداد. ويسري بيان الخصوصية الخاص بـGitHub.
-3. **التقارير التي شاركتها.** فقط إذا ضغطت على «مشاركة» في تقرير (التفاصيل أعلاه). ويذهب التقرير إلى التطبيق أو الشخص الذي اخترته، عبر قائمة المشاركة في أندرويد.
+3. **تنزيل نموذج واحد، على الهواتف البطيئة فقط.** على الهاتف الذي يكون فيه الكشف بطيئًا، يُنزّل غضّ نموذج كشف إضافيًا واحدًا، بحجم 78 ميغابايت تقريبًا، من إصدارات GitHub نفسها. ولا يُنزّله إلا عبر شبكة Wi-Fi أو أي شبكة غير محدودة الاستهلاك، ولا يُنزّله عبر بيانات الجوّال أبدًا. ويرى GitHub عنوان IP الخاص بك وترويسة User-Agent الخاصة بالتطبيق، كما في قوائم الحجب. ولا يرسل غضّ أي معرِّف أو حساب أو إعداد. ويتحقّق غضّ من الملف قبل استخدامه.
+4. **التقارير التي شاركتها.** فقط إذا ضغطت على «مشاركة» في تقرير (التفاصيل أعلاه). ويذهب التقرير إلى التطبيق أو الشخص الذي اخترته، عبر قائمة المشاركة في أندرويد.
 
 لا يغادر هاتفك شيء آخر.
 
 ### ما يخزّنه غضّ على هاتفك
 
-إعداداتك («من يُخفى»، و«طريقة الإخفاء»، والتطبيقات المستثناة من كل جزء، واختيارات القوائم)، وقوائم الحجب المنزّلة. وما دام خيار «المساعدة في تحسين الكشف» مفعّلًا، يخزّن غضّ أيضًا آخر دقيقة وتقاريرك المحفوظة (التفاصيل أعلاه). أما نماذج الكشف فتأتي داخل التطبيق. وتبقى كلها على هاتفك، وإلغاء تثبيت تطبيق غضّ يحذفها. والنسخ الاحتياطي معطّل لهذا التطبيق.
+إعداداتك («من يُخفى»، و«طريقة الإخفاء»، والتطبيقات المستثناة من كل جزء، واختيارات القوائم)، وقوائم الحجب المنزّلة. وما دام خيار «المساعدة في تحسين الكشف» مفعّلًا، يخزّن غضّ أيضًا آخر دقيقة وتقاريرك المحفوظة (التفاصيل أعلاه). أما نماذج الكشف فتأتي داخل التطبيق، ويُخزَّن معها على الهاتف البطيء النموذج المنزَّل. وتبقى كلها على هاتفك، وإلغاء تثبيت تطبيق غضّ يحذفها. والنسخ الاحتياطي معطّل لهذا التطبيق.
 
 ### ما نجمعه
 

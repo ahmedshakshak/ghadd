@@ -1,9 +1,9 @@
 # 0057. Slow phones run the gender model on the graphics chip
 
-- **Status:** Accepted 2026-12-20 (not shipped yet; the app code is not measured on a phone)
+- **Status:** Accepted 2026-12-20 (not shipped yet; the app code is not measured on a phone). Amended 2026-12-20: the file is not in the APK any more; slow phones download it on Wi-Fi. The compile cache is gone. See the last section.
 - **Date:** 2026-12-20
 - **Type:** Technical
-- **Affects:** `core:model` (`GenderModelStatus`, `GpuGenderSkip`, `GpuGenderChoice`), `core:detection` (`ModelSpec.gpu`, `ModelStore.findGpuModel`, `GpuCrashGuard`, `GpuCompileCache`, `GpuGenderAttempt`, `litert/GpuGenderModel`, `litert/ThreadBoundRunner`, `litert/GpuTensorRunner`, `DetectionModels.useGpuGender`, the `fetchModels` tasks, `models.lock.json`), `feature:shield` (`ShieldRuntime`, `ShieldController.onGpuGenderModel`, `FrameAnalyzer.useClassifier`, `ShieldStatus.genderModel`, `ShieldModels.gpuGenderLine`, `report/ShieldReportState`, `report/CaptureLog`), `app` (Diagnostics, `strings_gender_model.xml` in English and Arabic). Amends 0024, 0025, 0029, 0046 and 0055. The model file itself is decision 0056.
+- **Affects:** `core:model` (`GenderModelStatus`, `GpuGenderSkip`, `GpuGenderChoice`), `core:detection` (`ModelSpec.gpu`, `ModelStore.findGpuModel` and the download files, `GpuCrashGuard`, `GpuVerdictStore`, `GpuGenderAttempt`, `litert/GpuGenderModel`, `litert/ThreadBoundRunner`, `litert/GpuTensorRunner`, `DetectionModels.useGpuGender`, the `fetchModels` tasks, `models.lock.json`), `core:data` (`VerifiedDownload`), `feature:shield` (`GpuModelDownloads`, `ShieldHost.gpuModelDownloads`, `ShieldRuntime`, `ShieldController.onGpuGenderModel`, `FrameAnalyzer.useClassifier`, `ShieldStatus.genderModel`, `ShieldModels.gpuGenderLine`, `report/ShieldReportState`, `report/CaptureLog`), `app` (`GpuModelWorker`, `MODELS_URL`, Diagnostics, `strings_gender_model.xml` in English and Arabic, About's privacy text). Amends 0024, 0025, 0029, 0046 and 0055. The model file itself is decision 0056.
 
 ## Context
 
@@ -16,7 +16,7 @@ On slow phones the gender model is slow, so light mode exists (0055). Measured o
 
 A Galaxy S942B runs the shipped file in 39 to 75 ms per person. It must stay on it.
 
-So slow phones get a second encoder file, `gender-gpu.tflite`. The app uses it only on the graphics chip, and only when it is faster. Ahmed decided on 2026-12-20 that the file ships inside the app.
+So slow phones get a second encoder file, `gender-gpu.tflite`. The app uses it only on the graphics chip, and only when it is faster. Ahmed decided on 2026-12-20 that the file ships inside the app. Later that day he chose a Wi-Fi download on slow phones instead (amendment below).
 
 ## Decision
 
@@ -41,7 +41,7 @@ So slow phones get a second encoder file, `gender-gpu.tflite`. The app uses it o
 - `ModelStore.load` does not look at the file. So the shield starts as before.
 - `ModelStore.findGpuModel` looks in the downloaded folder first, then in the bundled assets. It checks the sha256.
 - The hash fixes the content. So a downloaded file can serve a bundled `models.json`, and the other way round.
-- A bundled file is copied once to `noBackupFilesDir/models-bundled`, like the other models. The runtime loads files.
+- A bundled file is copied once to `noBackupFilesDir/models-bundled`, like the other models. The runtime loads files. Since the amendment only a local test build bundles it.
 - A missing or bad file never makes the models "missing". It only means "no file".
 
 ### When the shield tries
@@ -75,12 +75,7 @@ Only one attempt runs at a time in the process. A service that restarts during a
 
 ### Compile cache
 
-- `GpuOptions.serializationDir`, `modelCacheKey` and `serializeProgramCache = true` are set.
-- The folder is `codeCacheDir/gpu-gender/<sha256>`. The key is the file's sha256.
-- Android empties `codeCacheDir` on an app update and on a system update. A new driver then compiles again.
-- Each model has its own folder. Folders of other models are removed.
-- Saved files that fail to load are deleted. The model compiles again, once.
-- `serializeExternalTensors` is not set. See "Not confirmed" below.
+Dropped by the amendment below. Every attempt compiles again.
 
 ### Crash guard (`GpuCrashGuard`)
 
@@ -89,7 +84,7 @@ A compile can kill the whole process in native code. Android then restarts the a
 - Before the compile, the app writes a marker: the file's sha256 and the app's version code. It is in `noBackupFilesDir/gpu-gender-attempt`.
 - The marker is removed when the attempt ends, good or bad.
 - A marker for the same hash and version at the next start means the attempt killed the process.
-- Then the shield skips the file, logs "crash guard", empties the compile cache and keeps the default model.
+- Then the shield skips the file, logs "crash guard" and keeps the default model.
 - A new app version or a new file hash allows one new attempt.
 
 ### The switch
@@ -112,18 +107,18 @@ A compile can kill the whole process in native code. Android then restarts the a
 
 One logcat line per shield start (tag `GhaddShield`):
 
-- `gender gpu variant: compile 13900 ms (cache miss), run 233 ms, default 1217 ms, using gpu`
+- `gender gpu variant: compile 4600 ms, run 233 ms, default 1217 ms, using gpu`
 - `gender gpu variant: default 39 ms, using default (fast phone)`
 - `gender gpu variant: default 1217 ms, using default (compile failed): <error>; chip soc <maker> <model>, hardware <name>, backend automatic`
 
-The reasons are: no file, fast phone, compile failed, not faster, crash guard. A crash guard line names the chip too.
+The reasons are: no file, fast phone, compile failed, not faster, crash guard, waiting for download (amendment). A crash guard line names the chip too.
 
 `report.json`, `shield.genderModel` (0046):
 
 - `inUse`: `default` or `gpu`. `preparing`: true while the attempt runs.
 - `gpuNotUsed`: the reason. `detail`: the file problem, or LiteRT's error text, cut to 300 characters.
-- `compileMs`, `cache` (`hit` or `miss`), `runMs`, `defaultMs`.
-- `cacheSaved`: compile files were on disk right after the timed runs.
+- `compileMs`, `runMs`, `defaultMs`. The amendment removed `cache` and `cacheSaved`.
+- `download`: the download state (amendment).
 - `gpuBackend`: the backend the app asked for. `automatic`: LiteRT picks OpenCL, or OpenGL without it.
 - `chip`: `socManufacturer` and `socModel` (Android 12 and later), `hardware`. They come from `android.os.Build`.
 
@@ -137,20 +132,15 @@ No personal data is added: times, file problems, an error text and the chip's na
 
 ### Build
 
-- The `fetchModels` tasks bundle `gender-gpu.tflite` when `models.json` has a `gpu` section. Both flavors do.
-- The file is optional. With no section, or no such file in the release, the build passes and bundles the rest.
-- A release build pins `models.json`, which carries the file's sha256. `models.lock.json` may also list `gender-gpu.tflite`. Then a file that cannot be taken fails the build.
-- `-Pghadd.bundleGpuModel=false` leaves the file out.
-- `-Pghadd.modelsDir=<folder>` takes every file from a local folder. Such builds keep their files apart from downloaded ones. A changed folder is copied again.
+Replaced by the amendment below: no build bundles the file by default, and release builds never do.
 
 ## Consequences
 
-- The APK grows by 77.8 MB (74.2 MiB). Android stores `.tflite` files in the APK without compression. An apk debug build with the file is 198 MB.
-- A slow phone also stores the copy in `noBackupFilesDir` (77.8 MB) and the compile cache. So it needs about 156 MB for this file, plus the cache.
-- A fast phone pays only the APK size. It never copies the file.
-- Every user downloads the file, on fast phones too. Check the release bundle against Play's size limit before it ships.
+- Before the amendment the APK grew by 77.8 MB, for every phone. Now it does not grow.
+- A slow phone stores the downloaded file once: 77.8 MB, no copy, no compile cache.
+- A fast phone never downloads the file.
 - During the compile both encoders are in memory. On an M31 that is about 14 s at the first start.
-- The first minute after the first start still runs on the processor. Later starts should compile faster from the cache.
+- Until the download lands, the shield runs on the processor. After it, every start compiles again: about 4.6 s on an M31.
 - A process killed during the attempt for another reason also trips the crash guard. Examples: Android kills the app for memory, or the user force-stops it. That phone then stays on the default model until the next app update or models release.
 - Votes from the default heads and from the GPU heads count together for one person. Both heads follow the same rules (0042, 0044).
 - Light mode can end after the switch on a phone whose graphics chip runs under 150 ms.
@@ -158,11 +148,6 @@ No personal data is added: times, file problems, an error text and the chip's na
 **Not confirmed. Needs a real phone:**
 
 - That this code compiles and switches on an M31. Only the model file was tested there, with a test harness.
-- What the compile cache saves. LiteRT 2.4.2 knows three files: program cache, compiled cache, weight cache. Which options write which file is not documented.
-- The compile time on a cache hit. The log line shows it.
-- When LiteRT writes the files: at the compile, or when the model closes. `cacheSaved` shows the first case.
-- Serialization on the OpenGL backend. The library has the message "Serialization is not supported."
-- Whether `serializeExternalTensors` would save more of the 14 s. Its header text speaks of "external tensors" only.
 - The capture times during the background compile.
 - Which chips are on LiteRT's GPU compatibility list. Others get no GPU accelerator and report "compile failed".
 
@@ -175,6 +160,132 @@ No personal data is added: times, file problems, an error text and the chip's na
 - **Compile on one thread and run on another:** the OpenGL backend binds its context to a thread. One thread for both is safe.
 - **A list of phone models or chips:** it guesses. One timed run measures the real chip.
 - **Load the bundled file straight from the APK:** it would save the 77.8 MB copy. The store checks every model from a file, so this waits.
-- **`cacheDir` for the compile cache:** Android may empty it at any time. `codeCacheDir` is emptied on updates only, which is when compiled programs go stale.
-- **Download the file after install:** no APK growth, but it needs a download flow that does not exist yet. Ahmed chose "inside the app".
+- **Download the file after install:** first rejected, because no download flow existed. Chosen by the amendment.
 - **Allow two attempts before the crash guard gives up:** fewer false alarms, but a second crash loop in an accessibility service.
+
+## Amended 2026-12-20: a Wi-Fi download on slow phones, no compile cache
+
+### Context
+
+- Bundling made the Play download about 120 to 130 MB instead of about 50 MB, for every phone.
+- Only slow phones use the file. A Galaxy M31 runs it in 250 ms per check, not 1.2 to 1.9 s.
+- On the M31 the compile cache saved about 0.4 s per start (4.6 s to 4.2 s). It used 76 MB.
+
+### Decision
+
+**No build bundles the file.**
+
+- `ghadd.bundleGpuModel` is false by default, in both flavors.
+- `-Pghadd.bundleGpuModel=true` still bundles it in a local debug build. `-Pghadd.modelsDir=<folder>` still works.
+- Release builds never bundle it (`fetchPinnedModels`).
+- When `models.lock.json` lists the file, its sha256 must match `models.json`. Else the build fails.
+- `core:detection` writes `BuildConfig.BUNDLES_GPU_MODEL`. A unit test checks the default.
+
+**Source.**
+
+- The same GitHub models release the build pins. Release builds: the tag in `models.lock.json`. Debug builds: `models-latest`.
+- URL: `https://github.com/ahmedshakshak/ghadd/releases/download/<tag>/gender-gpu.tflite`. The app gets `<tag>` from `BuildConfig.MODELS_URL`.
+- Both flavors download it. No Play Asset Delivery.
+- The bundled `models.json` is the source of truth. Its `gpu` section gives the name, `sha256` and `size`.
+- `ModelSpec` reads `size` now. A `gpu` section without `size` is never downloaded.
+
+**When.** All of these must hold (`GpuDownloadChoice`, `core:model`):
+
+1. The default gender model was measured over 150 ms.
+2. The bundled `models.json` has a usable `gpu` section.
+3. The file is not on the phone, or fails its check.
+4. The crash guard does not hold this file and app version.
+5. The phone is on Wi-Fi or another unmetered network.
+
+**The verdict.**
+
+- At each start the shield writes the default model's time to `noBackupFilesDir/gpu-gender-verdict` (`GpuVerdictStore`).
+- So the job decides with no shield running.
+- A fast verdict cancels a queued download. A file already downloaded stays.
+
+**Scheduling, as the block lists do (0023).**
+
+- The shield queues one WorkManager job, `gpu-model-download` (`GpuModelWorker`), with `ExistingWorkPolicy.KEEP`.
+- Constraint: `NetworkType.UNMETERED`. Back-off: exponential from 1 minute. At most 10 runs.
+- Not expedited: on Android 11 that needs a foreground service.
+- Every request goes through the network WorkManager picked: its socket factory and its DNS. So mobile data is never a fallback.
+- The job checks `NET_CAPABILITY_NOT_METERED` on that network. Without it, the job waits.
+- When the Wi-Fi goes away, WorkManager stops the job. It runs again on the next unmetered network.
+
+**Download and check (`VerifiedDownload`, `core:data`).**
+
+- The bytes grow in `filesDir/models-partial/<sha256>.part`. `ModelStore` never looks there.
+- After a break the next run asks for the rest (`Range`). A server that sends the whole file starts again.
+- The finished part must have the `size` and `sha256` of `models.json`. A wrong file deletes the part.
+- Then one atomic rename moves it to `filesDir/models/gender-gpu.tflite`. So the target is complete and checked, or absent.
+- HTTP 404 or wrong bytes end the job. The next shield start queues it again. Network errors retry.
+
+**Hand-over to the shield.**
+
+- While the file is missing, the shield runs the default model on the processor, as before. Its reason is "waiting for download".
+- A file in place counts up `ShieldStatus.gpuModelsLanded`. A waiting shield then runs the attempt at once. No restart.
+- A stopped shield does nothing. The next start finds the file and runs the attempt.
+- A downloaded file that fails its hash at the attempt is deleted. The shield queues a new download, once per start.
+
+**Storage.**
+
+- The downloaded file is used where it lies. It is never copied.
+- A bundled copy in `models-bundled` stays only while the APK carries the file. A downloaded file removes it.
+- A new models release with another `gpu` sha256 deletes the old file and old parts. The new file downloads under the same rules.
+- A release without a `gpu` section deletes the downloaded file.
+- A downloaded models set (a future over-the-air update) keeps the files its own `models.json` names.
+
+**No compile cache.**
+
+- 0.4 s per start does not pay for 76 MB on a phone that is slow, and often short of space.
+- The compile runs in the background anyway. The shield keeps working meanwhile.
+- `GpuCompileCache`, the serialization options and the retry with stale files are gone. So are `cache` and `cacheSaved` in reports and the "from saved files" line in Diagnostics.
+- Android empties `codeCacheDir` on an app update. So old cache files of test builds go by themselves.
+
+**Reports and Diagnostics.**
+
+- `report.json`, `shield.genderModel.download`: `state` (`not needed`, `waiting for wifi`, `downloading`, `downloaded` or `failed`), `bytes` while downloading, `size`, and `reason` (why not needed, or why it failed).
+- Diagnostics shows one download line in the "Gender model" section, in English and Arabic.
+
+**Debug builds only.**
+
+- `-Pghadd.gpuModelUrl=<folder URL>` points the download at a test server. Release builds ignore it.
+- A debug network security config allows plain HTTP to `10.0.2.2`, `127.0.0.1` and `localhost`.
+- `adb shell setprop log.tag.GhaddActAsSlowPhone DEBUG` makes the graphics chip steps treat the default model as 1,000 ms or slower. Light mode still reads the real time. The release copy of `SlowPhoneOverride` always says no.
+
+**Privacy.**
+
+- The download is one HTTPS GET from GitHub. GitHub sees the IP address and the User-Agent, as for the lists (0023).
+- No identifier, setting or user data is sent. Play's data safety answers do not change.
+- The privacy policy, the store listing, About and `play-console.md` say so.
+
+### Consequences
+
+- The Play download stays about 50 MB for every phone.
+- A slow phone downloads 77.8 MB once, on Wi-Fi. Until then it runs the default model.
+- A slow phone that never joins Wi-Fi never gets the file.
+- Each start of a slow phone compiles again: about 4.6 s in the background.
+- Light mode stays Automatic by default (0055).
+
+### Checked on the emulator (2026-12-20)
+
+A debug build (Android 16 emulator) with a local `models.json` that has a `gpu` section, a local HTTP server and the slow-phone switch:
+
+- On mobile data the shield said "waiting for download". The job was queued and never ran. No request reached the server.
+- With Wi-Fi on, the job ran once. One GET, one file in `files/models`, an empty part folder, no copy in `models-bundled`.
+- The running shield then compiled and timed the file with no restart. The emulator GPU was not faster, so the default model stayed.
+- After a shield restart the attempt ran at once. Nothing downloaded again.
+
+### Not confirmed
+
+- A real phone, and a real GitHub release with a `gpu` section. The current `models-latest` has none.
+- Resume after a break on GitHub's servers. Unit tests cover it with a test server.
+- The behaviour of `NetworkType.UNMETERED` with another VPN app in front.
+
+### Alternatives considered
+
+- **Bundle the file (the first decision):** about 120 to 130 MB for every phone.
+- **Play Asset Delivery:** Play only, and Play libraries are out of every build (0040).
+- **Download on mobile data when Wi-Fi is rare:** Ahmed ruled it out. 78 MB can cost real money.
+- **Keep the compile cache:** 0.4 s per start for 76 MB.
+- **A new mechanism outside WorkManager:** the block lists already use WorkManager with network constraints.

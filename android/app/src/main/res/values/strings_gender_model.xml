@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Diagnostics: which gender model the shield runs (decision 0057). -->
+<!-- Diagnostics: which gender model the shield runs, and its download (decision 0057). -->
 <resources>
     <string name="diag_section_gender_model">Gender model</string>
     <string name="diag_gender_model_default">In use: the default model</string>
@@ -10,7 +10,13 @@
     <string name="diag_gender_model_compile_failed">The graphics chip could not run its model.</string>
     <string name="diag_gender_model_not_faster">The graphics chip model was not faster.</string>
     <string name="diag_gender_model_crash_guard">The last try stopped Ghadd. Ghadd tries again after an update.</string>
-    <string name="diag_gender_model_times_first">Prepared in %1$s, for the first time. One run: %2$s. Default model: %3$s.</string>
-    <string name="diag_gender_model_times_saved">Prepared in %1$s, from saved files. One run: %2$s. Default model: %3$s.</string>
+    <string name="diag_gender_model_waiting_download">The graphics chip model downloads on Wi-Fi first.</string>
+    <string name="diag_gender_model_times">Prepared in %1$s. One run: %2$s. Default model: %3$s.</string>
+    <string name="diag_gpu_download_not_needed">Download: not needed.</string>
+    <string name="diag_gpu_download_waiting">Download: waiting for Wi-Fi. Size: %1$s.</string>
+    <string name="diag_gpu_download_running">Downloading: %1$s of %2$s.</string>
+    <string name="diag_gpu_download_done">Download done. Size: %1$s.</string>
+    <string name="diag_gpu_download_failed">Download failed: %1$s. Ghadd tries again later.</string>
+    <string name="diag_megabytes">%1$s MB</string>
     <string name="diag_gender_model_default_time">One run: %1$s.</string>
 </resources>

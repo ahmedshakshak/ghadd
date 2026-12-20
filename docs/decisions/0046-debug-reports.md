@@ -1,6 +1,6 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields, and on 2026-12-20 the download fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`, `SkipCounts`, `ShieldReportState`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`, `ShieldDiagnostics`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen and `ReportShare`, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
@@ -111,9 +111,10 @@ Example:
 
 - `report.json`, `shield.genderModel`, once the models are open:
   - `inUse`: `default` or `gpu`. `preparing`: true while the graphics chip compiles in the background.
-  - `gpuNotUsed`: `no file`, `fast phone`, `compile failed`, `not faster` or `crash guard`.
+  - `gpuNotUsed`: `no file`, `fast phone`, `compile failed`, `not faster`, `crash guard` or `waiting for download`.
   - `detail`: the file problem, or LiteRT's error text. One line, at most 300 characters.
-  - `compileMs`, `cache` (`hit` or `miss`), `cacheSaved`, `runMs`, `defaultMs`.
+  - `compileMs`, `runMs`, `defaultMs`. `cache` and `cacheSaved` were removed with the compile cache (0057, amended 2026-12-20).
+  - `download`: the Wi-Fi download of the graphics chip model (0057, amended 2026-12-20). `state` is `not needed`, `waiting for wifi`, `downloading`, `downloaded` or `failed`. `bytes` while downloading, `size` from `models.json`, and `reason`: why not needed, or why it failed.
   - `gpuBackend`: the backend the app asked LiteRT for (`automatic`).
   - `chip`: `socManufacturer` and `socModel` (Android 12 and later, else null) and `hardware`, from `android.os.Build`.
 - `shield.genderModelMs` is the time of the model in use. After a switch that is the graphics chip's time.
@@ -130,7 +131,8 @@ Example after a failed compile:
   "detail": "LiteRtException: Failed to compile model",
   "defaultMs": 1217,
   "gpuBackend": "automatic",
-  "chip": { "socManufacturer": "Samsung", "socModel": "Exynos 9611", "hardware": "exynos9611" }
+  "chip": { "socManufacturer": "Samsung", "socModel": "Exynos 9611", "hardware": "exynos9611" },
+  "download": { "state": "downloaded", "size": 77837520 }
 }
 ```
 

@@ -211,7 +211,7 @@ internal object ShieldModels {
 
     /**
      * Decision 0057: the logcat line of one attempt to run the gender model on the graphics chip, such as
-     * "gender gpu variant: compile 13900 ms (cache miss), run 233 ms, default 1217 ms, using gpu".
+     * "gender gpu variant: compile 4600 ms, run 233 ms, default 1217 ms, using gpu".
      * A failed compile adds the runtime's error text and [chip], to fix that chip later. A tripped
      * crash guard names the chip too.
      */
@@ -219,13 +219,9 @@ internal object ShieldModels {
         status: GenderModelStatus,
         chip: ChipIdentity?,
     ): String {
-        val cache =
-            status.cacheHit?.let { hit ->
-                " (cache ${if (hit) "hit" else "miss"}${if (status.cacheSaved == false) ", not saved" else ""})"
-            }
         val times =
             listOfNotNull(
-                status.compileMillis?.let { "compile $it ms${cache.orEmpty()}" },
+                status.compileMillis?.let { "compile $it ms" },
                 status.runMillis?.let { "run $it ms" },
                 status.defaultMillis?.let { "default $it ms" },
             )

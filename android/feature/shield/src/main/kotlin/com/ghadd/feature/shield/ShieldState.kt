@@ -1,6 +1,7 @@
 package com.ghadd.feature.shield
 
 import com.ghadd.core.model.GenderModelStatus
+import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.core.model.ShieldMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +44,8 @@ data class ShieldPause(
 }
 
 /**
- * Process-wide shield status. The service writes [state], [lastApp], [genderModelMillis] and [genderModel]; the app
+ * Process-wide shield status. The service writes [state], [lastApp], [genderModelMillis], [genderModel] and
+ * [gpuDownload]; the app
  * reads them and sets the user's [pause]. The pause is kept in memory only: a restart of the app ends it.
  */
 object ShieldStatus {
@@ -52,6 +54,8 @@ object ShieldStatus {
     private val mutableLastApp = MutableStateFlow<String?>(null)
     private val mutableGenderModelMillis = MutableStateFlow<Long?>(null)
     private val mutableGenderModel = MutableStateFlow<GenderModelStatus?>(null)
+    private val mutableGpuDownload = MutableStateFlow<GpuDownloadStatus?>(null)
+    private val mutableGpuModelsLanded = MutableStateFlow(0)
 
     val state: StateFlow<ShieldState> = mutableState.asStateFlow()
 
@@ -75,6 +79,15 @@ object ShieldStatus {
      * chip, and why. Null while the shield is off or loading.
      */
     val genderModel: StateFlow<GenderModelStatus?> = mutableGenderModel.asStateFlow()
+
+    /**
+     * Decision 0057, amended: the download of the graphics chip model. The shield and the download
+     * job write it. Null until either has looked.
+     */
+    val gpuDownload: StateFlow<GpuDownloadStatus?> = mutableGpuDownload.asStateFlow()
+
+    /** Counts graphics chip model files the job put in place. A waiting shield tries each new one. */
+    internal val gpuModelsLanded: StateFlow<Int> = mutableGpuModelsLanded.asStateFlow()
 
     /** Stops captures and removes covers for [duration], or until [resume] when it is null. */
     fun pause(
@@ -107,5 +120,13 @@ object ShieldStatus {
 
     internal fun setGenderModel(status: GenderModelStatus?) {
         mutableGenderModel.value = status
+    }
+
+    internal fun setGpuDownload(status: GpuDownloadStatus?) {
+        mutableGpuDownload.value = status
+    }
+
+    internal fun gpuModelLanded() {
+        mutableGpuModelsLanded.update { it + 1 }
     }
 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- التشخيص: نموذج تمييز الجنس الذي يستخدمه ستر الشاشة (القرار 0057). -->
+<!-- التشخيص: نموذج تمييز الجنس الذي يستخدمه ستر الشاشة، وتنزيله (القرار 0057). -->
 <resources>
     <string name="diag_section_gender_model">نموذج تمييز الجنس</string>
     <string name="diag_gender_model_default">المستخدَم الآن: النموذج الأساسي</string>
@@ -10,7 +10,13 @@
     <string name="diag_gender_model_compile_failed">لم يستطع معالج الرسوميات تشغيل نموذجه.</string>
     <string name="diag_gender_model_not_faster">لم يكن نموذج معالج الرسوميات أسرع.</string>
     <string name="diag_gender_model_crash_guard">أوقفت المحاولة السابقة تطبيق غضّ، وستُعاد المحاولة بعد التحديث.</string>
-    <string name="diag_gender_model_times_first">جُهّز في %1$s، لأول مرة. التشغيل الواحد: %2$s. النموذج الأساسي: %3$s.</string>
-    <string name="diag_gender_model_times_saved">جُهّز في %1$s، من الملفات المحفوظة. التشغيل الواحد: %2$s. النموذج الأساسي: %3$s.</string>
+    <string name="diag_gender_model_waiting_download">يُنزَّل نموذج معالج الرسوميات أولًا عند الاتصال بشبكة Wi-Fi.</string>
+    <string name="diag_gender_model_times">جُهّز في %1$s. التشغيل الواحد: %2$s. النموذج الأساسي: %3$s.</string>
+    <string name="diag_gpu_download_not_needed">التنزيل: غير لازم.</string>
+    <string name="diag_gpu_download_waiting">التنزيل: بانتظار شبكة Wi-Fi. الحجم: %1$s.</string>
+    <string name="diag_gpu_download_running">جارٍ التنزيل: %1$s من %2$s.</string>
+    <string name="diag_gpu_download_done">اكتمل التنزيل. الحجم: %1$s.</string>
+    <string name="diag_gpu_download_failed">تعذّر التنزيل: %1$s. وستُعاد المحاولة لاحقًا.</string>
+    <string name="diag_megabytes">%1$s ميغابايت</string>
     <string name="diag_gender_model_default_time">التشغيل الواحد: %1$s.</string>
 </resources>

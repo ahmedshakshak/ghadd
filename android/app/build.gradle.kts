@@ -19,6 +19,19 @@ val abiSplits =
         it.contains("ApkRelease", ignoreCase = true) || it.substringAfterLast(':') == "assembleRelease"
     }
 
+// Decision 0057, amended: slow phones download the graphics chip model from the models release the
+// build pins. Release builds: the tag in models.lock.json. Debug builds: models-latest, or the
+// folder -Pghadd.gpuModelUrl=<url> names, to test with a local server. Release builds ignore it.
+val modelsLockTag: String =
+    (groovy.json.JsonSlurper().parse(rootProject.file("core/detection/models.lock.json")) as Map<*, *>)["tag"] as String
+val releaseModelsUrl = "https://github.com/ahmedshakshak/ghadd/releases/download/$modelsLockTag/"
+val debugModelsUrl: String =
+    (
+        providers.gradleProperty("ghadd.gpuModelUrl").orNull
+            ?: providers.gradleProperty("ghadd.modelsUrl").orNull
+            ?: "https://github.com/ahmedshakshak/ghadd/releases/download/models-latest"
+    ).trimEnd('/') + "/"
+
 // Decision 0011: the Play fallback switch. -Pghadd.adCoverAllowed=false builds without ad covering, to test it.
 val adCoverAllowedOverride: Boolean? = providers.gradleProperty("ghadd.adCoverAllowed").orNull?.toBooleanStrict()
 
@@ -85,9 +98,11 @@ android {
     buildTypes {
         debug {
             buildConfigField("boolean", "TEST_BUILD", "true")
+            buildConfigField("String", "MODELS_URL", "\"$debugModelsUrl\"")
         }
         release {
             buildConfigField("boolean", "TEST_BUILD", testRelease.toString())
+            buildConfigField("String", "MODELS_URL", "\"$releaseModelsUrl\"")
             signingConfig = releaseSigning
             isMinifyEnabled = true
             isShrinkResources = true

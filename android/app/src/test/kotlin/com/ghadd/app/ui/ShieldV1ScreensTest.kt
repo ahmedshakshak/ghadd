@@ -188,12 +188,10 @@ class ShieldV1ScreensTest {
         text("Preparing the graphics chip model…").assertIsDisplayed()
 
         // A Galaxy M31 after the switch.
-        val used = GenderModelStatus(gpu = true, compileMillis = 13_900, cacheHit = false, runMillis = 233, defaultMillis = 1217)
+        val used = GenderModelStatus(gpu = true, compileMillis = 4_600, runMillis = 233, defaultMillis = 1217)
         shown(used)
         text("In use: the graphics chip model").assertIsDisplayed()
-        text("Prepared in 13900 ms, for the first time. One run: 233 ms. Default model: 1217 ms.").assertIsDisplayed()
-        shown(used.copy(compileMillis = 640, cacheHit = true))
-        text("Prepared in 640 ms, from saved files. One run: 233 ms. Default model: 1217 ms.").assertIsDisplayed()
+        text("Prepared in 4600 ms. One run: 233 ms. Default model: 1217 ms.").assertIsDisplayed()
 
         // Each reason to stay on the default model has its line.
         val lines =

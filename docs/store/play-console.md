@@ -69,6 +69,7 @@ Play Console path: Policy and programs, App content, VpnService.
 - Blocked names are answered on the device and never leave it.
 - No client subnet (ECS) is sent.
 - Block-list downloads come from GitHub Releases. GitHub sees the device IP address and the app's User-Agent. No identifier or setting is sent (decision 0023).
+- On slow phones the shield also downloads one model file (about 78 MB) from the same GitHub Releases, on Wi-Fi only. It sends nothing either (decision 0057, amended 2026-12-20).
 - Nothing else leaves the device. The app has no server, no account and no analytics.
 
 **Declarations to tick:**
@@ -239,6 +240,7 @@ Notes for the "Browsing history" row:
 - The user can choose their own DNS-over-HTTPS server (decision 0048). The user types its address. Lookups then go to that server, and Cloudflare and Quad9 get only its name and the lookups it does not answer. Play's guidance does not count a transfer that the user starts and expects as sharing. Keep "Shared: No", and check this before you submit. Every server is DNS over HTTPS, so "encrypted in transit" stays true.
 - If Google answers that a public DNS resolver is a "third party" and the row must be "shared", answer "Shared: Yes" and the purpose "App functionality". Do not argue.
 - Block-list downloads show the device IP address to GitHub. An IP address alone is not a data type on the form. The privacy policy says so.
+- The model download on slow phones (decision 0057, amended 2026-12-20) is the same: one HTTPS GET from GitHub Releases, on Wi-Fi only. It sends no identifier, setting or user data. No row changes. "Encrypted in transit" stays Yes.
 
 ### Security practices
 
@@ -335,7 +337,7 @@ It has two layers. Use either one or both.
 • Android 11 or later. There is no iPhone version yet: iOS does not let apps see other apps' screens.
 
 <b>Privacy</b>
-Ghadd has no server, no account, no analytics and no ads. Settings stay on your phone. The only network use is the block-list download (GitHub sees your IP address) and the encrypted DNS lookups described above.
+Ghadd has no server, no account, no analytics and no ads. Settings stay on your phone. The network is used only for block-list downloads, one model download over Wi-Fi on slow phones (GitHub sees your IP address), and the encrypted DNS lookups described above.
 
 Free software under the AGPL-3.0. Source code, issues and block-list sources: https://github.com/ahmedshakshak/ghadd
 ```
@@ -387,7 +389,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 • يعمل على أندرويد 11 أو أحدث. ولا توجد نسخة للآيفون بعد، لأن iOS لا يسمح للتطبيقات برؤية شاشات التطبيقات الأخرى.
 
 <b>الخصوصية</b>
-ليس لغضّ خادم ولا حساب ولا أدوات تحليل ولا إعلانات. تبقى إعداداتك على هاتفك. ولا يستخدم الشبكة إلا لتنزيل قوائم الحجب (ويرى GitHub عنوان IP الخاص بك)، ولطلبات DNS المشفّرة الموصوفة أعلاه.
+ليس لغضّ خادم ولا حساب ولا أدوات تحليل ولا إعلانات. تبقى إعداداتك على هاتفك. ولا يستخدم الشبكة إلا لتنزيل قوائم الحجب، وتنزيل نموذج واحد عبر Wi-Fi على الهواتف البطيئة (ويرى GitHub عنوان IP الخاص بك)، ولطلبات DNS المشفّرة الموصوفة أعلاه.
 
 برنامج حر بترخيص AGPL-3.0. الكود المصدري والمشكلات ومصادر القوائم: https://github.com/ahmedshakshak/ghadd
 ```

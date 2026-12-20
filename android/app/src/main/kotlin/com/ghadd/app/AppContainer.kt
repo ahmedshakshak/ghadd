@@ -28,13 +28,16 @@ import com.ghadd.app.ui.ViewModelFactory
 import com.ghadd.app.ui.language.AppCompatLanguageSetting
 import com.ghadd.app.ui.language.LanguageSetting
 import com.ghadd.app.ui.settings.DnsServerChecker
+import com.ghadd.app.work.GpuModelRunner
 import com.ghadd.app.work.ListRefreshRunner
 import com.ghadd.app.work.ListRefreshScheduler
+import com.ghadd.app.work.WorkManagerGpuModelScheduler
 import com.ghadd.app.work.WorkManagerListRefreshScheduler
 import com.ghadd.core.data.BlocklistStore
 import com.ghadd.core.data.SettingsRepository
 import com.ghadd.core.model.Distribution
 import com.ghadd.core.model.asRun
+import com.ghadd.feature.shield.GpuModelDownloads
 import com.ghadd.feature.shield.ShieldDiagnostics
 import com.ghadd.feature.shield.report.DebugReportStore
 import com.ghadd.feature.vpn.DnsServerCheck
@@ -61,7 +64,8 @@ class AppContainer(
     /** The Android version the shield and its screens act for. A debug build can act as Android 13 (decision 0060). */
     val shieldApiLevel: Int = ShieldApiOverride.apiLevel(Build.VERSION.SDK_INT)
 
-    private val httpClient = OkHttpClient()
+    /** One HTTP client for lists, DNS checks and the model download. */
+    val httpClient = OkHttpClient()
 
     /** One repository and one store for the whole process; the VPN service uses the same ones. */
     val settingsRepository: SettingsRepository = SettingsRepository.create(appContext)
@@ -99,6 +103,19 @@ class AppContainer(
     val listCatalog: ListCatalog = StoreListCatalog(blocklistStore, onInstalled = VpnController::reloadLists)
     val listRefreshRunner = ListRefreshRunner(blocklistStore::refreshIfDue, VpnController::reloadLists)
     val listRefreshScheduler: ListRefreshScheduler = WorkManagerListRefreshScheduler(appContext)
+
+    /**
+     * Decision 0057, amended: slow phones download the graphics chip model on Wi-Fi, from the models
+     * release this build pins. Both flavors do the same.
+     */
+    val gpuModelDownloads: GpuModelDownloads =
+        GpuModelDownloads.create(
+            appContext,
+            BuildConfig.MODELS_URL,
+            BuildConfig.VERSION_CODE.toLong(),
+            WorkManagerGpuModelScheduler(appContext),
+        )
+    val gpuModelRunner = GpuModelRunner(gpuModelDownloads::run)
     val appPrefs: AppPrefs = SharedPreferencesAppPrefs(appContext)
     val licenseTexts: LicenseTexts = AssetLicenseTexts(appContext.assets)
     val installedApps: InstalledApps = PackageManagerInstalledApps(appContext)

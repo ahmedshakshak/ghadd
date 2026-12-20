@@ -29,6 +29,8 @@ class ModelStoreTest {
         var opened = 0
 
         override fun open(name: String) = files[name]?.also { opened++ }?.inputStream()
+
+        override fun has(name: String) = name in files
     }
 
     private fun bundled(manifest: String? = manifest()) =
@@ -337,5 +339,144 @@ class ModelStoreTest {
         File(cache, GPU_FILE).writeBytes(gpuBytes)
         ModelStore(tmp.newFolder("dl"), bundled(), cache).load()
         assertEquals(setOf("yolo11n.tflite", "gender.tflite"), cache.list()!!.toSet())
+    }
+
+    // Decision 0057, amended: the file downloads on slow phones, into the downloaded folder.
+
+    private fun sizedGpuManifest(
+        bytes: ByteArray = gpuBytes,
+        file: String = GPU_FILE,
+    ) = modelsJson(
+        detector = detectorJson(sha = sha(detectorBytes)),
+        classifier = headClassifierJson(sha = sha(classifierBytes)),
+        gpu = gpuJson(sha = sha(bytes), size = bytes.size.toLong(), file = file),
+    )
+
+    private fun gpuOf(manifest: String) = ModelSpec.parse(manifest).gpu!!
+
+    @Test
+    fun `the bundled models json is read without copying any model`() {
+        val cache = tmp.newFolder("cache")
+        val source = bundled(sizedGpuManifest())
+        val store = ModelStore(tmp.newFolder("dl"), source, cache)
+        val spec = store.bundledSpec()!!
+        assertEquals(gpuBytes.size.toLong(), spec.gpu!!.size)
+        assertEquals("only models.json", 1, source.opened)
+        assertTrue(cache.list()!!.isEmpty())
+        assertEquals(null, ModelStore(tmp.newFolder("dl2"), MapSource(mutableMapOf()), cache).bundledSpec())
+    }
+
+    @Test
+    fun `a downloaded file is used where it lies and replaces a bundled copy`() {
+        val dl = tmp.newFolder("dl")
+        val cache = tmp.newFolder("cache")
+        // A copy left by an older build that bundled the file.
+        File(cache, GPU_FILE).writeBytes(gpuBytes)
+        val gpu = gpuOf(sizedGpuManifest())
+        val store = ModelStore(dl, bundled(sizedGpuManifest()), cache, File(tmp.root, "partial"))
+        assertFalse(store.hasGpuModel(gpu))
+        store.gpuFile(gpu).writeBytes(gpuBytes)
+        assertTrue(store.hasGpuModel(gpu))
+        val found = store.findGpuModel(ModelSpec.parse(sizedGpuManifest())) as GpuModelAvailability.Ready
+        assertEquals(File(dl, GPU_FILE), found.file)
+        assertFalse("no second copy", File(cache, GPU_FILE).exists())
+    }
+
+    @Test
+    fun `a copy for the graphics chip stays in the cache only while the app carries the file`() {
+        val cache = tmp.newFolder("cache")
+        File(cache, GPU_FILE).writeBytes(gpuBytes)
+        // This build does not bundle the file: the old copy goes at the next load.
+        ModelStore(tmp.newFolder("dl"), bundled(sizedGpuManifest()), cache).load()
+        assertFalse(File(cache, GPU_FILE).exists())
+    }
+
+    @Test
+    fun `a downloaded file is checked by size and hash, and a bad one is deleted`() {
+        val dl = tmp.newFolder("dl")
+        val gpu = gpuOf(sizedGpuManifest())
+        val store = ModelStore(dl, bundled(sizedGpuManifest()), tmp.newFolder("cache"))
+        assertEquals("$GPU_FILE is absent", store.checkDownloadedGpu(gpu))
+
+        store.gpuFile(gpu).writeBytes(gpuBytes)
+        assertEquals(null, store.checkDownloadedGpu(gpu))
+        assertTrue(store.gpuFile(gpu).isFile)
+
+        store.gpuFile(gpu).writeBytes(gpuBytes + 1)
+        assertTrue(store.checkDownloadedGpu(gpu)!!.contains("size"))
+        assertFalse(store.gpuFile(gpu).exists())
+
+        val sameSize = gpuBytes.copyOf().also { it[0] = (it[0] + 1).toByte() }
+        store.gpuFile(gpu).writeBytes(sameSize)
+        assertEquals("$GPU_FILE: sha256 mismatch", store.checkDownloadedGpu(gpu))
+        assertFalse(store.gpuFile(gpu).exists())
+    }
+
+    @Test
+    fun `the shield deletes a downloaded file with the wrong hash`() {
+        val dl = tmp.newFolder("dl")
+        File(dl, GPU_FILE).writeText("tampered download")
+        val store = ModelStore(dl, bundled(sizedGpuManifest()), tmp.newFolder("cache"))
+        val reason = store.findGpuModel(ModelSpec.parse(sizedGpuManifest())).reason()
+        assertTrue(reason, reason.contains("downloaded: $GPU_FILE: sha256 mismatch"))
+        assertFalse("the next download replaces it", File(dl, GPU_FILE).exists())
+    }
+
+    @Test
+    fun `a part is named by the hash, outside the folder the store reads`() {
+        val dl = tmp.newFolder("dl")
+        val partial = File(tmp.root, "dl-partial")
+        val gpu = gpuOf(sizedGpuManifest())
+        val store = ModelStore(dl, bundled(sizedGpuManifest()), tmp.newFolder("cache"))
+        assertEquals(File(partial, "${sha(gpuBytes)}.part"), store.gpuPartialFile(gpu))
+        // A half file there is never a model.
+        store.gpuPartialFile(gpu).apply { parentFile!!.mkdirs() }.writeBytes(gpuBytes.copyOf(5))
+        assertFalse(store.hasGpuModel(gpu))
+        assertTrue(store.findGpuModel(ModelSpec.parse(sizedGpuManifest())) is GpuModelAvailability.Missing)
+    }
+
+    @Test
+    fun `a new models release cleans up the old file and parts`() {
+        val dl = tmp.newFolder("dl")
+        val partial = File(tmp.root, "partial")
+        val oldBytes = "gpu model of the last release".encodeToByteArray()
+        val old = gpuOf(sizedGpuManifest(oldBytes))
+        val store = ModelStore(dl, bundled(sizedGpuManifest()), tmp.newFolder("cache"), partial)
+        store.gpuFile(old).writeBytes(oldBytes)
+        store.gpuPartialFile(old).apply { parentFile!!.mkdirs() }.writeBytes(oldBytes.copyOf(3))
+        File(dl, "gender-gpu-v0.tflite").writeText("an older name")
+
+        val new = gpuOf(sizedGpuManifest())
+        store.gpuPartialFile(new).writeBytes(gpuBytes.copyOf(4))
+        store.cleanUpGpu(new)
+        assertFalse("another size: the old file goes", store.gpuFile(new).exists())
+        assertFalse(store.gpuPartialFile(old).exists())
+        assertTrue("the part of the new file stays", store.gpuPartialFile(new).isFile)
+        assertFalse(File(dl, "gender-gpu-v0.tflite").exists())
+
+        // The right file stays.
+        store.gpuFile(new).writeBytes(gpuBytes)
+        store.cleanUpGpu(new)
+        assertTrue(store.gpuFile(new).isFile)
+
+        // A release without a gpu section removes it all.
+        store.cleanUpGpu(null)
+        assertTrue(dl.list()!!.isEmpty())
+        assertTrue(partial.list()!!.isEmpty())
+    }
+
+    @Test
+    fun `a downloaded models set keeps its own files`() {
+        val dl = tmp.newFolder("dl")
+        writeDownloaded(dl)
+        val store = ModelStore(dl, bundled(), tmp.newFolder("cache"))
+        store.cleanUpGpu(null)
+        assertEquals(setOf("models.json", "yolo11n.tflite", "gender.tflite"), dl.list()!!.toSet())
+    }
+
+    @Test
+    fun `builds do not bundle the file by default`() {
+        // Release builds never do. A local debug build may, with -Pghadd.bundleGpuModel=true.
+        assertFalse("run without -Pghadd.bundleGpuModel=true", BuildConfig.BUNDLES_GPU_MODEL)
     }
 }

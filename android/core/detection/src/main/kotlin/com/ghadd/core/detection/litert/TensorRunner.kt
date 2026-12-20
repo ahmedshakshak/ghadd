@@ -196,13 +196,6 @@ internal class ThreadBoundRunner(
     }
 }
 
-/** Where the model runtime keeps what it compiled for the graphics chip (decision 0057). */
-internal class GpuSerialization(
-    val dir: File,
-    /** Names the model: its file's sha256. */
-    val key: String,
-)
-
 /** Picks the model accelerator from measured run times (decision 0039). Pure. */
 internal object AcceleratorChoice {
     /** Timed runs per accelerator, after one warm-up run. */
@@ -342,12 +335,10 @@ internal class CpuTensorRunner(
  *
  * The accelerator set is the GPU alone. LiteRT 2.4.2 then refuses a model the GPU cannot run
  * whole; it adds the CPU by itself only for the NPU. Check that again when LiteRT is upgraded.
- * With [serialization], LiteRT saves the compiled programs there and loads them on later starts
- * (decision 0057).
+ * No compile cache: on a Galaxy M31 it saved 0.4 s per start for 76 MB of storage (decision 0057).
  */
 internal class GpuTensorRunner(
     model: File,
-    serialization: GpuSerialization? = null,
 ) : TensorRunner {
     private val environment: Environment = Environment.create()
     private val compiled: CompiledModel
@@ -361,14 +352,6 @@ internal class GpuTensorRunner(
         try {
             check(Accelerator.GPU in environment.getAvailableAccelerators()) { "no GPU accelerator" }
             val options = CompiledModel.Options(Accelerator.GPU)
-            if (serialization != null) {
-                options.gpuOptions =
-                    CompiledModel.GpuOptions(
-                        serializationDir = serialization.dir.absolutePath,
-                        modelCacheKey = serialization.key,
-                        serializeProgramCache = true,
-                    )
-            }
             compiled = CompiledModel.create(model.absolutePath, options, environment)
             inputs = compiled.createInputBuffers()
             outputs = compiled.createOutputBuffers()

@@ -1,6 +1,6 @@
 # 0023. Blocklist updates: download, verify, swap
 
-- **Status:** Accepted (downloads refined by 0034: per-file assets, selective download, manifest extras)
+- **Status:** Accepted (downloads refined by 0034: per-file assets, selective download, manifest extras; the pattern reused by 0057 for one model file)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `android/core/data`, `.github/workflows/blocklists.yml`, `app` (scheduling), privacy text
@@ -36,3 +36,13 @@ The lists are GPL or CC BY-SA and are not bundled in the APK (0010). The app mus
 - **Delete and recreate `lists-latest` each run:** leaves a window with no assets. Replacing assets in place does not.
 - **Bundle lists in the APK:** license duty and stale lists (0010).
 - **Sign the manifest:** not needed now. GitHub HTTPS and per-file hashes are the trust root. Revisit if lists move off GitHub.
+
+## Reused by 0057 (2026-12-20): one model file on slow phones
+
+The graphics chip model downloads with the same pattern: a fixed GitHub release URL, a sha256 check, then an atomic rename.
+
+- Source: the models release the build pins, `releases/download/<tag>/gender-gpu.tflite`.
+- Check: `sha256` and `size` from the bundled `models.json`. A wrong file is deleted.
+- The part file lives outside the folder the app reads. It resumes with an HTTP range after a break.
+- Scheduling: WorkManager, as `ListRefreshWorker`. The constraint is `UNMETERED`, not `CONNECTED`. Mobile data never downloads it.
+- Privacy: GitHub sees the IP address and the User-Agent, as for the lists.
