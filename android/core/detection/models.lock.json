@@ -1,10 +1,10 @@
 {
-  "tag": "models-20261216-5e4369f",
+  "tag": "models-20261220-a403f9b",
   "files": {
-    "models.json": "18e9e1ce8481d50fd20af131e2fcb68286eeb07da3fd09c4143584374e804942",
-    "detector.tflite": "266c37c1832934be98a0ce09a0e2e5d02fa2b9b08a238a74e1ae4536d6315b63",
+    "models.json": "6f6e159b0cbf4b96da2da0217afe2bf12aa5b6a03f353966981028b6eaecede9",
+    "detector.tflite": "c2066a717c9e5ef3e16fa4a8285164c4a67433c988d2f2a9c3cb7a66ea6d102a",
     "gender.tflite": "e4cb8ecd463b475243178aaf2cf0dd1e9cdf3c06a1ca12922c4d721c6bb13db7",
     "face_detector.tflite": "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f",
-    "NOTICE.txt": "c1aaab5f0a3abd19095d9f5e97b92391036311ecb8572741ec87aea35313852e"
+    "NOTICE.txt": "0bcecbe312398180b5db71cec9b86e16e6888e02dbfa2d15207f22e415732e28"
   }
 }
