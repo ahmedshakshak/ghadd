@@ -336,4 +336,21 @@ class HidePolicyTest {
         assertEquals(AnswerSource.FACE, tracker.tracks.single().source)
         assertEquals(HideRule.TARGET_VOTE, tracker.tracks.single().rule(GenderTarget.WOMEN, false))
     }
+
+    /** Light mode (decision 0055, amended 2026-12-20): one sure face answer shows the person. */
+    @Test
+    fun `light mode shows a person on one sure answer`() {
+        val women = GenderTarget.WOMEN
+        val one = votes("MALE 0.92")
+        assertEquals(HideRule.NOT_SURE_YET, HidePolicy.rule(one, women, hideAllPeople = false))
+        assertEquals(HideRule.ONE_SURE_FACE, HidePolicy.rule(one, women, hideAllPeople = false, light = true))
+        assertEquals(SHOW, HidePolicy.decide(one, women, hideAllPeople = false, light = true))
+        // Below the line it is not a reveal vote.
+        assertEquals(HideRule.NOT_SURE_YET, HidePolicy.rule(votes("MALE 0.91"), women, hideAllPeople = false, light = true))
+        // A target answer still wins, and the rest are never shown by it.
+        assertEquals(HideRule.TARGET_VOTE, HidePolicy.rule(votes("MALE 0.95; FEMALE 0.7"), women, hideAllPeople = false, light = true))
+        assertEquals(HideRule.REST_COVERED, HidePolicy.rule(one, women, hideAllPeople = false, rest = true, light = true))
+        // Target men: one sure woman answer shows her.
+        assertEquals(HideRule.ONE_SURE_FACE, HidePolicy.rule(votes("FEMALE 0.93"), GenderTarget.MEN, hideAllPeople = false, light = true))
+    }
 }

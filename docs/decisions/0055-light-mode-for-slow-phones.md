@@ -112,3 +112,13 @@ Advanced shield settings, first group, under Safety check first:
 
 - With "Hide people while scrolling" off, people are still checked in special cases. Light mode and Cover the rest apply there.
 - So both rows are no longer dimmed with the switch off. They are still dimmed under All people, and Cover the rest with Light mode Off.
+
+## Amended 2026-12-20: one sure face answer shows a person
+
+- Galaxy M31 test, light mode on the graphics chip: 105 people in one minute of Instagram. Only 4 were shown.
+- 61 of the 105 were seen in one capture only. Light mode has no body answer, so agreeing heads never happen. Two sure face votes rarely came.
+- Ahmed chose: in light mode, one face answer for the other label at 0.92 or more shows the person (`HideRule.ONE_SURE_FACE`).
+- `FaceBodyFusion.faceOnly` now counts a revealing face answer from 0.92 (`HidePolicy.REVEAL_VOTE_CONFIDENCE`), not from `faceSure`.
+- The person is checked again on later captures. A target answer then hides them for good.
+- Cost: on the CI test faces about 1 in 120 face answers at 0.92 or more is wrong, against about 1 in 200 at 0.95.
+- Normal mode does not change.

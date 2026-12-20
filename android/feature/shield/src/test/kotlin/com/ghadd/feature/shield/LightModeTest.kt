@@ -77,13 +77,13 @@ class LightModeTest {
                 .bodySkipped,
         )
         assertNull(first.tracks.single { it.box == small }.answer)
-        // One sure face vote each: not decided yet. Agreeing heads cannot happen: there is no body answer.
-        assertEquals(HideRule.NOT_SURE_YET, first.rule(big))
-        assertEquals(HideRule.NOT_SURE_YET, first.rule(middle))
+        // One sure face vote each shows the two biggest (amended 2026-12-20). The rest is never checked.
+        assertEquals(HideRule.ONE_SURE_FACE, first.rule(big))
+        assertEquals(HideRule.ONE_SURE_FACE, first.rule(middle))
         assertEquals(HideRule.REST_COVERED, first.rule(small))
-        assertEquals(setOf(big, middle, small), first.hiddenBoxes())
+        assertEquals(setOf(small), first.hiddenBoxes())
 
-        // A second sure face vote shows the two biggest. The rest is still never checked.
+        // They are checked again, so a later target answer could still hide them.
         val second = analyzer.analyze(changed(), request())
         assertEquals(HideRule.TWO_SURE_VOTES, second.rule(big))
         assertEquals(HideRule.TWO_SURE_VOTES, second.rule(middle))
@@ -97,7 +97,8 @@ class LightModeTest {
     fun `with cover the rest off the rest show`() {
         val analysis = analyzer.analyze(frame, request(coverRest = false))
         assertEquals(HideRule.REST_SHOWN, analysis.rule(small))
-        assertEquals(setOf(big, middle), analysis.hiddenBoxes())
+        // The two biggest show too: one sure face answer each (amended 2026-12-20).
+        assertEquals(emptySet<BoundingBox>(), analysis.hiddenBoxes())
         // Safety check first does not change the rest.
         val checking = analyzer.analyze(changed(), request(coverRest = false, safetyCheckFirst = false))
         assertEquals(HideRule.REST_SHOWN, checking.rule(small))
@@ -117,10 +118,10 @@ class LightModeTest {
         val second = analyzer.analyze(changed(), request(coverRest = false))
         assertEquals(listOf(1, 2, 3), second.tracks.map { it.id })
         assertEquals("the grown person is checked now", grown, faces.searched.last())
-        assertEquals(HideRule.NOT_SURE_YET, second.rule(grown))
+        assertEquals(HideRule.ONE_SURE_FACE, second.rule(grown))
         // The woman is in the rest now. Her target vote keeps her hidden for good.
         assertEquals(HideRule.TARGET_VOTE, second.rule(shrunk))
-        assertEquals(setOf(shrunk, grown), second.hiddenBoxes())
+        assertEquals(setOf(shrunk), second.hiddenBoxes())
         assertTrue(body.classified.isEmpty())
     }
 

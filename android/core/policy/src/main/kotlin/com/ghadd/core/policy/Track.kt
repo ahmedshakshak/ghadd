@@ -67,7 +67,8 @@ class Track internal constructor(
         safetyCheckFirst: Boolean = true,
         rest: Boolean = false,
         coverRest: Boolean = true,
-    ): HideDecision = HidePolicy.decide(votes, target, hideAllPeople, threshold, safetyCheckFirst, rest, coverRest)
+        light: Boolean = false,
+    ): HideDecision = HidePolicy.decide(votes, target, hideAllPeople, threshold, safetyCheckFirst, rest, coverRest, light)
 
     /** Why [decide] gives what it gives, for debug logs. */
     fun rule(
@@ -77,7 +78,8 @@ class Track internal constructor(
         safetyCheckFirst: Boolean = true,
         rest: Boolean = false,
         coverRest: Boolean = true,
-    ): HideRule = HidePolicy.rule(votes, target, hideAllPeople, threshold, safetyCheckFirst, rest, coverRest)
+        light: Boolean = false,
+    ): HideRule = HidePolicy.rule(votes, target, hideAllPeople, threshold, safetyCheckFirst, rest, coverRest, light)
 
     override fun toString(): String =
         "Track(id=$id, box=$box, seen=$framesSeen, missed=$missedFrames, $gender@$confidence ${source.label}, votes $votes)"

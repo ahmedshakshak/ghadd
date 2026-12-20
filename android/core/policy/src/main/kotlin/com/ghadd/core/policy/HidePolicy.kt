@@ -18,6 +18,9 @@ enum class HideRule(
     /** Two sure answers for the other label, from different captures: shown. */
     TWO_SURE_VOTES(HideDecision.SHOW),
 
+    /** Light mode: one sure face answer for the other label: shown (decision 0055, amended 2026-12-20). */
+    ONE_SURE_FACE(HideDecision.SHOW),
+
     /**
      * The track's first capture: the face and the body both gave the other label, each sure. Shown,
      * but provisional: each new capture checks the person again (decision 0053).
@@ -92,11 +95,13 @@ object HidePolicy {
         safetyCheckFirst: Boolean = true,
         rest: Boolean = false,
         coverRest: Boolean = true,
-    ): HideDecision = rule(votes, target, hideAllPeople, threshold, safetyCheckFirst, rest, coverRest).decision
+        light: Boolean = false,
+    ): HideDecision = rule(votes, target, hideAllPeople, threshold, safetyCheckFirst, rest, coverRest, light).decision
 
     /**
      * The rule that decides, in the order [decide] applies them. [rest] is true for a person light
      * mode does not check; [coverRest] is [FilterSettings.coverRestEffective] (decision 0055).
+     * [light] is true in light mode: one sure face answer shows the person (amended 2026-12-20).
      */
     fun rule(
         votes: Votes,
@@ -106,11 +111,13 @@ object HidePolicy {
         safetyCheckFirst: Boolean = true,
         rest: Boolean = false,
         coverRest: Boolean = true,
+        light: Boolean = false,
     ): HideRule {
         if (hideAllPeople || target == GenderTarget.BOTH) return HideRule.ALL_PEOPLE
         if (targetVoted(votes, target, threshold)) return HideRule.TARGET_VOTE
         val reveal = if (target == GenderTarget.WOMEN) votes.sureMale else votes.sureFemale
         if (reveal >= REVEAL_VOTES) return HideRule.TWO_SURE_VOTES
+        if (light && !rest && reveal >= 1) return HideRule.ONE_SURE_FACE
         val agreed = if (target == GenderTarget.WOMEN) votes.bothMale else votes.bothFemale
         return when {
             agreed >= EARLY_REVEAL_CONFIDENCE -> HideRule.AGREEING_HEADS

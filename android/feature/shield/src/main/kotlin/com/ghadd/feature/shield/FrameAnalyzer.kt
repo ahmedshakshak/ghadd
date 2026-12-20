@@ -272,7 +272,15 @@ internal class FrameAnalyzer(
             val confirmed = track.isVisible
             if (!onScreen(track, motion)) continue
             val rule =
-                track.rule(request.target, request.hideAllPeople, request.hideThreshold, request.safetyCheckFirst, rest, request.coverRest)
+                track.rule(
+                    request.target,
+                    request.hideAllPeople,
+                    request.hideThreshold,
+                    request.safetyCheckFirst,
+                    rest,
+                    request.coverRest,
+                    request.light,
+                )
             val hide = rule.decision == HideDecision.HIDE
             if (hide) {
                 val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null

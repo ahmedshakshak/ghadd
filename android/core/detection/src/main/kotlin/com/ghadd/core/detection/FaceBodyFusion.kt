@@ -3,6 +3,7 @@ package com.ghadd.core.detection
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.Gender
+import com.ghadd.core.policy.HidePolicy
 import kotlin.math.min
 
 /**
@@ -43,8 +44,9 @@ class FaceBodyFusion(
 
     /**
      * Light mode (decision 0055): the face answer with no body answer. An answer for [hideOn] counts as
-     * it is, so it can only hide more. An answer for the other label needs `faceSure`, as a face alone
-     * does in [combine], so a face never reveals more easily than in normal mode.
+     * it is, so it can only hide more. An answer for the other label needs the reveal line
+     * ([HidePolicy.REVEAL_VOTE_CONFIDENCE], 0.92). Ahmed chose one such answer to show a person in light
+     * mode (2026-12-20), because most people are seen in one capture only.
      */
     fun faceOnly(
         face: GenderResult?,
@@ -53,7 +55,7 @@ class FaceBodyFusion(
         when {
             face == null || face.gender == Gender.UNKNOWN -> GenderResult.UNKNOWN
             hideOn != null && face.gender == hideOn -> face
-            face.confidence >= fusion.faceSure -> face
+            face.confidence >= HidePolicy.REVEAL_VOTE_CONFIDENCE -> face
             else -> GenderResult.UNKNOWN
         }
 
@@ -132,7 +134,7 @@ class FaceAwareGenderClassifier(
 
     /**
      * Light mode (decision 0055): BlazeFace, then the face head on a usable face. The body head never
-     * runs. A face answer for [hideOn] counts as it is; any other needs `faceSure` ([FaceBodyFusion.faceOnly]).
+     * runs. A face answer for [hideOn] counts as it is; any other needs 0.92 ([FaceBodyFusion.faceOnly]).
      * No usable face gives [GenderResult.UNKNOWN]: no vote, so the person stays "not checked yet".
      */
     override fun classifyFaceOnly(

@@ -152,16 +152,16 @@ class FaceBodyFusionTest {
 
     /** Decision 0055: a face alone reveals no more easily than in normal mode. */
     @Test
-    fun `light mode needs faceSure for a face answer that would reveal`() {
-        // faceSure is 0.9 in this test.
-        val faceGender = FakeFaceGenderClassifier { male(0.89f) }
+    fun `light mode needs the reveal line for a face answer that would reveal`() {
+        // The reveal line is 0.92 (HidePolicy.REVEAL_VOTE_CONFIDENCE), whatever faceSure is.
+        val faceGender = FakeFaceGenderClassifier { male(0.91f) }
         val faces = FakeFaceDetector { FaceDetection(faceBox, 0.9f) }
         val classifier = FaceAwareGenderClassifier(FakeGenderClassifier(), faces, faceGender, fusion)
         assertEquals(GenderResult.UNKNOWN, classifier.classifyFaceOnly(frame, person, Gender.FEMALE))
-        assertEquals(male(0.89f), classifier.last!!.faceGender)
-        faceGender.answer = { male(0.9f) }
-        assertEquals(male(0.9f), classifier.classifyFaceOnly(frame, person, Gender.FEMALE))
-        // Target men: a woman's face below faceSure gives no answer; a man's face counts as it is.
+        assertEquals(male(0.91f), classifier.last!!.faceGender)
+        faceGender.answer = { male(0.92f) }
+        assertEquals(male(0.92f), classifier.classifyFaceOnly(frame, person, Gender.FEMALE))
+        // Target men: a woman's face below the line gives no answer; a man's face counts as it is.
         faceGender.answer = { female(0.85f) }
         assertEquals(GenderResult.UNKNOWN, classifier.classifyFaceOnly(frame, person, Gender.MALE))
         faceGender.answer = { male(0.6f) }
