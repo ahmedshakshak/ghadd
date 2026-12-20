@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 to 13 cover full-screen ads with a short peek (decision 0060). -->
+<resources>
+    <string name="advanced_ads_peek_note">On Android 13 and older the shield lifts the cover for a moment to check the ad. The ad may flash.</string>
+</resources>

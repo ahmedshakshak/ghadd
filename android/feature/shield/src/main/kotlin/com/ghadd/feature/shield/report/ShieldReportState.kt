@@ -72,6 +72,9 @@ class ShieldReportState internal constructor() {
     /** Why screen events started no capture. Counted on [SystemClock.uptimeMillis]. */
     internal val skips = SkipCounts()
 
+    /** Decision 0060: the last ad peeks on Android 11 to 13, on [SystemClock.uptimeMillis]. */
+    internal val peeks = PeekHistory()
+
     /** The `shield` object of `report.json`. [settings] are the user's, as this build runs them. */
     fun toJson(
         settings: FilterSettings?,
@@ -122,6 +125,8 @@ class ShieldReportState internal constructor() {
             putJsonObject("skipsLastMinute") {
                 for ((reason, count) in skips.counts(uptimeMillis)) put(reason, count)
             }
+            // Decision 0060: only after an ad peek, so other phones' reports do not change.
+            peeks.json(uptimeMillis)?.let { put("adPeeks", it) }
         }
 
     /**

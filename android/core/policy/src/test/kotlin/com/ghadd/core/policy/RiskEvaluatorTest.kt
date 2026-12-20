@@ -61,10 +61,25 @@ class RiskEvaluatorTest {
 
     @ParameterizedTest
     @ValueSource(ints = [30, 31, 32, 33])
-    fun `android 11 to 13 fall back to blur`(api: Int) {
-        assertRisk(normal(RiskReason.COVER_FIRST_UNSUPPORTED), evaluator(api = api).onEvent(adWindow))
+    fun `android 11 to 13 fall back to blur, except for a full-screen ad`(api: Int) {
+        val smart = evaluator(api = api)
+        assertRisk(normal(RiskReason.COVER_FIRST_UNSUPPORTED), smart.onEvent(WindowChanged(0, GAME, "com.game.MainActivity")))
         val strict = evaluator(ShieldMode.STRICT_EVERYWHERE, api)
         assertRisk(normal(RiskReason.COVER_FIRST_UNSUPPORTED), strict.assess(0))
+        // Decision 0060: both cover-first modes cover a full-screen ad, then peek at it.
+        assertRisk(high(RiskReason.AD_SCREEN), smart.onEvent(adWindow))
+        assertRisk(high(RiskReason.AD_SCREEN), strict.onEvent(adWindow))
+        assertRisk(normal(RiskReason.COVER_FIRST_UNSUPPORTED), smart.onEvent(WindowChanged(10, GAME, "com.game.MainActivity")))
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [30, 33])
+    fun `android 11 to 13 cover no ad in blur after it shows, with ads off, or without ad covering`(api: Int) {
+        assertRisk(normal(RiskReason.BLUR_MODE), evaluator(ShieldMode.BLUR, api).onEvent(adWindow))
+        val off = evaluator(api = api).apply { coverAds = false }
+        assertRisk(normal(RiskReason.COVER_FIRST_UNSUPPORTED), off.onEvent(adWindow))
+        val noAds = RiskEvaluator(rules, ShieldMode.SMART_STRICT, api, adCoverAllowed = false)
+        assertEquals(NORMAL, noAds.onEvent(adWindow).level)
     }
 
     @ParameterizedTest
@@ -386,10 +401,12 @@ class RiskEvaluatorTest {
     }
 
     @Test
-    fun `with the switch off android 11 to 13 still cover nothing`() {
+    fun `with the switch off android 11 to 13 have only the full-screen ad`() {
         val risk = evaluator(api = 33).apply { hidePeople = false }
-        assertRisk(normal(RiskReason.COVER_FIRST_UNSUPPORTED), risk.onEvent(adWindow))
+        assertRisk(normal(RiskReason.PEOPLE_OFF), risk.onEvent(WindowChanged(0, TIKTOK, "com.ss.android.ugc.aweme.main.MainActivity")))
         assertNull(risk.specialCase)
+        assertRisk(high(RiskReason.AD_SCREEN), risk.onEvent(adWindow))
+        assertEquals(SpecialCase.AD, risk.specialCase)
     }
 
     @ParameterizedTest

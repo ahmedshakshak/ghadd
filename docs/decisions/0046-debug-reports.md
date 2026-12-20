@@ -1,6 +1,6 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields; amended by 0059: Hide people while scrolling)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`, `SkipCounts`, `ShieldReportState`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`, `ShieldDiagnostics`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen and `ReportShare`, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
@@ -146,3 +146,11 @@ Example after a failed compile:
 - `log.json`, per capture: a new field `specialCase`, `"ad"`, `"short_video"` or `"sponsored"`. Null with the switch on.
 - The logcat capture line adds `people_off <case>` then.
 - A new debug line: `capture people_off <case> <package>`, at most every 2 s per case and app.
+
+## Amended by 0060 (2026-12-20): ad peeks on Android 11 to 13
+
+- `log.json`, per capture: `adPeek` (attempt, uncovered and screenshot times, cover in frame, people, finding, verdict, restored at request or answer). Null for other captures.
+- `report.json`, `shield.adPeeks`, only after a peek: count, failed, min, median and max times, and the last 20 peeks.
+- The logcat line adds the peek line. A new skip reason: `ad_covered`.
+- `report.json` `android` says "shield acts as SDK 33" in a debug build acting as Android 13.
+- No new personal data: times and counts.

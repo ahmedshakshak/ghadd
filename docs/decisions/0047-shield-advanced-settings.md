@@ -1,6 +1,6 @@
 # 0047. Advanced shield settings: the user chooses the shield's parts
 
-- **Status:** Accepted (amended by 0059: Hide people becomes Hide people while scrolling, the ads-only mode is gone. Amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false. Amended 2026-12-18: the ads-only mode covers Sponsored posts. Amended by 0053 (proposed): a Safety check first row. Amended by 0055: Light mode and Cover the rest rows. Amended by 0058: a Floating pause button switch on the main Settings screen)
+- **Status:** Accepted (amended by 0059: Hide people becomes Hide people while scrolling, the ads-only mode is gone. Amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false. Amended 2026-12-18: the ads-only mode covers Sponsored posts. Amended by 0053 (proposed): a Safety check first row. Amended by 0055: Light mode and Cover the rest rows. Amended by 0058: a Floating pause button switch on the main Settings screen; amended by 0060: the ad rows work on Android 11 to 13)
 - **Date:** 2026-12-17
 - **Type:** Business
 - **Affects:** `core:model` (`FilterSettings`, `AdWithNobody`), `core:policy` (`RiskEvaluator`, `AdCoverController`), `feature:shield` (`ShieldController`, `FrameAnalyzer`, `SkipLog`), `android/app` (Settings, Advanced shield settings, Home). Refines 0009, 0011, 0014 and 0021.
@@ -124,3 +124,10 @@ Ahmed decided that users must not switch person hiding off completely.
 - Rule 5 stays: the risky-moment rows work only in Cover risky moments first, on Android 14 or newer.
 - Rule 8 changes. `skip people_off` means no special case is on screen. A new line says `capture people_off <ad|short_video|sponsored> <package>`.
 - The table of each mode, the dialog texts and the strings are in decision 0059.
+
+## Amended by 0060 (2026-12-20): the ad rows on Android 11 to 13
+
+- The ad rows are no longer dimmed on Android 11 to 13: Cover full-screen ads, When an ad has nobody to hide, Show an ad's close button after, Corner peek and Hole over the ad's X.
+- Cover full-screen ads gets a note there: "On Android 13 and older the shield lifts the cover for a moment to check the ad. The ad may flash."
+- Sponsored posts and Start of Reels and Shorts stay dimmed with "Needs Android 14 or newer."
+- "Keep it covered to the end" there means no peek at all.

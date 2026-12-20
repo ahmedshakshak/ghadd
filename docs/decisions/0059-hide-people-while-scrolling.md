@@ -1,6 +1,6 @@
 # 0059. Hide people while scrolling: the special cases still check people
 
-- **Status:** Accepted 2026-12-20 (not shipped yet)
+- **Status:** Accepted 2026-12-20 (not shipped yet; amended by 0060: on Android 11 to 13 the switch may go off for full-screen ads)
 - **Date:** 2026-12-20
 - **Type:** Business
 - **Affects:** `core:model` (`FilterSettings.hidePeople`, `HidePeopleWhileScrolling.kt`: `hasSpecialCases`, `doesNothing`, `asRun`), `core:policy` (`SpecialCase`, `RiskEvaluator.specialCase`), `feature:shield` (`ShieldController`, `FrameAnalyzer` region, `SkipLog`, `CaptureLog`, `OverlayScene`), `app` (`AdvancedShieldScreen`, `SettingsScreen`, `SettingsViewModel`, `HomeScreen`, `HomeViewModel`, `AppContainer`, `strings_hide_people.xml` in English and Arabic), `docs/store/play-console.md`, `docs/store/play-disclosures.md`, `docs/testing/real-phone-test-guide.md`. Amends 0011, 0014, 0021, 0046, 0047, 0049, 0053 and 0055.
@@ -160,3 +160,18 @@ On the emulator, a cold start of a test ad app ended the ad cover after 0.3 s.
 - **A label with no frame checks nothing:** people in the post would show unchecked. With the switch on, 0049 covers the window then.
 - **A new stored field:** the old key keeps every user's choice. Only the meaning changes, as Ahmed asked.
 - **Leave the ad cover's cold-start gap:** with the switch on, the person covers hide it a moment later. With the switch off, nothing would.
+
+## Amended by 0060 (2026-12-20): Android 11 to 13
+
+- A full-screen ad is now a special case on Android 11 to 13 too. Reels and Sponsored posts are not.
+- So the switch may go off there while Cover full-screen ads is on and the mode covers first.
+
+| Mode, phone, build | Refused when |
+| --- | --- |
+| Android 11 to 13, Cover risky moments first or Cover every change first | Cover full-screen ads is off |
+| Android 11 to 13, Blur after it shows | Always |
+
+- The section "Android 11 to 13" above no longer holds. Checking people only in ads there is now the switch-on behaviour: the ad is covered and peeked at.
+- The dialog for Android 11 to 13 now says: "On Android 13 and older, without Hide people while scrolling, the shield checks people only in full-screen ads. Cover full-screen ads is off now, so the shield would do nothing. You can pause the shield instead, until you turn it back on."
+- Arabic: «في أندرويد 13 وما قبله، من دون «إخفاء الأشخاص أثناء التمرير» لا يفحص ستر الشاشة الأشخاص إلا في إعلانات ملء الشاشة. ولا تعمل «تغطية إعلانات ملء الشاشة» الآن، فلن يفعل ستر الشاشة شيئًا. ويمكن بدلًا من ذلك إيقافه مؤقتًا حتى استئنافه يدويًا.»
+- On Android 11 to 13 in Blur after it shows, the Blur dialog shows.

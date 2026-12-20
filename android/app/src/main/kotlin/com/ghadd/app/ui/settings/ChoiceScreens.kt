@@ -43,7 +43,7 @@ fun ShieldModeScreen(
                 }
             }
         }
-        // Cover-first needs Android 14 (decisions 0005, 0009). A note here, not a warning on Home.
+        // Cover-first needs Android 14 (decisions 0005, 0009); older phones cover only ads, with a peek (0060). A note here, not on Home.
         if (viewModel.sdkInt < COVER_FIRST_MIN_SDK) {
             InfoCard(stringResource(R.string.warn_old_android_title), stringResource(R.string.warn_old_android_body))
         }
