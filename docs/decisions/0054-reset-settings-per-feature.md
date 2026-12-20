@@ -1,6 +1,6 @@
 # 0054. Reset settings for the screen shield and the site filter, each on its own
 
-- **Status:** Accepted (amended by 0055: Light mode and Cover the rest reset too; by 0058: the floating pause button resets too)
+- **Status:** Accepted (amended by 0055: Light mode and Cover the rest reset too; by 0058: the floating pause button resets too; amended by 0061: the cover look resets too)
 - **Date:** 2026-12-18
 - **Type:** Business
 - **Affects:** `core:model` (`FilterSettings.resetShield`, `FilterSettings.resetSiteFilter`), `app` (Settings: `ResetSettings.kt`, `SettingsScreen`, `SettingsViewModel`; `strings_reset.xml` in English and Arabic). Refines 0045 (Settings by feature) and 0047.
@@ -49,3 +49,8 @@ Ahmed asked for a way to put the settings back (2026-12-18). The screen shield a
 - "Reset screen shield settings" puts the Floating pause button switch back on.
 - A button hidden with its X shows again. Its saved place stays.
 - The dialog's text names "the floating pause button" (Arabic: «زر عائم للإيقاف المؤقت»).
+
+## Amended by 0061 (2026-12-21): the cover look
+
+- "Reset screen shield settings" puts How covers look back to the standard look, and the strength back to 50.
+- The dialog already names "How the shield hides", the screen where the look sits. Its text does not change.

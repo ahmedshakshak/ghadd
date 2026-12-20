@@ -2393,7 +2393,8 @@ internal class ShieldController(
         val veils = veilRects(clip)
         timeVeil(veils.isNotEmpty())
         val shroud = currentShroud(area)
-        show(OverlayScene(HideStyle.forMode(mode), visible, shroud, debug, veils, postShrouds(clip), peek = peeking))
+        val frost = FrostRules.frost(settings, apiLevel, shroud?.reason, peeking, platform.density)
+        show(OverlayScene(HideStyle.forMode(mode), visible, shroud, debug, veils, postShrouds(clip), peek = peeking, frost = frost))
         scheduleRedraw()
     }
 

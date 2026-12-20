@@ -1,6 +1,8 @@
 package com.ghadd.feature.shield.report
 
+import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.FrostAvailability
 import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.GpuDownloadPhase
@@ -14,6 +16,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -149,6 +152,29 @@ class ShieldReportStateTest {
                 pause = null,
             )
         assertFalse(off["settings"]!!.jsonObject["pauseButton"]!!.jsonPrimitive.boolean)
+    }
+
+    /** Decision 0061: the cover look, its strength, and whether frosted covers can show now. */
+    @Test
+    fun `the settings block records how covers look`() {
+        val report = ShieldReportState()
+        val standard = report.toJson(settings, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
+        assertEquals("STANDARD", standard["settings"]!!.jsonObject.text("coverLook"))
+        assertEquals(50, standard["settings"]!!.jsonObject["frostStrength"]!!.jsonPrimitive.int)
+        assertNull(standard["frostedCovers"])
+        report.frost = FrostAvailability.BATTERY_SAVER
+        val frosted =
+            report.toJson(
+                settings.copy(coverLook = CoverLook.FROSTED, frostStrength = 100),
+                uptimeMillis = 0,
+                wallMillis = 0,
+                state = ShieldState.Disabled,
+                pause = null,
+            )
+        assertEquals("FROSTED", frosted["settings"]!!.jsonObject.text("coverLook"))
+        assertEquals(100, frosted["settings"]!!.jsonObject["frostStrength"]!!.jsonPrimitive.int)
+        assertEquals(64, frosted["settings"]!!.jsonObject["frostRadiusDp"]!!.jsonPrimitive.int)
+        assertEquals("BATTERY_SAVER", frosted.text("frostedCovers"))
     }
 
     /** Decision 0057: which gender model runs, and what the attempt on the graphics chip did. */

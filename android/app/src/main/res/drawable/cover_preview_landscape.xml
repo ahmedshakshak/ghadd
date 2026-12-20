@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Decision 0061: a drawn landscape for the cover preview. No people, no photo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="#FF9ED3E6" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FFC9E7F0" android:pathData="M0,70h320v40h-320z" />
+    <path android:fillColor="#FFFFD37A" android:pathData="M250,40m-20,0a20,20 0,1 1,40 0a20,20 0,1 1,-40 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M40,38c0,-8 9,-13 17,-10c3,-7 15,-8 19,0c8,-1 13,5 11,11h-47z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M150,28c0,-6 7,-10 13,-8c2,-5 11,-6 14,0c6,-1 10,4 8,8h-35z" />
+    <path android:fillColor="#FF7C8FA6" android:pathData="M0,112l55,-62l40,40l45,-58l60,72l50,-44l70,52v18h-320z" />
+    <path android:fillColor="#FFF4F7FA" android:pathData="M45,61l10,-11l9,9l-6,4l-5,-3zM129,46l11,-14l12,14l-7,5l-6,-4z" />
+    <path android:fillColor="#FF5E9E6E" android:pathData="M0,124c40,-18 90,-22 140,-10c50,12 110,8 180,-14v80h-320z" />
+    <path android:fillColor="#FF4C8A5C" android:pathData="M0,150c60,-14 120,-10 170,2c50,10 100,6 150,-8v36h-320z" />
+    <path android:fillColor="#FF5BA4C9" android:pathData="M120,180c10,-14 40,-24 80,-26c30,-2 50,8 60,26z" />
+    <path android:fillColor="#FF7A5A3C" android:pathData="M58,120h4v16h-4zM82,116h4v18h-4zM268,112h4v16h-4z" />
+    <path android:fillColor="#FF2F6B45" android:pathData="M60,96l12,26h-24zM84,90l13,28h-26zM270,88l12,26h-24z" />
+    <path android:fillColor="#FFE9C46A" android:pathData="M200,104h28v18h-28z" />
+    <path android:fillColor="#FFC0574B" android:pathData="M196,105l18,-14l18,14z" />
+    <path android:fillColor="#FF6B4A3A" android:pathData="M210,112h8v10h-8z" />
+</vector>

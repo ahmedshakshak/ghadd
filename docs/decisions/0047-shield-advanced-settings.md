@@ -1,6 +1,6 @@
 # 0047. Advanced shield settings: the user chooses the shield's parts
 
-- **Status:** Accepted (amended by 0059: Hide people becomes Hide people while scrolling, the ads-only mode is gone. Amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false. Amended 2026-12-18: the ads-only mode covers Sponsored posts. Amended by 0053 (proposed): a Safety check first row. Amended by 0055: Light mode and Cover the rest rows. Amended by 0058: a Floating pause button switch on the main Settings screen; amended by 0060: the ad rows work on Android 11 to 13)
+- **Status:** Accepted (amended by 0059: Hide people becomes Hide people while scrolling, the ads-only mode is gone. Amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false. Amended 2026-12-18: the ads-only mode covers Sponsored posts. Amended by 0053 (proposed): a Safety check first row. Amended by 0055: Light mode and Cover the rest rows. Amended by 0058: a Floating pause button switch on the main Settings screen; amended by 0060: the ad rows work on Android 11 to 13; amended by 0061: How covers look sits with the mode, not here)
 - **Date:** 2026-12-17
 - **Type:** Business
 - **Affects:** `core:model` (`FilterSettings`, `AdWithNobody`), `core:policy` (`RiskEvaluator`, `AdCoverController`), `feature:shield` (`ShieldController`, `FrameAnalyzer`, `SkipLog`), `android/app` (Settings, Advanced shield settings, Home). Refines 0009, 0011, 0014 and 0021.
@@ -131,3 +131,8 @@ Ahmed decided that users must not switch person hiding off completely.
 - Cover full-screen ads gets a note there: "On Android 13 and older the shield lifts the cover for a moment to check the ad. The ad may flash."
 - Sponsored posts and Start of Reels and Shorts stay dimmed with "Needs Android 14 or newer."
 - "Keep it covered to the end" there means no peek at all.
+
+## Amended by 0061 (2026-12-21): How covers look
+
+- "How covers look" (Solid or Frosted, with a strength slider and a preview) sits on How the shield hides, not on Advanced. The mode decides the standard look.
+- Frosted covers keep every label, the corner peek and the hole over the X. The corners and the hole stay sharp.

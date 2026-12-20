@@ -1,6 +1,6 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields, and on 2026-12-20 the download fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields, and on 2026-12-20 the download fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields; amended by 0061: cover look fields)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`, `SkipCounts`, `ShieldReportState`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`, `ShieldDiagnostics`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen and `ReportShare`, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
@@ -156,3 +156,8 @@ Example after a failed compile:
 - The logcat line adds the peek line. A new skip reason: `ad_covered`.
 - `report.json` `android` says "shield acts as SDK 33" in a debug build acting as Android 13.
 - No new personal data: times and counts.
+
+## Amended by 0061 (2026-12-21): cover look fields
+
+- The settings block records `coverLook` (`STANDARD` or `FROSTED`), `frostStrength` (0 to 100) and `frostRadiusDp`.
+- The shield object records `frostedCovers`: `AVAILABLE`, `OLD_ANDROID`, `BATTERY_SAVER` or `OFF_ON_PHONE`. It is left out while the shield is off.

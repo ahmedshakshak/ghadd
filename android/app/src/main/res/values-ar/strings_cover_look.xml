@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- شكل الأغطية: مُصمت أو زجاج ضبابي، مع شريط لقوة التمويه ومعاينة (القرار 0061). -->
+<resources>
+    <string name="cover_look_title">شكل الأغطية</string>
+    <string name="cover_look_solid">مُصمت</string>
+    <string name="cover_look_solid_desc">لون هادئ مُصمت لا يظهر شيء من خلاله.</string>
+    <string name="cover_look_coarse">تمويه خشن</string>
+    <string name="cover_look_coarse_desc">يُموَّه الأشخاص تمويهًا خشنًا، وتبقى الأغطية الأخرى مُصمتة.</string>
+    <string name="cover_look_frosted">زجاج ضبابي</string>
+    <string name="cover_look_frosted_desc">يظهر ما خلف الغطاء مموّهًا بشدة مثل الزجاج الضبابي، ويبقى الفيديو يتحرك تحته.</string>
+    <string name="cover_look_strength">قوة التمويه</string>
+    <string name="cover_look_strength_slider">قوة تمويه الزجاج الضبابي</string>
+    <string name="cover_look_strength_less">أخف</string>
+    <string name="cover_look_strength_more">أقوى</string>
+    <string name="cover_look_strength_hint">حتى أخف درجة تُخفي الوجوه وأشكال الأجسام.</string>
+    <string name="cover_look_preview">معاينة</string>
+    <string name="cover_look_preview_desc">منظر طبيعي مرسوم في وسطه غطاء بالشكل المختار</string>
+    <string name="cover_look_unavailable_old">الزجاج الضبابي غير متاح على هذا الهاتف، فهو يحتاج إلى أندرويد 12 أو أحدث. تبدو الأغطية كما في «%1$s».</string>
+    <string name="cover_look_unavailable_phone">الزجاج الضبابي غير متاح على هذا الهاتف الآن. وإلى أن يُتاح تبدو الأغطية كما في «%1$s».</string>
+    <string name="cover_look_unavailable_battery">أوقف «توفير شحن البطارية» التمويه. وإلى أن يتوقف تبدو الأغطية كما في «%1$s».</string>
+    <string name="diag_section_frost">الأغطية الضبابية</string>
+    <string name="diag_frost_available">متاحة الآن.</string>
+    <string name="diag_frost_old">غير متاحة: لا يستطيع أندرويد 11 تمويه ما خلف النافذة.</string>
+    <string name="diag_frost_battery">متوقفة الآن: أوقف «توفير شحن البطارية» التمويه.</string>
+    <string name="diag_frost_phone">متوقفة الآن: أوقف الهاتف التمويه. بعض الهواتف لا تسمح به أبدًا، وقد توقفه الحرارة أو أحد إعدادات الهاتف.</string>
+    <string name="diag_frost_choice">الشكل المختار: %1$s. نصف قطر التمويه: %2$d dp.</string>
+</resources>

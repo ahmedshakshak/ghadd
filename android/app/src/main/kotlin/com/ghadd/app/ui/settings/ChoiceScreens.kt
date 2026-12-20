@@ -18,13 +18,15 @@ import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.choiceLabel
 import com.ghadd.app.ui.common.description
 import com.ghadd.app.ui.theme.ThemeChoice
+import com.ghadd.core.model.FrostAvailability
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.YouTubeRestriction
 
-/** "How the shield hides" (decision 0045, was "Shield mode"). */
+/** "How the shield hides" (decision 0045, was "Shield mode"), with "How covers look" (decision 0061). */
 @Composable
 fun ShieldModeScreen(
     viewModel: SettingsViewModel,
+    frostAvailability: @Composable () -> FrostAvailability = { rememberFrostAvailability() },
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
@@ -46,6 +48,13 @@ fun ShieldModeScreen(
         // Cover-first needs Android 14 (decisions 0005, 0009); older phones cover only ads, with a peek (0060). A note here, not on Home.
         if (viewModel.sdkInt < COVER_FIRST_MIN_SDK) {
             InfoCard(stringResource(R.string.warn_old_android_title), stringResource(R.string.warn_old_android_body))
+        }
+        // Decision 0061: how covers look sits with the mode, which decides the standard look.
+        val settings = state.settings
+        if (settings != null) {
+            GroupCard {
+                CoverLookBlock(settings, frostAvailability(), viewModel::setCoverLook, viewModel::setFrostStrength)
+            }
         }
     }
 }
