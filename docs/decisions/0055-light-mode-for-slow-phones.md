@@ -1,6 +1,6 @@
 # 0055. Light mode for slow phones
 
-- **Status:** Accepted 2026-12-19 (not shipped yet). Amended by 0057: Automatic follows the gender model in use
+- **Status:** Accepted 2026-12-19 (not shipped yet). Amended by 0057: Automatic follows the gender model in use. Amended by 0059: the rows apply with Hide people while scrolling off
 - **Date:** 2026-12-19
 - **Type:** Technical
 - **Affects:** `core:model` (`LightMode`, `FilterSettings.lightMode`, `FilterSettings.coverRest`), `core:policy` (`HidePolicy`, `HideRule.REST_COVERED`, `HideRule.REST_SHOWN`, `BiggestPeople`, `Track`), `core:detection` (`GenderClassifier.classifyFaceOnly`, `FaceAwareGenderClassifier`, `TensorRunner.openFastestTimed`, `TensorRunner.timeOneRun`, `DetectionModels.genderModelMillis`), `feature:shield` (`FrameAnalyzer`, `ShieldController`, `ShieldRuntime`, `ShieldStatus.genderModelMillis`, `ShieldModels.lightModeLine`, `report/CaptureLog`, `report/ShieldReportState`), `app` (`AdvancedShieldScreen`, `SettingsViewModel`, the `ShieldStatus` seam, `strings_light_mode.xml` in English and Arabic). Amends 0042, 0043, 0044, 0046, 0047, 0053 and 0054.
@@ -107,3 +107,8 @@ Advanced shield settings, first group, under Safety check first:
 - So the Automatic verdict can change once in a shield session: at that switch.
 - On a Galaxy M31 the graphics chip takes 233 ms. That is over 150 ms, so light mode stays on.
 - The Advanced settings line and the reports show the new time.
+
+## Amended by 0059 (2026-12-20)
+
+- With "Hide people while scrolling" off, people are still checked in special cases. Light mode and Cover the rest apply there.
+- So both rows are no longer dimmed with the switch off. They are still dimmed under All people, and Cover the rest with Light mode Off.

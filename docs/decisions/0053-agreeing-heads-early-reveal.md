@@ -1,6 +1,6 @@
 # 0053. New people: agreeing heads show them at once; Safety check first
 
-- **Status:** Accepted 2026-12-18 (not shipped yet). Threshold 0.92 for both targets, chosen by Ahmed after the models run below. Amended by 0055: light mode adds the rest to the rule order.
+- **Status:** Accepted 2026-12-18 (not shipped yet). Threshold 0.92 for both targets, chosen by Ahmed after the models run below. Amended by 0055: light mode adds the rest to the rule order. Amended by 0059: the Safety check first row is no longer dimmed with Hide people while scrolling off.
 - **Date:** 2026-12-18
 - **Type:** Technical
 - **Affects:** `core:policy` (`HidePolicy`, `HideRule`, `Votes`, `Track`, `Tracker`), `core:model` (`FilterSettings.safetyCheckFirst`), `feature:shield` (`FrameAnalyzer`, `ShieldController`, `report/CaptureLog`), `app` (`AdvancedShieldScreen`, `SettingsViewModel`, `strings_safety_check.xml` in English and Arabic). Amends 0042 for a track's first capture, and 0047 (a new Advanced row).
@@ -151,3 +151,8 @@ Ahmed asked for a switch in Advanced shield settings (2026-12-18). With it off, 
 - No person was shown and then covered again.
 - Ahmed chose 0.92 for both targets.
 - "0 of 500" bounds the true rate at about 0.6%, not at 0.
+
+## Amended by 0059 (2026-12-20)
+
+- With "Hide people while scrolling" off, people are still checked in special cases. Safety check first applies there.
+- So the row is no longer dimmed with the switch off. It is still dimmed under All people.

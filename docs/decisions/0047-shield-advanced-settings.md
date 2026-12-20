@@ -1,6 +1,6 @@
 # 0047. Advanced shield settings: the user chooses the shield's parts
 
-- **Status:** Accepted (amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false. Amended 2026-12-18: the ads-only mode covers Sponsored posts. Amended by 0053 (proposed): a Safety check first row. Amended by 0055: Light mode and Cover the rest rows. Amended by 0058: a Floating pause button switch on the main Settings screen)
+- **Status:** Accepted (amended by 0059: Hide people becomes Hide people while scrolling, the ads-only mode is gone. Amended 2026-12-17: the ads-only mode ships on Play too; rows in a build with `AD_COVER_ALLOWED` false. Amended 2026-12-18: the ads-only mode covers Sponsored posts. Amended by 0053 (proposed): a Safety check first row. Amended by 0055: Light mode and Cover the rest rows. Amended by 0058: a Floating pause button switch on the main Settings screen)
 - **Date:** 2026-12-17
 - **Type:** Business
 - **Affects:** `core:model` (`FilterSettings`, `AdWithNobody`), `core:policy` (`RiskEvaluator`, `AdCoverController`), `feature:shield` (`ShieldController`, `FrameAnalyzer`, `SkipLog`), `android/app` (Settings, Advanced shield settings, Home). Refines 0009, 0011, 0014 and 0021.
@@ -110,3 +110,17 @@ Both rows are dimmed with Hide people off and under All people. Cover the rest i
 - It is on by default. Off: the button never shows.
 - It is never dimmed. The button pauses the whole shield, so it also works with Hide people off (rule 2).
 - Rule 1 is unchanged. "Pause the shield" in its dialog uses the same pause, so the button then shows the paused look.
+
+## Amended by 0059 (2026-12-20): Hide people while scrolling
+
+Ahmed decided that users must not switch person hiding off completely.
+
+- The switch is now "Hide people while scrolling". Off stops the checks during normal scrolling only.
+- Full-screen ads, Reels and Shorts, and Sponsored posts are still checked for people, while their rows are on. Inside them the shield works as with the switch on.
+- The stored field and its key stay. Users who had it off now get person checks in those special cases.
+- Rule 1 changes. Off is refused when no special case can happen in this mode, on this phone, in this build. Blur after it shows always refuses. So does Android 11 to 13.
+- Rule 2 and its 2026-12-18 amendment are gone. No ad and no Sponsored post is covered without a person check.
+- Rule 3 changes. No row is dimmed for the switch. Home says "On, hiding women at risky moments only."
+- Rule 5 stays: the risky-moment rows work only in Cover risky moments first, on Android 14 or newer.
+- Rule 8 changes. `skip people_off` means no special case is on screen. A new line says `capture people_off <ad|short_video|sponsored> <package>`.
+- The table of each mode, the dialog texts and the strings are in decision 0059.

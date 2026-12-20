@@ -99,7 +99,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 **Core functionality that needs the API (paste):**
 
-> Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot` and `takeScreenshotOfWindow`), find people in them with a model that runs on the device, and draw an overlay (`TYPE_ACCESSIBILITY_OVERLAY`) that blurs or covers those people. It reads the class names and labels of on-screen elements (for example Close, Skip, Sponsored) to decide when to check sooner, to cover a Sponsored post in a feed while it checks that post for people, and to leave a gap over a Close button so the user can close an ad. It covers a full-screen ad while it checks the ad for people, and keeps it covered if a person in it needs hiding. The user can also choose to hide no people and only cover full-screen ads; each full-screen ad then stays covered until it closes. While an ad is covered, the screenshot is also searched for the ad's close button (X), so the cover can leave a gap over it. It also draws a small floating button, in the same kind of overlay. The user taps it to pause the shield for 15 minutes, or to turn the shield back on. The button acts on Ghadd only, and Settings can switch it off. The service performs no actions: it never taps, scrolls, types or sends Back or Home. Only if the user switches on "Help improve detection" in Settings, the app keeps the last minute of scaled-down screenshots, the screen text (password fields left out) and detection notes in its private storage, so the user can report a detection mistake. A report leaves the device only when the user shares it through Android's share sheet.
+> Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Accessibility Service to take screenshots of the screen (`AccessibilityService.takeScreenshot` and `takeScreenshotOfWindow`), find people in them with a model that runs on the device, and draw an overlay (`TYPE_ACCESSIBILITY_OVERLAY`) that blurs or covers those people. It reads the class names and labels of on-screen elements (for example Close, Skip, Sponsored) to decide when to check sooner, to cover a Sponsored post in a feed while it checks that post for people, and to leave a gap over a Close button so the user can close an ad. It covers a full-screen ad while it checks the ad for people, and keeps it covered if a person in it needs hiding. The user can also turn off the checks during normal scrolling; the shield then still checks full-screen ads, Sponsored posts and the start of Reels and Shorts for people. While an ad is covered, the screenshot is also searched for the ad's close button (X), so the cover can leave a gap over it. It also draws a small floating button, in the same kind of overlay. The user taps it to pause the shield for 15 minutes, or to turn the shield back on. The button acts on Ghadd only, and Settings can switch it off. The service performs no actions: it never taps, scrolls, types or sends Back or Home. Only if the user switches on "Help improve detection" in Settings, the app keeps the last minute of scaled-down screenshots, the screen text (password fields left out) and detection notes in its private storage, so the user can report a detection mistake. A report leaves the device only when the user shares it through Android's share sheet.
 
 **Why the API is needed:** no other Android API shows the content of other apps' screens without asking for screen-recording consent in every session. The overlay must sit above other apps.
 
@@ -121,18 +121,18 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 - While "Help improve detection" is on only: the text of the window in front, at most once a second, for the same rolling minute. Password fields are never read.
 - The foreground app's package name, to apply the user's list of apps the shield ignores.
 
-**Parts the user can switch off, and the ads-only mode (decision 0047):**
+**Parts the user can switch off (decisions 0047, 0059):**
 
-- In Settings → Screen shield → Advanced the user can switch parts of the shield off. The parts: hiding people, covering full-screen ads, the hole over an ad's X, the corner peek, covering a Sponsored post first (only the post, not the screen, decision 0049), and covering first at the start of Reels and Shorts. All are on by default.
-- The ads-only mode is one combination: Hide people off, Cover full-screen ads on. It is off by default. The user gets it only by switching Hide people off. It ships on Play too (decision 0011, amended 2026-12-17).
-- In the ads-only mode the shield hides no person and runs no detection model.
-- It covers each full-screen ad from the moment the ad's window opens until that window closes. No check uncovers it, because no person check runs. This is the same in every mode, also "Blur after it shows".
-- It needs Android 14 or later. On older phones Hide people cannot go off.
-- A full-screen ad is a window whose class name is on the ad rules list (`ad_rules.json`), for example AdMob's `AdActivity`. With the Sponsored posts switch on, the shield also covers each Sponsored post in a feed, only that post, while it shows (decision 0049, amended 2026-12-18). It covers nothing else in this mode.
-- The shield takes screenshots only while a full-screen ad is covered. It uses them only to find the ad's close button (X). With the hole over the X also off, it takes no screenshots at all.
-- The user still has every way out: the gap over the ad's close button, the corners that open after 5 seconds, the edges that open after the user's delay, and Android's own Back.
+- In Settings → Screen shield → Advanced the user can switch parts of the shield off. The parts: hiding people while scrolling, covering full-screen ads, the hole over an ad's X, the corner peek, covering a Sponsored post first (only the post, not the screen, decision 0049), and covering first at the start of Reels and Shorts. All are on by default.
+- "Hide people while scrolling" off stops the checks during normal scrolling: no screenshots and no detection model there.
+- The shield still checks people in three special cases, while their rows are on: a full-screen ad, a Reels or Shorts player, and a Sponsored post (only inside that post).
+- Inside a special case the shield works exactly as with the switch on. A full-screen ad is covered, checked for people, and shown after a short check of about 2 seconds when nobody needs hiding.
+- The user cannot switch person hiding off completely. If no special case would be left, the app refuses and offers to pause the shield instead.
+- It needs Android 14 or later. On older phones "Hide people while scrolling" cannot go off.
+- A full-screen ad is a window whose class name is on the ad rules list (`ad_rules.json`), for example AdMob's `AdActivity`.
+- The user still has every way out of a covered ad: the gap over the ad's close button, the corners that open after 5 seconds, the edges that open after the user's delay, and Android's own Back.
 - The shield does not block, skip, mute, close or change the ad. The ad runs under the cover. The shield performs no accessibility actions.
-- Section 8 explains the review risk of this mode, and what to tell the reviewer.
+- Section 8 explains the review risk of covering ads, and what to tell the reviewer.
 
 **What the service does not do:**
 
@@ -166,7 +166,7 @@ If the video must be shorter, drop the pause shot and keep the shots from 0:05 t
 
 The floating pause button (decision 0058) is on by default, so a new recording shows it over other apps. The video approved on 2026-12-18 does not show it. In a new take, either tap it in the 1:15 shot ("One tap pauses the shield"), or switch it off in Settings first.
 
-The video shows the default settings. If the reviewer asks to see the ads-only mode, record a short extra clip. Open Advanced and switch Hide people off. Open a full-screen test ad: it stays covered, with the gap over its close button. The user closes it with that button.
+The video shows the default settings. With "Hide people while scrolling" off, ads behave as in the 1:05 to 1:15 shot, so no extra clip is needed.
 
 ## 4. Foreground service declarations
 
@@ -271,7 +271,7 @@ Expected result: the lowest rating (Everyone, PEGI 3, and the matching local rat
 
 If the form asks whether the app appeals to children, answer No. The app has no child-directed themes or characters.
 
-**Ads.** The app contains no ads. It does not block ads in other apps in the `play` build. The screen shield draws a cover over full-screen ads on the screen (sections 3 and 8). By default it covers an ad for a check of about 2 seconds. It keeps the ad covered until it ends when a person in it needs hiding. The user can also keep every ad covered to its end: "Keep it covered to the end", or the ads-only mode.
+**Ads.** The app contains no ads. It does not block ads in other apps in the `play` build. The screen shield draws a cover over full-screen ads on the screen (sections 3 and 8). By default it covers an ad for a check of about 2 seconds. It keeps the ad covered until it ends when a person in it needs hiding. The user can also keep every ad covered to its end: "Keep it covered to the end".
 
 **Other App content forms:** Data safety (section 5), Advertising ID (not used), Government (no), Financial (none), Health (none).
 
@@ -413,28 +413,24 @@ Play shows only `<b>`, `<i>` and `<br>`. If the console shows the tags as text, 
 - The reveal step is real: an ad with nobody to hide is uncovered after a short check of about 2 seconds (decision 0014, item 23). The cover stays only on a flagged ad, until it ends, with a way out for the user.
 - The `play` build ships no ad-network block lists. The one "observe" list never blocks (decision 0027).
 - The purpose is to protect the user's own gaze, not to remove ads. The listing says so, and does not say "ad blocker".
-- The ads-only mode is off by default. The user gets it only by switching Hide people off in Advanced.
+- Every ad cover is part of a person check. "Hide people while scrolling" off still checks full-screen ads for people (decision 0059).
 
-**The highest risk: the ads-only mode.** Decision 0047 lets the user switch Hide people off and keep Cover full-screen ads on (section 3). It ships on Play too, as an accepted risk (decisions 0007 and 0011, amended 2026-12-17).
+**The highest risk: "Keep it covered to the end".** Decision 0047 lets the user keep every full-screen ad covered until it ends, also with nobody in it. It is off by default, and it ships on Play too (decision 0011).
 
-- Every full-screen ad stays covered until its window closes. No check uncovers it.
-- With the Sponsored posts switch on, each Sponsored post in a feed also stays covered while it shows (decision 0047, amended 2026-12-18).
-- No person check runs, so the cover is not part of a check for people. A reviewer can read the mode as an ad blocker.
+- An ad with nobody in it then stays covered for its whole length. A reviewer can read that as an ad blocker.
 - The Device and Network Abuse policy (https://support.google.com/googleplay/android-developer/answer/9888379) counts interference with another app's ads as a violation. It names no exception for a choice the user makes.
-- "Keep it covered to the end" (decision 0047) gives the same result for an ad with nobody in it, with Hide people on. It is also off by default.
-- If Play objects to ad covering, the fallback below removes the ads-only mode with the rest of the ad cover.
+- The ads-only mode of decision 0047 is gone (decision 0059). "Hide people while scrolling" off still checks every full-screen ad for people.
+- If Play objects to ad covering, the fallback below removes this choice with the rest of the ad cover.
 
 **What to show a reviewer:** the video clip at 1:05 to 1:15: cover, check, reveal if safe, the gap over the ad's own Close button, and the user closing the ad with it. Put this sentence in the notes to the reviewer:
 
 > The shield covers a full-screen ad for a short time so the person-detector can check it before the user sees it. The ad is not blocked, skipped, closed or changed. The ad is revealed after a short check of about 2 seconds that finds nobody the user chose to hide. If such a person appears, the ad stays covered until it ends, and the user can still reach its Close button. The user always closes ads themselves, with the ad's own close button or Android's own Back. The shield never taps, scrolls, types or performs any action.
 
-Tell the reviewer about the ads-only mode too. Do not wait for them to find it. Put this paragraph after the sentence above:
+Tell the reviewer about "Keep it covered to the end" too. Do not wait for them to find it. Put this paragraph after the sentence above:
 
-> In Settings, Screen shield, Advanced, the user can switch off hiding people and keep only the ad cover. It is off by default. Users choose it when they do not want to see ad images at all, for the same reason as the rest of the app. Each full-screen ad then stays covered until it closes. A second option, "Keep it covered to the end", does the same while hiding people stays on. The ad is not blocked, skipped, closed, muted or changed, and the app does not block its network traffic. The user closes it with the ad's own close button, through a gap in the cover, or with Android's own Back.
+> In Settings, Screen shield, Advanced, the user can choose to keep every full-screen ad covered until it ends. It is off by default. Users choose it when they do not want to see ad images at all, for the same reason as the rest of the app. The ad is not blocked, skipped, closed, muted or changed, and the app does not block its network traffic. The user closes it with the ad's own close button, through a gap in the cover, or with Android's own Back. Turning off the person checks while scrolling does not change how ads are handled: they are still checked for people.
 
-If the reviewer asks to see it, record the extra clip in section 3.
-
-**Signs of a problem:** a policy email naming "Device and Network Abuse" or "Accessibility API", an update rejected after the first release, a rejection that names ad covering or the ads-only mode, or a request to remove the declaration.
+**Signs of a problem:** a policy email naming "Device and Network Abuse" or "Accessibility API", an update rejected after the first release, a rejection that names ad covering or "Keep it covered to the end", or a request to remove the declaration.
 
 **Fallback plan (decision 0011).** The switch is the BuildConfig boolean `AD_COVER_ALLOWED`, one per flavor, in `android/app/build.gradle.kts`. It is true in both flavors. The Gradle property `-Pghadd.adCoverAllowed=false` builds a flavor with it false, for tests.
 
@@ -443,10 +439,10 @@ With the switch false:
 - The shield covers no whole full-screen ad, and covers no Sponsored post first.
 - Ad signals only make the shield check sooner: DNS hints, ad windows and Sponsored labels.
 - The shield covers only the people it detects.
-- Hide people stays on, so the ads-only mode is gone. Advanced hides the ad rows and the Sponsored row.
+- "Hide people while scrolling" stays on. Advanced hides the ad rows and the Sponsored row.
 - Home and Settings never say that the shield covers full-screen ads.
 - The stored settings do not change.
-- The switch removes all ad covering on Play. It cannot remove only the ads-only mode.
+- The switch removes all ad covering on Play. It cannot remove only "Keep it covered to the end".
 
 To try it before a rejection: `cd android && ./gradlew assemblePlayDebug -Pghadd.adCoverAllowed=false` (release checklist, section A).
 

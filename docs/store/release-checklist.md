@@ -9,7 +9,7 @@ Order: GitHub APK first, then F-Droid (optional, slow), then Play (decisions 001
 - [ ] The Play fallback switch works (decision 0011). Build `play` with ad covering off: `cd android && ./gradlew assemblePlayDebug -Pghadd.adCoverAllowed=false`. Install it on a test phone with Android 14 or later, and check:
   - [ ] A full-screen test ad is not covered. A person in the ad is covered.
   - [ ] A Sponsored post is not covered first.
-  - [ ] Settings → Screen shield → Advanced shows no ad rows and no Sponsored row. Hide people cannot go off.
+  - [ ] Settings → Screen shield → Advanced shows no ad rows and no Sponsored row. "Hide people while scrolling" cannot go off.
   - [ ] Home says whom the shield hides. It never says "Covers full-screen ads."
   - [ ] With "Help improve detection" on, logcat (tag `GhaddDebug`) shows `skip ad_cover_not_allowed` for the ad.
   - [ ] Then install the normal `play` build again. Without the property, both flavors cover ads.

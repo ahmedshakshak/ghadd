@@ -1,6 +1,6 @@
 # 0011. Cover-first for ads on Play too
 
-- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s first, item 23; corners and an X search, item 27; the Close ad button was removed. Amended 2026-12-17: the ads-only mode ships on Play too; the fallback switch `AD_COVER_ALLOWED` exists)
+- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s first, item 23; corners and an X search, item 27; the Close ad button was removed. Amended 2026-12-17: the ads-only mode ships on Play too; the fallback switch `AD_COVER_ALLOWED` exists. Amended by 0059: the ads-only mode is gone)
 - **Date:** 2026-12-15
 - **Type:** Policy
 - **Affects:** `feature:shield`, `core:policy` (`RiskEvaluator`, `AdRules`), `play` flavor, Play declarations. Since 2026-12-17 also `app/build.gradle.kts` (`AD_COVER_ALLOWED`), `core:model` (`FilterSettings.withAdCoverAllowed`), `android/app` (Advanced shield settings, Home)
@@ -76,3 +76,12 @@ Release the APK first, so a Play rejection does not block launch.
 - The switch removes all ad covering on Play, not only the ads-only mode. No narrower switch exists.
 - Tests with the switch false: `FilterSettingsTest`, `RiskEvaluatorTest`, `ShieldControllerTest`, `SettingsViewModelTest`, `AdvancedShieldScreenTest`, `HomeScreenTest`.
 - The release checklist builds `play` with the switch off and tests it on a phone before each Play release.
+
+## Amended by 0059 (2026-12-20): the ads-only mode is gone
+
+- "Hide people" became "Hide people while scrolling". Off no longer keeps every ad covered to its end.
+- With the switch off, a full-screen ad is covered first and checked for people, as with the switch on. It shows after its checks unless "Keep it covered to the end" is on.
+- So every ad cover is again part of a person check. The highest Play risk of the 2026-12-17 amendment is gone.
+- "Keep it covered to the end" stays, off by default. It is now the only way to keep an ad with nobody in it covered.
+- With `AD_COVER_ALLOWED` false nothing changes: the switch stays on.
+- `docs/store/play-console.md` sections 3, 6 and 8 and `play-disclosures.md` section 4 were updated. Ahmed updates the Accessibility declaration in Play Console.
