@@ -573,6 +573,10 @@ internal class ShieldController(
             logSkip(packageName, if (foregroundPackage == null) SkipReason.FRONT_APP_UNKNOWN else SkipReason.NOT_APP_WINDOW)
             return
         }
+        if (lateWindowEvent(packageName, className, windowId)) {
+            note("ad window event ignored: window $windowId is gone")
+            return
+        }
         if (packageName != foregroundPackage) {
             foregroundPackage = packageName
             report.frontApp = packageName
@@ -613,6 +617,22 @@ internal class ShieldController(
         val raised = onScreenChange(structural = true, atMillis)
         if (raised || (adCover != null && adCover !== adBefore)) metrics.record(ShieldMetric.COVER_FIRST, uptime() - atMillis)
         requestTree(atMillis)
+    }
+
+    /**
+     * Decision 0014: a covered ad ends when another window comes to the front. A late event of the
+     * same app from a window Android no longer lists is not that: on a cold start, Android 16 sends
+     * the app's starting window after the ad's own (emulator, 2026-12-20). The ad's window is still listed.
+     */
+    private fun lateWindowEvent(
+        packageName: String,
+        className: String,
+        windowId: Int,
+    ): Boolean {
+        val ad = adWindow ?: return false
+        if (adCover == null || packageName != foregroundPackage || windowId == ad) return false
+        if (rules?.adScreen(className) != null) return false
+        return platform.windowBounds(windowId) == null && platform.windowBounds(ad) != null
     }
 
     /**

@@ -82,7 +82,10 @@ class ShieldControllerTest {
         /** The front window's visible bounds; null means the whole screen. */
         var window: BoundingBox? = null
 
-        override fun windowBounds(windowId: Int): BoundingBox = window ?: screenBounds
+        /** Windows Android no longer lists: their bounds are unknown. */
+        val gone = HashSet<Int>()
+
+        override fun windowBounds(windowId: Int): BoundingBox? = if (windowId in gone) null else window ?: screenBounds
 
         override suspend fun capture(
             windowId: Int?,
@@ -2579,6 +2582,37 @@ class ShieldControllerTest {
                 h.controller.onContentChanged(app, 8, structural = true) { true }
                 advanceTimeBy(2_000)
                 assertEquals(mode.name, captures, h.platform.captures.size)
+            }
+        }
+
+    /** Android 16 emulator, 2026-12-20: a cold start sent the app's starting window after the ad's own. */
+    @Test
+    fun `a late event of a window Android no longer lists does not end a covered ad`() =
+        runTest {
+            for (people in listOf(true, false)) {
+                val h = harness()
+                h.sink.recording = true
+                h.platform.textured = true
+                h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+                h.start(settings(mode = ShieldMode.SMART_STRICT).copy(hidePeople = people))
+                h.controller.onWindowChanged(app, adActivity, 7, true)
+                runCurrent()
+                h.platform.gone.add(6)
+                h.controller.onWindowChanged(app, "android.widget.FrameLayout", 6, true)
+                advanceTimeBy(3_000)
+                assertEquals(
+                    "people $people",
+                    ShroudReason.AD,
+                    h.platform.scene.shroud
+                        ?.reason,
+                )
+                assertEquals("people $people", 7, h.controller.coveredAdWindow)
+                assertTrue("${h.sink.notes}", h.sink.notes.contains("ad window event ignored: window 6 is gone"))
+                // A listed window of the app ends it, as before.
+                h.controller.onWindowChanged(app, "MainActivity", 8, true)
+                runCurrent()
+                assertNull("people $people", h.controller.coveredAdWindow)
+                advanceUntilIdle()
             }
         }
 
