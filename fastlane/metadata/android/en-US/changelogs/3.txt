@@ -1,0 +1,7 @@
+• Light mode for slower phones: checks the 2 biggest people, faces only. It turns on by itself.
+• Slower phones download a faster model once, on Wi-Fi only.
+• Floating pause button: one tap pauses the shield for 15 minutes.
+• Hide people while scrolling: when off, full-screen ads, Reels and Sponsored posts are still checked.
+• Safety check first, and a reset for each part.
+• Android 11 to 13 now cover full-screen ads.
+• Fewer flashes while scrolling, and fixes.
