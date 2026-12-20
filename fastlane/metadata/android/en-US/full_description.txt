@@ -14,7 +14,7 @@ It has two layers. Use either one or both.
 <b>Screen shield (Accessibility Service)</b>
 • Finds people on your screen with a model that runs on your phone. It blurs or covers the people you chose: women, men, or all people.
 • "Blur after it shows" blurs people.
-• "Cover risky moments first" (default) covers first at risky moments, such as full-screen ads and the start of short videos. It checks, then uncovers if it is safe. Cover-first needs Android 14 or later. Older phones use Blur.
+• "Cover risky moments first" (default) covers first at risky moments, such as full-screen ads and the start of short videos. It checks, then uncovers if it is safe. Cover-first needs Android 14 or later. Android 11 to 13 cover only full-screen ads first, with a short check; the rest uses Blur.
 • "Cover every change first" (beta) covers more of the screen.
 • Apps the shield ignores, and a pause from Home: 15 minutes, 1 hour, a custom time, or until you turn it back on.
 • Screenshots are checked in memory and thrown away. Ghadd never sends them. Only if you switch on "Help improve detection" does it keep the last minute on your phone, for a report you share yourself. The shield never taps, scrolls or types in other apps, and never performs any action for you.

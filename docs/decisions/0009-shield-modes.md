@@ -1,6 +1,6 @@
 # 0009. Shield modes: Blur, Smart Strict (default), Strict everywhere (beta)
 
-- **Status:** Accepted (amended 2026-12-16: DNS ad hints check sooner, no cover; amended by 0049, 2026-12-17: a Sponsored post is covered at its own frame, not the window)
+- **Status:** Accepted (amended 2026-12-16: DNS ad hints check sooner, no cover; amended by 0049, 2026-12-17: a Sponsored post is covered at its own frame, not the window; amended by 0060: Android 11 to 13 cover full-screen ads first, with a peek)
 - **Date:** 2026-12-15
 - **Type:** Business
 - **Affects:** `core:model` (`ShieldMode`), `core:policy` (`RiskEvaluator`), `feature:shield`, `app` settings
@@ -36,3 +36,9 @@ In CapCut a DNS ad lookup raised a full cover and dropped it twice within 3 s, w
 - A DNS ad-domain event no longer makes the risk HIGH. It never raises a shroud by itself.
 - For 3 s after it, the shield checks the screen at once and checks each change without the 80 ms wait. Android's limit of about 3 captures a second stays.
 - A known ad screen in front is still covered first (`AD_SCREEN`). People a check finds are covered as usual.
+
+## Amended by 0060 (2026-12-20): full-screen ads on Android 11 to 13
+
+- On Android 11 to 13 both cover-first modes cover a full-screen ad first, then peek at it once or twice.
+- Everything else falls back to Blur there, as before: Reels, Shorts, Sponsored posts, DNS hints and Strict everywhere.
+- Blur after it shows covers no ad, on any phone.

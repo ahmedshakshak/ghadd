@@ -1,6 +1,6 @@
 # 0014. Close button on covered ads
 
-- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s before it shows, item 23; ways out when no close button is found, item 27; the Close ad button was removed the same day; amended by 0059: a late event of a gone window does not end a covered ad)
+- **Status:** Accepted (amended 2026-12-16: a flagged ad stays covered until it closes; an ad settles for 2 s before it shows, item 23; ways out when no close button is found, item 27; the Close ad button was removed the same day; amended by 0059: a late event of a gone window does not end a covered ad; amended by 0060: the ways out on Android 11 to 13)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:policy` (`CloseButtonFinder`, `XShapeDetector`, `AdCoverController`), `feature:shield` (`CornerGlyphSearch`, `ShieldController`, `OverlayRenderer`), `app` settings
@@ -107,3 +107,12 @@ On the Android 16 emulator, a cold start of a test ad app ended the ad cover aft
 - Another listed window of the app still ends the ad. So does the ad's window leaving the list.
 - Debug log: `ad window event ignored: window <id> is gone`.
 - Unit test: `ShieldControllerTest`, a late event of a window Android no longer lists.
+
+## Amended by 0060 (2026-12-20): ways out on Android 11 to 13
+
+- A covered ad on Android 11 to 13 is checked by one or two peeks, not by captures under the cover.
+- The corner peek after 5 s, the edges after the user's delay and Android's Back work as on Android 14.
+- The cut-out over a Close button from the element tree works as on Android 14.
+- The X search runs on the peek frames only. Item 27's "Android 11 to 13 captures show our cover, so they are not searched" no longer holds for them.
+- No once-a-second X search there: a covered ad gets no capture after its peeks.
+- An ad shown after its peek follows the sticky rule above: anyone who needs hiding covers it until it ends.

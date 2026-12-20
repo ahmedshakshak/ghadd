@@ -63,3 +63,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0057](0057-gpu-gender-model-on-slow-phones.md) | Slow phones run the gender model on the graphics chip, only when it is faster | Technical | Accepted 2026-12-20 (not shipped yet; not measured on a phone) |
 | [0058](0058-floating-pause-button.md) | Floating pause button for the screen shield: tap to pause 15 minutes, drag to the X to hide | Business | Accepted 2026-12-20 (not shipped yet) |
 | [0059](0059-hide-people-while-scrolling.md) | Hide people while scrolling: off stops checks while scrolling; full-screen ads, Reels and Sponsored posts are still checked | Business | Accepted 2026-12-20 (not shipped yet) |
+| [0060](0060-old-phone-ad-peek.md) | Android 11 to 13 cover full-screen ads, then peek at them with one short screenshot | Technical | Accepted 2026-12-20 (not shipped yet; measured on an emulator only) |

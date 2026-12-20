@@ -1,6 +1,6 @@
 # 0036. Shield feedback and reliability: fail closed, wrong covers, staying alive
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 15: shown ads, DNS hints; by item 25: the shield never stops without a word)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 15: shown ads, DNS hints; by item 25: the shield never stops without a word; amended by 0060: no ad cover without models on Android 11 to 13)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:shield` (`ShieldController`, `ShieldHost`, `AdRulesProvider`; item 25: `ShieldRuntime`, `ShieldWindows`, `CaptureScheduler`, `FrontAppWatch`, `report/SkipLog`), `app` (Home, Settings, About, Diagnostics, "Keep the shield running", the stop notice). Amends 0029: the "3 failed captures" rule and "no models: hide nothing".
@@ -110,3 +110,9 @@ At 20:19 Facebook was in front, the shield was on and not paused, yet nothing in
 
 - Consequence: one read of the window list every 3 s at most, only while events start no capture. On a still screen nothing runs.
 - Consequence: with a static app in front and another window sending events (for example a floating video), the shield checks the front app every 3 s.
+
+## Amended by 0060 (2026-12-20)
+
+- Android 11 to 13 now cover full-screen ads, with a peek.
+- Without models they still do no work: a peek needs the models. So no ad is covered there without models.
+- The self-heal ignores events under a covered ad on Android 11 to 13. No capture is expected there.

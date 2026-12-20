@@ -117,6 +117,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 - Screenshots, up to three per second and only after the screen changes. Each is checked in memory and discarded. While "Help improve detection" is on, a scaled-down copy is kept for about a minute (decision 0046).
 - While a full-screen ad is covered, each screenshot is also searched at its four corners for the ad's close button (X) (decision 0014). The user can switch this search off ("Hole over the ad's X").
+- Android 11 to 13 have only screenshots of the whole display, which show Ghadd's own cover. There the shield lifts its cover for about a twentieth of a second, takes one screenshot of the ad, and covers it again. It does this at most twice per ad (decision 0060). The ad may flash for that moment.
 - Class names, view ids and short labels of on-screen elements, to find Close, Skip and Sponsored. For a Sponsored post it also reads the bounds of the post and its list, so it covers only that post, not the screen (decision 0049).
 - While "Help improve detection" is on only: the text of the window in front, at most once a second, for the same rolling minute. Password fields are never read.
 - The foreground app's package name, to apply the user's list of apps the shield ignores.
@@ -128,7 +129,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 - The shield still checks people in three special cases, while their rows are on: a full-screen ad, a Reels or Shorts player, and a Sponsored post (only inside that post).
 - Inside a special case the shield works exactly as with the switch on. A full-screen ad is covered, checked for people, and shown after a short check of about 2 seconds when nobody needs hiding.
 - The user cannot switch person hiding off completely. If no special case would be left, the app refuses and offers to pause the shield instead.
-- It needs Android 14 or later. On older phones "Hide people while scrolling" cannot go off.
+- Reels, Shorts and Sponsored posts need Android 14 or later. On Android 11 to 13 only full-screen ads are a special case (decision 0060). There "Hide people while scrolling" can go off only while "Cover full-screen ads" is on.
 - A full-screen ad is a window whose class name is on the ad rules list (`ad_rules.json`), for example AdMob's `AdActivity`.
 - The user still has every way out of a covered ad: the gap over the ad's close button, the corners that open after 5 seconds, the edges that open after the user's delay, and Android's own Back.
 - The shield does not block, skip, mute, close or change the ad. The ad runs under the cover. The shield performs no accessibility actions.
@@ -321,7 +322,7 @@ It has two layers. Use either one or both.
 <b>Screen shield (Accessibility Service)</b>
 • Finds people on your screen with a model that runs on your phone. It blurs or covers the people you chose: women, men, or all people.
 • "Blur after it shows" blurs people.
-• "Cover risky moments first" (default) covers first at risky moments, such as full-screen ads and the start of short videos. It checks, then uncovers if it is safe. Cover-first needs Android 14 or later. Older phones use Blur.
+• "Cover risky moments first" (default) covers first at risky moments, such as full-screen ads and the start of short videos. It checks, then uncovers if it is safe. Cover-first needs Android 14 or later. Android 11 to 13 cover only full-screen ads first, with a short check; the rest uses Blur.
 • "Cover every change first" (beta) covers more of the screen.
 • Apps the shield ignores, and a pause from Home: 15 minutes, 1 hour, a custom time, or until you turn it back on.
 • Screenshots are checked in memory and thrown away. Ghadd never sends them. Only if you switch on "Help improve detection" does it keep the last minute on your phone, for a report you share yourself. The shield never taps, scrolls or types in other apps, and never performs any action for you.
@@ -373,7 +374,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 <b>ستر الشاشة (خدمة «إمكانية الوصول»)</b>
 • يكتشف الأشخاص على شاشتك بنموذج يعمل على هاتفك، ثم يموّه أو يغطّي من اخترتهم: النساء أو الرجال أو الجميع.
 • «تمويه بعد الظهور»: يموّه الأشخاص.
-• «تغطية ذكية» (الافتراضي): يغطّي الشاشة أولًا في اللحظات الخطرة، مثل إعلانات ملء الشاشة وبداية المقاطع القصيرة، ثم يفحص ويكشف ما هو آمن. التغطية المسبقة تحتاج إلى أندرويد 14 أو أحدث، والهواتف الأقدم تستخدم التمويه.
+• «تغطية ذكية» (الافتراضي): يغطّي الشاشة أولًا في اللحظات الخطرة، مثل إعلانات ملء الشاشة وبداية المقاطع القصيرة، ثم يفحص ويكشف ما هو آمن. التغطية المسبقة تحتاج إلى أندرويد 14 أو أحدث، وفي أندرويد 11 إلى 13 لا تُغطّى أولًا إلا إعلانات ملء الشاشة مع فحص قصير، وما سواها يُموَّه.
 • «تغطية شاملة» (تجريبية): تغطّي جزءًا أكبر من الشاشة.
 • تطبيقات مستثناة من ستر الشاشة، وإيقاف مؤقت من الصفحة الرئيسية: 15 دقيقة، أو ساعة، أو مدة أخرى، أو حتى استئنافه يدويًا.
 • تُفحص لقطات الشاشة في الذاكرة ثم تُحذف، ولا يرسلها غضّ أبدًا. ولا يحتفظ بآخر دقيقة على هاتفك إلا إذا فعّلت «المساعدة في تحسين الكشف»، وذلك لتقرير لا يُرسَل إلا إذا شاركته بنفسك. ولا يضغط ستر الشاشة أو يمرّر أو يكتب في التطبيقات الأخرى، ولا ينفّذ أي إجراء نيابةً عنك.

@@ -1,6 +1,6 @@
 # 0021. Shield policy thresholds and the ad rules format
 
-- **Status:** Accepted (hide policy and re-classification amended by 0042: a reveal needs two agreeing votes; Sponsored trigger amended by 0049: it covers each post at its own frame, not the window; amended by 0059: Reels with Hide people while scrolling off)
+- **Status:** Accepted (hide policy and re-classification amended by 0042: a reveal needs two agreeing votes; Sponsored trigger amended by 0049: it covers each post at its own frame, not the window; amended by 0059: Reels with Hide people while scrolling off; amended by 0060: full-screen ads on Android 11 to 13)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:policy`, `feature:shield`, `android/feature/shield/src/main/assets/ad_rules.json`, `docs/architecture/ad-rules-format.md`
@@ -77,3 +77,8 @@ Decisions 0006, 0009, 0011, 0012 and 0014 say what the shield does. They leave t
 - Each start and scroll still raises HIGH for 2 s. Changes are checked for as long as the player shows.
 - When a tree read no longer finds the player, checks stop and covers go.
 - `RiskEvaluator.specialCase` names the special case on screen.
+
+## Amended by 0060 (2026-12-20)
+
+- "Below API 34, both cover-first modes fall back to Blur" keeps one exception: a full-screen ad window is HIGH (`AD_SCREEN`) on Android 11 to 13 too, in both cover-first modes.
+- `AdCoverController` takes `settleChecks`: 1 on Android 11 to 13, where one peek decides. The 2 s still hold.

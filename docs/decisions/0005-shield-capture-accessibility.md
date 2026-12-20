@@ -1,6 +1,6 @@
 # 0005. Shield capture: Accessibility Service screenshots
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by 0060: Android 11 to 13 cover full-screen ads and peek at them)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `feature:shield` (`GhaddAccessibilityService`, `CaptureScheduler`)
@@ -27,3 +27,10 @@ Capture with **Accessibility Service screenshots**:
 ## Alternatives considered
 
 - **MediaProjection:** needs consent every session, shows a recording chip, and stops each time the phone locks.
+
+## Amended by 0060 (2026-12-20): a short peek on Android 11 to 13
+
+- Cover-first still needs Android 14, with one exception: a full-screen ad.
+- On Android 11 to 13 the ad is covered at once. 2 s later the shield lifts its covers for one display screenshot, then covers again.
+- The flash measured about 20 to 65 ms on an emulator. Not measured on an Android 11 to 13 phone yet.
+- Reels, Shorts and Sponsored posts still need Android 14.

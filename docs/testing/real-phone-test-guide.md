@@ -4,7 +4,7 @@ Use Ghadd on your own phone for 3 to 5 days before the release. Find crashes, br
 
 ## 1. Before you start
 
-- You need Android 11 or later. Cover-first ("Cover risky moments first") needs Android 14 or later.
+- You need Android 11 or later. Cover-first ("Cover risky moments first") needs Android 14 or later. Android 11 to 13 cover only full-screen ads first, with a short peek (decision 0060).
 - Write down the phone model, the Android version and the maker's skin (for example One UI, HyperOS).
 - Install the test APK: `dist/ghadd-1.0.0-arm64-v8a-test.apk`.
   - It is the release build (minified, pinned models), signed with a local test key.
@@ -73,6 +73,7 @@ Use the phone as normal. Also do each check below at least once. Mark each one a
 | S4 | Find a Sponsored post on Instagram or Facebook | Only that post is covered first, for about a third of a second, then shown. People in it keep their own covers. The rest of the feed stays visible. The cover moves with the post while it shows. Scrolling on, the post is not covered again. Scrolled away, it leaves no cover behind. |
 | S4b | In Advanced, switch "Hide people while scrolling" off. Scroll the Instagram or Facebook feed, then find a Sponsored post | The feed is not checked: people in normal posts show. A Sponsored post is covered first, then shown; people inside it get their own covers, people outside it do not. Then open Reels or Shorts: people are covered on every swipe. Then open a game with a full-screen ad: it is covered and checked as in S5. Switch it back on after the test |
 | S5 | Play a free game with full-screen ads | The ad is covered first ("Checking this ad…") and shown after 3 safe checks, at least 2 s in. If a person is found, it stays covered ("An ad is playing. It stays covered until it ends."). Ways out: a gap over the ad's own X, the four corners 5 s after the ad opened, the edges after your delay (default 30 s), Android's Back. Ghadd presses nothing. With "Help improve detection" on, `adb logcat -s GhaddDebug` shows an `ad x …` line per check |
+| S5b | Android 11 to 13 only: play a free game with full-screen ads | The ad is covered at once. About 2 s later it flashes for a moment (the peek). Nobody in it: it shows, and a person who appears later covers it again. A person in it: it stays covered ("An ad is playing…"), the corners open after 5 s, Back works. `adb logcat -s GhaddShield` shows one `ad peek 1: uncovered … ms, screenshot … ms, …` line per peek. Note the uncovered times, and whether a line says `cover in frame` |
 | S6 | Pull down the notification shade over a covered picture | The shade has no cover on it |
 | S7 | Type with the keyboard over a page with people | Covers still work |
 | S8 | Open a banking app with the shield on | It opens. If not, tap Pause next to Screen shield on Home, and note the app name |
