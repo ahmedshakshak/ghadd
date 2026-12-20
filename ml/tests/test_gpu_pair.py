@@ -93,8 +93,29 @@ def test_gpu_section_needs_the_face_path(with_faces):
         (lambda gpu: gpu["faceGender"].pop("fusion"), "schema"),
         (lambda gpu: gpu["faceGender"]["fusion"].update(faceSure=0.4), "schema"),
         (lambda gpu: gpu["genderClassifier"].pop("sha256"), "schema"),
+        (lambda gpu: gpu.pop("genderClassifier"), "schema"),
         (lambda gpu: gpu["faceGender"].update(file="other.tflite"), "one file"),
+        (lambda gpu: gpu["faceGender"].update(sha256="7" * 64), "describes it differently"),
         (lambda gpu: gpu["faceGender"].update(inputSize=16), "describes it differently"),
+        (lambda gpu: gpu["faceGender"].update(layout="NHWC"), "describes it differently"),
+        (lambda gpu: gpu["faceGender"]["normalize"].update(mean=[0, 0, 0]), "describes it differently"),
+        (lambda gpu: gpu["faceGender"]["resize"].update(padColor=[1, 1, 1]), "describes it differently"),
+        (lambda gpu: gpu["faceGender"]["output"].update(dim=3), "3 weights"),
+        (
+            lambda gpu: (gpu["faceGender"]["output"].update(dim=1), gpu["faceGender"]["head"].update(weights=[1.0])),
+            "differently",
+        ),
+        (
+            lambda gpu: [
+                e.update(inputType="int8", quantization={"scale": 0.02, "zeroPoint": 0}) for e in gpu.values()
+            ],
+            "float32",
+        ),
+        (lambda gpu: [e.update(file="gender.tflite", sha256="1" * 64, size=1) for e in gpu.values()], "another model"),
+        (
+            lambda gpu: [e.update(file="detector.tflite") for e in gpu.values()],
+            "describes it differently|another model",
+        ),
         (lambda gpu: gpu["genderClassifier"]["head"].update(weights=[1.0]), "2 weights"),
     ],
 )

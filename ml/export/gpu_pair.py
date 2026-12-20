@@ -2,7 +2,8 @@
 
 Used by export.package. export.classifier, export.face_gender and export.variants write the logits it reads.
 
-- Calibration: each GPU head's logits are multiplied by a factor of 1 or less, chosen on validation answers.
+- Calibration: each GPU head trains with the default head's L2 strength (export.variants). Then its logits are
+  multiplied by a factor of 1 or less, chosen on validation answers.
 - Gate: on the test sets, the calibrated pair may not make more sure errors than the default pair.
 - The `gpu` section of models.json and its part of report.md.
 
@@ -260,7 +261,8 @@ def section_lines(result: Result) -> list[str]:
         ]
     if "calibration" in numbers:
         lines += [
-            "Calibration: each GPU head's logits are multiplied by a factor of 1 or less. The factor comes from "
+            "Calibration: each GPU head trains with the default head's L2 strength, on the GPU file's own "
+            "embeddings. Then its logits are multiplied by a factor of 1 or less. The factor comes from "
             "validation answers: answers on train crops from heads that did not train on them. It is the largest "
             f"factor where the GPU head makes no more sure errors than the default head in {config.GPU_CONFIDENCE:.0%} "
             f"of {config.GPU_DRAWS:,} random draws of validation crops, each the size of the test set. Sure error: "

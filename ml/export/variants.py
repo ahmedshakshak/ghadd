@@ -14,7 +14,8 @@ Writes <out>/<variant>/:
 - variant.json: settings, the variant's own body and face heads, checks, run times, and `error` if a step failed.
 
 The heads train as the shipped heads do (export.classifier and export.face_gender with --ship-only): on the file's
-own embeddings of the same train crops. export.variants_report compares all of it with gender.tflite.
+own embeddings of the same train crops. With --default-classifier and --default-face they also take the shipped
+heads' L2 strength, as the GPU pair does. export.variants_report compares all of it with gender.tflite.
 Needs the `export` extra.
 """
 
@@ -41,7 +42,7 @@ from export.litert import convert, io_runner, static_int8
 from ghadd_ml.contract import sha256_file
 from ghadd_ml.faces import FaceDetector
 from ghadd_ml.gender import head_logits, l2_normalize
-from ghadd_ml.linear import fit_with_validation, out_of_fold_logits
+from ghadd_ml.linear import LinearHead, fit, fit_with_validation, out_of_fold_logits
 from ghadd_ml.shield import tflite_outputs_runner
 
 CHECK_CROPS = 16  # per set, for the graph and file checks
@@ -55,6 +56,16 @@ def cosine(a: np.ndarray, b: np.ndarray) -> dict[str, float]:
 
 def labels(entries: list[dict]) -> np.ndarray:
     return np.array([e["gender"] == "female" for e in entries])
+
+
+def shipped_l2(report: Path | None) -> float | None:
+    """The L2 strength of the shipped head, from its job's classifier.json or face.json."""
+    return None if report is None else float(json.loads(report.read_text())["linearL2"])
+
+
+def train_head(features: np.ndarray, women: np.ndarray, l2: float | None) -> tuple[LinearHead, float]:
+    """A head and its L2 strength. Without `l2` the strength is chosen as for the shipped heads."""
+    return fit_with_validation(features, women) if l2 is None else (fit(features, women, l2), l2)
 
 
 class Steps:
@@ -132,7 +143,11 @@ def run(args: argparse.Namespace, variant: config.SpeedVariant, out: Path, repor
 
     with steps.step("heads"):
         body_embeddings = embed(lite, tensors(body_dir / "train", body_train, spec))
-        body_head, body_l2 = fit_with_validation(l2_normalize(body_embeddings), labels(body_train))
+        given = {
+            "body": shipped_l2(args.default_classifier and args.default_classifier / "classifier.json"),
+            "face": shipped_l2(args.default_face and args.default_face / "face.json"),
+        }
+        body_head, body_l2 = train_head(l2_normalize(body_embeddings), labels(body_train), given["body"])
         face_embeddings = embed(lite, tensors(face_dir / "train", face_train, spec))
         face_labels = labels(face_train)
         detector = FaceDetector(
@@ -145,7 +160,7 @@ def run(args: argparse.Namespace, variant: config.SpeedVariant, out: Path, repor
             if found:
                 face_embeddings = np.concatenate([face_embeddings, embed(lite, iter(found))])
                 face_labels = np.concatenate([face_labels, labels(person)])
-        face_head, face_l2 = fit_with_validation(l2_normalize(face_embeddings), face_labels)
+        face_head, face_l2 = train_head(l2_normalize(face_embeddings), face_labels, given["face"])
         body_held_out = out_of_fold_logits(l2_normalize(body_embeddings), labels(body_train), body_l2)
         face_held_out = out_of_fold_logits(l2_normalize(face_embeddings), face_labels, face_l2)
         face_ids = [*crop_ids("fairface", face_train), *crop_ids("openimages", person)]
@@ -155,6 +170,7 @@ def run(args: argparse.Namespace, variant: config.SpeedVariant, out: Path, repor
         }
     report["heads"] = {"body": head_json(body_head), "face": head_json(face_head)}
     report["l2"] = {"body": body_l2, "face": face_l2}
+    report["l2FromShippedHeads"] = {head: l2 is not None for head, l2 in given.items()}
     report["train"] = {"body": len(body_train), "faceFairFace": len(face_train), "facePersonCrops": len(person)}
 
     with steps.step("test embeddings"):
@@ -226,6 +242,8 @@ def main() -> None:
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--faces", type=Path, default=Path("data-faces"))
     parser.add_argument("--out", type=Path, default=Path("build/variants"))
+    parser.add_argument("--default-classifier", type=Path, help="classifier job folder: use its body head's L2")
+    parser.add_argument("--default-face", type=Path, help="face job folder: use its face head's L2")
     args = parser.parse_args()
 
     variant = config.SPEED_VARIANTS[args.variant]

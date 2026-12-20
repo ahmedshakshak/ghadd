@@ -286,8 +286,11 @@ jobs:
 
   gpu_classifier:
     # The GPU pair (decision 0056): the shipped encoder again with plain ops and float16 weights, and its own heads.
+    # The heads take the shipped heads' L2 strength, so this job runs after the classifier and face jobs.
     # Optional in models.json. A failure here leaves the `gpu` section out and blocks nothing.
-    needs: [data, face_data]
+    needs: [data, face_data, classifier, face_gender]
+    if: >-
+      ${{ !cancelled() && needs.classifier.result == 'success' && needs.face_gender.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     continue-on-error: true
@@ -296,6 +299,8 @@ jobs:
         working-directory: ml
     env:
       VARIANT: ${{ needs.data.outputs.gpu }}
+      SHIP: ${{ needs.data.outputs.ship }}
+      FACE_SHIP: ${{ needs.face_data.outputs.ship }}
       GHADD_SPEED_VARIANTS: "1"
     steps:
       - uses: actions/checkout@v7
@@ -324,8 +329,18 @@ jobs:
           path: ml/data-faces
           key: ${{ needs.face_data.outputs.key }}
           fail-on-cache-miss: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: classifier-${{ needs.data.outputs.ship }}
+          path: ml/build/classifier/${{ needs.data.outputs.ship }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: face-gender-${{ needs.face_data.outputs.ship }}
+          path: ml/build/face/${{ needs.face_data.outputs.ship }}
       - name: Export the GPU encoder, train its heads, embed the test sets
-        run: python -m export.variants --variant "$VARIANT" --data data --faces data-faces --out build/variants
+        run: |
+          python -m export.variants --variant "$VARIANT" --data data --faces data-faces --out build/variants \
+            --default-classifier "build/classifier/$SHIP" --default-face "build/face/$FACE_SHIP"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -315,14 +315,19 @@ Some phone GPUs refuse the int8 weights of `gender.tflite`. The encoder then run
 Rules:
 
 - `gpu` has both entries, or it is absent. It is present only when the face path is.
-- Both entries name one file. The rules of "One file, several heads" apply to them.
-- The file is an image encoder like `gender.tflite`: `float32` input, the same letterbox and normalization, the same embedding size. Its weights are float16 (`fp16`) and its ops are plain ones that GPU runtimes take.
+- Both entries name one file. No other entry names that file.
+- Both entries describe the file the same way: `sha256`, `size`, `inputSize`, `inputType`, `layout`, `resize`, `normalize` and `output`.
+- `inputType` is `float32`.
+- `gpu.faceGender` has its own `fusion`.
+- The file is an image encoder like `gender.tflite`: the same letterbox and normalization, the same embedding size. Its weights are float16 (`fp16`) and its ops are plain ones that GPU runtimes take.
 - A head belongs to its file. Use the `gpu` heads only with the GPU file. Use the top-level heads only with `gender.tflite`.
 - `gpu.faceGender.fusion` belongs to the GPU pair. An app that runs the GPU pair combines face and body with these values.
 - `faceDetector` serves both pairs.
 - Classify a person and a face exactly as with the default pair.
 
-The models workflow trains both heads on the GPU file's own embeddings. It then scales each head's logits down, so the head is not surer than the default head when it is wrong. It writes `gpu` only when the pair makes no more sure errors than the default pair on the test sets (`report.md`, decision 0056). So `gpu` can be absent from a release.
+The models workflow trains both heads on the GPU file's own embeddings, with the default heads' settings. It then scales each head's logits down a little. A scaled head is not surer than the default head when it is wrong. The workflow writes `gpu` only when the pair passes a gate on the test sets. The gate allows no more sure errors than the default pair makes (`report.md`, decision 0056). So `gpu` can be absent from a release.
+
+`ml/ghadd_ml/contract.py` rejects a `gpu` section that breaks a rule above, so the workflow never publishes one.
 
 The app chooses the pair. That choice is not part of this file. An app that does not use the GPU pair ignores `gpu` and does not need `gender-gpu.tflite`.
 

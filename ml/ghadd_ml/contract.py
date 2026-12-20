@@ -55,8 +55,14 @@ def validate(document: dict[str, Any]) -> None:
         if other is not entry and any(other.get(k) != entry.get(k) for k in SHARED_FIELDS):
             raise ValueError(f"{section} shares {entry['file']} but describes it differently")
     pair = document.get(GPU)
-    if pair and len({pair[section]["file"] for section in CLASSIFIERS}) != 1:
-        raise ValueError("the gpu entries must name one file")
+    if pair:
+        # The app takes the GPU pair only like this (decisions 0056, 0057).
+        if len({pair[section]["file"] for section in CLASSIFIERS}) != 1:
+            raise ValueError("the gpu entries must name one file")
+        if any(pair[section]["inputType"] != "float32" for section in CLASSIFIERS):
+            raise ValueError("the gpu entries must take float32 input")
+        if pair[CLASSIFIERS[0]]["file"] in {document[section]["file"] for section in sections(document)}:
+            raise ValueError("the gpu file must not be another model's file")
 
 
 def sections(document: dict[str, Any]) -> tuple[str, ...]:

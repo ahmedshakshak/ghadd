@@ -147,3 +147,20 @@ def test_gpu_section_describes_a_real_float16_file(tiny, tmp_path, with_faces, m
     # A GPU file has no int8 weights and no tensor over four dimensions.
     census = summarize_ops(op_records(path))
     assert census["int8WeightFloatActivation"] == {} and census["over4d"] == {}
+
+
+def test_a_head_can_take_the_shipped_heads_l2(tmp_path):
+    from export.variants import shipped_l2, train_head
+    from ghadd_ml.linear import fit
+
+    rng = np.random.default_rng(1)
+    women = rng.integers(0, 2, 120).astype(bool)
+    features = rng.normal(size=(120, 4)) + np.where(women, 0.8, -0.8)[:, None]
+    (tmp_path / "face.json").write_text(json.dumps({"linearL2": 10.0}))
+    assert shipped_l2(tmp_path / "face.json") == 10.0 and shipped_l2(None) is None
+    head, l2 = train_head(features, women, shipped_l2(tmp_path / "face.json"))
+    assert l2 == 10.0
+    np.testing.assert_allclose(head.weight, fit(features, women, 10.0).weight)
+    chosen, tried = train_head(features, women, None)
+    assert tried in (0.01, 0.1, 1.0, 10.0, 100.0)
+    assert np.mean((chosen.probability(features) >= 0.5) == women) > 0.8

@@ -334,7 +334,7 @@ HOW_TO_READ = """\
 ## How to read this
 
 - These files are a benchmark. models.json and the shipped files do not change.
-- `{gpu}` also ships, as `{gpu_file}` (decision 0056). There its heads are calibrated. Here they are not.
+- `{gpu}` also ships, as `{gpu_file}` (decision 0056). There its heads are scaled down. Here they are not.
 - Shipped: `gender.tflite` from this run, TinyCLIP 39M at 224 px with int8 weights (w8a32).
 - Each variant has its own body and face heads. They train like the shipped heads, on the same crops.
 - Body: {body:,} Open Images test crops. Face: {face:,} FairFace test faces. Small face: the same, a quarter the size.
