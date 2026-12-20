@@ -331,6 +331,8 @@ The models workflow trains both heads on the GPU file's own embeddings, with the
 
 The app chooses the pair. That choice is not part of this file. An app that does not use the GPU pair ignores `gpu` and does not need `gender-gpu.tflite`.
 
+The app does not bundle `gender-gpu.tflite` (decision 0057, amended 2026-12-20). A slow phone downloads it on Wi-Fi from the models release the build pins: `releases/download/<tag>/gender-gpu.tflite`. The app reads the name, `sha256` and `size` from its bundled `models.json`. So every `gpu` entry needs `size`, and a pinned release must keep the asset.
+
 ## Checks the app must make
 
 When it loads a set, the app rejects it if:

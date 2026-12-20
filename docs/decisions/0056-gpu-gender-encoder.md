@@ -1,6 +1,6 @@
 # 0056. A second gender encoder for phone GPUs
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-20: the app downloads the release asset on slow phones; see 0057)
 - **Date:** 2026-12-20
 - **Type:** Technical
 - **Affects:** `ml/` (`export/config.py`, `export/variants.py`, `export/gpu_pair.py`, `export/classifier.py`, `export/face_gender.py`, `export/package.py`, `export/smoke.py`, `ghadd_ml/contract.py`, `ghadd_ml/models.schema.json`, `ghadd_ml/linear.py`, `ghadd_ml/gender.py`), `.github/workflows/models.yml`, `docs/architecture/model-format.md`, the models release assets. Amends 0025 (release assets). The app side is decision 0057.
@@ -123,3 +123,12 @@ Test sets: 1,000 body crops, 2,000 faces, and the same faces at a quarter of the
 - **Fail the whole run when the gate fails:** it would block the default models for every other phone.
 - **Replace `gender.tflite` with the float16 file:** twice the download for everyone, and slower on processors (0.87 times the speed in CI).
 - **A smaller input (160 px) or int8 activations:** the benchmark lost 3 to 10 points of accuracy.
+
+## Amended 2026-12-20: the app downloads the asset
+
+- The app no longer bundles `gender-gpu.tflite` (0057, amended).
+- Slow phones download it from the models release the build pins, on Wi-Fi only.
+- So the release asset name, `gender-gpu.tflite`, is now a contract with installed apps. Do not rename it.
+- The app checks the file against `sha256` and `size` in its bundled `models.json`. Both fields must stay in the `gpu` entries.
+- A dated release that an app version pins must keep the asset. Deleting it makes those phones fail the download (HTTP 404).
+- `models.yml` already uploads `models/*`. It needs no change.

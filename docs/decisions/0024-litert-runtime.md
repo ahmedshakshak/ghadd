@@ -1,6 +1,6 @@
 # 0024. On-device model runtime: LiteRT
 
-- **Status:** Accepted (amended by 0057: GPU-only compile and LiteRT's compile cache for one model)
+- **Status:** Accepted (amended by 0057: GPU-only compile for one model; its compile cache was dropped on 2026-12-20)
 - **Date:** 2026-12-15
 - **Type:** Technical
 - **Affects:** `core:detection`, `android/gradle/libs.versions.toml`, `ml/` export format
@@ -29,6 +29,6 @@ The scaffold used `org.tensorflow:tensorflow-lite` 2.17.0. That is its last rele
 Slow phones run a second gender encoder on the graphics chip (0057). It uses two more parts of LiteRT 2.4.2:
 
 - **The GPU alone.** `CompiledModel.Options(Accelerator.GPU)` names one accelerator. LiteRT 2.4.2 adds the CPU by itself only for the NPU. With the GPU alone it refuses a model the chip cannot run whole. Check that again on a LiteRT upgrade.
-- **The compile cache.** `CompiledModel.GpuOptions` gets `serializationDir`, `modelCacheKey` and `serializeProgramCache = true`. LiteRT saves what it compiled there and loads it on later starts.
+- **The compile cache (dropped 2026-12-20).** `CompiledModel.GpuOptions` got `serializationDir`, `modelCacheKey` and `serializeProgramCache = true`. On a Galaxy M31 it saved 0.4 s per start for 76 MB. The app sets no `GpuOptions` now (0057, amended).
 - The other models open as before, with no options.
-- What the cache saves, and how much time, is not measured yet (0057).
+- The M31 measured the cache: 4.6 s to 4.2 s per compile.

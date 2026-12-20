@@ -1,6 +1,6 @@
 # 0025. Detection models: YOLO11n and TinyCLIP 8M with a gender head
 
-- **Status:** Accepted (gender classifier amended by 0043: TinyCLIP ViT-39M/16, one encoder for the body and face heads, heads in `models.json`; amended by 0057: slow phones run a float16 copy on the graphics chip; release assets amended by 0056: `gender-gpu.tflite`)
+- **Status:** Accepted (gender classifier amended by 0043: TinyCLIP ViT-39M/16, one encoder for the body and face heads, heads in `models.json`; amended by 0057: slow phones run a float16 copy on the graphics chip, downloaded on Wi-Fi since 2026-12-20; release assets amended by 0056: `gender-gpu.tflite`)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `ml/`, `.github/workflows/models.yml`, `android/core/detection`, `docs/architecture/model-format.md`, app licenses screen
@@ -112,5 +112,5 @@ This record says the classifier's int8 layers run on the CPU, and that the app s
 - A float16 file of the same encoder, `gender-gpu.tflite` (77.8 MB, decision 0056), runs on that graphics chip in 233 ms.
 - On the processor the float16 file takes 2,040 ms. So the app uses it on the graphics chip only (0057).
 - `models.json` names it in an optional `gpu` object, with its own heads and fusion values.
-- Release assets and bundled models gain `gender-gpu.tflite`. `models.lock.json` may list it.
-- The bundled models are then about 121 MB, not 43.6 MB.
+- Release assets gain `gender-gpu.tflite`. `models.lock.json` may list it.
+- Amended 2026-12-20: the APK does not bundle it. Slow phones download it on Wi-Fi from the pinned models release (0057). The bundled models stay about 43.6 MB.

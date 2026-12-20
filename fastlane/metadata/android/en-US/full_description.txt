@@ -27,6 +27,6 @@ It has two layers. Use either one or both.
 • Android 11 or later. There is no iPhone version yet: iOS does not let apps see other apps' screens.
 
 <b>Privacy</b>
-Ghadd has no server, no account, no analytics and no ads. Settings stay on your phone. The only network use is the block-list download (GitHub sees your IP address) and the encrypted DNS lookups described above.
+Ghadd has no server, no account, no analytics and no ads. Settings stay on your phone. The network is used only for block-list downloads, one model download over Wi-Fi on slow phones (GitHub sees your IP address), and the encrypted DNS lookups described above.
 
 Free software under the AGPL-3.0. Source code, issues and block-list sources: https://github.com/ahmedshakshak/ghadd

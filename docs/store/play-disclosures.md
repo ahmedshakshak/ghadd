@@ -4,6 +4,8 @@ Texts for the Play Console forms. The in-app disclosure screens use the same wor
 
 Sections 1 to 3 are generated from the string files, so they match the app word for word. The screens group every fact under three headings: what it does, what it never does, how to turn it off (decision 0045). Rewording them needs a new Play demo video.
 
+The model download on slow phones (decision 0057, amended 2026-12-20) changes sections 6 and 7 only. Sections 1 to 3 stay. The download sends no user data, and a new wording would need a new demo video. The privacy policy and About describe it.
+
 The floating pause button (decision 0058) changes section 4 only. Sections 1 to 3 are unchanged: "Your taps pass through to the app below" is about the covers, and the button is Ghadd's own control.
 
 Rules we keep:
@@ -191,7 +193,7 @@ Superseded for submission by `docs/store/play-console.md`, section 5 (decision 0
 | Question | Answer |
 | --- | --- |
 | Does the app collect or share user data? | No |
-| Is data encrypted in transit? | Yes (HTTPS for list downloads, DNS over HTTPS for lookups) |
+| Is data encrypted in transit? | Yes (HTTPS for list and model downloads, DNS over HTTPS for lookups) |
 | Can users ask for data deletion? | Not applicable: no data is collected |
 | Account required? | No |
 
@@ -201,8 +203,8 @@ Settings (who to hide, how the shield hides, the apps each part ignores) stay on
 
 | Item | Why |
 | --- | --- |
-| `INTERNET` | Download block lists. DoH lookups (VPN feature). |
-| `ACCESS_NETWORK_STATE` | Check that the phone is online. Detect another active VPN. |
+| `INTERNET` | Download block lists. On slow phones, download one model file for the shield (decision 0057). DoH lookups (VPN feature). |
+| `ACCESS_NETWORK_STATE` | Check that the phone is online. Check that the model download runs on Wi-Fi only. Detect another active VPN. |
 | `BIND_VPN_SERVICE` (VPN feature) | Local DNS filter. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` (VPN feature) | Keep the filter alive with a notification (decision 0028). |
 | `POST_NOTIFICATIONS` (VPN feature) | Show that notification on Android 13 and later. Optional: the filter runs without it. |
