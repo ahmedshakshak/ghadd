@@ -1,6 +1,6 @@
 # 0029. Shield runtime: capture, rendering, models and battery
 
-- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046; shroud labels added 2026-12-16, phone review item 18; the corner X search, item 27; a touchable "Close ad" window was added and removed the same day; amended by 0057: a second model thread, the graphics-chip gender file in the build; 0058 adds the floating pause button's windows; amended by 0060: ad peeks on Android 11 to 13; amended by 0061: blurred covers from the shield's screenshots)
+- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046; shroud labels added 2026-12-16, phone review item 18; the corner X search, item 27; a touchable "Close ad" window was added and removed the same day; amended by 0057: a second model thread, the graphics-chip gender file in the build; 0058 adds the floating pause button's windows; amended by 0060: ad peeks on Android 11 to 13; amended by 0061: blurred covers from the shield's screenshots; amended by 0039 on 2026-12-21: a person's cover stays inside their photo or video)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `core:detection` (`ModelSpec`, `ModelStore`, LiteRT runners, `fetchModels` task), `feature:shield` (`CaptureScheduler`, `ShieldController`, `FrameAnalyzer`, `OverlayRenderer`, `GhaddAccessibilityService`)
@@ -144,3 +144,10 @@ Decision 0014 (amended) adds ways out of a covered ad. The runtime changes:
 - Each checked screenshot also blurs the whole frame once. A large cover shows that blur the moment it appears.
 - One overlay window, as before. The cross-window blur of the first version was dropped the same day.
 - Android 11 to 13: a frame that shows a cover never refreshes that cover's blur. A held crop is never classified. A full-screen ad's cover stays solid there.
+
+## Amended by 0039 (2026-12-21): a person's cover stays inside their picture
+
+- "Patches grow 6% on each side" was already 10% (0039, 2026-12-16). The grown cover is now clipped too.
+- A person's cover stays inside the photo or video view they are in. With no such view, a usable face limits it.
+- A limit only shrinks a cover. A shroud does not change.
+

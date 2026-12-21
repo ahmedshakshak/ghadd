@@ -1,6 +1,6 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields, and on 2026-12-20 the download fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields; amended by 0061: cover look fields)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields, and on 2026-12-20 the download fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields; amended by 0061: cover look fields; amended 2026-12-21: how each cover was clipped)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`, `SkipCounts`, `ShieldReportState`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`, `ShieldDiagnostics`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen and `ReportShare`, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
@@ -163,3 +163,14 @@ Example after a failed compile:
 - It records `blurStrength` (0 to 100) and `blurCellDp`, the blur's cell size.
 - The first version's `frostStrength`, `frostRadiusDp` and `frostedCovers` fields are gone.
 - The "analysis:" debug log line ends with the blur times in microseconds.
+
+## Amended (2026-12-21): how each cover was clipped
+
+Decision 0039 (amended 2026-12-21) clips a person's cover to their photo or video, or limits it by their face.
+
+- `log.json`, per hidden person: `clip` with `by` (`media`, `face` or `none`), `areaBefore` and `areaAfter`.
+- The areas are in square screen pixels. They hold the margin, inside the window and the app area, without motion.
+- The check that first finds a person says `none`: its media view is looked up after the check.
+- The logcat capture line adds `clipped #98 media 64%` for each clipped cover: the share of the area kept.
+- No new personal data: areas only.
+
