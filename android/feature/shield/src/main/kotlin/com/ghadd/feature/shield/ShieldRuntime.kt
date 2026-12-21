@@ -838,6 +838,7 @@ internal class ShieldRuntime(
         windowId: Int,
         boxes: List<BoundingBox>,
         scrollers: List<BoundingBox>,
+        faces: List<BoundingBox?>,
     ): List<AnchorLookup> {
         if (MotionSwitches.framesOnly()) return boxes.map { AnchorLookup.NO_TREE }
         val (root, window) =
@@ -847,9 +848,14 @@ internal class ShieldRuntime(
                 info.getBoundsInScreen(rect)
                 info.root?.let { it to AccessibilityNodeReader.boxOf(rect) }
             } ?: return boxes.map { AnchorLookup.NO_TREE }
-        return AnchorFinder.find(root, AccessibilityAnchorTree, boxes, window, scrollers).map { found ->
+        return AnchorFinder.find(root, AccessibilityAnchorTree, boxes, window, scrollers, faces = faces).map { found ->
             val node = found.node
-            if (node != null) AnchorLookup(AnchorHit(NodeAnchor(node), found.bounds!!)) else AnchorLookup(null, found.miss, found.detail)
+            val media = found.media?.let { AnchorHit(NodeAnchor(it), found.mediaBounds!!) }
+            if (node != null) {
+                AnchorLookup(AnchorHit(NodeAnchor(node), found.bounds!!), media = media)
+            } else {
+                AnchorLookup(null, found.miss, found.detail, media)
+            }
         }
     }
 
@@ -1029,4 +1035,6 @@ private object AccessibilityAnchorTree : AnchorTree<AccessibilityNodeInfo> {
     override fun isScrollable(node: AccessibilityNodeInfo): Boolean = node.isScrollable
 
     override fun className(node: AccessibilityNodeInfo): String? = node.className?.toString()
+
+    override fun description(node: AccessibilityNodeInfo): CharSequence? = node.contentDescription
 }

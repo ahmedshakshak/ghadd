@@ -128,4 +128,48 @@ class FacePathTest {
             ShieldModels.backend("cpu", "cpu", "cpu", "cpu", sharedEncoder = true),
         )
     }
+
+    /** Decision 0039, amended 2026-12-21: the usable face limits the cover, so it stays with its person. */
+    @Test
+    fun `a hidden person carries the last usable face, which moves with the box`() {
+        val detector = FakePersonDetector(listOf(Detection(person, 0.9f)))
+        val faces = FakeFaceDetector { FaceDetection(faceBox, 0.95f) }
+        val classifier =
+            FaceAwareGenderClassifier(
+                FakeGenderClassifier { GenderResult(Gender.FEMALE, 0.6f) },
+                faces,
+                FakeFaceGenderClassifier { GenderResult(Gender.FEMALE, 0.97f) },
+                fusion,
+            )
+        val analyzer = FrameAnalyzer(detector, classifier)
+        assertEquals(
+            faceBox,
+            analyzer
+                .analyze(frame, request())
+                .hidden
+                .single()
+                .face,
+        )
+
+        // Hidden for good: not classified again. The face keeps its place in the moved box.
+        detector.detections = listOf(Detection(OverlayLayout.shifted(person, 0f, 40f), 0.9f))
+        val moved = analyzer.analyze(frame.also { it.pixels[0] = it.pixels[0] + 1 }, request())
+        assertEquals(1, faces.searched.size)
+        assertEquals(OverlayLayout.shifted(faceBox, 0f, 40f), moved.hidden.single().face)
+    }
+
+    @Test
+    fun `a face too small to use limits nothing`() {
+        val tiny = BoundingBox(240f, 230f, 260f, 250f)
+        val classifier =
+            FaceAwareGenderClassifier(
+                FakeGenderClassifier { GenderResult(Gender.FEMALE, 0.9f) },
+                FakeFaceDetector { FaceDetection(tiny, 0.95f) },
+                FakeFaceGenderClassifier { GenderResult(Gender.FEMALE, 0.97f) },
+                fusion,
+            )
+        val analysis = FrameAnalyzer(FakePersonDetector(listOf(Detection(person, 0.9f))), classifier).analyze(frame, request())
+        assertEquals(1, analysis.hidden.size)
+        assertEquals(null, analysis.hidden.single().face)
+    }
 }

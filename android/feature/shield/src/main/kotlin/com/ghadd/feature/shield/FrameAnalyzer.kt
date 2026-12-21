@@ -126,6 +126,11 @@ internal data class HiddenPerson(
     val rule: HideRule,
     val settled: Boolean,
     val confirmed: Boolean = true,
+    /**
+     * Decision 0039, amended 2026-12-21: the last usable face the face path found for this person,
+     * placed on [box] as it sat in its box then. Null: none yet. Limits the cover.
+     */
+    val face: BoundingBox? = null,
 )
 
 internal data class FrameAnalysis(
@@ -194,6 +199,9 @@ internal class FrameAnalyzer(
     private val sameFrames = FrameMemory()
     private var lastDetections: List<Detection> = emptyList()
 
+    /** 2026-12-21: each track's last usable face, as shares of its box then: left, top, right, bottom. */
+    private val faces = HashMap<Int, FloatArray>()
+
     fun analyze(
         frame: PixelFrame,
         request: AnalysisRequest,
@@ -202,6 +210,7 @@ internal class FrameAnalyzer(
             tracker.reset()
             epoch = request.epoch
             sameFrames.forget()
+            faces.clear()
         }
         // A frame identical to the last one gives the same detections and crops: skip the models.
         val unchanged = sameFrames.matchesLast(frame)
@@ -275,6 +284,7 @@ internal class FrameAnalyzer(
                 classifierNanos[classified++] = nanos
                 val source = sourceOf(result)
                 tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f), source, agreement(result))
+                rememberFace(track.id, box)
                 if (request.record) answer = answerLog(result, source, nanos)
                 answers.add("${track.id} ${track.gender} ${(track.confidence * 100).toInt()}% ${track.source.label} ${track.votes}")
             }
@@ -305,7 +315,7 @@ internal class FrameAnalyzer(
                         null
                     }
                 val settled = track.framesSeen >= HidePolicy.REVEAL_VOTES
-                hidden.add(HiddenPerson(track.id, track.box, held, blur, rule, settled, confirmed))
+                hidden.add(HiddenPerson(track.id, track.box, held, blur, rule, settled, confirmed, faceOn(track.id, track.box)))
             } else {
                 shown.add("${track.id} ${track.votes}")
                 shownRules.add(rule)
@@ -331,6 +341,7 @@ internal class FrameAnalyzer(
                 )
             }
         }
+        if (faces.isNotEmpty()) faces.keys.retainAll(tracks.mapTo(HashSet()) { it.id })
         // Android 11 to 13 frames show our own cover in the corners: nothing to find there.
         val glyph = if (request.findCloseGlyph && !frame.includesOverlay) corners.search(frame, request.density) else null
         val times =
@@ -348,6 +359,37 @@ internal class FrameAnalyzer(
             logs,
             shift,
             shownRules,
+        )
+    }
+
+    /** 2026-12-21: keeps the usable face of the last classifier call on [box], as shares of the box. */
+    private fun rememberFace(
+        trackId: Int,
+        box: BoundingBox,
+    ) {
+        val answer = (classifier as? FaceAwareGenderClassifier)?.last ?: return
+        val face = answer.face?.box
+        if (answer.faceGender == null || face == null || box.width <= 0f || box.height <= 0f) return
+        faces[trackId] =
+            floatArrayOf(
+                (face.left - box.left) / box.width,
+                (face.top - box.top) / box.height,
+                (face.right - box.left) / box.width,
+                (face.bottom - box.top) / box.height,
+            )
+    }
+
+    /** 2026-12-21: the track's last usable face, placed on its [box] now. It scales and moves with the box. */
+    private fun faceOn(
+        trackId: Int,
+        box: BoundingBox,
+    ): BoundingBox? {
+        val f = faces[trackId] ?: return null
+        return BoundingBox(
+            box.left + f[0] * box.width,
+            box.top + f[1] * box.height,
+            box.left + f[2] * box.width,
+            box.top + f[3] * box.height,
         )
     }
 

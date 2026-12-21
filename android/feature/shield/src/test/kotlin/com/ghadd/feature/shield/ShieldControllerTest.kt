@@ -1,9 +1,15 @@
 package com.ghadd.feature.shield
 
 import com.ghadd.core.detection.Detection
+import com.ghadd.core.detection.FaceAwareGenderClassifier
+import com.ghadd.core.detection.FaceDetection
+import com.ghadd.core.detection.GenderClassifier
 import com.ghadd.core.detection.GenderResult
+import com.ghadd.core.detection.ModelSpec
 import com.ghadd.core.detection.PersonDetector
 import com.ghadd.core.detection.PixelFrame
+import com.ghadd.core.detection.fake.FakeFaceDetector
+import com.ghadd.core.detection.fake.FakeFaceGenderClassifier
 import com.ghadd.core.detection.fake.FakeGenderClassifier
 import com.ghadd.core.detection.fake.FakePersonDetector
 import com.ghadd.core.model.AdWithNobody
@@ -160,25 +166,42 @@ class ShieldControllerTest {
         var probeView: FakeView? = null
         var anchorReads = 0
 
+        /** 2026-12-21: photo and video views on screen and their visible bounds; null once gone. Not anchors. */
+        val mediaViews = LinkedHashMap<FakeView, BoundingBox?>()
+
+        /** 2026-12-21: tree walks, and the faces they were given. */
+        var walks = 0
+        val walkFaces = ArrayList<BoundingBox?>()
+
         override fun findAnchors(
             windowId: Int,
             boxes: List<BoundingBox>,
             scrollers: List<BoundingBox>,
-        ): List<AnchorLookup> =
-            boxes.map { box ->
+            faces: List<BoundingBox?>,
+        ): List<AnchorLookup> {
+            walks++
+            walkFaces.addAll(faces)
+            return boxes.mapIndexed { i, box ->
                 AnchorLookup(
                     views.entries
                         .filter { (view, bounds) -> view != probeView && bounds != null && AnchorRules.canHold(bounds, box, screenBounds) }
                         .minByOrNull { it.value!!.area }
                         ?.let { AnchorHit(it.key, it.value!!) },
+                    media =
+                        mediaViews.entries
+                            .filter { (_, bounds) -> bounds != null && PersonClip.holds(bounds, box, faces.getOrNull(i)) }
+                            .minByOrNull { it.value!!.area }
+                            ?.let { AnchorHit(it.key, it.value!!) },
                 )
             }
+        }
 
         override fun scrollProbe(region: BoundingBox): AnchorHit? = probeView?.let { v -> views[v]?.let { AnchorHit(v, it) } }
 
         override fun anchorBounds(anchor: ViewAnchor): BoundingBox? {
             anchorReads++
-            return views[anchor as FakeView]
+            val view = anchor as FakeView
+            return if (view in mediaViews) mediaViews[view] else views[view]
         }
 
         /** Decision 0049: the view of a tree node, for a Sponsored post's cover to follow. */
@@ -201,6 +224,7 @@ class ShieldControllerTest {
         /** Moves every view by [dy], as a list scrolling by -[dy] does. */
         fun scrollViews(dy: Float) {
             for (entry in views.entries) entry.setValue(entry.value?.let { OverlayLayout.shifted(it, 0f, dy) })
+            for (entry in mediaViews.entries) entry.setValue(entry.value?.let { OverlayLayout.shifted(it, 0f, dy) })
         }
     }
 
@@ -299,9 +323,12 @@ class ShieldControllerTest {
             platform.clock = { scope.testScheduler.currentTime }
         }
 
-        fun start(settings: FilterSettings? = settings()) {
+        fun start(
+            settings: FilterSettings? = settings(),
+            genders: GenderClassifier = classifier,
+        ) {
             controller.updateSettings(settings)
-            controller.onModelsReady(FrameAnalyzer(detector, classifier))
+            controller.onModelsReady(FrameAnalyzer(detector, genders))
         }
 
         val state: ShieldState get() = states.last()
@@ -4284,5 +4311,140 @@ class ShieldControllerTest {
             )
             h.controller.onWindowChanged(app, "MainActivity", 9, true)
             advanceUntilIdle()
+        }
+
+    // Decision 0039, amended 2026-12-21: Galaxy S26, Facebook. A close-up selfie video under its post
+    // header. The detector found her head and shoulders, and carried a second box through the
+    // caption, the buttons and the navigation bar. The face path found her face in both.
+
+    private val s26 = BoundingBox(0f, 0f, 1080f, 2340f)
+    private val s26Area = BoundingBox(0f, 110f, 1080f, 2214f)
+    private val fbVideo = BoundingBox(0f, 290f, 1080f, 1640f)
+    private val fbBody = BoundingBox(7f, 290f, 1074f, 2323f)
+    private val fbHead = BoundingBox(35f, 290f, 955f, 1072f)
+    private val fbFaces = mapOf(fbBody to BoundingBox(180f, 439f, 817f, 1075f), fbHead to BoundingBox(169f, 411f, 835f, 1074f))
+
+    private fun TestScope.facebookSelfie(video: Boolean = true): Harness {
+        val h = harness(screenBox = s26)
+        h.platform.appArea = s26Area
+        if (video) h.platform.mediaViews[FakeView("video")] = fbVideo
+        h.detector.detections = listOf(Detection(fbBody, 0.89f), Detection(fbHead, 0.29f))
+        val genders =
+            FaceAwareGenderClassifier(
+                FakeGenderClassifier(),
+                FakeFaceDetector { box -> fbFaces[box]?.let { FaceDetection(it, 0.9f) } },
+                FakeFaceGenderClassifier { GenderResult(Gender.FEMALE, 0.97f) },
+                ModelSpec.Fusion(minFaceScore = 0.5f, minFaceSize = 16f, faceSure = 0.9f, bodySure = 0.8f),
+            )
+        h.start(settings(mode = ShieldMode.SMART_STRICT), genders)
+        return h
+    }
+
+    /** The body box is track 1, the head box track 2. */
+    private fun Harness.coverOf(box: BoundingBox): BoundingBox =
+        platform.scene.patches
+            .single { it.trackId == if (box == fbBody) 1 else 2 }
+            .box
+
+    @Test
+    fun `facebook selfie - the body box is clipped to the video and the head box keeps its box`() =
+        runTest {
+            val h = facebookSelfie()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals("the faces went to the walk", fbFaces.values.toSet(), h.platform.walkFaces.toSet())
+            assertEquals(fbVideo, h.coverOf(fbBody))
+            val head = OverlayLayout.patchRect(fbHead, s26Area)!!
+            assertEquals(
+                "only the margin over the post header goes",
+                BoundingBox(head.left, fbVideo.top, head.right, head.bottom),
+                h.coverOf(fbHead),
+            )
+            assertNull(h.platform.scene.shroud)
+        }
+
+    @Test
+    fun `facebook selfie - the debug report says what clipped each cover and by how much`() =
+        runTest {
+            val h = facebookSelfie()
+            h.sink.recording = true
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(
+                "the video is found after the first check",
+                ClipSource.NONE,
+                h.sink.entries[0]
+                    .clips
+                    .getValue(1)
+                    .source,
+            )
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            val entry = h.sink.entries.last()
+            val body = entry.clips.getValue(1)
+            assertEquals(ClipSource.MEDIA, body.source)
+            assertEquals(1080f * (2214f - 110f), body.before)
+            assertEquals(fbVideo.area, body.after)
+            assertTrue(CaptureLog.summary(entry), CaptureLog.summary(entry).contains(" | clipped #1 media 64%, #2 media 92% |"))
+            val json = CaptureLog.json(entry, 0L, "cpu").getValue("people").jsonArray
+            val clip = json[0].jsonObject.getValue("clip").jsonObject
+            assertEquals("media", clip.getValue("by").jsonPrimitive.content)
+            assertEquals(fbVideo.area.toInt(), clip.getValue("areaAfter").jsonPrimitive.int)
+            assertEquals("the video was read again after the check", fbVideo, h.coverOf(fbBody))
+        }
+
+    @Test
+    fun `facebook selfie - with no tree to read the covers stay as they were`() =
+        runTest {
+            val h = facebookSelfie(video = false)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(OverlayLayout.patchRect(fbBody, s26Area), h.coverOf(fbBody))
+            assertEquals(OverlayLayout.patchRect(fbHead, s26Area), h.coverOf(fbHead))
+        }
+
+    @Test
+    fun `a tree read during a scroll is not trusted, the settle check's is`() =
+        runTest {
+            val h = facebookSelfie()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            h.controller.onScrolled(app, dx = 0, dy = 30, container = s26)
+            advanceTimeBy(ShieldController.CLIP_STILL_MILLIS - 50)
+            assertTrue(h.platform.captures.isNotEmpty())
+            assertEquals("checked while the feed may still move", OverlayLayout.patchRect(fbBody, s26Area), h.coverOf(fbBody))
+            advanceUntilIdle()
+            assertEquals(fbVideo, h.coverOf(fbBody))
+        }
+
+    @Test
+    fun `a clipped cover moves with the content, and so does its clip`() =
+        runTest {
+            val h = facebookSelfie()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.platform.gate = CompletableDeferred()
+            h.controller.onScrolled(app, dx = 0, dy = 200, container = s26)
+            runCurrent()
+            assertEquals(BoundingBox(0f, s26Area.top, 1080f, fbVideo.bottom - 200f), h.coverOf(fbBody))
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `window covers are not clipped to a photo`() =
+        runTest {
+            val h = facebookSelfie()
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(1_000)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud!!
+                    .reason,
+            )
+            assertEquals(
+                s26Area,
+                h.platform.scene.shroud!!
+                    .bounds,
+            )
         }
 }

@@ -21,6 +21,7 @@ class ViewAnchorsTest {
         val scrollable: Boolean = false,
         val visible: Boolean = true,
         val children: List<View> = emptyList(),
+        val description: String? = null,
     )
 
     private object Tree : AnchorTree<View> {
@@ -40,6 +41,8 @@ class ViewAnchorsTest {
         override fun isScrollable(node: View) = node.scrollable
 
         override fun className(node: View) = node.className
+
+        override fun description(node: View) = node.description
     }
 
     @Test
@@ -183,6 +186,72 @@ class ViewAnchorsTest {
         assertNull(found.node)
         assertEquals(AnchorMiss.FIXED_ONLY, found.miss)
         assertEquals("android.webkit.WebView 77% scrolls", found.detail)
+    }
+
+    /**
+     * Decision 0039, amended 2026-12-21: Facebook, a close-up selfie video under its post header. The
+     * detector carried one box through the caption and buttons; the walk finds the video it is in.
+     */
+    @Test
+    fun `the same walk finds the video each person is in, not the play icon or the post`() {
+        val s26 = BoundingBox(0f, 0f, 1080f, 2340f)
+        val texture = View(BoundingBox(0f, 290f, 1080f, 1640f), "android.view.TextureView")
+        val play = View(BoundingBox(490f, 915f, 590f, 1015f), "android.widget.ImageView")
+        val player =
+            View(BoundingBox(0f, 290f, 1080f, 1640f), "android.widget.FrameLayout", children = listOf(texture, play), description = "Video")
+        val header =
+            View(
+                BoundingBox(0f, 115f, 1080f, 290f),
+                children = listOf(View(BoundingBox(150f, 150f, 700f, 200f), "android.widget.TextView")),
+            )
+        val caption = View(BoundingBox(0f, 1640f, 1080f, 1800f), "android.widget.TextView")
+        val buttons = View(BoundingBox(0f, 1800f, 1080f, 1950f))
+        val post = View(BoundingBox(0f, 115f, 1080f, 1950f), children = listOf(header, player, caption, buttons))
+        val list = View(BoundingBox(0f, 115f, 1080f, 2214f), "androidx.recyclerview.widget.RecyclerView", true, children = listOf(post))
+        val root = View(s26, children = listOf(list))
+        val body = BoundingBox(7f, 290f, 1074f, 2323f)
+        val head = BoundingBox(35f, 290f, 955f, 1072f)
+        val faces = listOf(BoundingBox(180f, 439f, 817f, 1075f), BoundingBox(169f, 411f, 835f, 1074f))
+
+        val found = AnchorFinder.find(root, Tree, listOf(body, head), s26, faces = faces)
+        assertSame("the first of two views of one size", player, found[0].media)
+        assertEquals(BoundingBox(0f, 290f, 1080f, 1640f), found[0].mediaBounds)
+        assertSame(player, found[1].media)
+        assertSame("the cover follows the video too", player, found[0].node)
+    }
+
+    @Test
+    fun `a description marks a drawn photo, and a view without one is no media view`() {
+        val drawn = View(BoundingBox(0f, 500f, 1080f, 1500f), "android.view.ViewGroup", description = "May be an image of 1 person")
+        val plain = View(BoundingBox(0f, 450f, 1080f, 1550f), "android.view.ViewGroup", children = listOf(drawn))
+        val list = View(BoundingBox(0f, 200f, 1080f, 2400f), "androidx.recyclerview.widget.RecyclerView", true, children = listOf(plain))
+        val root = View(window, children = listOf(list))
+        val person = BoundingBox(200f, 600f, 700f, 1450f)
+        assertSame(drawn, AnchorFinder.find(root, Tree, listOf(person), window).single().media)
+
+        val bare =
+            View(
+                BoundingBox(0f, 200f, 1080f, 2400f),
+                "androidx.recyclerview.widget.RecyclerView",
+                true,
+                children = listOf(View(drawn.bounds)),
+            )
+        assertNull(AnchorFinder.find(View(window, children = listOf(bare)), Tree, listOf(person), window).single().media)
+    }
+
+    @Test
+    fun `a photo that does not hold the face is not the person's picture`() {
+        // A banner photo below the face holds most of a long box, but not the face.
+        val banner = View(BoundingBox(0f, 700f, 1080f, 1600f), "android.widget.ImageView")
+        val root = View(window, children = listOf(View(BoundingBox(0f, 200f, 1080f, 2400f), scrollable = true, children = listOf(banner))))
+        val person = BoundingBox(200f, 500f, 700f, 1500f)
+        val face = BoundingBox(350f, 520f, 470f, 640f)
+        assertNull(AnchorFinder.find(root, Tree, listOf(person), window, faces = listOf(face)).single().media)
+        assertSame(
+            "without a face, most of the box is enough",
+            banner,
+            AnchorFinder.find(root, Tree, listOf(person), window).single().media,
+        )
     }
 
     @Test

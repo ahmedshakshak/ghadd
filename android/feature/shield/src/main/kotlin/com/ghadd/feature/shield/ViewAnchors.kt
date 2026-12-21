@@ -184,6 +184,9 @@ internal interface AnchorTree<N> {
     fun isScrollable(node: N): Boolean
 
     fun className(node: N): String?
+
+    /** The view's content description. Decision 0039, amended 2026-12-21: it can mark a photo or video. */
+    fun description(node: N): CharSequence? = null
 }
 
 /** Item 24: why no view was found for a cover. Logged in debug mode and counted in [MotionStats]. */
@@ -208,6 +211,9 @@ internal class AnchorFound<N>(
     val miss: AnchorMiss?,
     /** For a miss: the smallest view that held the box but was refused, as "class 62%" of the window. */
     val detail: String = "",
+    /** 2026-12-21: the smallest photo or video view that [PersonClip.holds] the box, whether or not [node] was found. */
+    val media: N? = null,
+    val mediaBounds: BoundingBox? = null,
 )
 
 /** One lookup for the controller: the view a cover follows, or why there is none (item 24). */
@@ -215,6 +221,8 @@ internal class AnchorLookup(
     val hit: AnchorHit?,
     val miss: AnchorMiss? = if (hit == null) AnchorMiss.NO_HOLDER else null,
     val detail: String = "",
+    /** 2026-12-21: the photo or video view the person is in, to limit the cover. Null: none found. */
+    val media: AnchorHit? = null,
 ) {
     companion object {
         val NO_TREE = AnchorLookup(null, AnchorMiss.NO_TREE)
@@ -227,6 +235,9 @@ internal class AnchorLookup(
  * [scrollers] are the bounds of views that sent scroll events; a view at one of them counts as
  * scrolling even when the app does not mark it so. Walks at most [maxNodes] nodes and skips every
  * subtree away from the boxes, so a feed costs a few dozen nodes. Off the main thread.
+ *
+ * The same walk finds the smallest photo or video view that holds each box and its face from
+ * [faces] (decision 0039, amended 2026-12-21). It reads no extra nodes.
  */
 internal object AnchorFinder {
     const val MAX_NODES = 400
@@ -239,8 +250,11 @@ internal object AnchorFinder {
         window: BoundingBox,
         scrollers: List<BoundingBox> = emptyList(),
         maxNodes: Int = MAX_NODES,
+        faces: List<BoundingBox?> = emptyList(),
     ): List<AnchorFound<N>> {
         val best = arrayOfNulls<Any>(boxes.size)
+        val media = arrayOfNulls<Any>(boxes.size)
+        val mediaBounds = arrayOfNulls<BoundingBox>(boxes.size)
         val bestBounds = arrayOfNulls<BoundingBox>(boxes.size)
         val refused = arrayOfNulls<String>(boxes.size)
         val refusedArea = FloatArray(boxes.size) { Float.MAX_VALUE }
@@ -255,7 +269,15 @@ internal object AnchorFinder {
             val className = tree.className(node)
             val scroller = tree.isScrollable(node) || scrollers.any { FrameMotion.sameRegion(it, bounds) && sameSize(it, bounds) }
             val moves = AnchorRules.movesWithContent(underScroller, scroller, className)
+            val isMedia = PersonClip.isMediaView(className, tree.description(node))
             for (i in boxes.indices) {
+                if (isMedia && PersonClip.holds(bounds, boxes[i], faces.getOrNull(i))) {
+                    val m = mediaBounds[i]
+                    if (m == null || bounds.area < m.area) {
+                        media[i] = node
+                        mediaBounds[i] = bounds
+                    }
+                }
                 if (!holds(bounds, boxes[i])) continue
                 val current = bestBounds[i]
                 if (moves && AnchorRules.canHold(bounds, boxes[i], window)) {
@@ -279,11 +301,13 @@ internal object AnchorFinder {
         @Suppress("UNCHECKED_CAST")
         return boxes.indices.map { i ->
             val node = best[i] as N?
+            val m = media[i] as N?
+            val mb = mediaBounds[i]
             when {
-                node != null -> AnchorFound(node, bestBounds[i], null)
-                cut -> AnchorFound(null, null, AnchorMiss.BUDGET, refused[i].orEmpty())
-                refused[i] != null -> AnchorFound(null, null, AnchorMiss.FIXED_ONLY, refused[i]!!)
-                else -> AnchorFound(null, null, AnchorMiss.NO_HOLDER)
+                node != null -> AnchorFound(node, bestBounds[i], null, media = m, mediaBounds = mb)
+                cut -> AnchorFound(null, null, AnchorMiss.BUDGET, refused[i].orEmpty(), m, mb)
+                refused[i] != null -> AnchorFound(null, null, AnchorMiss.FIXED_ONLY, refused[i]!!, m, mb)
+                else -> AnchorFound(null, null, AnchorMiss.NO_HOLDER, media = m, mediaBounds = mb)
             }
         }
     }

@@ -10,6 +10,8 @@ import com.ghadd.core.policy.HideRule
 import com.ghadd.core.policy.RiskAssessment
 import com.ghadd.core.policy.SpecialCase
 import com.ghadd.feature.shield.AnswerLog
+import com.ghadd.feature.shield.ClipNote
+import com.ghadd.feature.shield.ClipSource
 import com.ghadd.feature.shield.FrameAnalysis
 import com.ghadd.feature.shield.ShroudReason
 import com.ghadd.feature.shield.TrackLog
@@ -71,6 +73,8 @@ internal class CaptureEntry(
     val specialCase: SpecialCase? = null,
     /** Decision 0060: the ad peek that took this frame on Android 11 to 13. Null: a normal capture. */
     val peek: PeekLog? = null,
+    /** Decision 0039, amended 2026-12-21: how each hidden person's cover was limited after this check, by track id. */
+    val clips: Map<Int, ClipNote> = emptyMap(),
 )
 
 /** Builds the log line of one capture: JSON for the report, a short line for logcat. Pure. */
@@ -122,7 +126,7 @@ internal object CaptureLog {
                     )
                 }
             }
-            putJsonArray("people") { for (t in entry.analysis.tracks) add(person(t)) }
+            putJsonArray("people") { for (t in entry.analysis.tracks) add(person(t, entry.clips[t.id])) }
             putJsonObject("times") {
                 val times = entry.analysis.times
                 put("captureToResultMs", entry.captureToResultMillis)
@@ -154,7 +158,21 @@ internal object CaptureLog {
             (if (entry.anchoredCovers > 0 || entry.veils > 0) " | anchored ${entry.anchoredCovers} veils ${entry.veils}" else "") +
             (if (entry.follow.isNotEmpty()) " | follow ${entry.follow}" else "") +
             (entry.peek?.let { " | ${it.line()}" } ?: "") +
+            clippedText(entry) +
             " | ${entry.captureToResultMillis} ms"
+    }
+
+    /** " | clipped #98 media 66%": covers a photo or video view or a face limited, and the share of the area kept. */
+    private fun clippedText(entry: CaptureEntry): String {
+        val clipped =
+            entry.clips.entries
+                .filter { it.value.source != ClipSource.NONE }
+                .sortedBy { it.key }
+        if (clipped.isEmpty()) return ""
+        return " | clipped " +
+            clipped.joinToString(", ") { (id, c) ->
+                "#$id ${c.source.label} ${if (c.before > 0f) (c.after * 100f / c.before).roundToInt() else 100}%"
+            }
     }
 
     /** "AD", or "none -> COVER_FIRST" when this check changed it (item 15a: the line showed only the after). */
@@ -176,10 +194,21 @@ internal object CaptureLog {
         return "${result(a.result)} ${a.source.label} (body $body, $face)"
     }
 
-    private fun person(t: TrackLog): JsonObject =
+    private fun person(
+        t: TrackLog,
+        clip: ClipNote?,
+    ): JsonObject =
         buildJsonObject {
             put("id", t.id)
             put("box", box(t.box))
+            // 2026-12-21: hidden people only. The cover's area with its margin, before and after its limit.
+            clip?.let {
+                putJsonObject("clip") {
+                    put("by", it.source.label)
+                    put("areaBefore", it.before.roundToInt())
+                    put("areaAfter", it.after.roundToInt())
+                }
+            }
             put("held", t.held)
             put("confirmed", t.confirmed)
             put("framesSeen", t.framesSeen)

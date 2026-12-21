@@ -23,17 +23,29 @@ enum class HideStyle {
     }
 }
 
-/** One hidden person. [box] is in screen pixels. [blur] is drawn under it, clipped to it; null is solid. */
+/**
+ * One hidden person. [box] is in screen pixels. [blur] is drawn under it, clipped to it; null is solid.
+ * Decision 0039, amended 2026-12-21: [media] is the photo or video view the person is in, and [face]
+ * their face; both limit the cover ([PersonClip]) and move with it. The overlay gets neither.
+ */
 data class Patch(
     val trackId: Int,
     val box: BoundingBox,
     val blur: PlacedBlur? = null,
+    val media: BoundingBox? = null,
+    val face: BoundingBox? = null,
 ) {
-    /** The cover and its blur, moved with the content. */
+    /** The cover, its blur and its limits, moved with the content. */
     fun moved(
         dx: Float,
         dy: Float,
-    ): Patch = copy(box = OverlayLayout.shifted(box, dx, dy), blur = blur?.shifted(dx, dy))
+    ): Patch =
+        copy(
+            box = OverlayLayout.shifted(box, dx, dy),
+            blur = blur?.shifted(dx, dy),
+            media = media?.let { OverlayLayout.shifted(it, dx, dy) },
+            face = face?.let { OverlayLayout.shifted(it, dx, dy) },
+        )
 }
 
 /** Why a whole window, or a Sponsored post ([POST], decision 0049), is covered. */
