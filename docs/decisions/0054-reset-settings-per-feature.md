@@ -52,5 +52,5 @@ Ahmed asked for a way to put the settings back (2026-12-18). The screen shield a
 
 ## Amended by 0061 (2026-12-21): the cover look
 
-- "Reset screen shield settings" puts How covers look back to the standard look, and the strength back to 50.
+- "Reset screen shield settings" puts How covers look back to the mode's default, and the strength back to 50.
 - The dialog already names "How the shield hides", the screen where the look sits. Its text does not change.

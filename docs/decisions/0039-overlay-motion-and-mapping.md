@@ -1,6 +1,6 @@
 # 0039. Shield overlays after motion, screenshot mapping and stage timings
 
-- **Status:** Accepted (amended 2026-12-16 after the final emulator run: system UI in front, patch margin; amended by phone review items 14 and 16: system bars, covers that follow scrolling; amended by items 19, 22 and 24: covers follow scrolling in every app; amended by 0061: frosted windows follow covers)
+- **Status:** Accepted (amended 2026-12-16 after the final emulator run: system UI in front, patch margin; amended by phone review items 14 and 16: system bars, covers that follow scrolling; amended by items 19, 22 and 24: covers follow scrolling in every app; amended by 0061: blurred covers move their blur with them)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:shield` (`ShieldController`, `CaptureScheduler`, `FrameAnalyzer`, `FrameMotion`, `FrameMemory`, `CaptureGeometry`, `FrameReader`, `ShieldRuntime`, `ShieldMetrics`, `ShieldWindows`, `OverlayLayout`, `ViewAnchors`, `ScrollPredictor`, `ImageShift`, `CaptureLog`, `accessibility_service_config.xml`), `core:policy` (`Tracker`), `core:detection` (`TensorRunner`, `Preprocessor`, `PersonDetector`), `app` (Diagnostics). Amends 0029.
@@ -176,9 +176,10 @@ Three layers now move covers between captures. None depends on one app.
 - Not measured on the phone yet: Facebook's tree with the new rule, and the cost of per-frame view reads there.
 
 
-## Amended by 0061 (2026-12-21): frosted windows and motion
+## Amended by 0061 (2026-12-21): blurred covers and motion
 
 - Covers still follow motion in the overlay window, frame by frame. Nothing here changes.
-- A frosted window follows its cover at most every 100 ms. Until it drew at the new place, only the overlap of old and new place is glass; the rest of the cover is solid.
-- A cover that leaves half its window hides it and stays solid until it stood still for 120 ms. In a fast scroll, covers are solid.
+- A person's blur moves with its cover: by known distances, by anchors and by the predictor.
+- A Sponsored post cover's blur moves with the post since the capture it was cut from.
+- A window cover does not move. Its blur waits for the next check.
 - Veils stay 90% slate, so the motion of unchecked content still shows.

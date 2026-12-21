@@ -12,7 +12,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0006](0006-detection-whole-person.md) | Detection: whole-person detector with a gender label | Technical | Accepted (amended by 0043, 0046) |
 | [0007](0007-builds-play-and-apk.md) | Builds: `play` never ships ad-network lists | Policy | Accepted (confirmed 2026-12-17: no ad blocking on Play, opt-in included) |
 | [0008](0008-youtube-restricted-moderate.md) | YouTube Restricted Mode default: Moderate | Business | Accepted |
-| [0009](0009-shield-modes.md) | Shield modes: Blur, Smart Strict (default), Strict everywhere (beta) | Business | Accepted (amended: DNS ad hints check sooner, no cover; Sponsored posts covered at their own frame, 0049; by 0061: How covers look) |
+| [0009](0009-shield-modes.md) | Shield modes: Blur, Smart Strict (default), Strict everywhere (beta) | Business | Accepted (amended: DNS ad hints check sooner, no cover; Sponsored posts covered at their own frame, 0049; by 0061: How covers look, Solid or Blurred) |
 | [0010](0010-default-lists.md) | Default blocklists per build | Business | Accepted |
 | [0011](0011-cover-first-ads-on-play.md) | Cover-first for ads on Play too | Policy | Amended 2026-12-16: a flagged ad stays covered until it ends; settles 2 s first; corner peek and X search; the Close ad button was removed. Amended 2026-12-17: ads-only mode ships on Play; fallback switch `AD_COVER_ALLOWED` built. Amended by 0059: the ads-only mode is gone |
 | [0012](0012-gender-setting.md) | Gender setting: women, men or both | Business | Accepted (amended by 0045) |
@@ -42,7 +42,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0036](0036-shield-feedback-and-reliability.md) | Shield feedback and reliability | Technical | Amended 2026-12-16: shown ads and DNS hints; the shield never stops without a word |
 | [0037](0037-release-channels-and-signing.md) | Release channels and signing | Policy | Accepted (amended by 0040) |
 | [0038](0038-filter-restore-after-kill.md) | Restore the filter after a process kill | Technical | Accepted (amended by 0041) |
-| [0039](0039-overlay-motion-and-mapping.md) | Overlay motion, coordinate mapping and backend choice | Technical | Amended 2026-12-16: system UI, system bars, covers follow scrolling in every app; by 0061: frosted windows follow covers |
+| [0039](0039-overlay-motion-and-mapping.md) | Overlay motion, coordinate mapping and backend choice | Technical | Amended 2026-12-16: system UI, system bars, covers follow scrolling in every app; by 0061: blurred covers move their blur |
 | [0040](0040-security-review-fixes.md) | Security review fixes | Technical | Accepted |
 | [0041](0041-review-fixes-vpn-dns-shield.md) | Correctness review fixes: VPN, DNS, shield | Technical | Amended 2026-12-16: shield front app on connect (see 0036) |
 | [0042](0042-reveal-needs-agreeing-votes.md) | Reveal only on agreeing votes; sticky hide | Technical | Amended by 0044: sticky-hide threshold is the user's sensitivity; by 0053 (proposed): agreeing heads on a first capture; by 0055: light mode checks only the 2 biggest people |
@@ -64,4 +64,4 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0058](0058-floating-pause-button.md) | Floating pause button for the screen shield: tap to pause 15 minutes, drag to the X to hide | Business | Accepted 2026-12-20 (not shipped yet) |
 | [0059](0059-hide-people-while-scrolling.md) | Hide people while scrolling: off stops checks while scrolling; full-screen ads, Reels and Sponsored posts are still checked | Business | Accepted 2026-12-20 (not shipped yet) |
 | [0060](0060-old-phone-ad-peek.md) | Android 11 to 13 cover full-screen ads, then peek at them with one short screenshot | Technical | Accepted 2026-12-20 (not shipped yet; measured on an emulator only) |
-| [0061](0061-frosted-covers.md) | Frosted covers: blur behind each cover, with a strength slider and a preview | Technical | Accepted 2026-12-21 (not shipped yet; emulator only) |
+| [0061](0061-frosted-covers.md) | Blurred covers from the shield's own screenshots, with a strength slider and a preview | Technical | Accepted 2026-12-21 (reworked the same day: cross-window blur dropped, off on Samsung; not shipped yet; emulator only) |

@@ -1,8 +1,5 @@
 package com.ghadd.app.ui
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -37,10 +34,8 @@ import com.ghadd.app.ui.settings.SettingsNavigation
 import com.ghadd.app.ui.settings.SettingsScreen
 import com.ghadd.app.ui.settings.SettingsViewModel
 import com.ghadd.app.ui.theme.GhaddTheme
-import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.Distribution
 import com.ghadd.core.model.FilterSettings
-import com.ghadd.core.model.FrostAvailability
 import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.GpuGenderSkip
@@ -75,20 +70,6 @@ class ShieldV1ScreensTest {
         value: String,
         substring: Boolean = false,
     ) = compose.onNodeWithText(value, substring = substring)
-
-    /** Decision 0061: Diagnostics says whether frosted covers can show now, and why not. */
-    @Test
-    fun `diagnostics says whether frosted covers can show now`() {
-        val frosted = FakeSettingsStore(FilterSettings(GenderTarget.WOMEN, coverLook = CoverLook.FROSTED, frostStrength = 100))
-        val vm = DiagnosticsViewModel(DiagnosticsSource { emptyList() }, wrongCovers, FakeInstalledApps(SampleData.apps), frosted)
-        var availability by mutableStateOf(FrostAvailability.BATTERY_SAVER)
-        show { DiagnosticsScreen(vm, onBack = {}, frostAvailability = { availability }) }
-        text("Frosted covers").performScrollTo().assertIsDisplayed()
-        text("Off now: battery saver turned blur off.").assertIsDisplayed()
-        text("Chosen look: Frosted. Blur radius: 64 dp.").assertIsDisplayed()
-        availability = FrostAvailability.AVAILABLE
-        text("Available now.").performScrollTo().assertIsDisplayed()
-    }
 
     @Test
     fun `a wrong cover is counted for the last app, and ignoring the app stays one tap away`() {

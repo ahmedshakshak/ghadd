@@ -319,8 +319,8 @@ class FilterSettingsTest {
             coverRest = true,
             pauseButton = false,
             pauseButtonHidden = true,
-            coverLook = CoverLook.FROSTED,
-            frostStrength = 90,
+            coverLook = CoverLook.BLURRED,
+            blurStrength = 90,
         )
 
     /** Decision 0054: Reset screen shield settings. */
@@ -347,8 +347,8 @@ class FilterSettingsTest {
                 coverRest = null,
                 pauseButton = true,
                 pauseButtonHidden = false,
-                coverLook = CoverLook.STANDARD,
-                frostStrength = FrostStrength.DEFAULT,
+                coverLook = null,
+                blurStrength = BlurStrength.DEFAULT,
             ),
             kept,
         )

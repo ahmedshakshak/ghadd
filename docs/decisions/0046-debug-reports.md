@@ -159,5 +159,7 @@ Example after a failed compile:
 
 ## Amended by 0061 (2026-12-21): cover look fields
 
-- The settings block records `coverLook` (`STANDARD` or `FROSTED`), `frostStrength` (0 to 100) and `frostRadiusDp`.
-- The shield object records `frostedCovers`: `AVAILABLE`, `OLD_ANDROID`, `BATTERY_SAVER` or `OFF_ON_PHONE`. It is left out while the shield is off.
+- The settings block records `coverLook`: `SOLID` or `BLURRED`, the look in use.
+- It records `blurStrength` (0 to 100) and `blurCellDp`, the blur's cell size.
+- The first version's `frostStrength`, `frostRadiusDp` and `frostedCovers` fields are gone.
+- The "analysis:" debug log line ends with the blur times in microseconds.

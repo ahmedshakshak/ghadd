@@ -18,7 +18,6 @@ import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.choiceLabel
 import com.ghadd.app.ui.common.description
 import com.ghadd.app.ui.theme.ThemeChoice
-import com.ghadd.core.model.FrostAvailability
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.YouTubeRestriction
 
@@ -26,7 +25,6 @@ import com.ghadd.core.model.YouTubeRestriction
 @Composable
 fun ShieldModeScreen(
     viewModel: SettingsViewModel,
-    frostAvailability: @Composable () -> FrostAvailability = { rememberFrostAvailability() },
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
@@ -49,11 +47,11 @@ fun ShieldModeScreen(
         if (viewModel.sdkInt < COVER_FIRST_MIN_SDK) {
             InfoCard(stringResource(R.string.warn_old_android_title), stringResource(R.string.warn_old_android_body))
         }
-        // Decision 0061: how covers look sits with the mode, which decides the standard look.
+        // Decision 0061: how covers look sits with the mode, which decides the default look.
         val settings = state.settings
         if (settings != null) {
             GroupCard {
-                CoverLookBlock(settings, frostAvailability(), viewModel::setCoverLook, viewModel::setFrostStrength)
+                CoverLookBlock(settings, viewModel::setCoverLook, viewModel::setBlurStrength)
             }
         }
     }

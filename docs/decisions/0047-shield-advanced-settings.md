@@ -134,5 +134,5 @@ Ahmed decided that users must not switch person hiding off completely.
 
 ## Amended by 0061 (2026-12-21): How covers look
 
-- "How covers look" (Solid or Frosted, with a strength slider and a preview) sits on How the shield hides, not on Advanced. The mode decides the standard look.
-- Frosted covers keep every label, the corner peek and the hole over the X. The corners and the hole stay sharp.
+- "How covers look" (Solid or Blurred, with a strength slider and a preview) sits on How the shield hides, not on Advanced. The mode decides the default look.
+- Blurred covers keep every label, the corner peek and the hole over the X.

@@ -2,76 +2,92 @@ package com.ghadd.core.model
 
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** Decision 0061: how covers look, the frosted strength and when Frosted can show. */
+/** Decision 0061: how covers look, their defaults per mode, old saved values and the blur strength. */
 class CoverLookTest {
+    private val json = Json { ignoreUnknownKeys = true }
+
     @Test
-    fun `a fresh install keeps the standard look in every mode`() {
-        for (mode in ShieldMode.entries) {
-            val settings = FilterSettings(GenderTarget.WOMEN, shieldMode = mode)
-            assertEquals(CoverLook.STANDARD, settings.coverLook)
-            assertEquals(FrostStrength.DEFAULT, settings.frostStrength)
-        }
+    fun `blur after it shows blurs by default, the cover-first modes are solid`() {
+        val blur = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.BLUR)
+        assertNull(blur.coverLook)
+        assertEquals(CoverLook.BLURRED, blur.coverLookEffective)
+        assertEquals(CoverLook.SOLID, FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.SMART_STRICT).coverLookEffective)
+        assertEquals(CoverLook.SOLID, FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.STRICT_EVERYWHERE).coverLookEffective)
+        assertEquals(BlurStrength.DEFAULT, blur.blurStrength)
     }
 
     @Test
-    fun `settings saved before the cover look existed load with the standard look`() {
-        val old = """{"genderTarget":"WOMEN","shieldMode":"BLUR","pauseButton":false}"""
-        val settings = Json.decodeFromString(FilterSettings.serializer(), old)
-        assertEquals(CoverLook.STANDARD, settings.coverLook)
-        assertEquals(FrostStrength.DEFAULT, settings.frostStrength)
+    fun `a chosen look stays when the mode changes`() {
+        val solid = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.BLUR, coverLook = CoverLook.SOLID)
+        assertEquals(CoverLook.SOLID, solid.coverLookEffective)
+        val blurred = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.SMART_STRICT, coverLook = CoverLook.BLURRED)
+        assertEquals(CoverLook.BLURRED, blurred.copy(shieldMode = ShieldMode.STRICT_EVERYWHERE).coverLookEffective)
+    }
+
+    @Test
+    fun `settings saved before the cover look existed follow the mode`() {
+        val settings = json.decodeFromString(FilterSettings.serializer(), """{"genderTarget":"WOMEN","shieldMode":"BLUR"}""")
+        assertNull(settings.coverLook)
+        assertEquals(CoverLook.BLURRED, settings.coverLookEffective)
+        assertEquals(BlurStrength.DEFAULT, settings.blurStrength)
+    }
+
+    @Test
+    fun `old standard follows the mode, old frosted is blurred, the strength stays`() {
+        val standard =
+            json.decodeFromString(
+                FilterSettings.serializer(),
+                """{"genderTarget":"WOMEN","shieldMode":"SMART_STRICT","coverLook":"STANDARD","frostStrength":70}""",
+            )
+        assertNull(standard.coverLook)
+        assertEquals(CoverLook.SOLID, standard.coverLookEffective)
+        assertEquals(CoverLook.BLURRED, standard.copy(shieldMode = ShieldMode.BLUR).coverLookEffective)
+        assertEquals(70, standard.blurStrength)
+        val frosted =
+            json.decodeFromString(
+                FilterSettings.serializer(),
+                """{"genderTarget":"WOMEN","shieldMode":"SMART_STRICT","coverLook":"FROSTED","frostStrength":30}""",
+            )
+        assertEquals(CoverLook.BLURRED, frosted.coverLook)
+        assertEquals(30, frosted.blurStrength)
+        assertNull(CoverLook.fromSaved("SOMETHING_NEW"))
     }
 
     @Test
     fun `the look and the strength survive a round trip`() {
-        val settings = FilterSettings(GenderTarget.MEN, coverLook = CoverLook.FROSTED, frostStrength = 30)
-        val text = Json.encodeToString(FilterSettings.serializer(), settings)
-        assertEquals(settings, Json.decodeFromString(FilterSettings.serializer(), text))
+        for (look in listOf(null, CoverLook.SOLID, CoverLook.BLURRED)) {
+            val settings = FilterSettings(GenderTarget.MEN, coverLook = look, blurStrength = 30)
+            val text = json.encodeToString(FilterSettings.serializer(), settings)
+            assertTrue(text.contains("\"frostStrength\":30"), text)
+            assertEquals(settings, json.decodeFromString(FilterSettings.serializer(), text))
+        }
     }
 
     @Test
-    fun `resetting the shield brings back the standard look and the default strength`() {
-        val frosted = FilterSettings(GenderTarget.WOMEN, coverLook = CoverLook.FROSTED, frostStrength = 100)
-        val reset = frosted.resetShield(clearLists = false)
-        assertEquals(CoverLook.STANDARD, reset.coverLook)
-        assertEquals(FrostStrength.DEFAULT, reset.frostStrength)
+    fun `resetting the shield brings back the mode's look and the default strength`() {
+        val blurred = FilterSettings(GenderTarget.WOMEN, coverLook = CoverLook.BLURRED, blurStrength = 100)
+        val reset = blurred.resetShield(clearLists = false)
+        assertNull(reset.coverLook)
+        assertEquals(BlurStrength.DEFAULT, reset.blurStrength)
         // The site filter reset leaves the look alone.
-        assertEquals(CoverLook.FROSTED, frosted.resetSiteFilter(clearLists = true).coverLook)
+        assertEquals(CoverLook.BLURRED, blurred.resetSiteFilter(clearLists = true).coverLook)
     }
 
     @Test
-    fun `the strength maps to the radius from the minimum to the maximum`() {
-        assertEquals(FrostStrength.MIN_RADIUS_DP, FrostStrength.radiusDp(FrostStrength.MIN))
-        assertEquals(FrostStrength.MAX_RADIUS_DP, FrostStrength.radiusDp(FrostStrength.MAX))
-        assertEquals(48f, FrostStrength.radiusDp(FrostStrength.DEFAULT))
-        assertTrue(FrostStrength.radiusDp(40) < FrostStrength.radiusDp(60))
+    fun `the strength maps to the cell size from the minimum to the maximum`() {
+        assertEquals(BlurStrength.MIN_CELL_DP, BlurStrength.cellDp(BlurStrength.MIN))
+        assertEquals(BlurStrength.MAX_CELL_DP, BlurStrength.cellDp(BlurStrength.MAX))
+        assertEquals(64f, BlurStrength.cellDp(BlurStrength.DEFAULT))
+        assertTrue(BlurStrength.cellDp(40) < BlurStrength.cellDp(60))
     }
 
     @Test
     fun `a strength outside the slider is pulled in, never below the readable limit`() {
-        assertEquals(FrostStrength.MIN_RADIUS_DP, FrostStrength.radiusDp(-50))
-        assertEquals(FrostStrength.MAX_RADIUS_DP, FrostStrength.radiusDp(1000))
-        assertEquals(32f, FilterSettings(GenderTarget.WOMEN, frostStrength = -1).frostRadiusDp)
-    }
-
-    @Test
-    fun `the radius in pixels follows the screen density`() {
-        assertEquals(126, FrostStrength.radiusPx(FrostStrength.DEFAULT, 2.625f))
-        assertEquals(84, FrostStrength.radiusPx(FrostStrength.MIN, 2.625f))
-        assertEquals(1, FrostStrength.radiusPx(FrostStrength.MIN, 0f))
-    }
-
-    @Test
-    fun `frosted covers need Android 12 and blur on`() {
-        assertEquals(FrostAvailability.OLD_ANDROID, FrostAvailability.of(30, blurEnabled = true, powerSave = false))
-        assertEquals(FrostAvailability.AVAILABLE, FrostAvailability.of(31, blurEnabled = true, powerSave = false))
-        assertEquals(FrostAvailability.AVAILABLE, FrostAvailability.of(36, blurEnabled = true, powerSave = true))
-        assertEquals(FrostAvailability.BATTERY_SAVER, FrostAvailability.of(34, blurEnabled = false, powerSave = true))
-        assertEquals(FrostAvailability.OFF_ON_PHONE, FrostAvailability.of(34, blurEnabled = false, powerSave = false))
-        assertTrue(FrostAvailability.AVAILABLE.available)
-        assertFalse(FrostAvailability.BATTERY_SAVER.available)
+        assertEquals(32f, BlurStrength.cellDp(-50))
+        assertEquals(96f, BlurStrength.cellDp(1000))
     }
 }

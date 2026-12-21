@@ -7,6 +7,7 @@ import com.ghadd.core.detection.GenderClassifier
 import com.ghadd.core.detection.GenderResult
 import com.ghadd.core.detection.PersonDetector
 import com.ghadd.core.detection.PixelFrame
+import com.ghadd.core.model.BlurStrength
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.Gender
@@ -65,6 +66,13 @@ internal data class AnalysisRequest(
     val light: Boolean = false,
     /** Decision 0055: in light mode, true covers the rest ([FilterSettings.coverRestEffective]). */
     val coverRest: Boolean = true,
+    /** Decision 0061: how strong the blur of [HideStyle.BLUR] people is. */
+    val blur: BlurSpec = BlurSpec.of(BlurStrength.DEFAULT, density),
+    /**
+     * Decision 0061: covers our overlay drew in this frame, in screen pixels (Android 11 to 13). A
+     * person whose box touches one gets no new blur: it would show our own cover.
+     */
+    val drawn: List<BoundingBox> = emptyList(),
 )
 
 /** Debug reports (decision 0046): one tracked person in one frame, hidden or shown. Screen pixels. */
@@ -113,7 +121,8 @@ internal data class HiddenPerson(
     val trackId: Int,
     val box: BoundingBox,
     val held: Boolean,
-    val blur: BlurPatch?,
+    /** Decision 0061: the blur of the person's region, cut from this frame. */
+    val blur: PlacedBlur?,
     val rule: HideRule,
     val settled: Boolean,
     val confirmed: Boolean = true,
@@ -155,6 +164,8 @@ internal class AnalysisTimes(
     /** One entry per classified crop. */
     val classifierNanos: LongArray = LongArray(0),
     val finishedAtNanos: Long = 0L,
+    /** Decision 0061: the blurs of hidden people. */
+    val blurNanos: Long = 0L,
 )
 
 /**
@@ -238,6 +249,7 @@ internal class FrameAnalyzer(
         val marks = ArrayList<DetectionMark>(0)
         val logs = ArrayList<TrackLog>(0)
         var classified = 0
+        var blurNanos = 0L
         for (track in tracks) {
             // Decision 0059: a person outside the Sponsored posts is not checked.
             if (!inRegion(track.box, request.region)) continue
@@ -283,7 +295,15 @@ internal class FrameAnalyzer(
                 )
             val hide = rule.decision == HideDecision.HIDE
             if (hide) {
-                val blur = if (request.style == HideStyle.BLUR) Pixelator.pixelate(frame, track.box) else null
+                val blur =
+                    if (request.style == HideStyle.BLUR && request.drawn.none { it.intersection(track.box) > 0f }) {
+                        val blurStart = System.nanoTime()
+                        OverlayLayout.patchRect(track.box, frame.screenBounds)?.let { CoverBlur.blur(frame, it, request.blur) }.also {
+                            blurNanos += System.nanoTime() - blurStart
+                        }
+                    } else {
+                        null
+                    }
                 val settled = track.framesSeen >= HidePolicy.REVEAL_VOTES
                 hidden.add(HiddenPerson(track.id, track.box, held, blur, rule, settled, confirmed))
             } else {
@@ -313,7 +333,8 @@ internal class FrameAnalyzer(
         }
         // Android 11 to 13 frames show our own cover in the corners: nothing to find there.
         val glyph = if (request.findCloseGlyph && !frame.includesOverlay) corners.search(frame, request.density) else null
-        val times = AnalysisTimes(preprocessNanos, detectNanos - preprocessNanos, classifierNanos.copyOf(classified), System.nanoTime())
+        val times =
+            AnalysisTimes(preprocessNanos, detectNanos - preprocessNanos, classifierNanos.copyOf(classified), System.nanoTime(), blurNanos)
         return FrameAnalysis(
             hidden,
             tracks.size,

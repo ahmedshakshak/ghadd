@@ -1,6 +1,6 @@
 # 0029. Shield runtime: capture, rendering, models and battery
 
-- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046; shroud labels added 2026-12-16, phone review item 18; the corner X search, item 27; a touchable "Close ad" window was added and removed the same day; amended by 0057: a second model thread, the graphics-chip gender file in the build; 0058 adds the floating pause button's windows; amended by 0060: ad peeks on Android 11 to 13; amended by 0061: frosted covers)
+- **Status:** Accepted (fail-closed rules amended by 0036; amended by 0039; build-time fetch amended by 0040; debug buffer added by 0046; shroud labels added 2026-12-16, phone review item 18; the corner X search, item 27; a touchable "Close ad" window was added and removed the same day; amended by 0057: a second model thread, the graphics-chip gender file in the build; 0058 adds the floating pause button's windows; amended by 0060: ad peeks on Android 11 to 13; amended by 0061: blurred covers from the shield's screenshots)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `core:detection` (`ModelSpec`, `ModelStore`, LiteRT runners, `fetchModels` task), `feature:shield` (`CaptureScheduler`, `ShieldController`, `FrameAnalyzer`, `OverlayRenderer`, `GhaddAccessibilityService`)
@@ -137,8 +137,10 @@ Decision 0014 (amended) adds ways out of a covered ad. The runtime changes:
 - During a peek the overlay window stays and draws nothing (`OverlayScene.peek`). A frame-commit callback says when that frame went out.
 - A peek frame does not count as showing the overlay: no held boxes, and the X search runs. `FrameMask` still paints out the pause button.
 
-## Amended by 0061 (2026-12-21): frosted covers
+## Amended by 0061 (2026-12-21): blurred covers
 
-- The covers described under Rendering are the standard look. With "Frosted", up to 4 extra windows under the overlay blur what is behind the covers.
-- The overlay window still draws every cover solid first. A part turns to glass only once its window drew a frame there.
-- Android 11 to 13: frosted people covers stay held boxes. A held crop is never classified. A full-screen ad's cover stays solid there.
+- "Blur mode blurs" under Rendering is replaced. A blurred cover shrinks its region into cells of 32 to 96 dp, smooths them twice, and stretches them back.
+- Blurred applies to every cover in any mode that picks it. Blur after it shows picks it by default.
+- Each checked screenshot also blurs the whole frame once. A large cover shows that blur the moment it appears.
+- One overlay window, as before. The cross-window blur of the first version was dropped the same day.
+- Android 11 to 13: a frame that shows a cover never refreshes that cover's blur. A held crop is never classified. A full-screen ad's cover stays solid there.

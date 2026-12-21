@@ -7,10 +7,8 @@ import com.ghadd.app.data.SettingsStore
 import com.ghadd.app.shield.DebugReports
 import com.ghadd.app.shield.DiagnosticsSource
 import com.ghadd.app.shield.WrongCoverLog
-import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.GpuDownloadStatus
-import com.ghadd.core.model.ShieldMode
 import com.ghadd.feature.shield.MetricSummary
 import com.ghadd.feature.shield.MotionSummary
 import com.ghadd.feature.vpn.DnsSpeedSummary
@@ -21,7 +19,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** Wrong covers reported in one app. [label] falls back to the package name. */
 data class WrongCoverCount(
@@ -46,10 +43,6 @@ data class DiagnosticsUiState(
     /** "Help improve detection" is on, so "Report a miss" has a minute to save (decision 0046). */
     val keepReports: Boolean = false,
     val reportCount: Int = 0,
-    /** Decision 0061: the chosen cover look and the blur radius of frosted covers. Null before settings load. */
-    val coverLook: CoverLook? = null,
-    val frostRadiusDp: Int = 0,
-    val shieldMode: ShieldMode = ShieldMode.SMART_STRICT,
 )
 
 /** The hidden Diagnostics screen (decisions 0035, 0036, 0044). Reads local numbers only. */
@@ -89,9 +82,6 @@ class DiagnosticsViewModel(
                 showDetections = current?.showDetections == true,
                 keepReports = keep,
                 reportCount = saved,
-                coverLook = current?.coverLook,
-                frostRadiusDp = current?.frostRadiusDp?.roundToInt() ?: 0,
-                shieldMode = current?.shieldMode ?: ShieldMode.SMART_STRICT,
             )
         }.stateIn(
             viewModelScope,

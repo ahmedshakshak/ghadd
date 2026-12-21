@@ -1,73 +1,77 @@
 package com.ghadd.core.model
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.nullable
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+
 /** How the shield's covers look (decision 0061). */
 enum class CoverLook {
-    /** Today's look: solid in the cover-first modes, a coarse pixel blur in Blur after it shows. */
-    STANDARD,
+    /** A calm solid colour. Nothing shows through. */
+    SOLID,
 
-    /** Frosted glass: what is behind a cover shows heavily blurred, live. Needs Android 12 and blur on. */
-    FROSTED,
+    /** What is behind a cover shows heavily blurred, from the shield's own screenshots. */
+    BLURRED,
+    ;
+
+    companion object {
+        /** Blur after it shows blurs. The cover-first modes are solid. */
+        fun defaultFor(mode: ShieldMode): CoverLook = if (mode == ShieldMode.BLUR) BLURRED else SOLID
+
+        /**
+         * A saved value. The frosted build (2026-12-21) saved `STANDARD` (the mode's look, so null) and
+         * `FROSTED` (now [BLURRED]). Anything unknown also follows the mode.
+         */
+        fun fromSaved(name: String): CoverLook? =
+            when (name) {
+                "SOLID" -> SOLID
+                "BLURRED", "FROSTED" -> BLURRED
+                else -> null
+            }
+    }
 }
 
-/** The strength slider of frosted covers (decision 0061). Strength is 0 to 100; the blur radius follows it. */
-object FrostStrength {
+/** Reads old saved looks with [CoverLook.fromSaved]. Null follows the mode. */
+@OptIn(ExperimentalSerializationApi::class)
+internal object SavedCoverLook : KSerializer<CoverLook?> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("com.ghadd.CoverLook", PrimitiveKind.STRING).nullable
+
+    override fun serialize(
+        encoder: Encoder,
+        value: CoverLook?,
+    ) {
+        if (value == null) encoder.encodeNull() else encoder.encodeString(value.name)
+    }
+
+    override fun deserialize(decoder: Decoder): CoverLook? =
+        if (decoder.decodeNotNullMark()) CoverLook.fromSaved(decoder.decodeString()) else decoder.decodeNull()
+}
+
+/**
+ * The strength slider of blurred covers (decision 0061). Strength is 0 to 100. The shield shrinks
+ * the covered picture into cells of [cellDp], smooths them [PASSES] times, and stretches them back.
+ */
+object BlurStrength {
     const val MIN = 0
     const val MAX = 100
     const val DEFAULT = 50
 
-    /** At the weakest stop a face or a body shape is still not readable. */
-    const val MIN_RADIUS_DP = 32f
+    /** The weakest stop. On a full-screen portrait no face and no body outline is readable. */
+    const val MIN_CELL_DP = 32f
 
-    /** Past this the cover reads as a flat colour, not glass. */
-    const val MAX_RADIUS_DP = 64f
+    /** The strongest stop. A cover reads as a soft colour wash. */
+    const val MAX_CELL_DP = 96f
 
-    /** The blur radius in dp for [strength]. Values outside 0 to 100 are pulled in. */
-    fun radiusDp(strength: Int): Float {
+    /** Smoothing passes over the small picture. They hide the cell edges. */
+    const val PASSES = 2
+
+    /** The size of one cell in dp for [strength]. Values outside 0 to 100 are pulled in. */
+    fun cellDp(strength: Int): Float {
         val s = strength.coerceIn(MIN, MAX)
-        return MIN_RADIUS_DP + (MAX_RADIUS_DP - MIN_RADIUS_DP) * s / MAX
-    }
-
-    /** The blur radius in pixels on a screen with [density] pixels per dp. Never below 1. */
-    fun radiusPx(
-        strength: Int,
-        density: Float,
-    ): Int = (radiusDp(strength) * density).toInt().coerceAtLeast(1)
-}
-
-/** Whether frosted covers can show now, and why not (decision 0061). */
-enum class FrostAvailability {
-    AVAILABLE,
-
-    /** Android 11: no blur across windows. */
-    OLD_ANDROID,
-
-    /** Battery saver turned blur off. */
-    BATTERY_SAVER,
-
-    /** The phone turned blur off: a low-end phone, a setting such as "Allow window-level blurs", or heat. */
-    OFF_ON_PHONE,
-    ;
-
-    val available: Boolean get() = this == AVAILABLE
-
-    companion object {
-        /** `WindowManager.isCrossWindowBlurEnabled` exists from Android 12 (API 31). */
-        const val MIN_API = 31
-
-        /**
-         * [blurEnabled] is `WindowManager.isCrossWindowBlurEnabled`. [powerSave] is
-         * `PowerManager.isPowerSaveMode`, read only to say why blur is off.
-         */
-        fun of(
-            apiLevel: Int,
-            blurEnabled: Boolean,
-            powerSave: Boolean,
-        ): FrostAvailability =
-            when {
-                apiLevel < MIN_API -> OLD_ANDROID
-                blurEnabled -> AVAILABLE
-                powerSave -> BATTERY_SAVER
-                else -> OFF_ON_PHONE
-            }
+        return MIN_CELL_DP + (MAX_CELL_DP - MIN_CELL_DP) * s / MAX
     }
 }

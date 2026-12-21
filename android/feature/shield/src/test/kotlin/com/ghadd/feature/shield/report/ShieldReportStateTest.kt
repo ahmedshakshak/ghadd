@@ -1,8 +1,8 @@
 package com.ghadd.feature.shield.report
 
+import com.ghadd.core.model.BlurStrength
 import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.FilterSettings
-import com.ghadd.core.model.FrostAvailability
 import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.GpuDownloadPhase
@@ -154,27 +154,28 @@ class ShieldReportStateTest {
         assertFalse(off["settings"]!!.jsonObject["pauseButton"]!!.jsonPrimitive.boolean)
     }
 
-    /** Decision 0061: the cover look, its strength, and whether frosted covers can show now. */
+    /** Decision 0061: the look covers have now, and the strength and cell size of the blur. */
     @Test
     fun `the settings block records how covers look`() {
         val report = ShieldReportState()
-        val standard = report.toJson(settings, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
-        assertEquals("STANDARD", standard["settings"]!!.jsonObject.text("coverLook"))
-        assertEquals(50, standard["settings"]!!.jsonObject["frostStrength"]!!.jsonPrimitive.int)
-        assertNull(standard["frostedCovers"])
-        report.frost = FrostAvailability.BATTERY_SAVER
-        val frosted =
+        val solid = report.toJson(settings, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)
+        assertEquals("SOLID", solid["settings"]!!.jsonObject.text("coverLook"))
+        assertEquals(50, solid["settings"]!!.jsonObject["blurStrength"]!!.jsonPrimitive.int)
+        assertNull(solid["frostedCovers"])
+        val blurred =
             report.toJson(
-                settings.copy(coverLook = CoverLook.FROSTED, frostStrength = 100),
+                settings.copy(coverLook = CoverLook.BLURRED, blurStrength = 100),
                 uptimeMillis = 0,
                 wallMillis = 0,
                 state = ShieldState.Disabled,
                 pause = null,
             )
-        assertEquals("FROSTED", frosted["settings"]!!.jsonObject.text("coverLook"))
-        assertEquals(100, frosted["settings"]!!.jsonObject["frostStrength"]!!.jsonPrimitive.int)
-        assertEquals(64, frosted["settings"]!!.jsonObject["frostRadiusDp"]!!.jsonPrimitive.int)
-        assertEquals("BATTERY_SAVER", frosted.text("frostedCovers"))
+        assertEquals("BLURRED", blurred["settings"]!!.jsonObject.text("coverLook"))
+        assertEquals(100, blurred["settings"]!!.jsonObject["blurStrength"]!!.jsonPrimitive.int)
+        assertEquals(BlurStrength.MAX_CELL_DP.toInt(), blurred["settings"]!!.jsonObject["blurCellDp"]!!.jsonPrimitive.int)
+        // Blur after it shows blurs by default.
+        val blurMode = report.toJson(settings.copy(shieldMode = ShieldMode.BLUR), 0, 0, ShieldState.Disabled, null)
+        assertEquals("BLURRED", blurMode["settings"]!!.jsonObject.text("coverLook"))
     }
 
     /** Decision 0057: which gender model runs, and what the attempt on the graphics chip did. */

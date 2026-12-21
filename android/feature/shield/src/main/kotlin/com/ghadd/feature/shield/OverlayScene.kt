@@ -1,18 +1,17 @@
 package com.ghadd.feature.shield
 
-import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
+import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.policy.AnswerSource
 import com.ghadd.core.policy.CoverState
 import java.util.Locale
 import kotlin.math.ceil
-import kotlin.math.roundToInt
 
-/** How one hidden person is drawn (decision 0029). */
+/** How hidden people are drawn (decisions 0029, 0061). */
 enum class HideStyle {
-    /** A heavy blur cut from the captured frame. */
+    /** A heavy blur of the person's own region, from the frame they were found in. */
     BLUR,
 
     /** An opaque calm-colored rectangle with a small icon. */
@@ -20,29 +19,22 @@ enum class HideStyle {
     ;
 
     companion object {
-        /** Blur mode blurs. The stricter modes cover, so no outline shows through. */
-        fun forMode(mode: ShieldMode): HideStyle = if (mode == ShieldMode.BLUR) BLUR else COVER
+        fun of(look: CoverLook): HideStyle = if (look == CoverLook.BLURRED) BLUR else COVER
     }
 }
 
-/** A tiny block-averaged image of one person. Drawn stretched with filtering, it reads as a heavy blur. */
-class BlurPatch(
-    val columns: Int,
-    val rows: Int,
-    /** ARGB, row by row. */
-    val pixels: IntArray,
-) {
-    init {
-        require(columns > 0 && rows > 0 && pixels.size == columns * rows) { "bad blur patch" }
-    }
-}
-
-/** One hidden person. [box] is in screen pixels. */
+/** One hidden person. [box] is in screen pixels. [blur] is drawn under it, clipped to it; null is solid. */
 data class Patch(
     val trackId: Int,
     val box: BoundingBox,
-    val blur: BlurPatch? = null,
-)
+    val blur: PlacedBlur? = null,
+) {
+    /** The cover and its blur, moved with the content. */
+    fun moved(
+        dx: Float,
+        dy: Float,
+    ): Patch = copy(box = OverlayLayout.shifted(box, dx, dy), blur = blur?.shifted(dx, dy))
+}
 
 /** Why a whole window, or a Sponsored post ([POST], decision 0049), is covered. */
 enum class ShroudReason { COVER_FIRST, AD, PROTECTED_SCREEN, POST }
@@ -54,6 +46,8 @@ data class Shroud(
     val cutouts: List<BoundingBox> = emptyList(),
     /** Why the screen is covered (item 18). Null: no text. */
     val label: ShroudLabel? = null,
+    /** Decision 0061: the blurred screen drawn under it, clipped to it. Null is solid. */
+    val backdrop: PlacedBlur? = null,
 )
 
 /** Item 18: the main line on a large cover. Fixed texts: a label never names what is under the cover. */
@@ -129,8 +123,7 @@ object DetectionLabel {
  * scrolled content no check has seen yet (item 16): new content entering a list, or a whole list
  * whose scroll could not be measured. [posts] cover Sponsored posts first, each at its own frame
  * (decision 0049). [peek] lifts every cover for one ad peek on Android 11 to 13 (decision 0060):
- * the window stays, and draws nothing. [frost] frosts the covers where the phone can (decision 0061);
- * null keeps the look of [style].
+ * the window stays, and draws nothing.
  */
 data class OverlayScene(
     val style: HideStyle,
@@ -140,7 +133,6 @@ data class OverlayScene(
     val veils: List<BoundingBox> = emptyList(),
     val posts: List<Shroud> = emptyList(),
     val peek: Boolean = false,
-    val frost: Frost? = null,
 ) {
     val isEmpty: Boolean get() = patches.isEmpty() && shroud == null && marks.isEmpty() && veils.isEmpty() && posts.isEmpty()
 
@@ -315,54 +307,5 @@ object OverlayLayout {
         val r = minOf(right, clip.right)
         val b = minOf(bottom, clip.bottom)
         return if (r <= l || b <= t) null else BoundingBox(l, t, r, b)
-    }
-}
-
-/** Builds [BlurPatch]es by averaging blocks of the frame. */
-object Pixelator {
-    /** Blocks along the longer side of a person. Few blocks: faces and bodies become color washes. */
-    const val BLOCKS = 6
-
-    /** Samples per block side; enough for a stable average, cheap enough for every frame. */
-    private const val SAMPLES = 4
-
-    /** A patch for [screenBox] from [frame], or null if the box is outside the frame. */
-    fun pixelate(
-        frame: PixelFrame,
-        screenBox: BoundingBox,
-    ): BlurPatch? {
-        val left = frame.toFrameX(screenBox.left).coerceIn(0f, frame.width.toFloat())
-        val top = frame.toFrameY(screenBox.top).coerceIn(0f, frame.height.toFloat())
-        val right = frame.toFrameX(screenBox.right).coerceIn(0f, frame.width.toFloat())
-        val bottom = frame.toFrameY(screenBox.bottom).coerceIn(0f, frame.height.toFloat())
-        val w = right - left
-        val h = bottom - top
-        if (w < 1f || h < 1f) return null
-        val block = maxOf(w, h) / BLOCKS
-        val columns = (w / block).roundToInt().coerceIn(1, BLOCKS)
-        val rows = (h / block).roundToInt().coerceIn(1, BLOCKS)
-        val out = IntArray(columns * rows)
-        val bw = w / columns
-        val bh = h / rows
-        for (row in 0 until rows) {
-            for (col in 0 until columns) {
-                var r = 0
-                var g = 0
-                var b = 0
-                for (sy in 0 until SAMPLES) {
-                    val y = (top + (row + (sy + 0.5f) / SAMPLES) * bh).toInt().coerceIn(0, frame.height - 1)
-                    for (sx in 0 until SAMPLES) {
-                        val x = (left + (col + (sx + 0.5f) / SAMPLES) * bw).toInt().coerceIn(0, frame.width - 1)
-                        val p = frame.pixels[y * frame.width + x]
-                        r += p shr 16 and 0xFF
-                        g += p shr 8 and 0xFF
-                        b += p and 0xFF
-                    }
-                }
-                val n = SAMPLES * SAMPLES
-                out[row * columns + col] = (0xFF shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
-            }
-        }
-        return BlurPatch(columns, rows, out)
     }
 }

@@ -1,5 +1,6 @@
 package com.ghadd.core.model
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Delay before a covered ad's edges are uncovered (decision 0014). */
@@ -160,15 +161,17 @@ data class FilterSettings(
      */
     val pauseButtonHidden: Boolean = false,
     /**
-     * "How covers look" (decision 0061). Standard keeps the mode's look: solid covers, or a coarse
-     * pixel blur in Blur after it shows. Frosted blurs what is behind every cover, where the phone can.
+     * "How covers look" (decision 0061): Solid or Blurred. Null follows [shieldMode]. Read it
+     * through [coverLookEffective]. Old saved values map in [CoverLook.fromSaved].
      */
-    val coverLook: CoverLook = CoverLook.STANDARD,
-    /** The frosted strength, 0 to 100 ([FrostStrength]). Read it through [frostRadiusDp]. */
-    val frostStrength: Int = FrostStrength.DEFAULT,
+    @Serializable(with = SavedCoverLook::class)
+    val coverLook: CoverLook? = null,
+    /** The blur strength, 0 to 100 ([BlurStrength]). Saved under its first name. */
+    @SerialName("frostStrength")
+    val blurStrength: Int = BlurStrength.DEFAULT,
 ) {
-    /** The blur radius of frosted covers in dp, from [frostStrength] (decision 0061). */
-    val frostRadiusDp: Float get() = FrostStrength.radiusDp(frostStrength)
+    /** The user's [coverLook] choice, else the default of [shieldMode] (decision 0061). */
+    val coverLookEffective: CoverLook get() = coverLook ?: CoverLook.defaultFor(shieldMode)
 
     /** The user's choice, else the build's default: true for test builds only (decision 0046). */
     fun keepsReports(testBuild: Boolean): Boolean = keepReports ?: testBuild
@@ -217,7 +220,7 @@ data class FilterSettings(
             pauseButton = fresh.pauseButton,
             pauseButtonHidden = fresh.pauseButtonHidden,
             coverLook = fresh.coverLook,
-            frostStrength = fresh.frostStrength,
+            blurStrength = fresh.blurStrength,
             shieldAllowlist = if (clearLists) fresh.shieldAllowlist else shieldAllowlist,
         )
     }

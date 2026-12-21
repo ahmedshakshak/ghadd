@@ -4,6 +4,7 @@ import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.CloseButtonDelay
+import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.LightMode
@@ -463,6 +464,18 @@ internal class ShieldController(
 
     private val mode: ShieldMode get() = settings?.shieldMode ?: ShieldMode.SMART_STRICT
 
+    /** Decision 0061: how covers look now. */
+    private val style: HideStyle get() = HideStyle.of(settings?.coverLookEffective ?: CoverLook.SOLID)
+
+    /**
+     * Decision 0061: the whole screen, blurred, from the last checked screenshot that shows none of
+     * our covers. A large cover shows it the moment it appears. Null until the first one: solid.
+     */
+    private var backdrop: PlacedBlur? = null
+
+    /** Decision 0061: where each Sponsored post was when the [backdrop]'s capture started. Its blur moves with it. */
+    private var backdropPosts: Map<PostCover, BoundingBox> = emptyMap()
+
     /**
      * Decision 0047: the parts of the shield the user keeps on. All on until settings arrive.
      * [peopleOn] is "Hide people while scrolling": off, people are checked only in a special case (decision 0059).
@@ -795,7 +808,7 @@ internal class ShieldController(
         // Item 24: two distances in a row give the velocity that moves covers between events.
         predictor.onMeasured(shiftX, shiftY, lastScrollAt)
         for (p in patches) if (inside(p.box, container)) markMoved(p.trackId, MoveSource.DISTANCE)
-        patches = patches.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
+        patches = patches.map { if (inside(it.box, container)) it.moved(shiftX, shiftY) else it }
         marks = marks.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
         motion = motion.then(FrameMotion(shiftX, shiftY, container))
         bands.add(container ?: contentBounds(), shiftX, shiftY)
@@ -1112,12 +1125,12 @@ internal class ShieldController(
                     patch.trackId in moved && anchored != null && (anchored.dx != 0f || anchored.dy != 0f) -> {
                         movedCovers++
                         markMoved(patch.trackId, MoveSource.ANCHOR)
-                        patch.copy(box = OverlayLayout.shifted(patch.box, anchored.dx, anchored.dy))
+                        patch.moved(anchored.dx, anchored.dy)
                     }
                     patch.trackId !in moved && following && inside(patch.box, measuring) -> {
                         anchored?.shift(listDx, listDy)
                         markMoved(patch.trackId, MoveSource.ANCHOR)
-                        patch.copy(box = OverlayLayout.shifted(patch.box, listDx, listDy))
+                        patch.moved(listDx, listDy)
                     }
                     else -> patch
                 }
@@ -1220,8 +1233,15 @@ internal class ShieldController(
         stopPeeks()
         adCover = null
         setPatches(emptyList())
+        dropBackdrop()
         show(OverlayScene.EMPTY)
         publishState()
+    }
+
+    /** Decision 0061: no blurred picture of the screen stays in memory while the shield is off or paused. */
+    private fun dropBackdrop() {
+        backdrop = null
+        backdropPosts = emptyMap()
     }
 
     private fun isAllowlisted(packageName: String?): Boolean =
@@ -1647,6 +1667,9 @@ internal class ShieldController(
         val window = if (apiLevel >= MIN_WINDOW_CAPTURE_API) windowId else null
         val shroudAtCapture = shroudReason()
         val region = peopleRegion(special)
+        // Decision 0061: what our overlay shows now, in case the frame shows it (Android 11 to 13).
+        val drawnAtStart = drawnCovers()
+        val postsAtStart = posts.associateWith { it.box }
         val shot = if (peek) AdPeekSequence.run(peekSteps, frame, restoreEarly = !peekSawCover, ::coverInFrame) else null
         val result = shot?.result ?: platform.capture(window, allowFullScreen = shroudAtCapture == null, frame)
         if (!running || epoch != startEpoch) return CaptureOutcome.DONE
@@ -1680,11 +1703,12 @@ internal class ShieldController(
         // Tracks from before a large or unknown move are not held as if still on screen.
         if (!frameMotion.placeable(contentBounds())) heldValid = false
         val recorder = debug?.takeIf { it.recording }
+        val blurSpec = BlurSpec.of(settings.blurStrength, platform.density)
         val request =
             AnalysisRequest(
                 target = settings.genderTarget,
                 hideAllPeople = settings.hideAllPeople,
-                style = HideStyle.forMode(settings.shieldMode),
+                style = HideStyle.of(settings.coverLookEffective),
                 epoch = epoch,
                 held = heldBoxes(),
                 // Item 27: every capture under the ad cover is searched, also after the tree found a button (log).
@@ -1699,7 +1723,13 @@ internal class ShieldController(
                 safetyCheckFirst = settings.safetyCheckFirstEffective,
                 light = settings.lightMode.isOn(genderModelMillis),
                 coverRest = settings.coverRestEffective,
+                blur = blurSpec,
+                drawn = if (frame.includesOverlay) drawnAtStart + drawnCovers() else emptyList(),
             )
+        // Decision 0061: a frame that shows our covers never feeds the blurred screen.
+        val blurScreen = request.style == HideStyle.BLUR && !frame.includesOverlay
+        var screenBlur: PlacedBlur? = null
+        var screenBlurNanos = 0L
         var thumbnail: DebugThumbnail? = null
         try {
             val adSettling = adCover?.isSettling == true
@@ -1710,6 +1740,11 @@ internal class ShieldController(
                             // Before the next capture reuses the frame.
                             if (recorder != null) thumbnail = recorder.thumbnail(frame)
                             frameBlank = adSettling && BlankFrame.isBlank(frame)
+                            if (blurScreen) {
+                                val blurStart = System.nanoTime()
+                                screenBlur = CoverBlur.screen(frame, blurSpec)
+                                screenBlurNanos = System.nanoTime() - blurStart
+                            }
                         }
                     }
                 } catch (e: CancellationException) {
@@ -1732,9 +1767,17 @@ internal class ShieldController(
                 "analysis: detected ${analysis.detected}, tracks ${analysis.people}, " +
                     "hidden ${analysis.hidden.map { "${it.trackId}${if (it.confirmed) "" else "?"}" }}, shown ${analysis.shown}, " +
                     "answers ${analysis.answers}, motion $frameMotion, " +
-                    "oldest change ${since?.let { captureStart - it }} ms before the capture, result after ${uptime() - captureStart} ms"
+                    "oldest change ${since?.let { captureStart - it }} ms before the capture, " +
+                    "result after ${uptime() - captureStart} ms, " +
+                    "blur screen ${screenBlurNanos / NANOS_PER_MICRO} us people ${analysis.times.blurNanos / NANOS_PER_MICRO} us"
             }
             if (!running || epoch != startEpoch) return CaptureOutcome.DONE
+            if (request.style != HideStyle.BLUR) {
+                dropBackdrop()
+            } else if (blurScreen) {
+                backdrop = screenBlur
+                backdropPosts = postsAtStart
+            }
             onAnalyzed(analysis, captureStart)
             lookedAtFrontApp()
             apply(analysis, startGeneration, settings, measureFrom = since.takeUnless { underShroud }, captureNo, shot)
@@ -1857,7 +1900,8 @@ internal class ShieldController(
         captureNo: Long,
         shot: PeekShot? = null,
     ) {
-        val shownBefore = patches.mapTo(HashSet()) { it.trackId }
+        val before = patches.associateBy { it.trackId }
+        val shownBefore = before.keys
         heldValid = true
         // The content kept moving while the frame was checked: move the new boxes with it.
         val inFlight = inFlightMotion()
@@ -1872,7 +1916,7 @@ internal class ShieldController(
                         mode == ShieldMode.BLUR && !(predict() && predictor.usable(uptime())) -> return@mapNotNull null
                         else -> person.box
                     }
-                Patch(person.trackId, box, person.blur)
+                Patch(person.trackId, box, PersonBlur.next(person, box, before[person.trackId], style == HideStyle.BLUR))
             },
             analysis.marks,
         )
@@ -2358,6 +2402,7 @@ internal class ShieldController(
             forgetPosts()
             heldFrames = emptyMap()
             heldValid = false
+            dropBackdrop()
             show(OverlayScene.EMPTY)
         }
     }
@@ -2380,8 +2425,10 @@ internal class ShieldController(
                 // A cover is cut where the scroller cuts the view it follows (item 16).
                 val cut = anchors[p.trackId]?.clip()
                 val inside = if (cut == null) clip else OverlayLayout.intersect(cut, clip) ?: return@mapNotNull null
-                OverlayLayout.patchRect(followed(p.box, ahead), followClip(p.box, ahead, inside) ?: return@mapNotNull null)?.let {
-                    p.copy(box = it)
+                val moved = followed(p.box, ahead)
+                OverlayLayout.patchRect(moved, followClip(p.box, ahead, inside) ?: return@mapNotNull null)?.let {
+                    val blur = if (style == HideStyle.BLUR) p.blur?.shifted(moved.left - p.box.left, moved.top - p.box.top) else null
+                    p.copy(box = it, blur = blur)
                 }
             }
         val debug =
@@ -2392,9 +2439,8 @@ internal class ShieldController(
             }
         val veils = veilRects(clip)
         timeVeil(veils.isNotEmpty())
-        val shroud = currentShroud(area)
-        val frost = FrostRules.frost(settings, apiLevel, shroud?.reason, peeking, platform.density)
-        show(OverlayScene(HideStyle.forMode(mode), visible, shroud, debug, veils, postShrouds(clip), peek = peeking, frost = frost))
+        val shroud = currentShroud(area)?.let { it.copy(backdrop = backdropFor(it)) }
+        show(OverlayScene(style, visible, shroud, debug, veils, postShrouds(clip), peek = peeking))
         scheduleRedraw()
     }
 
@@ -2403,8 +2449,42 @@ internal class ShieldController(
         if (posts.isEmpty()) return emptyList()
         val label = ShroudLabels.coverFirst(mode)
         return posts.mapNotNull { post ->
-            if (!post.covered) null else OverlayLayout.intersect(post.box, clip)?.let { Shroud(it, ShroudReason.POST, label = label) }
+            if (!post.covered) {
+                null
+            } else {
+                OverlayLayout.intersect(post.box, clip)?.let {
+                    val shroud = Shroud(it, ShroudReason.POST, label = label)
+                    // Its blur moves with the post since the capture that cut it.
+                    val at = backdropPosts[post]
+                    shroud.copy(
+                        backdrop =
+                            backdropFor(shroud)?.shifted(
+                                at?.let { post.box.left - it.left } ?: 0f,
+                                at?.let { post.box.top - it.top } ?: 0f,
+                            ),
+                    )
+                }
+            }
         }
+    }
+
+    /**
+     * Decision 0061: the blurred screen under a large cover, or null for solid. A screen that cannot
+     * be checked stays solid: nothing under it was seen. Android 11 to 13 keep a full-screen ad's
+     * cover solid: the ad peek finds that cover by its slate colour (decision 0060).
+     */
+    private fun backdropFor(shroud: Shroud): PlacedBlur? {
+        if (style != HideStyle.BLUR) return null
+        if (shroud.reason == ShroudReason.PROTECTED_SCREEN) return null
+        if (shroud.reason == ShroudReason.AD && apiLevel < RiskEvaluator.MIN_COVER_FIRST_API) return null
+        return backdrop
+    }
+
+    /** Decision 0061: the covers our overlay shows now, in screen pixels. Empty during an ad peek. */
+    private fun drawnCovers(): List<BoundingBox> {
+        val scene = lastScene ?: return emptyList()
+        if (scene.peek) return emptyList()
+        return scene.patches.map { it.box } + listOfNotNull(scene.shroud?.bounds) + scene.posts.map { it.bounds } + scene.veils
     }
 
     /** Item 16: the entering bands and the whole-view fallback veil, inside [clip]. Item 22: Strict everywhere only. */

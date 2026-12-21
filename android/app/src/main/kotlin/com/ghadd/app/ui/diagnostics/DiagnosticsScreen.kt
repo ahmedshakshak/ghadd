@@ -20,10 +20,6 @@ import com.ghadd.app.ui.common.Hint
 import com.ghadd.app.ui.common.ScreenScaffold
 import com.ghadd.app.ui.common.SectionTitle
 import com.ghadd.app.ui.common.SwitchRow
-import com.ghadd.app.ui.settings.rememberFrostAvailability
-import com.ghadd.app.ui.settings.standardLookName
-import com.ghadd.core.model.CoverLook
-import com.ghadd.core.model.FrostAvailability
 import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.GpuDownloadPhase
 import com.ghadd.core.model.GpuDownloadStatus
@@ -41,10 +37,8 @@ fun DiagnosticsScreen(
     viewModel: DiagnosticsViewModel,
     onBack: () -> Unit,
     onOpenReports: () -> Unit = {},
-    frostAvailability: @Composable () -> FrostAvailability = { rememberFrostAvailability() },
 ) {
     val state by viewModel.state.collectAsState()
-    val frost = frostAvailability()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     ScreenScaffold(stringResource(R.string.diag_title), stringResource(R.string.navigate_up), onBack) {
         Hint(stringResource(R.string.diag_intro))
@@ -55,7 +49,6 @@ fun DiagnosticsScreen(
         state.metrics.filter { it.metric.isStage }.forEach { MetricRow(it) }
         if (state.genderModel != null || state.gpuDownload != null) GenderModelRows(state.genderModel, state.gpuDownload)
         state.motion?.let { MotionRows(it) }
-        FrostRows(frost, state)
         FilterSpeed(state.dns)
         OutlinedButton(onClick = viewModel::refresh) { Text(stringResource(R.string.diag_refresh)) }
         SectionTitle(stringResource(R.string.diag_section_wrong))
@@ -83,28 +76,6 @@ fun DiagnosticsScreen(
             details = listOf(stringResource(R.string.diag_show_detections_hint)),
         )
     }
-}
-
-/** Decision 0061: can this phone frost covers now, and why not. Then the chosen look. */
-@Composable
-private fun FrostRows(
-    availability: FrostAvailability,
-    state: DiagnosticsUiState,
-) {
-    SectionTitle(stringResource(R.string.diag_section_frost))
-    Body(
-        stringResource(
-            when (availability) {
-                FrostAvailability.AVAILABLE -> R.string.diag_frost_available
-                FrostAvailability.OLD_ANDROID -> R.string.diag_frost_old
-                FrostAvailability.BATTERY_SAVER -> R.string.diag_frost_battery
-                FrostAvailability.OFF_ON_PHONE -> R.string.diag_frost_phone
-            },
-        ),
-    )
-    val look = state.coverLook ?: return
-    val name = stringResource(if (look == CoverLook.FROSTED) R.string.cover_look_frosted else standardLookName(state.shieldMode))
-    Hint(stringResource(R.string.diag_frost_choice, name, state.frostRadiusDp))
 }
 
 @Composable

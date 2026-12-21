@@ -18,11 +18,11 @@ import com.ghadd.app.ui.theme.ThemeChoice
 import com.ghadd.core.blocklist.ListKind
 import com.ghadd.core.blocklist.Manifest
 import com.ghadd.core.model.AdWithNobody
+import com.ghadd.core.model.BlurStrength
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.Distribution
 import com.ghadd.core.model.FilterSettings
-import com.ghadd.core.model.FrostStrength
 import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.YouTubeRestriction
@@ -180,11 +180,11 @@ class SettingsViewModel(
     /** Decision 0058: the floating pause button. On also brings back a button the user dragged to the X. */
     fun setPauseButton(on: Boolean) = change { it.withPauseButton(on) }
 
-    /** Decision 0061: Standard or Frosted. */
+    /** Decision 0061: Solid or Blurred. */
     fun setCoverLook(look: CoverLook) = change { it.copy(coverLook = look) }
 
-    /** Decision 0061: the frosted strength, pulled into 0 to 100. */
-    fun setFrostStrength(strength: Int) = change { it.copy(frostStrength = strength.coerceIn(FrostStrength.MIN, FrostStrength.MAX)) }
+    /** Decision 0061: the blur strength, pulled into 0 to 100. */
+    fun setBlurStrength(strength: Int) = change { it.copy(blurStrength = strength.coerceIn(BlurStrength.MIN, BlurStrength.MAX)) }
 
     /** "Reset screen shield settings" (decision 0054). The shield's pause is not a setting, so it stays. */
     fun resetShield(clearLists: Boolean) = change { it.resetShield(clearLists) }

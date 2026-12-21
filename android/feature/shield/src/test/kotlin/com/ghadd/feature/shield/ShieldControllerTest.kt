@@ -9,6 +9,7 @@ import com.ghadd.core.detection.fake.FakePersonDetector
 import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.BoundingBox
 import com.ghadd.core.model.CloseButtonDelay
+import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.Gender
 import com.ghadd.core.model.GenderTarget
@@ -44,7 +45,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -4121,6 +4124,165 @@ class ShieldControllerTest {
             assertTrue("window captures under the cover", h.platform.captures.isNotEmpty() && h.platform.captures.all { it == 7 })
             assertTrue(h.infos.isEmpty())
             h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    // Decision 0061: blurred covers come from the shield's own screenshots.
+
+    private fun blurred(mode: ShieldMode = ShieldMode.SMART_STRICT) = settings(mode = mode).copy(coverLook = CoverLook.BLURRED)
+
+    @Test
+    fun `a large cover is solid until the first screenshot, shows the last one at once, then each check refreshes it`() =
+        runTest {
+            val h = harness()
+            h.platform.textured = true
+            h.detector.detections = emptyList()
+            h.start(blurred())
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            assertNull(
+                "no screenshot yet: solid",
+                h.platform.scene.shroud!!
+                    .backdrop,
+            )
+            advanceTimeBy(300)
+            val underAd =
+                h.platform.scene.shroud!!
+                    .backdrop
+            assertNotNull("the check under the cover gives it a blur", underAd)
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceTimeBy(5_000)
+            h.platform.log.clear()
+            h.controller.onWindowChanged(app, adActivity, 9, true)
+            assertEquals(listOf("render AD"), h.platform.log)
+            val atOnce =
+                h.platform.scene.shroud!!
+                    .backdrop!!
+            assertNotSame("the last screenshot, of the app, before any new capture", underAd, atOnce)
+            assertTrue(atOnce.image.columns * atOnce.image.rows <= CoverBlur.MAX_CELLS * CoverBlur.MAX_CELLS)
+            advanceTimeBy(300)
+            assertEquals("capture", h.platform.log[1])
+            assertNotSame(
+                "the check under the cover refreshes it",
+                atOnce,
+                h.platform.scene.shroud!!
+                    .backdrop,
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 10, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `solid covers never carry a blur`() =
+        runTest {
+            val h = harness()
+            h.platform.textured = true
+            h.start(settings(mode = ShieldMode.SMART_STRICT).copy(coverLook = CoverLook.SOLID))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertNull(
+                h.platform.scene.patches
+                    .single()
+                    .blur,
+            )
+            h.controller.onWindowChanged(app, adActivity, 8, true)
+            advanceTimeBy(300)
+            assertNull(
+                h.platform.scene.shroud!!
+                    .backdrop,
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 9, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `people covers blur their own region, in cover-first modes too, and each check refreshes it`() =
+        runTest {
+            val h = harness()
+            h.platform.textured = true
+            h.start(blurred())
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            val patch =
+                h.platform.scene.patches
+                    .single()
+            val first = patch.blur!!
+            assertEquals(patch.box, first.rect)
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            assertNotSame(
+                "a window screenshot never shows the cover",
+                first.image,
+                h.platform.scene.patches
+                    .single()
+                    .blur!!
+                    .image,
+            )
+        }
+
+    @Test
+    fun `android 11 to 13 never refresh a person's blur from a frame that shows the cover`() =
+        runTest {
+            val h = harness(api = 33)
+            h.platform.textured = true
+            h.start(settings())
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            val first =
+                h.platform.scene.patches
+                    .single()
+                    .blur!!
+            val captures = h.platform.captures.size
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            assertTrue(h.platform.captures.size > captures)
+            assertSame(
+                "the blur from before the cover stays",
+                first.image,
+                h.platform.scene.patches
+                    .single()
+                    .blur!!
+                    .image,
+            )
+        }
+
+    @Test
+    fun `android 11 to 13 keep the ad cover solid for the peek`() =
+        runTest {
+            val h = oldPhone(blurred())
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(2_200)
+            assertEquals(1, h.platform.peeks)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud!!
+                    .reason,
+            )
+            assertNull(
+                h.platform.scene.shroud!!
+                    .backdrop,
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `a pause drops the blurred screen, so the next cover starts solid`() =
+        runTest {
+            val h = harness()
+            h.platform.textured = true
+            h.detector.detections = emptyList()
+            h.start(blurred())
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.controller.setUserPause(ShieldPause(untilMillis = null))
+            h.controller.setUserPause(null)
+            h.controller.onWindowChanged(app, adActivity, 8, true)
+            assertNull(
+                h.platform.scene.shroud!!
+                    .backdrop,
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 9, true)
             advanceUntilIdle()
         }
 }

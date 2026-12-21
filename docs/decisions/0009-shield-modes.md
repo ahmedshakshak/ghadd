@@ -1,6 +1,6 @@
 # 0009. Shield modes: Blur, Smart Strict (default), Strict everywhere (beta)
 
-- **Status:** Accepted (amended 2026-12-16: DNS ad hints check sooner, no cover; amended by 0049, 2026-12-17: a Sponsored post is covered at its own frame, not the window; amended by 0060: Android 11 to 13 cover full-screen ads first, with a peek; amended by 0061: frosted covers)
+- **Status:** Accepted (amended 2026-12-16: DNS ad hints check sooner, no cover; amended by 0049, 2026-12-17: a Sponsored post is covered at its own frame, not the window; amended by 0060: Android 11 to 13 cover full-screen ads first, with a peek; amended by 0061: how covers look, Solid or Blurred)
 - **Date:** 2026-12-15
 - **Type:** Business
 - **Affects:** `core:model` (`ShieldMode`), `core:policy` (`RiskEvaluator`), `feature:shield`, `app` settings
@@ -45,6 +45,7 @@ In CapCut a DNS ad lookup raised a full cover and dropped it twice within 3 s, w
 
 ## Amended by 0061 (2026-12-21): how covers look
 
-- "How covers look" sits under the modes: Solid (Coarse blur in Blur after it shows) or Frosted.
-- The default keeps each mode's look. Frosted blurs what is behind every cover, where the phone can blur.
-- Without blur, covers keep the mode's look. The modes themselves do not change.
+- "How covers look" sits under the modes: Solid or Blurred, with a strength slider.
+- Blur after it shows is Blurred by default. The cover-first modes are Solid by default.
+- Blurred shows what is behind a cover heavily blurred, from the shield's own screenshots, on every phone.
+- The modes themselves do not change.

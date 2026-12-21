@@ -1,10 +1,10 @@
 package com.ghadd.core.data
 
 import com.ghadd.core.model.AdWithNobody
+import com.ghadd.core.model.BlurStrength
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.FilterSettings
-import com.ghadd.core.model.FrostStrength
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
@@ -124,13 +124,25 @@ class SettingsRepositoryTest {
         }
 
     @Test
-    fun fileWrittenBeforeTheCoverLookLoadsWithTheStandardLook() =
+    fun fileWrittenBeforeTheCoverLookLoadsWithTheModesLook() =
         runTest(UnconfinedTestDispatcher()) {
             // Decision 0061: an older build saved no cover look.
             tmp.root.resolve("old.json").writeText("""{"settings":{"genderTarget":"WOMEN","shieldMode":"BLUR"}}""")
             val loaded = repo("old.json").settings.first()!!
-            assertEquals(CoverLook.STANDARD, loaded.coverLook)
-            assertEquals(FrostStrength.DEFAULT, loaded.frostStrength)
+            assertEquals(CoverLook.BLURRED, loaded.coverLookEffective)
+            assertEquals(BlurStrength.DEFAULT, loaded.blurStrength)
+        }
+
+    @Test
+    fun fileWithAFrostedLookLoadsBlurredWithItsStrength() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Decision 0061: the frosted build saved FROSTED and its strength.
+            tmp.root
+                .resolve("frosted.json")
+                .writeText("""{"settings":{"genderTarget":"WOMEN","shieldMode":"SMART_STRICT","coverLook":"FROSTED","frostStrength":80}}""")
+            val loaded = repo("frosted.json").settings.first()!!
+            assertEquals(CoverLook.BLURRED, loaded.coverLookEffective)
+            assertEquals(80, loaded.blurStrength)
         }
 
     @Test

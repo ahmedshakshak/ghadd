@@ -1,8 +1,8 @@
 package com.ghadd.feature.shield.report
 
 import android.os.SystemClock
+import com.ghadd.core.model.BlurStrength
 import com.ghadd.core.model.FilterSettings
-import com.ghadd.core.model.FrostAvailability
 import com.ghadd.core.model.GenderModelStatus
 import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.feature.shield.ShieldPause
@@ -77,10 +77,6 @@ class ShieldReportState internal constructor() {
     /** Decision 0060: the last ad peeks on Android 11 to 13, on [SystemClock.uptimeMillis]. */
     internal val peeks = PeekHistory()
 
-    /** Decision 0061: whether frosted covers can show now. Null while the shield is off. */
-    @Volatile
-    internal var frost: FrostAvailability? = null
-
     /** The `shield` object of `report.json`. [settings] are the user's, as this build runs them. */
     fun toJson(
         settings: FilterSettings?,
@@ -127,13 +123,12 @@ class ShieldReportState internal constructor() {
                     // Decision 0058: the switch, and whether the user dragged the button to the X.
                     put("pauseButton", settings.pauseButton)
                     put("pauseButtonHidden", settings.pauseButtonHidden)
-                    // Decision 0061: how covers look, and the blur radius of frosted covers.
-                    put("coverLook", settings.coverLook.name)
-                    put("frostStrength", settings.frostStrength)
-                    put("frostRadiusDp", settings.frostRadiusDp.roundToInt())
+                    // Decision 0061: how covers look, and the strength and cell size of the blur.
+                    put("coverLook", settings.coverLookEffective.name)
+                    put("blurStrength", settings.blurStrength)
+                    put("blurCellDp", BlurStrength.cellDp(settings.blurStrength).roundToInt())
                 }
             }
-            frost?.let { put("frostedCovers", it.name) }
             putJsonObject("skipsLastMinute") {
                 for ((reason, count) in skips.counts(uptimeMillis)) put(reason, count)
             }
