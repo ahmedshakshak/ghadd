@@ -55,6 +55,7 @@ import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -984,7 +985,7 @@ class ShieldControllerTest {
             runCurrent()
             val moved = OverlayLayout.shifted(person, 0f, -100f)
             assertEquals(
-                movingUp(moved),
+                expanded(moved),
                 h.platform.scene.patches
                     .single()
                     .box,
@@ -1994,7 +1995,7 @@ class ShieldControllerTest {
             h.controller.onScrolled(app, dx = 0, dy = 100, container = content)
             advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
             assertEquals(
-                movingUp(OverlayLayout.shifted(person, 0f, -100f)),
+                expanded(OverlayLayout.shifted(person, 0f, -100f)),
                 h.platform.scene.patches
                     .single()
                     .box,
@@ -2434,7 +2435,7 @@ class ShieldControllerTest {
                 advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
             }
             assertEquals(
-                movingUp(OverlayLayout.shifted(inPhoto, 0f, -450f)),
+                expanded(OverlayLayout.shifted(inPhoto, 0f, -450f)),
                 h.platform.scene.patches
                     .single()
                     .box,
@@ -2525,6 +2526,8 @@ class ShieldControllerTest {
     @Test
     fun `a cover is cut where the list cuts its photo`() =
         runTest {
+            // Decision 0039 rule 3 is off (2026-12-21): these expect the trimmed trailing edge.
+            assumeTrue(ShieldController.TRIM_TRAILING_EDGE)
             val h = feedHarness()
             // The photo slides under the top bar: its visible top stays at the list's top, 200.
             val view =
@@ -2574,7 +2577,7 @@ class ShieldControllerTest {
                 advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
                 assertEquals(
                     mode.name,
-                    movingUp(OverlayLayout.shifted(inPhoto, 0f, -120f)),
+                    expanded(OverlayLayout.shifted(inPhoto, 0f, -120f)),
                     h.platform.scene.patches
                         .single()
                         .box,
@@ -4459,6 +4462,8 @@ class ShieldControllerTest {
     @Test
     fun `a clipped cover moves with the content, and so does its clip, with the margin only ahead while it moves`() =
         runTest {
+            // Decision 0039 rule 3 is off (2026-12-21): these expect the trimmed trailing edge.
+            assumeTrue(ShieldController.TRIM_TRAILING_EDGE)
             val h = facebookSelfie()
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()
@@ -4474,6 +4479,8 @@ class ShieldControllerTest {
     @Test
     fun `while the feed moves a known way the trimmed frames go to the debug report`() =
         runTest {
+            // Decision 0039 rule 3 is off (2026-12-21): these expect the trimmed trailing edge.
+            assumeTrue(ShieldController.TRIM_TRAILING_EDGE)
             val h = facebookSelfie()
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
             advanceUntilIdle()

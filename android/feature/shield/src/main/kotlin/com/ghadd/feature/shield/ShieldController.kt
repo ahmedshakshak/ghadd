@@ -2696,11 +2696,18 @@ internal class ShieldController(
     private fun movingNow(): Boolean = scrolling() || (predict() && predictor.moving(uptime())) || uncertainRegion != null
 
     /**
+     * Rule 3 (trim the trailing edge while scrolling) is off: on the S26 it let a little of a woman
+     * show while scrolling (Ahmed, 2026-12-21). Covers keep their full margin while the content moves.
+     */
+    private fun direction(): MoveDirection? = if (TRIM_TRAILING_EDGE) moveDirectionWhenSafe() else null
+
+    /**
      * Rule 3: the way the content moves, when a distance, a view or the frames measured it. Null
      * after a scroll nothing measured. Null too while the prediction can move covers: a predicted
      * cover can lead its photo, and the photo's trailing part then shows (emulator, Chrome).
      */
-    private fun direction(): MoveDirection? = moveDirection.takeIf { uncertainRegion == null && !(predict() && predictor.usable(uptime())) }
+    private fun moveDirectionWhenSafe(): MoveDirection? =
+        moveDirection.takeIf { uncertainRegion == null && !(predict() && predictor.usable(uptime())) }
 
     /** Decision 0046: how each person's cover was limited after this check, as drawn without motion. */
     private fun clipNotes(): Map<Int, ClipNote> {
@@ -3130,6 +3137,9 @@ internal class ShieldController(
     }
 
     companion object {
+        /** Decision 0039 (2026-12-21, later), rule 3. Off: covers keep their margin while scrolling. */
+        const val TRIM_TRAILING_EDGE = false
+
         fun nanosToMillis(nanos: Long): Long = (nanos + 500_000L) / 1_000_000L
 
         /** Android 14: `takeScreenshotOfWindow` leaves our overlay out (decision 0005). */

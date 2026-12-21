@@ -358,3 +358,10 @@ Ahmed approved three fixes the same day. They build on the clip above.
 - Chrome's double move (distances plus anchors) is a motion bug. It is not fixed here.
 - A split person shows several covers, each with the shield icon.
 - Tests: `PersonClipTest` (rules 1 to 3, the 13:38 fixture, Instagram #206), `ViewAnchorsTest`, `FrameAnalyzerTest`, `ShieldControllerTest` ("facebook two posts", a giant weak box in one photo, trims, unknown direction).
+
+### Rule 3 turned off (2026-12-21, after the S26 test)
+
+- On the S26 a little of a woman showed while scrolling with the trailing edge trimmed.
+- Ahmed: while scrolling, covers keep their full margin, as before rule 3.
+- `ShieldController.TRIM_TRAILING_EDGE` is false. The trim code stays, behind that switch. Its tests are skipped while it is off.
+- A still screen is still clipped to the picture.
