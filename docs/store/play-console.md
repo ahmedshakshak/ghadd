@@ -45,6 +45,17 @@ Contents:
 
 ## 2. VpnService declaration
 
+**Filled in on 2026-12-21 (the console marked it overdue).** The form asked five things. Answers given:
+
+- Core purpose (is a VPN the core functionality): Yes.
+- General VPN service: No.
+- Video instructions and prominent disclosure video: the demo video `https://www.youtube.com/watch?v=eR9rb0pS0tc`.
+- Data collection: Yes, "Web browsing history" only (the DNS lookups, as in section 5).
+- Monetization (redirects or manipulates traffic): No.
+
+The text below is background for review notes. The form has no free-text field.
+
+
 Play Console path: Policy and programs, App content, VpnService.
 
 **Core functionality (paste):**
@@ -97,6 +108,8 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 - The service never sets `android:isAccessibilityTool`. The manifest config says so in a comment. Check the merged manifest before every release.
 - Do not describe any disability use anywhere in the listing or the video.
+
+**Note (2026-12-21):** the current Accessibility form has no free-text field. It asks for purposes (App functionality), personal data and a video link only. Keep the text below for review notes.
 
 **Core functionality that needs the API (paste):**
 
