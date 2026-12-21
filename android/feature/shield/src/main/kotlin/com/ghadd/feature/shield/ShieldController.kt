@@ -388,6 +388,16 @@ internal class ShieldController(
     /** 2026-12-21: the list or window that cuts each of those views ([PersonClip.uncut]). */
     private val mediaViewports = HashMap<Int, BoundingBox>()
 
+    /** Rule 1 (2026-12-21 tuning): the pictures a split cover is cut to, each with the list or window that cuts it. */
+    private val partViews = HashMap<Int, List<Pair<ViewAnchor, BoundingBox>>>()
+
+    /** Rule 3: the way the content last moved in this scroll, measured. Null: unknown. */
+    private var moveDirection: MoveDirection? = null
+
+    /** Rule 3, debug reports: frames drawn with each cover's trailing edge trimmed, since the last check and up to it. */
+    private val trimCounts = HashMap<Int, Int>()
+    private var trimsAtCheck: Map<Int, Int> = emptyMap()
+
     /** Item 16: a view in the list that scrolled, to measure its scrolls when no cover follows a view in it. */
     private var probe: Anchored? = null
     private var probeRegion: BoundingBox? = null
@@ -793,7 +803,7 @@ internal class ShieldController(
         scrolls++
         noteScroll(container, atMillis)
         // 2026-12-21: covers with no photo or video view yet get one more look after this scroll settles.
-        mediaLooked.retainAll(mediaViews.keys)
+        mediaLooked.retainAll(mediaViews.keys + partViews.keys)
         // Decision 0059: while no person is checked no person cover moves. Sponsored post covers still follow the feed.
         if (checksPeople()) {
             if (dx != null && dy != null && (dx != 0 || dy != 0)) onKnownScroll(dx, dy, container) else onUnknownScroll(container)
@@ -823,6 +833,7 @@ internal class ShieldController(
         val shiftY = -dy.toFloat()
         // Item 24: two distances in a row give the velocity that moves covers between events.
         predictor.onMeasured(shiftX, shiftY, lastScrollAt)
+        moveDirection = MoveDirection.of(shiftX, shiftY)
         for (p in patches) if (inside(p.box, container)) markMoved(p.trackId, MoveSource.DISTANCE)
         patches = patches.map { if (inside(it.box, container)) it.moved(shiftX, shiftY) else it }
         marks = marks.map { if (inside(it.box, container)) it.copy(box = OverlayLayout.shifted(it.box, shiftX, shiftY)) else it }
@@ -910,6 +921,9 @@ internal class ShieldController(
         mediaLooked.clear()
         mediaViews.clear()
         mediaViewports.clear()
+        partViews.clear()
+        moveDirection = null
+        trimCounts.clear()
         probe = null
         probeRegion = null
         unmeasuredRegion = null
@@ -1005,7 +1019,10 @@ internal class ShieldController(
         atMillis: Long,
     ) {
         val region = container ?: contentBounds()
-        if (atMillis - lastScrollAt > ScrollPredictor.QUIET_MILLIS) scrollStartAt = atMillis
+        if (atMillis - lastScrollAt > ScrollPredictor.QUIET_MILLIS) {
+            scrollStartAt = atMillis
+            moveDirection = null
+        }
         lastScrollAt = maxOf(lastScrollAt, atMillis)
         if (scrollRegions.none { FrameMotion.sameRegion(it, region) && it.iou(region) >= SAME_SCROLLER_IOU }) {
             if (scrollRegions.size == MAX_SCROLLERS) scrollRegions.removeAt(0)
@@ -1032,7 +1049,17 @@ internal class ShieldController(
         val wanted = patches.filter { it.trackId !in anchors && it.trackId !in unanchored }.take(MAX_ANCHORS - anchors.size)
         val still = stillSinceCheck()
         val mediaWanted = if (still) patches.filter { it.trackId !in mediaLooked }.take(MAX_ANCHORS) else emptyList()
-        val reread = if (still) mediaViews.entries.map { it.key to it.value } else emptyList()
+        val mediaReread = if (still) mediaViews.entries.map { it.key to it.value } else emptyList()
+        // Rule 1: each picture of a split cover, with the list or window that cuts it.
+        val partReread =
+            if (still) {
+                partViews.entries.flatMap { (id, views) ->
+                    views.map { Triple(id, it.first, it.second) }
+                }
+            } else {
+                emptyList()
+            }
+        val reread = mediaReread + partReread.map { it.first to it.second }
         val walk = (wanted + mediaWanted).distinctBy { it.trackId }
         if (walk.isEmpty() && reread.isEmpty()) return
         val startEpoch = epoch
@@ -1061,18 +1088,28 @@ internal class ShieldController(
         // The walk can start after a check and end in a scroll: then its bounds may not match the covers.
         if (still && stillSinceCheck()) {
             val hits = HashMap<Int, AnchorHit?>()
+            val partHits = HashMap<Int, List<Pair<AnchorHit, BoundingBox>>>()
             for ((i, patch) in walk.withIndex()) {
                 if (mediaWanted.none { it.trackId == patch.trackId }) continue
                 val lookup = lookups.getOrNull(i)
                 hits[patch.trackId] = lookup?.media?.takeIf { lookup.mediaViewport != null }
                 lookup?.mediaViewport?.let { mediaViewports[patch.trackId] = it }
+                if (lookup != null && lookup.parts.size >= 2 && lookup.parts.size == lookup.partViewports.size) {
+                    partHits[patch.trackId] = lookup.parts.zip(lookup.partViewports)
+                }
             }
             val now = HashMap<Int, BoundingBox?>()
-            for ((i, entry) in reread.withIndex()) {
+            for ((i, entry) in mediaReread.withIndex()) {
                 val viewport = mediaViewports[entry.first]
                 now[entry.first] = viewport?.let { v -> rereadBounds.getOrNull(i)?.let { PersonClip.uncut(it, v) } }
             }
+            val partsNow = HashMap<Int, ArrayList<BoundingBox?>>()
+            for ((j, entry) in partReread.withIndex()) {
+                val bounds = rereadBounds.getOrNull(mediaReread.size + j)
+                partsNow.getOrPut(entry.first) { ArrayList() }.add(bounds?.let { PersonClip.uncut(it, entry.third) })
+            }
             clipToMedia(hits, now)
+            splitToParts(mediaWanted.mapTo(HashSet()) { it.trackId }, partHits, partsNow)
         }
         for ((i, patch) in wanted.withIndex()) {
             if (patches.none { it.trackId == patch.trackId }) continue
@@ -1132,6 +1169,45 @@ internal class ShieldController(
                     }
                     else -> patch
                 }
+            }
+        if (changed) render()
+    }
+
+    /**
+     * Rule 1 (2026-12-21 tuning): each cover [looked] up gets the pictures [found] for it to split
+     * into, or none. Each split cover in [now] gets the bounds its pictures have now (null: gone).
+     * A split stays only while every picture is there and [PersonClip.parts] still keeps them all.
+     * Else the cover is whole again, and looked up again after the next still check.
+     */
+    private fun splitToParts(
+        looked: Set<Int>,
+        found: Map<Int, List<Pair<AnchorHit, BoundingBox>>>,
+        now: Map<Int, List<BoundingBox?>>,
+    ) {
+        var changed = false
+        patches =
+            patches.map { patch ->
+                val id = patch.trackId
+                val hits = found[id]
+                val bounds: List<BoundingBox>? =
+                    when {
+                        hits != null -> hits.map { it.first.bounds }
+                        id in looked -> null
+                        id in now -> now.getValue(id).takeIf { b -> b.all { it != null } }?.map { it!! }
+                        else -> return@map patch
+                    }
+                val kept = bounds?.takeIf { PersonClip.parts(patch.box, it, patch.face).size == it.size }
+                if (kept == null) {
+                    if (partViews.remove(id) != null && id !in looked) mediaLooked.remove(id)
+                    if (patch.parts.isNotEmpty()) changed = true
+                    return@map patch.copy(parts = emptyList())
+                }
+                if (hits != null) {
+                    partViews[id] = hits.map { it.first.anchor to it.second }
+                    trace { "split #$id ${kept.size}" }
+                }
+                if (patch.parts != kept) changed = true
+                patch.copy(parts = kept)
             }
         if (changed) render()
     }
@@ -1251,6 +1327,7 @@ internal class ShieldController(
             if (unknownScrollPending && FrameMotion.sameRegion(unknownScrollRegion, measuring)) clearUnknownScroll()
             predictor.onAnchored(uptime())
             if (following) {
+                moveDirection = MoveDirection.of(listDx, listDy)
                 motion = motion.then(FrameMotion(listDx, listDy, measuring))
                 bands.add(measuring, listDx, listDy)
                 anchorMovesSinceCapture = true
@@ -1835,6 +1912,7 @@ internal class ShieldController(
                 coverRest = settings.coverRestEffective,
                 blur = blurSpec,
                 drawn = if (frame.includesOverlay) drawnAtStart + drawnCovers() else emptyList(),
+                screen = platform.screenBounds,
             )
         // Decision 0061: a frame that shows our covers never feeds the blurred screen.
         val blurScreen = request.style == HideStyle.BLUR && !frame.includesOverlay
@@ -1874,7 +1952,9 @@ internal class ShieldController(
             metrics.record(ShieldMetric.CAPTURE_TO_RESULT, uptime() - captureStart)
             recordStages(analysis.times)
             trace {
-                "analysis: detected ${analysis.detected}, tracks ${analysis.people}, " +
+                "analysis: detected ${analysis.detected}, " +
+                    (if (analysis.giantDropped > 0) "dropped giant weak ${analysis.giantDropped}, " else "") +
+                    "tracks ${analysis.people}, " +
                     "hidden ${analysis.hidden.map { "${it.trackId}${if (it.confirmed) "" else "?"}" }}, shown ${analysis.shown}, " +
                     "answers ${analysis.answers}, motion $frameMotion, " +
                     "oldest change ${since?.let { captureStart - it }} ms before the capture, " +
@@ -2030,7 +2110,10 @@ internal class ShieldController(
                 // 2026-12-21: the face moves with the box; the view the cover was clipped to must still hold both.
                 val face = person.face?.let { OverlayLayout.shifted(it, box.left - person.box.left, box.top - person.box.top) }
                 val media = before[person.trackId]?.media?.takeIf { PersonClip.holds(it, box, face) }
-                Patch(person.trackId, box, PersonBlur.next(person, box, before[person.trackId], style == HideStyle.BLUR), media, face)
+                // Rule 1: a split stays while the new box still lies on all its pictures.
+                val parts = before[person.trackId]?.parts?.takeIf { it.isNotEmpty() && PersonClip.parts(box, it, face).size == it.size }
+                val blur = PersonBlur.next(person, box, before[person.trackId], style == HideStyle.BLUR)
+                Patch(person.trackId, box, blur, media, face, parts.orEmpty())
             },
             analysis.marks,
         )
@@ -2078,8 +2161,10 @@ internal class ShieldController(
         mediaLooked.retainAll(ids)
         mediaViews.keys.retainAll(ids)
         mediaViewports.keys.retainAll(ids)
+        partViews.keys.retainAll(ids)
         // 2026-12-21: a cover whose view no longer holds the person is looked up again.
         for (patch in patches) if (patch.media == null && mediaViews.remove(patch.trackId) != null) mediaLooked.remove(patch.trackId)
+        for (patch in patches) if (patch.parts.isEmpty() && partViews.remove(patch.trackId) != null) mediaLooked.remove(patch.trackId)
         val window = contentBounds()
         for (patch in patches) {
             val anchored = anchors[patch.trackId] ?: continue
@@ -2092,7 +2177,8 @@ internal class ShieldController(
         }
         followAfterCheck()
         val anchorsWanted = patches.any { it.trackId !in anchors && it.trackId !in unanchored } && anchors.size < MAX_ANCHORS
-        val mediaWanted = stillSinceCheck() && patches.any { it.trackId !in mediaLooked || it.trackId in mediaViews }
+        val mediaWanted =
+            stillSinceCheck() && patches.any { it.trackId !in mediaLooked || it.trackId in mediaViews || it.trackId in partViews }
         if (anchorsWanted || mediaWanted) {
             lookupPending = true
             startAnchorLoop()
@@ -2543,16 +2629,18 @@ internal class ShieldController(
         if (ahead != null) for (p in patches) if (inside(p.box, predictor.region)) markMoved(p.trackId, MoveSource.SHIFT)
         val moving = movingNow()
         val visible =
-            patches.mapNotNull { p ->
-                // A cover is cut where the scroller cuts the view it follows (item 16).
-                val cut = anchors[p.trackId]?.clip()
-                val inside = if (cut == null) clip else OverlayLayout.intersect(cut, clip) ?: return@mapNotNull null
-                val moved = followed(p.box, ahead)
-                coverOf(p, moved, followClip(p.box, ahead, inside) ?: return@mapNotNull null, moving)?.let {
-                    val blur = if (style == HideStyle.BLUR) p.blur?.shifted(moved.left - p.box.left, moved.top - p.box.top) else null
-                    Patch(p.trackId, it.rect, blur)
-                }
-            }
+            patches
+                .mapNotNull { p ->
+                    // A cover is cut where the scroller cuts the view it follows (item 16).
+                    val cut = anchors[p.trackId]?.clip()
+                    val inside = if (cut == null) clip else OverlayLayout.intersect(cut, clip) ?: return@mapNotNull null
+                    val moved = followed(p.box, ahead)
+                    coverOf(p, moved, followClip(p.box, ahead, inside) ?: return@mapNotNull null, moving)?.let {
+                        if (it.trimmed) trimCounts[p.trackId] = (trimCounts[p.trackId] ?: 0) + 1
+                        val blur = if (style == HideStyle.BLUR) p.blur?.shifted(moved.left - p.box.left, moved.top - p.box.top) else null
+                        it.rects.map { r -> Patch(p.trackId, r, blur) }
+                    }
+                }.flatten()
         val debug =
             if (settings?.showDetections == true) {
                 marks.mapNotNull { m -> OverlayLayout.intersect(followed(m.box, ahead), clip)?.let { m.copy(box = it) } }
@@ -2583,6 +2671,8 @@ internal class ShieldController(
             PersonClip.followed(patch.media, patch.box, moved),
             PersonClip.followed(patch.face, patch.box, moved),
             moving,
+            if (moving) direction() else null,
+            patch.parts.mapNotNull { PersonClip.followed(it, patch.box, moved) },
         )
 
     /**
@@ -2591,6 +2681,13 @@ internal class ShieldController(
      */
     private fun movingNow(): Boolean = scrolling() || (predict() && predictor.moving(uptime())) || uncertainRegion != null
 
+    /**
+     * Rule 3: the way the content moves, when a distance, a view or the frames measured it. Null
+     * after a scroll nothing measured. Null too while the prediction can move covers: a predicted
+     * cover can lead its photo, and the photo's trailing part then shows (emulator, Chrome).
+     */
+    private fun direction(): MoveDirection? = moveDirection.takeIf { uncertainRegion == null && !(predict() && predictor.usable(uptime())) }
+
     /** Decision 0046: how each person's cover was limited after this check, as drawn without motion. */
     private fun clipNotes(): Map<Int, ClipNote> {
         val clip = drawArea(platform.appArea)
@@ -2598,7 +2695,7 @@ internal class ShieldController(
         for (p in patches) {
             val full = OverlayLayout.patchRect(p.box, clip) ?: continue
             val cover = coverOf(p, p.box, clip, moving = false) ?: continue
-            notes[p.trackId] = ClipNote(cover.source, full.area, cover.rect.area)
+            notes[p.trackId] = ClipNote(cover.source, full.area, cover.area, cover.rects.size, trimsAtCheck[p.trackId] ?: 0)
         }
         return notes
     }
@@ -2722,10 +2819,13 @@ internal class ShieldController(
                 // A scroll's first event comes up to 100 ms after it began (Android's event interval).
                 val from = maxOf(lastAnalyzedAt, scrollStartAt - ScrollPredictor.EVENT_INTERVAL_MILLIS)
                 predictor.onImageShift(shift.dx, shift.dy, from, captureStart)
+                if (scrolling()) MoveDirection.of(shift.dx, shift.dy)?.let { moveDirection = it }
             }
         }
         lastAnalyzedAt = captureStart
         checkedCaptureAt = captureStart
+        trimsAtCheck = HashMap(trimCounts)
+        trimCounts.clear()
         scrollsAtAnalysis = scrollsAtCapture
         shiftBroken = false
         lagNotes.clear()

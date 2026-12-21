@@ -195,7 +195,21 @@ class ShieldControllerTest {
                             }.minByOrNull { it.value!!.area }
                             ?.let { AnchorHit(it.key, PersonClip.uncut(it.value!!, screenBounds)) },
                     mediaViewport = screenBounds,
+                    parts = partsOf(box, faces.getOrNull(i)),
+                    partViewports = partsOf(box, faces.getOrNull(i)).map { screenBounds },
                 )
+            }
+        }
+
+        /** Rule 1: the photo and video views [box] is split into, as the walk finds them. */
+        private fun partsOf(
+            box: BoundingBox,
+            face: BoundingBox?,
+        ): List<AnchorHit> {
+            val all = mediaViews.entries.filter { it.value != null }.map { it.key to PersonClip.uncut(it.value!!, screenBounds) }
+            val bounds = all.map { it.second }
+            return PersonClip.parts(box, bounds, face).map { p ->
+                all[bounds.indexOfFirst { it === p }].let { AnchorHit(it.first, it.second) }
             }
         }
 
@@ -354,6 +368,9 @@ class ShieldControllerTest {
     ) = Harness(this, api, screenBox, adCoverAllowed)
 
     private fun expanded(box: BoundingBox) = OverlayLayout.patchRect(box, screen)
+
+    /** Rule 3 (2026-12-21 tuning): while the content moves up, the cover's bottom, its trailing edge, has no margin. */
+    private fun movingUp(box: BoundingBox) = expanded(box)!!.let { BoundingBox(it.left, it.top, it.right, box.bottom) }
 
     /** Decision 0046: every checked capture goes to the debug buffer while the user keeps reports, and only then. */
     @Test
@@ -967,7 +984,7 @@ class ShieldControllerTest {
             runCurrent()
             val moved = OverlayLayout.shifted(person, 0f, -100f)
             assertEquals(
-                expanded(moved),
+                movingUp(moved),
                 h.platform.scene.patches
                     .single()
                     .box,
@@ -1977,7 +1994,7 @@ class ShieldControllerTest {
             h.controller.onScrolled(app, dx = 0, dy = 100, container = content)
             advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS + 1)
             assertEquals(
-                expanded(OverlayLayout.shifted(person, 0f, -100f)),
+                movingUp(OverlayLayout.shifted(person, 0f, -100f)),
                 h.platform.scene.patches
                     .single()
                     .box,
@@ -2417,7 +2434,7 @@ class ShieldControllerTest {
                 advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
             }
             assertEquals(
-                expanded(OverlayLayout.shifted(inPhoto, 0f, -450f)),
+                movingUp(OverlayLayout.shifted(inPhoto, 0f, -450f)),
                 h.platform.scene.patches
                     .single()
                     .box,
@@ -2521,7 +2538,7 @@ class ShieldControllerTest {
                     .single()
                     .box
             assertEquals("cut at the list's top", 200f, box.top)
-            assertEquals(expanded(OverlayLayout.shifted(inPhoto, 0f, -400f))!!.bottom, box.bottom)
+            assertEquals("the trailing edge has no margin", OverlayLayout.shifted(inPhoto, 0f, -400f).bottom, box.bottom)
             h.platform.gate!!.complete(Unit)
             advanceUntilIdle()
         }
@@ -2557,7 +2574,7 @@ class ShieldControllerTest {
                 advanceTimeBy(ShieldController.ANCHOR_INTERVAL_MILLIS + 1)
                 assertEquals(
                     mode.name,
-                    expanded(OverlayLayout.shifted(inPhoto, 0f, -120f)),
+                    movingUp(OverlayLayout.shifted(inPhoto, 0f, -120f)),
                     h.platform.scene.patches
                         .single()
                         .box,
@@ -4435,9 +4452,12 @@ class ShieldControllerTest {
             assertEquals(fbVideo, h.coverOf(fbBody))
         }
 
-    /** While the feed moves a cover can trail its photo. Its margin then hides the difference, so the clip keeps it. */
+    /**
+     * While the feed moves a cover can trail or lead its photo. The margin on the leading edge hides
+     * that. Rule 3: the trailing edge ends at the photo.
+     */
     @Test
-    fun `a clipped cover moves with the content, and so does its clip, with the margin while it moves`() =
+    fun `a clipped cover moves with the content, and so does its clip, with the margin only ahead while it moves`() =
         runTest {
             val h = facebookSelfie()
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
@@ -4445,11 +4465,166 @@ class ShieldControllerTest {
             h.platform.gate = CompletableDeferred()
             h.controller.onScrolled(app, dx = 0, dy = 200, container = s26)
             runCurrent()
-            val margin = fbBody.height * OverlayLayout.PATCH_MARGIN
-            assertEquals(BoundingBox(0f, s26Area.top, 1080f, fbVideo.bottom - 200f + margin), h.coverOf(fbBody))
+            assertEquals("no margin below the photo", BoundingBox(0f, s26Area.top, 1080f, fbVideo.bottom - 200f), h.coverOf(fbBody))
             h.platform.gate!!.complete(Unit)
             advanceUntilIdle()
             assertEquals("tight again after the settle check", fbVideo, h.coverOf(fbBody))
+        }
+
+    @Test
+    fun `while the feed moves a known way the trimmed frames go to the debug report`() =
+        runTest {
+            val h = facebookSelfie()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.sink.recording = true
+            h.platform.gate = CompletableDeferred()
+            h.controller.onScrolled(app, dx = 0, dy = 200, container = s26)
+            runCurrent()
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+            val entry = h.sink.entries.first()
+            assertTrue(entry.clips.getValue(1).trims >= 1)
+            assertTrue(CaptureLog.summary(entry), CaptureLog.summary(entry).contains(" | trimmed #1 x"))
+            val clip =
+                CaptureLog
+                    .json(entry, 0L, "cpu")
+                    .getValue("people")
+                    .jsonArray[0]
+                    .jsonObject
+                    .getValue("clip")
+                    .jsonObject
+            assertTrue(clip.getValue("trims").jsonPrimitive.int >= 1)
+            assertEquals(1, clip.getValue("parts").jsonPrimitive.int)
+        }
+
+    @Test
+    fun `a scroll with no measured direction keeps the margin on every side`() =
+        runTest {
+            val h = facebookSelfie()
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            // An earlier scroll went up. Its direction does not carry over to the next scroll.
+            h.controller.onScrolled(app, dx = 0, dy = 200, container = s26)
+            advanceUntilIdle()
+            h.sink.recording = true
+            h.platform.gate = CompletableDeferred()
+            advanceTimeBy(ScrollPredictor.QUIET_MILLIS + 1)
+            h.controller.onScrolled(app, dx = null, dy = null, container = s26)
+            advanceTimeBy(ShieldController.UNKNOWN_SCROLL_GRACE_MILLIS * 4 + 1)
+            val margin = fbBody.height * OverlayLayout.PATCH_MARGIN
+            assertTrue("${h.coverOf(fbBody)}", h.coverOf(fbBody).bottom >= fbVideo.bottom - 200f + margin)
+            h.platform.gate!!.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(
+                "never trimmed",
+                0,
+                h.sink.entries
+                    .first()
+                    .clips
+                    .getValue(1)
+                    .trims,
+            )
+        }
+
+    // 2026-12-21 tuning. Galaxy S26, Facebook, 13:38. One box ran from a man's video at the top,
+    // through the next post's header, into its photo. Score 0.31; 0.54 to 0.74 in other captures.
+    // The view bounds are read off the screenshot: no tree was read.
+
+    private val twoPosts = BoundingBox(7f, 129f, 1075f, 2246f)
+    private val topVideo = BoundingBox(0f, 115f, 1080f, 695f)
+    private val photoPost = BoundingBox(0f, 1165f, 1080f, 2214f)
+    private val manFace = BoundingBox(216f, 142f, 676f, 603f)
+
+    private fun TestScope.twoPostsHarness(score: Float): Harness {
+        val h = harness(screenBox = s26)
+        h.platform.appArea = s26Area
+        h.platform.mediaViews[FakeView("video")] = topVideo
+        h.platform.mediaViews[FakeView("photo")] = photoPost
+        h.detector.detections = listOf(Detection(twoPosts, score))
+        val genders =
+            FaceAwareGenderClassifier(
+                FakeGenderClassifier(),
+                FakeFaceDetector { box -> if (box == twoPosts) FaceDetection(manFace, 0.9f) else null },
+                FakeFaceGenderClassifier { GenderResult(Gender.FEMALE, 0.97f) },
+                ModelSpec.Fusion(minFaceScore = 0.5f, minFaceSize = 16f, faceSure = 0.9f, bodySure = 0.8f),
+            )
+        h.sink.recording = true
+        h.start(settings(mode = ShieldMode.SMART_STRICT), genders)
+        return h
+    }
+
+    @Test
+    fun `facebook two posts - the weak giant box is dropped before tracking, and the report counts it`() =
+        runTest {
+            val h = twoPostsHarness(0.31f)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertTrue(
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
+            val entry = h.sink.entries.last()
+            assertEquals("the report still shows the box", listOf(twoPosts), entry.analysis.detections.map { it.box })
+            assertTrue(entry.analysis.tracks.isEmpty())
+            assertEquals(
+                1,
+                CaptureLog
+                    .json(entry, 0L, "cpu")
+                    .getValue("giantWeakDropped")
+                    .jsonPrimitive.int,
+            )
+            assertTrue(CaptureLog.summary(entry), CaptureLog.summary(entry).contains(" | dropped giant 1"))
+        }
+
+    @Test
+    fun `facebook two posts - at 0_6 the cover is cut into the video and the photo, not the header`() =
+        runTest {
+            val h = twoPostsHarness(0.6f)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            val covers =
+                h.platform.scene.patches
+                    .map { it.box }
+            assertEquals(setOf(BoundingBox(0f, 110f, 1080f, 695f), BoundingBox(0f, 1165f, 1080f, 2214f)), covers.toSet())
+            assertTrue(
+                "one person, two covers",
+                h.platform.scene.patches
+                    .all { it.trackId == 1 },
+            )
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            val entry = h.sink.entries.last()
+            val clip = entry.clips.getValue(1)
+            assertEquals(ClipSource.SPLIT, clip.source)
+            assertEquals(2, clip.parts)
+            assertTrue(CaptureLog.summary(entry), CaptureLog.summary(entry).contains(" | clipped #1 split 2 78%"))
+            assertEquals("the split was read again after the check", 2, h.platform.scene.patches.size)
+            // The person's votes are untouched: still hidden by the face answer.
+            assertEquals(
+                HideRule.TARGET_VOTE,
+                entry.analysis.tracks
+                    .single()
+                    .rule,
+            )
+        }
+
+    @Test
+    fun `facebook two posts - when the photo goes the cover is whole again`() =
+        runTest {
+            val h = twoPostsHarness(0.6f)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            h.platform.mediaViews.keys
+                .removeAll { it.toString() == "photo" }
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            assertEquals(
+                OverlayLayout.patchRect(twoPosts, s26Area),
+                h.platform.scene.patches
+                    .single()
+                    .box,
+            )
         }
 
     @Test

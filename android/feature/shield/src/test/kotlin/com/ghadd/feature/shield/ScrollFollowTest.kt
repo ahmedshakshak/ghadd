@@ -212,6 +212,7 @@ class ScrollFollowTest {
                     .box
             // Moved 450 px by the distances and about 60 px by the prediction: its top is under the bar.
             assertEquals("cut at the list's top, not over the bar", feed.top, box.top)
+            // Rule 3 does not trim a predicted cover: it can lead its photo.
             val plain = OverlayLayout.patchRect(OverlayLayout.shifted(near, 0f, -510f), screen)!!
             assertTrue("stretched back past the plain cover: $box vs $plain", box.bottom > plain.bottom + 40f)
             h.platform.gate!!.complete(Unit)

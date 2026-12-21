@@ -851,10 +851,18 @@ internal class ShieldRuntime(
         return AnchorFinder.find(root, AccessibilityAnchorTree, boxes, window, scrollers, faces = faces).map { found ->
             val node = found.node
             val media = found.media?.let { AnchorHit(NodeAnchor(it), found.mediaBounds!!) }
+            val parts = found.parts.map { AnchorHit(NodeAnchor(it.node), it.bounds) }
+            val partViewports = found.parts.map { it.viewport }
             if (node != null) {
-                AnchorLookup(AnchorHit(NodeAnchor(node), found.bounds!!), media = media, mediaViewport = found.mediaViewport)
+                AnchorLookup(
+                    AnchorHit(NodeAnchor(node), found.bounds!!),
+                    media = media,
+                    mediaViewport = found.mediaViewport,
+                    parts = parts,
+                    partViewports = partViewports,
+                )
             } else {
-                AnchorLookup(null, found.miss, found.detail, media, found.mediaViewport)
+                AnchorLookup(null, found.miss, found.detail, media, found.mediaViewport, parts, partViewports)
             }
         }
     }

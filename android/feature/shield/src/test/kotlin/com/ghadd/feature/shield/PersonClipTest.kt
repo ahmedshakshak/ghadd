@@ -1,5 +1,6 @@
 package com.ghadd.feature.shield
 
+import com.ghadd.core.detection.Detection
 import com.ghadd.core.model.BoundingBox
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -166,6 +167,147 @@ class PersonClipTest {
         val moving = PersonClip.cover(body, clip, video, bodyFace, moving = true)!!
         assertEquals(video.bottom + body.height * OverlayLayout.PATCH_MARGIN, moving.rect.bottom)
         assertEquals(ClipSource.MEDIA, moving.source)
+    }
+
+    // 2026-12-21 tuning. Facebook, 13:38 (`1797860283170-427.json`): one box from a man's video at the top,
+    // through the post header, into a photo post below. Bounds of the views read off the screenshot.
+    private val list = BoundingBox(0f, 115f, 1080f, 2214f)
+    private val topVideo = PersonClip.uncut(BoundingBox(0f, 115f, 1080f, 695f), list)
+    private val photoPost = PersonClip.uncut(BoundingBox(0f, 1165f, 1080f, 2214f), list)
+    private val twoPosts = BoundingBox(7f, 129f, 1075f, 2246f)
+    private val manFace = BoundingBox(216f, 142f, 676f, 603f)
+    private val s26 = BoundingBox(0f, 0f, 1080f, 2340f)
+
+    @Test
+    fun `rule 2 - the 13 38 box at 0_31 is giant and weak, and is dropped`() {
+        assertTrue(GiantBoxes.isGiantWeak(Detection(twoPosts, 0.31f), s26))
+        assertFalse("a strong score keeps it", GiantBoxes.isGiantWeak(Detection(twoPosts, 0.6f), s26))
+    }
+
+    @Test
+    fun `rule 2 - a real close-up over 60 percent of the screen with a score of 0_8 is kept`() {
+        assertTrue(body.area > s26.area * GiantBoxes.MIN_SCREEN_SHARE)
+        assertFalse(GiantBoxes.isGiantWeak(Detection(body, 0.8f), s26))
+        assertFalse("a small weak box is kept", GiantBoxes.isGiantWeak(Detection(head, 0.29f), s26))
+    }
+
+    @Test
+    fun `rule 1 - the 13 38 box at 0_6 is cut into the video and the photo, the header between them shows`() {
+        val avatar = BoundingBox(30f, 1010f, 130f, 1110f)
+        val parts = PersonClip.parts(twoPosts, listOf(topVideo, avatar, photoPost), manFace)
+        assertEquals("the avatar holds too little of the box", listOf(photoPost, topVideo), parts)
+        val cover = PersonClip.cover(twoPosts, clip, null, manFace, parts = parts)!!
+        assertEquals(ClipSource.SPLIT, cover.source)
+        assertEquals(listOf(BoundingBox(0f, 1165f, 1080f, 2214f), BoundingBox(0f, 110f, 1080f, 695f)), cover.rects)
+        val before = OverlayLayout.patchRect(twoPosts, clip)!!
+        assertEquals("the whole app area before", clip, before)
+        assertEquals(77, (cover.area * 100f / before.area).toInt())
+    }
+
+    @Test
+    fun `rule 1 - a box over two photos gets one cover on each`() {
+        val upper = BoundingBox(40f, 300f, 1040f, 1100f)
+        val lower = BoundingBox(40f, 1300f, 1040f, 2100f)
+        val person = BoundingBox(200f, 700f, 800f, 1700f)
+        val parts = PersonClip.parts(person, listOf(upper, lower), null)
+        assertEquals(2, parts.size)
+        val cover = PersonClip.cover(person, clip, null, null, parts = parts)!!
+        assertEquals(ClipSource.SPLIT, cover.source)
+        val full = OverlayLayout.patchRect(person, clip)!!
+        assertEquals(
+            setOf(BoundingBox(full.left, full.top, full.right, 1100f), BoundingBox(full.left, 1300f, full.right, full.bottom)),
+            cover.rects.toSet(),
+        )
+    }
+
+    @Test
+    fun `rule 1 - a box over a photo and plain text is not split, and is clipped as before`() {
+        val photo = BoundingBox(40f, 300f, 1040f, 1300f)
+        val person = BoundingBox(200f, 400f, 800f, 1700f)
+        assertTrue(PersonClip.parts(person, listOf(photo), null).isEmpty())
+        val cover = PersonClip.cover(person, clip, photo, null, parts = PersonClip.parts(person, listOf(photo), null))!!
+        assertEquals(ClipSource.MEDIA, cover.source)
+        assertEquals(1300f, cover.rect.bottom)
+        assertEquals(1, cover.rects.size)
+    }
+
+    @Test
+    fun `rule 1 - nested views are one picture, and a face on no picture keeps its own cover`() {
+        val post = BoundingBox(0f, 300f, 1080f, 1100f)
+        val inner = BoundingBox(40f, 320f, 1040f, 1080f)
+        val person = BoundingBox(200f, 500f, 800f, 1300f)
+        assertTrue("one picture inside another", PersonClip.parts(person, listOf(post, inner), null).isEmpty())
+
+        val upper = BoundingBox(40f, 300f, 1040f, 900f)
+        val lower = BoundingBox(40f, 1300f, 1040f, 2100f)
+        val tall = BoundingBox(200f, 500f, 800f, 1900f)
+        val face = BoundingBox(400f, 1000f, 500f, 1100f)
+        val parts = PersonClip.parts(tall, listOf(upper, lower), face)
+        assertEquals(2, parts.size)
+        val cover = PersonClip.cover(tall, clip, null, face, parts = parts)!!
+        assertEquals("one per picture, and the face", 3, cover.rects.size)
+        assertTrue(cover.rects.contains(OverlayLayout.patchRect(face, clip)))
+    }
+
+    @Test
+    fun `rule 1 - the face's picture is a part however little of the box it holds`() {
+        val video = BoundingBox(0f, 200f, 1080f, 500f)
+        val photo = BoundingBox(0f, 700f, 1080f, 2100f)
+        val person = BoundingBox(100f, 380f, 900f, 2000f)
+        val face = BoundingBox(400f, 390f, 480f, 470f)
+        assertTrue(video.intersection(person) < person.area * PersonClip.PART_MIN_BOX)
+        assertTrue(PersonClip.parts(person, listOf(video, photo), null).isEmpty())
+        assertEquals(listOf(photo, video), PersonClip.parts(person, listOf(video, photo), face))
+    }
+
+    @Test
+    fun `rule 3 - scrolling up, the bottom is the trailing edge and ends at the photo`() {
+        val photo = BoundingBox(40f, 600f, 1040f, 1600f)
+        val person = BoundingBox(300f, 600f, 600f, 1600f)
+        val up = PersonClip.cover(person, clip, photo, null, moving = true, direction = MoveDirection(0, -1))!!
+        val margin = person.height * OverlayLayout.PATCH_MARGIN
+        assertEquals("the leading edge keeps the margin", photo.top - margin, up.rect.top)
+        assertEquals("the trailing edge ends at the photo", photo.bottom, up.rect.bottom)
+        assertTrue(up.trimmed)
+
+        val noPhoto = PersonClip.cover(person, clip, null, null, moving = true, direction = MoveDirection(0, -1))!!
+        assertEquals("no photo: the box's own edge", person.bottom, noPhoto.rect.bottom)
+        assertEquals(person.top - margin, noPhoto.rect.top)
+    }
+
+    @Test
+    fun `rule 3 - scrolling down, the top is the trailing edge`() {
+        val photo = BoundingBox(40f, 600f, 1040f, 1600f)
+        val person = BoundingBox(300f, 600f, 600f, 1600f)
+        val margin = person.height * OverlayLayout.PATCH_MARGIN
+        val down = PersonClip.cover(person, clip, photo, null, moving = true, direction = MoveDirection(0, 1))!!
+        assertEquals(photo.top, down.rect.top)
+        assertEquals(photo.bottom + margin, down.rect.bottom)
+        val noPhoto = PersonClip.cover(person, clip, null, null, moving = true, direction = MoveDirection(0, 1))!!
+        assertEquals(person.top, noPhoto.rect.top)
+        assertEquals(person.bottom + margin, noPhoto.rect.bottom)
+        // Split parts lose the margin on their trailing edge too.
+        val parts = PersonClip.parts(twoPosts, listOf(topVideo, photoPost), manFace)
+        val split = PersonClip.cover(twoPosts, clip, null, manFace, moving = true, direction = MoveDirection(0, 1), parts = parts)!!
+        assertEquals(setOf(110f, 1165f), split.rects.map { it.top }.toSet())
+    }
+
+    @Test
+    fun `rule 3 - with no measured direction the margins stay on every side`() {
+        val photo = BoundingBox(40f, 600f, 1040f, 1600f)
+        val person = BoundingBox(300f, 600f, 600f, 1600f)
+        val margin = person.height * OverlayLayout.PATCH_MARGIN
+        val unknown = PersonClip.cover(person, clip, photo, null, moving = true)!!
+        assertEquals(photo.top - margin, unknown.rect.top)
+        assertEquals(photo.bottom + margin, unknown.rect.bottom)
+        assertFalse(unknown.trimmed)
+        val noPhoto = PersonClip.cover(person, clip, null, null, moving = true)!!
+        assertEquals(OverlayLayout.patchRect(person, clip), noPhoto.rect)
+        assertEquals(
+            "a still screen ignores the direction",
+            PersonClip.cover(person, clip, photo, null)!!.rect,
+            PersonClip.cover(person, clip, photo, null, direction = MoveDirection(0, -1))!!.rect,
+        )
     }
 
     private fun inside(

@@ -223,6 +223,50 @@ class ViewAnchorsTest {
         assertSame("the cover follows the video too", player, found[0].node)
     }
 
+    /**
+     * 2026-12-21 tuning, rule 1: Facebook at 13:38. One box ran from a man's video, through the next
+     * post's header, into its photo. The same walk finds both pictures, not the header's avatar.
+     */
+    @Test
+    fun `the same walk finds the pictures of two posts one box spans`() {
+        val s26 = BoundingBox(0f, 0f, 1080f, 2340f)
+        val video = View(BoundingBox(0f, 115f, 1080f, 695f), "android.view.TextureView")
+        val first = View(BoundingBox(0f, 115f, 1080f, 900f), children = listOf(video))
+        val avatar = View(BoundingBox(30f, 1010f, 130f, 1110f), "android.widget.ImageView")
+        val photo = View(BoundingBox(0f, 1165f, 1080f, 2214f), "android.widget.ImageView")
+        val second = View(BoundingBox(0f, 900f, 1080f, 2214f), children = listOf(avatar, photo))
+        val list =
+            View(BoundingBox(0f, 115f, 1080f, 2214f), "androidx.recyclerview.widget.RecyclerView", true, children = listOf(first, second))
+        val root = View(s26, children = listOf(list))
+        val box = BoundingBox(7f, 129f, 1075f, 2246f)
+        val face = BoundingBox(216f, 142f, 676f, 603f)
+        val found = AnchorFinder.find(root, Tree, listOf(box), s26, faces = listOf(face)).single()
+        assertEquals("no single picture holds half the box and the face", null, found.media)
+        assertEquals(listOf(photo, video), found.parts.map { it.node })
+        assertEquals(1165f, found.parts[0].bounds.top)
+        assertTrue("cut by the list's bottom", found.parts[0].bounds.bottom > 10_000f)
+        assertEquals(695f, found.parts[1].bounds.bottom)
+        assertEquals(list.bounds, found.parts[1].viewport)
+    }
+
+    @Test
+    fun `a box on one picture and text gets no parts`() {
+        val photo = View(BoundingBox(0f, 300f, 1080f, 1300f), "android.widget.ImageView")
+        val text = View(BoundingBox(0f, 1300f, 1080f, 2000f), "android.widget.TextView")
+        val list =
+            View(BoundingBox(0f, 200f, 1080f, 2400f), "androidx.recyclerview.widget.RecyclerView", true, children = listOf(photo, text))
+        val found =
+            AnchorFinder
+                .find(
+                    View(window, children = listOf(list)),
+                    Tree,
+                    listOf(BoundingBox(200f, 400f, 800f, 1700f)),
+                    window,
+                ).single()
+        assertSame(photo, found.media)
+        assertTrue(found.parts.isEmpty())
+    }
+
     @Test
     fun `a description marks a drawn photo, and a view without one is no media view`() {
         val drawn = View(BoundingBox(0f, 500f, 1080f, 1500f), "android.view.ViewGroup", description = "May be an image of 1 person")

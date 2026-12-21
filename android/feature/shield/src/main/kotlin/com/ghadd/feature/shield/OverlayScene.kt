@@ -26,7 +26,8 @@ enum class HideStyle {
 /**
  * One hidden person. [box] is in screen pixels. [blur] is drawn under it, clipped to it; null is solid.
  * Decision 0039, amended 2026-12-21: [media] is the photo or video view the person is in, and [face]
- * their face; both limit the cover ([PersonClip]) and move with it. The overlay gets neither.
+ * their face; both limit the cover ([PersonClip]) and move with it. [parts]: the separate pictures
+ * the box lies on; the cover is cut into one per part. The overlay gets none of them.
  */
 data class Patch(
     val trackId: Int,
@@ -34,6 +35,7 @@ data class Patch(
     val blur: PlacedBlur? = null,
     val media: BoundingBox? = null,
     val face: BoundingBox? = null,
+    val parts: List<BoundingBox> = emptyList(),
 ) {
     /** The cover, its blur and its limits, moved with the content. */
     fun moved(
@@ -45,6 +47,7 @@ data class Patch(
             blur = blur?.shifted(dx, dy),
             media = media?.let { OverlayLayout.shifted(it, dx, dy) },
             face = face?.let { OverlayLayout.shifted(it, dx, dy) },
+            parts = parts.map { OverlayLayout.shifted(it, dx, dy) },
         )
 }
 

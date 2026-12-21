@@ -219,6 +219,15 @@ internal class AnchorFound<N>(
     val media: N? = null,
     val mediaBounds: BoundingBox? = null,
     val mediaViewport: BoundingBox? = null,
+    /** Rule 1 (2026-12-21 tuning): the separate photo or video views the box lies on ([PersonClip.parts]). Empty: no split. */
+    val parts: List<FoundPart<N>> = emptyList(),
+)
+
+/** One photo or video view a split cover is cut to: its bounds with cut sides open, and the list or window that cuts it. */
+internal class FoundPart<N>(
+    val node: N,
+    val bounds: BoundingBox,
+    val viewport: BoundingBox,
 )
 
 /** One lookup for the controller: the view a cover follows, or why there is none (item 24). */
@@ -232,6 +241,9 @@ internal class AnchorLookup(
      */
     val media: AnchorHit? = null,
     val mediaViewport: BoundingBox? = null,
+    /** Rule 1: the views a split cover is cut to, with cut sides open, and the viewport of each. Empty: no split. */
+    val parts: List<AnchorHit> = emptyList(),
+    val partViewports: List<BoundingBox> = emptyList(),
 ) {
     companion object {
         val NO_TREE = AnchorLookup(null, AnchorMiss.NO_TREE)
@@ -246,11 +258,15 @@ internal class AnchorLookup(
  * subtree away from the boxes, so a feed costs a few dozen nodes. Off the main thread.
  *
  * The same walk finds the smallest photo or video view that holds each box and its face from
- * [faces] (decision 0039, amended 2026-12-21). It reads no extra nodes.
+ * [faces] (decision 0039, amended 2026-12-21), and the separate ones a box lies on ([PersonClip.parts]).
+ * It reads no extra nodes.
  */
 internal object AnchorFinder {
     const val MAX_NODES = 400
     const val MAX_DEPTH = 64
+
+    /** Photo or video views kept per box as split candidates. */
+    const val MAX_PART_CANDIDATES = 8
 
     fun <N : Any> find(
         root: N,
@@ -269,6 +285,7 @@ internal object AnchorFinder {
         val bestBounds = arrayOfNulls<BoundingBox>(boxes.size)
         val refused = arrayOfNulls<String>(boxes.size)
         val refusedArea = FloatArray(boxes.size) { Float.MAX_VALUE }
+        val candidates = Array(boxes.size) { ArrayList<FoundPart<N>>(0) }
         var visited = 0
         val stack = ArrayDeque<Entry<N>>()
         stack.addLast(Entry(root, 0, underScroller = false, viewport = window))
@@ -283,6 +300,9 @@ internal object AnchorFinder {
             val isMedia = PersonClip.isMediaView(className, tree.description(node))
             val uncut = if (isMedia) PersonClip.uncut(bounds, viewport) else null
             for (i in boxes.indices) {
+                if (uncut != null && candidates[i].size < MAX_PART_CANDIDATES && partCandidate(uncut, boxes[i], faces.getOrNull(i))) {
+                    candidates[i].add(FoundPart(node, uncut, viewport))
+                }
                 if (uncut != null && PersonClip.holds(uncut, boxes[i], faces.getOrNull(i))) {
                     val m = mediaBounds[i]
                     if (m == null || bounds.area < m.area) {
@@ -319,14 +339,28 @@ internal object AnchorFinder {
             val m = media[i] as N?
             val mb = mediaUncut[i]
             val mv = mediaViewport[i]
+            val views = candidates[i].map { it.bounds }
+            val parts = PersonClip.parts(boxes[i], views, faces.getOrNull(i)).map { p -> candidates[i][views.indexOfFirst { it === p }] }
             when {
-                node != null -> AnchorFound(node, bestBounds[i], null, media = m, mediaBounds = mb, mediaViewport = mv)
-                cut -> AnchorFound(null, null, AnchorMiss.BUDGET, refused[i].orEmpty(), m, mb, mv)
-                refused[i] != null -> AnchorFound(null, null, AnchorMiss.FIXED_ONLY, refused[i]!!, m, mb, mv)
-                else -> AnchorFound(null, null, AnchorMiss.NO_HOLDER, media = m, mediaBounds = mb, mediaViewport = mv)
+                node != null -> AnchorFound(node, bestBounds[i], null, media = m, mediaBounds = mb, mediaViewport = mv, parts = parts)
+                cut -> AnchorFound(null, null, AnchorMiss.BUDGET, refused[i].orEmpty(), m, mb, mv, parts)
+                refused[i] != null -> AnchorFound(null, null, AnchorMiss.FIXED_ONLY, refused[i]!!, m, mb, mv, parts)
+                else -> AnchorFound(null, null, AnchorMiss.NO_HOLDER, media = m, mediaBounds = mb, mediaViewport = mv, parts = parts)
             }
         }
     }
+
+    /** Rule 1: a media view that may be a part of [box]'s split: it holds some of the box, or the face. */
+    private fun partCandidate(
+        uncut: BoundingBox,
+        box: BoundingBox,
+        face: BoundingBox?,
+    ): Boolean =
+        box.area > 0f &&
+            (
+                uncut.intersection(box) >= box.area * PersonClip.PART_MIN_BOX ||
+                    (face != null && face.area > 0f && uncut.intersection(face) / face.area >= PersonClip.MEDIA_MIN_FACE)
+            )
 
     /** The view holds at least [AnchorRules.MIN_CONTAINED] of the box, whatever its size. */
     private fun holds(

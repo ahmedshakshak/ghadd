@@ -1,6 +1,8 @@
 package com.ghadd.feature.shield
 
+import com.ghadd.core.detection.Detection
 import com.ghadd.core.model.BoundingBox
+import kotlin.math.sign
 
 /** What limited a person's cover (decision 0039, amended 2026-12-21). */
 internal enum class ClipSource(
@@ -13,20 +15,73 @@ internal enum class ClipSource(
 
     /** No media view: the person's face. */
     FACE("face"),
+
+    /** The box lies on several photos or videos: one cover per picture ([PersonClip.parts]). */
+    SPLIT("split"),
 }
 
-/** Debug reports (decision 0046): one person's cover before and after its limit. Areas in square screen pixels. */
+/**
+ * Debug reports (decision 0046): one person's cover before and after its limit. Areas in square
+ * screen pixels. [parts]: covers drawn for the person. [trims]: frames drawn since the last check
+ * with the trailing edge trimmed.
+ */
 internal class ClipNote(
     val source: ClipSource,
     val before: Float,
     val after: Float,
+    val parts: Int = 1,
+    val trims: Int = 0,
 )
 
-/** A person's cover and what limited it. Screen pixels. */
+/**
+ * A person's covers and what limited them. Screen pixels. One rect, or one per picture for a
+ * [ClipSource.SPLIT]. [trimmed]: the trailing edge lost its margin while the content moved.
+ */
 internal class ClippedCover(
-    val rect: BoundingBox,
+    val rects: List<BoundingBox>,
     val source: ClipSource,
-)
+    val trimmed: Boolean = false,
+) {
+    constructor(rect: BoundingBox, source: ClipSource, trimmed: Boolean = false) : this(listOf(rect), source, trimmed)
+
+    /** All the person's covers in one box. */
+    val rect: BoundingBox =
+        rects.reduce { a, b -> BoundingBox(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom)) }
+
+    /** The area the covers hide. Parts do not overlap. */
+    val area: Float get() = rects.sumOf { it.area.toDouble() }.toFloat()
+}
+
+/** Which way the content moves on screen: -1, 0 or 1 on each axis. Content moving up has [y] -1. */
+internal data class MoveDirection(
+    val x: Int,
+    val y: Int,
+) {
+    companion object {
+        /** The direction of a move of ([dx], [dy]) pixels. Null for no move. */
+        fun of(
+            dx: Float,
+            dy: Float,
+        ): MoveDirection? = if (dx == 0f && dy == 0f) null else MoveDirection(dx.sign.toInt(), dy.sign.toInt())
+    }
+}
+
+/**
+ * Decision 0039, amended 2026-12-21 (cover box tuning): a detection over most of the screen with a
+ * weak score is ignored before tracking. Galaxy S26, Facebook: such a box spanned two posts.
+ */
+internal object GiantBoxes {
+    /** A box over this share of the screen's area is giant. */
+    const val MIN_SCREEN_SHARE = 0.6f
+
+    /** A giant box scoring below this is dropped. Giant boxes alone in a frame scored 0.71 to 0.95 (S26, A13 reports). */
+    const val MIN_SCORE = 0.5f
+
+    fun isGiantWeak(
+        detection: Detection,
+        screen: BoundingBox,
+    ): Boolean = screen.area > 0f && detection.score < MIN_SCORE && detection.box.area > screen.area * MIN_SCREEN_SHARE
+}
 
 /**
  * A person cannot reach past the picture they are in (decision 0039, amended 2026-12-21). Pure rules,
@@ -51,6 +106,15 @@ internal object PersonClip {
 
     /** A side this close to its list's or window's edge, or past it, may be cut there. Screen pixels. */
     const val CUT_TOLERANCE = 2f
+
+    /** Rule 1: a picture must hold at least this share of the person's box to be a part of a split. */
+    const val PART_MIN_BOX = 0.15f
+
+    /** Two pictures whose shares of the box overlap more than this, of the smaller share, are one picture. */
+    const val PART_MAX_OVERLAP = 0.25f
+
+    /** At most this many parts per person. */
+    const val MAX_PARTS = 4
 
     /** Words in a content description that mark a photo or video. English and Arabic. */
     private val MEDIA_WORDS = arrayOf("image", "photo", "picture", "video", "صورة", "فيديو")
@@ -92,6 +156,35 @@ internal object PersonClip {
             if (media.bottom >= viewport.bottom - CUT_TOLERANCE) FAR else media.bottom,
         )
 
+    /**
+     * Rule 1: the separate photo or video views [box] lies on, from [views] (cut sides open, as
+     * [uncut] gives). Each holds at least [PART_MIN_BOX] of the box. The view that holds the [face]
+     * counts however little of the box it holds. Nested views count once, the largest share kept.
+     * Empty when fewer than two remain: a real person cannot stand across two posts.
+     */
+    fun parts(
+        box: BoundingBox,
+        views: List<BoundingBox>,
+        face: BoundingBox?,
+    ): List<BoundingBox> {
+        if (box.area <= 0f || views.size < 2) return emptyList()
+        val faceView =
+            face?.takeIf { it.area > 0f }?.let { f ->
+                views.filter { it.intersection(f) / f.area >= MEDIA_MIN_FACE }.minByOrNull { it.intersection(box) }
+            }
+        val kept = ArrayList<BoundingBox>(MAX_PARTS)
+        for (view in views.sortedByDescending { it.intersection(box) }) {
+            if (kept.size == MAX_PARTS) break
+            if (view !== faceView && view.intersection(box) < box.area * PART_MIN_BOX) continue
+            if (kept.none { overlapping(it, view, box) }) kept.add(view)
+        }
+        if (faceView != null && faceView !in kept && kept.none { overlapping(it, faceView, box) }) {
+            if (kept.size == MAX_PARTS) kept.removeAt(kept.size - 1)
+            kept.add(faceView)
+        }
+        return if (kept.size >= 2) kept else emptyList()
+    }
+
     /** Where a person with [face] can reach. No limit above the face: raised arms. */
     fun faceLimit(face: BoundingBox): BoundingBox =
         BoundingBox(
@@ -103,9 +196,12 @@ internal object PersonClip {
 
     /**
      * The cover of [box] inside [clip], with its margin ([OverlayLayout.patchRect]), limited by the
-     * [media] view the person is in, or else by the [face]. [media] must have passed [holds]. While
-     * the content is [moving], the media view keeps the cover's margin. Null when the cover lies
-     * outside [clip].
+     * [media] view the person is in, or else by the [face]. [media] must have passed [holds]. With
+     * two or more [parts] ([PersonClip.parts]) the cover is cut into one per part instead.
+     *
+     * While the content is [moving], the media views keep the cover's margin. Rule 3: when the
+     * [direction] is known, only on the edge the content moves toward. The trailing edge then ends
+     * at the media view, or at the box with no media view. Null when the cover lies outside [clip].
      */
     fun cover(
         box: BoundingBox,
@@ -113,25 +209,123 @@ internal object PersonClip {
         media: BoundingBox?,
         face: BoundingBox?,
         moving: Boolean = false,
+        direction: MoveDirection? = null,
+        parts: List<BoundingBox> = emptyList(),
+    ): ClippedCover? {
+        val dir = direction.takeIf { moving } ?: return coverWith(box, clip, media, face, moving, null, parts)
+        val cut = coverWith(box, clip, media, face, moving, dir, parts) ?: return null
+        val whole = coverWith(box, clip, media, face, moving, null, parts)
+        return if (whole != null && whole.rects == cut.rects) cut else ClippedCover(cut.rects, cut.source, trimmed = true)
+    }
+
+    private fun coverWith(
+        box: BoundingBox,
+        clip: BoundingBox,
+        media: BoundingBox?,
+        face: BoundingBox?,
+        moving: Boolean,
+        dir: MoveDirection?,
+        parts: List<BoundingBox>,
     ): ClippedCover? {
         val full = OverlayLayout.patchRect(box, clip) ?: return null
+        val floor = face?.takeIf { it.area > 0f }?.let { OverlayLayout.patchRect(it, full) }
+        if (parts.size >= 2) split(full, box, parts, face, floor, moving, dir)?.let { return ClippedCover(it, ClipSource.SPLIT) }
+        // Rule 3: with no media view, the trailing edge ends at the box.
+        val start = if (dir != null && media == null) trailingTrimmed(full, box, dir) else full
         val limit: BoundingBox
         val source: ClipSource
         when {
             media != null -> {
-                limit = if (moving) withMargin(media, box) else media
+                limit = movingLimit(media, box, moving, dir)
                 source = ClipSource.MEDIA
             }
             face != null && face.area > 0f -> {
                 limit = faceLimit(face)
                 source = ClipSource.FACE
             }
-            else -> return ClippedCover(full, ClipSource.NONE)
+            else -> return ClippedCover(start, ClipSource.NONE)
         }
-        val limited = OverlayLayout.intersect(full, limit) ?: return ClippedCover(full, ClipSource.NONE)
-        val floor = face?.let { OverlayLayout.patchRect(it, full) }
+        val limited = OverlayLayout.intersect(start, limit) ?: return ClippedCover(start, ClipSource.NONE)
         val rect = if (floor == null) limited else union(limited, floor)
-        return if (rect == full) ClippedCover(full, ClipSource.NONE) else ClippedCover(rect, source)
+        return if (rect == start) ClippedCover(start, ClipSource.NONE) else ClippedCover(rect, source)
+    }
+
+    /**
+     * Rule 1: one cover per part. The part that holds the face keeps the face box plus its margin.
+     * A face on no part keeps its own cover. Null when no part meets the cover: it stays whole.
+     */
+    private fun split(
+        full: BoundingBox,
+        box: BoundingBox,
+        parts: List<BoundingBox>,
+        face: BoundingBox?,
+        floor: BoundingBox?,
+        moving: Boolean,
+        dir: MoveDirection?,
+    ): List<BoundingBox>? {
+        val rects = ArrayList<BoundingBox>(parts.size + 1)
+        var faceDone = floor == null
+        for (part in parts) {
+            val r = OverlayLayout.intersect(full, movingLimit(part, box, moving, dir)) ?: continue
+            if (!faceDone && face != null && part.intersection(face) / face.area >= MEDIA_MIN_FACE) {
+                rects.add(union(r, floor!!))
+                faceDone = true
+            } else {
+                rects.add(r)
+            }
+        }
+        if (rects.isEmpty()) return null
+        if (!faceDone) rects.add(floor!!)
+        return rects
+    }
+
+    /**
+     * Rule 3, with no media view: while the content moves one way, the cover's [full] rect keeps its
+     * margin only on the edge the content moves toward. The trailing edge ends at [box].
+     */
+    private fun trailingTrimmed(
+        full: BoundingBox,
+        box: BoundingBox,
+        dir: MoveDirection,
+    ): BoundingBox {
+        val l = if (dir.x > 0) maxOf(full.left, minOf(box.left, full.right)) else full.left
+        val t = if (dir.y > 0) maxOf(full.top, minOf(box.top, full.bottom)) else full.top
+        val r = if (dir.x < 0) minOf(full.right, maxOf(box.right, l)) else full.right
+        val b = if (dir.y < 0) minOf(full.bottom, maxOf(box.bottom, t)) else full.bottom
+        return BoundingBox(l, t, r, b)
+    }
+
+    /**
+     * A photo's limit on its cover. Still: the photo. Moving: the photo with the cover's margin, which
+     * hides a cover that trails or leads. Rule 3: with a known [dir], the margin only on the leading edge.
+     */
+    private fun movingLimit(
+        media: BoundingBox,
+        box: BoundingBox,
+        moving: Boolean,
+        dir: MoveDirection?,
+    ): BoundingBox {
+        if (!moving) return media
+        val dx = maxOf(box.width * OverlayLayout.PATCH_MARGIN, OverlayLayout.MIN_PATCH_MARGIN)
+        val dy = maxOf(box.height * OverlayLayout.PATCH_MARGIN, OverlayLayout.MIN_PATCH_MARGIN)
+        if (dir == null) return BoundingBox(media.left - dx, media.top - dy, media.right + dx, media.bottom + dy)
+        return BoundingBox(
+            media.left - if (dir.x > 0) 0f else dx,
+            media.top - if (dir.y > 0) 0f else dy,
+            media.right + if (dir.x < 0) 0f else dx,
+            media.bottom + if (dir.y < 0) 0f else dy,
+        )
+    }
+
+    /** Two parts overlap when their shares of [box] overlap more than [PART_MAX_OVERLAP] of the smaller. */
+    private fun overlapping(
+        a: BoundingBox,
+        b: BoundingBox,
+        box: BoundingBox,
+    ): Boolean {
+        val pa = OverlayLayout.intersect(a, box) ?: return false
+        val pb = OverlayLayout.intersect(b, box) ?: return false
+        return pa.intersection(pb) > minOf(pa.area, pb.area) * PART_MAX_OVERLAP
     }
 
     /**
@@ -149,19 +343,6 @@ internal object PersonClip {
         val r = limit.right + to.right - from.right
         val b = limit.bottom + to.bottom - from.bottom
         return BoundingBox(minOf(l, r), minOf(t, b), maxOf(l, r), maxOf(t, b))
-    }
-
-    /**
-     * While the content moves, a cover can trail or lead its photo. Its margin then hides the
-     * difference, so the photo's limit keeps the same margin.
-     */
-    private fun withMargin(
-        media: BoundingBox,
-        box: BoundingBox,
-    ): BoundingBox {
-        val dx = maxOf(box.width * OverlayLayout.PATCH_MARGIN, OverlayLayout.MIN_PATCH_MARGIN)
-        val dy = maxOf(box.height * OverlayLayout.PATCH_MARGIN, OverlayLayout.MIN_PATCH_MARGIN)
-        return BoundingBox(media.left - dx, media.top - dy, media.right + dx, media.bottom + dy)
     }
 
     private fun union(

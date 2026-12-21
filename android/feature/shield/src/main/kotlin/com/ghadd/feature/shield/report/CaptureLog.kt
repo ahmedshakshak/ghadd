@@ -126,6 +126,8 @@ internal object CaptureLog {
                     )
                 }
             }
+            // Rule 2 (2026-12-21 tuning): detections ignored as giant and weak. They stay in "detections".
+            put("giantWeakDropped", entry.analysis.giantDropped)
             putJsonArray("people") { for (t in entry.analysis.tracks) add(person(t, entry.clips[t.id])) }
             putJsonObject("times") {
                 val times = entry.analysis.times
@@ -158,11 +160,16 @@ internal object CaptureLog {
             (if (entry.anchoredCovers > 0 || entry.veils > 0) " | anchored ${entry.anchoredCovers} veils ${entry.veils}" else "") +
             (if (entry.follow.isNotEmpty()) " | follow ${entry.follow}" else "") +
             (entry.peek?.let { " | ${it.line()}" } ?: "") +
+            (if (entry.analysis.giantDropped > 0) " | dropped giant ${entry.analysis.giantDropped}" else "") +
             clippedText(entry) +
+            trimmedText(entry) +
             " | ${entry.captureToResultMillis} ms"
     }
 
-    /** " | clipped #98 media 66%": covers a photo or video view or a face limited, and the share of the area kept. */
+    /**
+     * " | clipped #98 media 66%, #12 split 2 40%": covers a photo or video view or a face limited, the
+     * parts of a split, and the share of the area kept.
+     */
     private fun clippedText(entry: CaptureEntry): String {
         val clipped =
             entry.clips.entries
@@ -171,8 +178,19 @@ internal object CaptureLog {
         if (clipped.isEmpty()) return ""
         return " | clipped " +
             clipped.joinToString(", ") { (id, c) ->
-                "#$id ${c.source.label} ${if (c.before > 0f) (c.after * 100f / c.before).roundToInt() else 100}%"
+                val parts = if (c.source == ClipSource.SPLIT) " ${c.parts}" else ""
+                "#$id ${c.source.label}$parts ${if (c.before > 0f) (c.after * 100f / c.before).roundToInt() else 100}%"
             }
+    }
+
+    /** " | trimmed #98 x12": covers drawn with the trailing edge trimmed while the content moved, and in how many frames. */
+    private fun trimmedText(entry: CaptureEntry): String {
+        val trimmed =
+            entry.clips.entries
+                .filter { it.value.trims > 0 }
+                .sortedBy { it.key }
+        if (trimmed.isEmpty()) return ""
+        return " | trimmed " + trimmed.joinToString(", ") { (id, c) -> "#$id x${c.trims}" }
     }
 
     /** "AD", or "none -> COVER_FIRST" when this check changed it (item 15a: the line showed only the after). */
@@ -207,6 +225,8 @@ internal object CaptureLog {
                     put("by", it.source.label)
                     put("areaBefore", it.before.roundToInt())
                     put("areaAfter", it.after.roundToInt())
+                    put("parts", it.parts)
+                    put("trims", it.trims)
                 }
             }
             put("held", t.held)
