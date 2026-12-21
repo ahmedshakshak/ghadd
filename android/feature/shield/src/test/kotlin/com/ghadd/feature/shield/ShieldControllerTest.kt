@@ -4536,7 +4536,10 @@ class ShieldControllerTest {
     private val photoPost = BoundingBox(0f, 1165f, 1080f, 2214f)
     private val manFace = BoundingBox(216f, 142f, 676f, 603f)
 
-    private fun TestScope.twoPostsHarness(score: Float): Harness {
+    private fun TestScope.twoPostsHarness(
+        score: Float,
+        face: Boolean = true,
+    ): Harness {
         val h = harness(screenBox = s26)
         h.platform.appArea = s26Area
         h.platform.mediaViews[FakeView("video")] = topVideo
@@ -4545,7 +4548,7 @@ class ShieldControllerTest {
         val genders =
             FaceAwareGenderClassifier(
                 FakeGenderClassifier(),
-                FakeFaceDetector { box -> if (box == twoPosts) FaceDetection(manFace, 0.9f) else null },
+                FakeFaceDetector { box -> if (face && box == twoPosts) FaceDetection(manFace, 0.9f) else null },
                 FakeFaceGenderClassifier { GenderResult(Gender.FEMALE, 0.97f) },
                 ModelSpec.Fusion(minFaceScore = 0.5f, minFaceSize = 16f, faceSure = 0.9f, bodySure = 0.8f),
             )
@@ -4555,26 +4558,80 @@ class ShieldControllerTest {
     }
 
     @Test
-    fun `facebook two posts - the weak giant box is dropped before tracking, and the report counts it`() =
+    fun `facebook two posts - at 0_31 the giant weak box gets no cover, and the report says why`() =
         runTest {
-            val h = twoPostsHarness(0.31f)
+            val h = twoPostsHarness(0.31f, face = false)
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertTrue(
+                "${h.platform.scene.patches}",
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
+            h.controller.onContentChanged(app, 7, structural = true) { true }
             advanceUntilIdle()
             assertTrue(
                 h.platform.scene.patches
                     .isEmpty(),
             )
             val entry = h.sink.entries.last()
-            assertEquals("the report still shows the box", listOf(twoPosts), entry.analysis.detections.map { it.box })
-            assertTrue(entry.analysis.tracks.isEmpty())
             assertEquals(
-                1,
-                CaptureLog
-                    .json(entry, 0L, "cpu")
-                    .getValue("giantWeakDropped")
-                    .jsonPrimitive.int,
+                "tracked and decided as any box",
+                "HIDE",
+                entry.analysis.tracks
+                    .single()
+                    .rule.decision.name,
             )
-            assertTrue(CaptureLog.summary(entry), CaptureLog.summary(entry).contains(" | dropped giant 1"))
+            val json = CaptureLog.json(entry, 0L, "cpu")
+            assertEquals(1, json.getValue("giantWeakSkipped").jsonPrimitive.int)
+            val clip =
+                json
+                    .getValue("people")
+                    .jsonArray[0]
+                    .jsonObject
+                    .getValue("clip")
+                    .jsonObject
+            assertEquals("skipped", clip.getValue("by").jsonPrimitive.content)
+            assertEquals("spans 2 pictures", clip.getValue("reason").jsonPrimitive.content)
+            assertTrue(CaptureLog.summary(entry), CaptureLog.summary(entry).contains(" | skipped giant #1 spans 2 pictures"))
+        }
+
+    @Test
+    fun `facebook two posts - at 0_31 a known face keeps its own cover`() =
+        runTest {
+            val h = twoPostsHarness(0.31f)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            val face = OverlayLayout.patchRect(manFace, s26Area)!!
+            val cover =
+                h.platform.scene.patches
+                    .single()
+                    .box
+            assertEquals(face.left, cover.left, 0.01f)
+            assertEquals(face.top, cover.top, 0.01f)
+            assertEquals(face.right, cover.right, 0.01f)
+            assertEquals(face.bottom, cover.bottom, 0.01f)
+        }
+
+    @Test
+    fun `a giant weak box inside one photo is kept and clipped to the photo`() =
+        runTest {
+            // Instagram, S26 2026-12-21 (#206): a woman's close-up at 0.326 fills one photo.
+            val closeUp = BoundingBox(7f, 506f, 1074f, 2328f)
+            val photo = BoundingBox(0f, 500f, 1080f, 2214f)
+            val h = harness(screenBox = s26)
+            h.platform.appArea = s26Area
+            h.platform.mediaViews[FakeView("photo")] = photo
+            h.detector.detections = listOf(Detection(closeUp, 0.326f))
+            h.start(settings(mode = ShieldMode.SMART_STRICT))
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            assertEquals(
+                photo,
+                h.platform.scene.patches
+                    .single()
+                    .box,
+            )
         }
 
     @Test

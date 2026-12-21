@@ -179,9 +179,28 @@ class PersonClipTest {
     private val s26 = BoundingBox(0f, 0f, 1080f, 2340f)
 
     @Test
-    fun `rule 2 - the 13 38 box at 0_31 is giant and weak, and is dropped`() {
+    fun `rule 2 - the 13 38 box at 0_31 is giant and weak, and spread over two pictures gets no cover`() {
         assertTrue(GiantBoxes.isGiantWeak(Detection(twoPosts, 0.31f), s26))
-        assertFalse("a strong score keeps it", GiantBoxes.isGiantWeak(Detection(twoPosts, 0.6f), s26))
+        assertFalse("a strong score is not weak", GiantBoxes.isGiantWeak(Detection(twoPosts, 0.6f), s26))
+        val parts = PersonClip.parts(twoPosts, listOf(topVideo, photoPost), null)
+        val none = PersonClip.cover(twoPosts, clip, null, null, parts = parts, giantWeak = true)!!
+        assertEquals(ClipSource.SKIPPED, none.source)
+        assertTrue(none.rects.isEmpty())
+        // A known face keeps its own cover.
+        val withFace = PersonClip.cover(twoPosts, clip, null, manFace, parts = parts, giantWeak = true)!!
+        assertEquals(listOf(OverlayLayout.patchRect(manFace, clip)), withFace.rects)
+    }
+
+    @Test
+    fun `rule 2 - a giant weak box inside one photo is kept and clipped to the photo`() {
+        // Instagram, S26 2026-12-21 (#206): a woman's close-up, 0.326, under the photo's caption bar.
+        val closeUp = BoundingBox(7f, 506f, 1074f, 2328f)
+        assertTrue(GiantBoxes.isGiantWeak(Detection(closeUp, 0.326f), s26))
+        val photo = PersonClip.uncut(BoundingBox(0f, 500f, 1080f, 2214f), list)
+        assertTrue(PersonClip.parts(closeUp, listOf(photo), null).isEmpty())
+        val cover = PersonClip.cover(closeUp, clip, photo, null, giantWeak = true)!!
+        assertEquals(ClipSource.MEDIA, cover.source)
+        assertEquals(BoundingBox(0f, 500f, 1080f, 2214f), cover.rect)
     }
 
     @Test

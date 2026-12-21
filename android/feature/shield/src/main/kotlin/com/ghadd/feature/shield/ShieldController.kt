@@ -1953,7 +1953,7 @@ internal class ShieldController(
             recordStages(analysis.times)
             trace {
                 "analysis: detected ${analysis.detected}, " +
-                    (if (analysis.giantDropped > 0) "dropped giant weak ${analysis.giantDropped}, " else "") +
+                    analysis.hidden.filter { it.giantWeak }.let { g -> if (g.isEmpty()) "" else "giant weak ${g.map { it.trackId }}, " } +
                     "tracks ${analysis.people}, " +
                     "hidden ${analysis.hidden.map { "${it.trackId}${if (it.confirmed) "" else "?"}" }}, shown ${analysis.shown}, " +
                     "answers ${analysis.answers}, motion $frameMotion, " +
@@ -2113,7 +2113,7 @@ internal class ShieldController(
                 // Rule 1: a split stays while the new box still lies on all its pictures.
                 val parts = before[person.trackId]?.parts?.takeIf { it.isNotEmpty() && PersonClip.parts(box, it, face).size == it.size }
                 val blur = PersonBlur.next(person, box, before[person.trackId], style == HideStyle.BLUR)
-                Patch(person.trackId, box, blur, media, face, parts.orEmpty())
+                Patch(person.trackId, box, blur, media, face, parts.orEmpty(), person.giantWeak)
             },
             analysis.marks,
         )
@@ -2628,19 +2628,32 @@ internal class ShieldController(
         val ahead = ahead()
         if (ahead != null) for (p in patches) if (inside(p.box, predictor.region)) markMoved(p.trackId, MoveSource.SHIFT)
         val moving = movingNow()
+        val covers =
+            patches.mapNotNull { p ->
+                // A cover is cut where the scroller cuts the view it follows (item 16).
+                val cut = anchors[p.trackId]?.clip()
+                val inside = if (cut == null) clip else OverlayLayout.intersect(cut, clip) ?: return@mapNotNull null
+                val moved = followed(p.box, ahead)
+                coverOf(p, moved, followClip(p.box, ahead, inside) ?: return@mapNotNull null, moving)?.let {
+                    if (it.trimmed) trimCounts[p.trackId] = (trimCounts[p.trackId] ?: 0) + 1
+                    val blur = if (style == HideStyle.BLUR) p.blur?.shifted(moved.left - p.box.left, moved.top - p.box.top) else null
+                    Triple(p.trackId, it, blur)
+                }
+            }
+        // Rule 2: a skipped giant box keeps its face cover only when no other cover holds that face.
+        val held = covers.filter { it.second.source != ClipSource.SKIPPED }.flatMap { it.second.rects }
         val visible =
-            patches
-                .mapNotNull { p ->
-                    // A cover is cut where the scroller cuts the view it follows (item 16).
-                    val cut = anchors[p.trackId]?.clip()
-                    val inside = if (cut == null) clip else OverlayLayout.intersect(cut, clip) ?: return@mapNotNull null
-                    val moved = followed(p.box, ahead)
-                    coverOf(p, moved, followClip(p.box, ahead, inside) ?: return@mapNotNull null, moving)?.let {
-                        if (it.trimmed) trimCounts[p.trackId] = (trimCounts[p.trackId] ?: 0) + 1
-                        val blur = if (style == HideStyle.BLUR) p.blur?.shifted(moved.left - p.box.left, moved.top - p.box.top) else null
-                        it.rects.map { r -> Patch(p.trackId, r, blur) }
+            covers.flatMap { (id, cover, blur) ->
+                val rects =
+                    if (cover.source ==
+                        ClipSource.SKIPPED
+                    ) {
+                        cover.rects.filter { f -> held.none { it.intersection(f) >= f.area } }
+                    } else {
+                        cover.rects
                     }
-                }.flatten()
+                rects.map { r -> Patch(id, r, blur) }
+            }
         val debug =
             if (settings?.showDetections == true) {
                 marks.mapNotNull { m -> OverlayLayout.intersect(followed(m.box, ahead), clip)?.let { m.copy(box = it) } }
@@ -2673,6 +2686,7 @@ internal class ShieldController(
             moving,
             if (moving) direction() else null,
             patch.parts.mapNotNull { PersonClip.followed(it, patch.box, moved) },
+            patch.giantWeak,
         )
 
     /**
@@ -2695,7 +2709,8 @@ internal class ShieldController(
         for (p in patches) {
             val full = OverlayLayout.patchRect(p.box, clip) ?: continue
             val cover = coverOf(p, p.box, clip, moving = false) ?: continue
-            notes[p.trackId] = ClipNote(cover.source, full.area, cover.area, cover.rects.size, trimsAtCheck[p.trackId] ?: 0)
+            val parts = if (cover.source == ClipSource.SKIPPED) p.parts.size else cover.rects.size
+            notes[p.trackId] = ClipNote(cover.source, full.area, cover.area, parts, trimsAtCheck[p.trackId] ?: 0)
         }
         return notes
     }

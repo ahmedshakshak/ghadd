@@ -1,6 +1,6 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields, and on 2026-12-20 the download fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields; amended by 0061: cover look fields; amended 2026-12-21: how each cover was clipped, then split, trimmed and dropped boxes)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields, and on 2026-12-20 the download fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields; amended by 0061: cover look fields; amended 2026-12-21: how each cover was clipped, then split, trimmed and skipped boxes)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`, `SkipCounts`, `ShieldReportState`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`, `ShieldDiagnostics`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen and `ReportShare`, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
@@ -176,10 +176,11 @@ Decision 0039 (amended 2026-12-21) clips a person's cover to their photo or vide
 
 ## Amended (2026-12-21, later): split covers, trims and dropped boxes
 
-Decision 0039 (cover box tuning, 2026-12-21) splits covers, trims their trailing edge and drops giant weak boxes.
+Decision 0039 (cover box tuning, 2026-12-21) splits covers, trims their trailing edge and skips giant weak boxes over several pictures.
 
 - `log.json`, per hidden person, `clip` adds `parts`: the covers drawn for the person. A split says `by: split`.
 - `clip.trims`: frames drawn with the trailing edge trimmed, since the last check and up to this one.
-- Each capture adds `giantWeakDropped`: detections ignored as giant and weak. They stay in `detections`.
-- The logcat capture line adds `dropped giant 1`, `clipped #12 split 2 78%` and `trimmed #12 x5`.
+- A giant weak box over several pictures says `by: skipped`, `reason: "spans 2 pictures"`, and `parts` is that count.
+- Each capture adds `giantWeakSkipped`: giant weak boxes drawn with no cover.
+- The logcat capture line adds `skipped giant #12 spans 2 pictures`, `clipped #12 split 2 78%` and `trimmed #12 x5`.
 - No new personal data: counts only.

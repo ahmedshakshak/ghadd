@@ -18,12 +18,15 @@ internal enum class ClipSource(
 
     /** The box lies on several photos or videos: one cover per picture ([PersonClip.parts]). */
     SPLIT("split"),
+
+    /** Rule 2: a giant weak box on several pictures. No cover, or only the face's. */
+    SKIPPED("skipped"),
 }
 
 /**
  * Debug reports (decision 0046): one person's cover before and after its limit. Areas in square
- * screen pixels. [parts]: covers drawn for the person. [trims]: frames drawn since the last check
- * with the trailing edge trimmed.
+ * screen pixels. [parts]: covers drawn for the person; for [ClipSource.SKIPPED], the pictures its
+ * box spans. [trims]: frames drawn since the last check with the trailing edge trimmed.
  */
 internal class ClipNote(
     val source: ClipSource,
@@ -35,7 +38,8 @@ internal class ClipNote(
 
 /**
  * A person's covers and what limited them. Screen pixels. One rect, or one per picture for a
- * [ClipSource.SPLIT]. [trimmed]: the trailing edge lost its margin while the content moved.
+ * [ClipSource.SPLIT], or none or the face's for [ClipSource.SKIPPED]. [trimmed]: the trailing edge
+ * lost its margin while the content moved.
  */
 internal class ClippedCover(
     val rects: List<BoundingBox>,
@@ -44,9 +48,15 @@ internal class ClippedCover(
 ) {
     constructor(rect: BoundingBox, source: ClipSource, trimmed: Boolean = false) : this(listOf(rect), source, trimmed)
 
-    /** All the person's covers in one box. */
+    /** All the person's covers in one box. An empty box at the origin when there is none. */
     val rect: BoundingBox =
-        rects.reduce { a, b -> BoundingBox(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom)) }
+        rects.reduceOrNull {
+            a,
+            b,
+            ->
+            BoundingBox(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom))
+        }
+            ?: BoundingBox(0f, 0f, 0f, 0f)
 
     /** The area the covers hide. Parts do not overlap. */
     val area: Float get() = rects.sumOf { it.area.toDouble() }.toFloat()
@@ -68,13 +78,14 @@ internal data class MoveDirection(
 
 /**
  * Decision 0039, amended 2026-12-21 (cover box tuning): a detection over most of the screen with a
- * weak score is ignored before tracking. Galaxy S26, Facebook: such a box spanned two posts.
+ * weak score. Galaxy S26, Facebook: such a box spanned two posts. It is tracked and votes as any
+ * box. When it lies on two or more pictures ([PersonClip.parts]) it gets no cover.
  */
 internal object GiantBoxes {
     /** A box over this share of the screen's area is giant. */
     const val MIN_SCREEN_SHARE = 0.6f
 
-    /** A giant box scoring below this is dropped. Giant boxes alone in a frame scored 0.71 to 0.95 (S26, A13 reports). */
+    /** A giant box scoring below this is weak. Giant boxes alone in a frame scored 0.71 to 0.95 (S26, A13 reports). */
     const val MIN_SCORE = 0.5f
 
     fun isGiantWeak(
@@ -202,6 +213,9 @@ internal object PersonClip {
      * While the content is [moving], the media views keep the cover's margin. Rule 3: when the
      * [direction] is known, only on the edge the content moves toward. The trailing edge then ends
      * at the media view, or at the box with no media view. Null when the cover lies outside [clip].
+     *
+     * Rule 2: a [giantWeak] box with two or more [parts] gets no cover ([ClipSource.SKIPPED]). Only
+     * its face box plus margin stays, when a face is known.
      */
     fun cover(
         box: BoundingBox,
@@ -211,10 +225,11 @@ internal object PersonClip {
         moving: Boolean = false,
         direction: MoveDirection? = null,
         parts: List<BoundingBox> = emptyList(),
+        giantWeak: Boolean = false,
     ): ClippedCover? {
-        val dir = direction.takeIf { moving } ?: return coverWith(box, clip, media, face, moving, null, parts)
-        val cut = coverWith(box, clip, media, face, moving, dir, parts) ?: return null
-        val whole = coverWith(box, clip, media, face, moving, null, parts)
+        val dir = direction.takeIf { moving } ?: return coverWith(box, clip, media, face, moving, null, parts, giantWeak)
+        val cut = coverWith(box, clip, media, face, moving, dir, parts, giantWeak) ?: return null
+        val whole = coverWith(box, clip, media, face, moving, null, parts, giantWeak)
         return if (whole != null && whole.rects == cut.rects) cut else ClippedCover(cut.rects, cut.source, trimmed = true)
     }
 
@@ -226,9 +241,11 @@ internal object PersonClip {
         moving: Boolean,
         dir: MoveDirection?,
         parts: List<BoundingBox>,
+        giantWeak: Boolean,
     ): ClippedCover? {
         val full = OverlayLayout.patchRect(box, clip) ?: return null
         val floor = face?.takeIf { it.area > 0f }?.let { OverlayLayout.patchRect(it, full) }
+        if (giantWeak && parts.size >= 2) return ClippedCover(listOfNotNull(floor), ClipSource.SKIPPED)
         if (parts.size >= 2) split(full, box, parts, face, floor, moving, dir)?.let { return ClippedCover(it, ClipSource.SPLIT) }
         // Rule 3: with no media view, the trailing edge ends at the box.
         val start = if (dir != null && media == null) trailingTrimmed(full, box, dir) else full

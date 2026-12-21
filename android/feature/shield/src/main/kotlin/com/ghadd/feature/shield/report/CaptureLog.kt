@@ -126,8 +126,8 @@ internal object CaptureLog {
                     )
                 }
             }
-            // Rule 2 (2026-12-21 tuning): detections ignored as giant and weak. They stay in "detections".
-            put("giantWeakDropped", entry.analysis.giantDropped)
+            // Rule 2 (2026-12-21 tuning): giant weak boxes over several pictures, drawn with no cover.
+            put("giantWeakSkipped", entry.clips.values.count { it.source == ClipSource.SKIPPED })
             putJsonArray("people") { for (t in entry.analysis.tracks) add(person(t, entry.clips[t.id])) }
             putJsonObject("times") {
                 val times = entry.analysis.times
@@ -160,7 +160,7 @@ internal object CaptureLog {
             (if (entry.anchoredCovers > 0 || entry.veils > 0) " | anchored ${entry.anchoredCovers} veils ${entry.veils}" else "") +
             (if (entry.follow.isNotEmpty()) " | follow ${entry.follow}" else "") +
             (entry.peek?.let { " | ${it.line()}" } ?: "") +
-            (if (entry.analysis.giantDropped > 0) " | dropped giant ${entry.analysis.giantDropped}" else "") +
+            skippedText(entry) +
             clippedText(entry) +
             trimmedText(entry) +
             " | ${entry.captureToResultMillis} ms"
@@ -173,7 +173,7 @@ internal object CaptureLog {
     private fun clippedText(entry: CaptureEntry): String {
         val clipped =
             entry.clips.entries
-                .filter { it.value.source != ClipSource.NONE }
+                .filter { it.value.source != ClipSource.NONE && it.value.source != ClipSource.SKIPPED }
                 .sortedBy { it.key }
         if (clipped.isEmpty()) return ""
         return " | clipped " +
@@ -181,6 +181,16 @@ internal object CaptureLog {
                 val parts = if (c.source == ClipSource.SPLIT) " ${c.parts}" else ""
                 "#$id ${c.source.label}$parts ${if (c.before > 0f) (c.after * 100f / c.before).roundToInt() else 100}%"
             }
+    }
+
+    /** " | skipped giant #12 spans 2 pictures": giant weak boxes drawn with no cover (rule 2). */
+    private fun skippedText(entry: CaptureEntry): String {
+        val skipped =
+            entry.clips.entries
+                .filter { it.value.source == ClipSource.SKIPPED }
+                .sortedBy { it.key }
+        if (skipped.isEmpty()) return ""
+        return " | skipped giant " + skipped.joinToString(", ") { (id, c) -> "#$id spans ${c.parts} pictures" }
     }
 
     /** " | trimmed #98 x12": covers drawn with the trailing edge trimmed while the content moved, and in how many frames. */
@@ -226,6 +236,7 @@ internal object CaptureLog {
                     put("areaBefore", it.before.roundToInt())
                     put("areaAfter", it.after.roundToInt())
                     put("parts", it.parts)
+                    if (it.source == ClipSource.SKIPPED) put("reason", "spans ${it.parts} pictures")
                     put("trims", it.trims)
                 }
             }

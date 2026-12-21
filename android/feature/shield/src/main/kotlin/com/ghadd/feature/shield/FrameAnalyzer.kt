@@ -73,7 +73,7 @@ internal data class AnalysisRequest(
      * person whose box touches one gets no new blur: it would show our own cover.
      */
     val drawn: List<BoundingBox> = emptyList(),
-    /** Rule 2 (decision 0039, 2026-12-21 tuning): the screen, to find giant weak boxes. Null: the frame's bounds. */
+    /** Rule 2 (decision 0039, 2026-12-21 tuning): the screen, to mark giant weak boxes. Null: the frame's bounds. */
     val screen: BoundingBox? = null,
 )
 
@@ -133,6 +133,8 @@ internal data class HiddenPerson(
      * placed on [box] as it sat in its box then. Null: none yet. Limits the cover.
      */
     val face: BoundingBox? = null,
+    /** Rule 2 (2026-12-21 tuning): this frame's box is giant and weak ([GiantBoxes]). Spread over pictures, it gets no cover. */
+    val giantWeak: Boolean = false,
 )
 
 internal data class FrameAnalysis(
@@ -159,8 +161,6 @@ internal data class FrameAnalysis(
     val shift: ImageShift? = null,
     /** Decision 0060: the rule of each shown person, so an ad peek can tell people still being checked. */
     val shownRules: List<HideRule> = emptyList(),
-    /** Rule 2: detections ignored as giant and weak ([GiantBoxes]). They are still in [detections]. */
-    val giantDropped: Int = 0,
 ) {
     /** The button area of the best X found in a corner, screen pixels. */
     val closeGlyph: BoundingBox? get() = glyphs?.best
@@ -242,13 +242,9 @@ internal class FrameAnalyzer(
         val preprocessNanos = if (unchanged) 0L else detector.lastPreprocessNanos.coerceIn(0L, detectNanos)
         lastDetections = detections
         val screen = request.screen ?: visible
-        var giantDropped = 0
+        // Rule 2: weak boxes over most of the screen. They are tracked; a split over pictures skips their cover.
+        val giantWeak = detections.filter { GiantBoxes.isGiantWeak(it, screen) }.map { it.box }
         for (detection in detections) {
-            // Rule 2: a weak box over most of the screen spans several posts. It never becomes a track.
-            if (GiantBoxes.isGiantWeak(detection, screen)) {
-                giantDropped++
-                continue
-            }
             // A person half-visible beside our own patch is the same person; the held box covers them.
             if (request.held.none { mostlyInside(detection.box, it) }) boxes.add(detection.box)
         }
@@ -326,7 +322,8 @@ internal class FrameAnalyzer(
                         null
                     }
                 val settled = track.framesSeen >= HidePolicy.REVEAL_VOTES
-                hidden.add(HiddenPerson(track.id, track.box, held, blur, rule, settled, confirmed, faceOn(track.id, track.box)))
+                val giant = confirmed && !held && track.box in giantWeak
+                hidden.add(HiddenPerson(track.id, track.box, held, blur, rule, settled, confirmed, faceOn(track.id, track.box), giant))
             } else {
                 shown.add("${track.id} ${track.votes}")
                 shownRules.add(rule)
@@ -370,7 +367,6 @@ internal class FrameAnalyzer(
             logs,
             shift,
             shownRules,
-            giantDropped,
         )
     }
 

@@ -70,21 +70,18 @@ class FrameAnalyzerTest {
         assertEquals(3, all.hidden.size)
     }
 
-    /** 2026-12-21 tuning, rule 2: a weak box over most of the screen never becomes a track. */
+    /** 2026-12-21 tuning, rule 2: a weak box over most of the screen is tracked and marked; the controller decides its cover. */
     @Test
-    fun `a giant weak box is dropped before tracking, a giant strong one is kept`() {
+    fun `a giant weak box is tracked, classified and marked, a giant strong one is not marked`() {
         val giant = BoundingBox(7f, 129f, 1075f, 2246f)
         detector.detections = listOf(Detection(person, 0.9f), Detection(giant, 0.31f))
         val screen = BoundingBox(0f, 0f, 1080f, 2340f)
-        val weak = analyzer.analyze(frame, request().copy(record = true, screen = screen))
-        assertEquals(listOf(person), weak.hidden.map { it.box })
-        assertEquals(1, weak.giantDropped)
-        assertEquals("the report still shows it", 2, weak.detections.size)
-        assertEquals("never classified", listOf(person), classifier.classified)
+        val weak = analyzer.analyze(frame, request().copy(screen = screen))
+        assertEquals(listOf(false, true), weak.hidden.map { it.giantWeak })
+        assertEquals("its votes count", listOf(person, giant), classifier.classified)
         detector.detections = listOf(Detection(person, 0.9f), Detection(giant, 0.8f))
         val strong = analyzer.analyze(changed(), request().copy(screen = screen))
-        assertEquals(0, strong.giantDropped)
-        assertEquals(2, strong.hidden.size)
+        assertTrue(strong.hidden.none { it.giantWeak })
     }
 
     @Test

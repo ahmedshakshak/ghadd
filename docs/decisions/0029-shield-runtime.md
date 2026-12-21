@@ -150,5 +150,5 @@ Decision 0014 (amended) adds ways out of a covered ad. The runtime changes:
 - "Patches grow 6% on each side" was already 10% (0039, 2026-12-16). The grown cover is now clipped too.
 - A person's cover stays inside the photo or video view they are in. With no such view, a usable face limits it.
 - A limit only shrinks a cover. A shroud does not change.
-- Later the same day: a box over several pictures gets one cover per picture. A weak box over most of the screen is ignored before tracking.
+- Later the same day: a box over several pictures gets one cover per picture. A weak box over most of the screen and several pictures gets no cover.
 

@@ -301,14 +301,17 @@ Ahmed approved three fixes the same day. They build on the clip above.
 - After each still check, each part's view is read again, as a clipped cover's view is.
 - A split stays only while every picture is there and still a part. Else the cover is whole again until the next still check.
 
-**Rule 2: drop giant weak boxes** (`GiantBoxes`, `FrameAnalyzer`).
+**Rule 2: a giant weak box over several pictures gets no cover** (`GiantBoxes`, `FrameAnalyzer`, `PersonClip.cover`).
 
-- A detection over 60% of the screen's area (`MIN_SCREEN_SHARE`) with a score under 0.5 (`MIN_SCORE`) is ignored.
-- It runs in `FrameAnalyzer`, after the detector and before the tracker.
-- So the box never becomes a track, is never classified, and never votes.
-- Not in the detector: the detector does not know the screen. Any `PersonDetector` gets the same rule.
-- The debug report keeps the box in `detections`. Its `-boxes.jpg` still draws it.
-- In the S26 and A13 reports, giant boxes alone in a frame scored 0.71 to 0.95. They are kept.
+- A giant weak box covers over 60% of the screen's area (`MIN_SCREEN_SHARE`) and scores under 0.5 (`MIN_SCORE`).
+- `FrameAnalyzer` marks it, after the detector. The detector does not know the screen.
+- It is tracked, classified and votes as any box.
+- When rule 1 finds it on two or more pictures, it gets no cover at all. It does not get one cover per part.
+- A known face keeps its own cover: the face box plus its margin. Not when another cover already holds it.
+- On one picture, or with no picture found, it is kept and clipped as usual.
+- Like any split, this waits for the walk after the check. Until then the cover is whole.
+- In the S26 and A13 reports, giant boxes alone in a frame scored 0.71 to 0.95.
+- The first version dropped giant weak boxes before the tracker. Ahmed changed it the same day (see Instagram below).
 
 **Rule 3: trim the trailing edge while scrolling** (`PersonClip.cover`, `ShieldController.direction`).
 
@@ -337,18 +340,21 @@ Ahmed approved three fixes the same day. They build on the clip above.
 
 - `log.json`, per hidden person, `clip` adds `parts` (covers drawn) and `trims` (frames drawn trimmed since the last check).
 - `clip.by` can be `split`. `areaAfter` is the sum of the parts.
-- Each capture adds `giantWeakDropped`: detections ignored by rule 2.
-- The logcat capture line adds `dropped giant 1`, `clipped #12 split 2 78%` and `trimmed #12 x5`.
-- The "analysis:" line adds `dropped giant weak N`.
+- `clip.by` can be `skipped`, with `reason` "spans 2 pictures". Then `parts` is the pictures it spans.
+- Each capture adds `giantWeakSkipped`: giant weak boxes drawn with no cover.
+- The logcat capture line adds `skipped giant #12 spans 2 pictures`, `clipped #12 split 2 78%` and `trimmed #12 x5`.
+- The "analysis:" line adds `giant weak [12]`: the hidden people with a giant weak box.
 
 **Consequences:**
 
 - 13:38 fixture at 0.6: the cover was the whole app area. It is now the video and the photo: 78% of it. The 470 px header between them shows.
-- 13:38 fixture at 0.31: no track, no cover. Other people in the two posts keep their own boxes.
-- Rule 2 drops the box in 9 of its 12 captures. Rule 1 splits it in the other 3.
+- 13:38 fixture at 0.31: no cover. Its track and votes stay. With the man's face known, only his face is covered.
+- Rule 2 skips the box in 9 of its 12 captures. Rule 1 splits it in the other 3.
 - The fixture's view bounds were read off the screenshot. No real Facebook tree was read for this case.
-- Instagram, S26 2026-12-21 (#206, #234, #236): a woman's close-up had a giant box at 0.28 to 0.46 and a smaller one. Rule 2 drops the giant box. Her body below the smaller box then shows.
+- Instagram, S26 2026-12-21 (#206, #234, #236): a woman's close-up had a giant box at 0.28 to 0.46 and a smaller one.
+- Dropping that box would show her body below the smaller box. So rule 2 acts only on boxes over several pictures.
+- Such a box inside one photo stays, clipped to the photo.
 - A Facebook cover the prediction moves keeps its bottom margin while scrolling. Rule 3 then does not fix Ahmed's comments row.
 - Chrome's double move (distances plus anchors) is a motion bug. It is not fixed here.
 - A split person shows several covers, each with the shield icon.
-- Tests: `PersonClipTest` (rules 1 to 3, the 13:38 fixture), `ViewAnchorsTest`, `FrameAnalyzerTest`, `ShieldControllerTest` ("facebook two posts", trims, unknown direction).
+- Tests: `PersonClipTest` (rules 1 to 3, the 13:38 fixture, Instagram #206), `ViewAnchorsTest`, `FrameAnalyzerTest`, `ShieldControllerTest` ("facebook two posts", a giant weak box in one photo, trims, unknown direction).
