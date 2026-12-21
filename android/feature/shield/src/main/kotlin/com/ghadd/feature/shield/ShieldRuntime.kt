@@ -852,9 +852,9 @@ internal class ShieldRuntime(
             val node = found.node
             val media = found.media?.let { AnchorHit(NodeAnchor(it), found.mediaBounds!!) }
             if (node != null) {
-                AnchorLookup(AnchorHit(NodeAnchor(node), found.bounds!!), media = media)
+                AnchorLookup(AnchorHit(NodeAnchor(node), found.bounds!!), media = media, mediaViewport = found.mediaViewport)
             } else {
-                AnchorLookup(null, found.miss, found.detail, media)
+                AnchorLookup(null, found.miss, found.detail, media, found.mediaViewport)
             }
         }
     }

@@ -49,6 +49,9 @@ internal object PersonClip {
     /** And at most this many face widths beyond each side of the face. The same crops reached 4.2. */
     const val FACE_WIDTHS_SIDE = 4.5f
 
+    /** A side this close to its list's or window's edge, or past it, may be cut there. Screen pixels. */
+    const val CUT_TOLERANCE = 2f
+
     /** Words in a content description that mark a photo or video. English and Arabic. */
     private val MEDIA_WORDS = arrayOf("image", "photo", "picture", "video", "صورة", "فيديو")
 
@@ -73,6 +76,22 @@ internal object PersonClip {
         return face == null || (face.area > 0f && media.intersection(face) / face.area >= MEDIA_MIN_FACE)
     }
 
+    /**
+     * Android gives a view's visible bounds. A photo cut by its list or window ends at that edge on
+     * screen, but goes on behind it. Such a side of [media] limits nothing: it is moved far away.
+     * [viewport] is the nearest scrolling view inside the window, or the window.
+     */
+    fun uncut(
+        media: BoundingBox,
+        viewport: BoundingBox,
+    ): BoundingBox =
+        BoundingBox(
+            if (media.left <= viewport.left + CUT_TOLERANCE) -FAR else media.left,
+            if (media.top <= viewport.top + CUT_TOLERANCE) -FAR else media.top,
+            if (media.right >= viewport.right - CUT_TOLERANCE) FAR else media.right,
+            if (media.bottom >= viewport.bottom - CUT_TOLERANCE) FAR else media.bottom,
+        )
+
     /** Where a person with [face] can reach. No limit above the face: raised arms. */
     fun faceLimit(face: BoundingBox): BoundingBox =
         BoundingBox(
@@ -84,21 +103,23 @@ internal object PersonClip {
 
     /**
      * The cover of [box] inside [clip], with its margin ([OverlayLayout.patchRect]), limited by the
-     * [media] view the person is in, or else by the [face]. [media] must have passed [holds]. Null
-     * when the cover lies outside [clip].
+     * [media] view the person is in, or else by the [face]. [media] must have passed [holds]. While
+     * the content is [moving], the media view keeps the cover's margin. Null when the cover lies
+     * outside [clip].
      */
     fun cover(
         box: BoundingBox,
         clip: BoundingBox,
         media: BoundingBox?,
         face: BoundingBox?,
+        moving: Boolean = false,
     ): ClippedCover? {
         val full = OverlayLayout.patchRect(box, clip) ?: return null
         val limit: BoundingBox
         val source: ClipSource
         when {
             media != null -> {
-                limit = media
+                limit = if (moving) withMargin(media, box) else media
                 source = ClipSource.MEDIA
             }
             face != null && face.area > 0f -> {
@@ -128,6 +149,19 @@ internal object PersonClip {
         val r = limit.right + to.right - from.right
         val b = limit.bottom + to.bottom - from.bottom
         return BoundingBox(minOf(l, r), minOf(t, b), maxOf(l, r), maxOf(t, b))
+    }
+
+    /**
+     * While the content moves, a cover can trail or lead its photo. Its margin then hides the
+     * difference, so the photo's limit keeps the same margin.
+     */
+    private fun withMargin(
+        media: BoundingBox,
+        box: BoundingBox,
+    ): BoundingBox {
+        val dx = maxOf(box.width * OverlayLayout.PATCH_MARGIN, OverlayLayout.MIN_PATCH_MARGIN)
+        val dy = maxOf(box.height * OverlayLayout.PATCH_MARGIN, OverlayLayout.MIN_PATCH_MARGIN)
+        return BoundingBox(media.left - dx, media.top - dy, media.right + dx, media.bottom + dy)
     }
 
     private fun union(

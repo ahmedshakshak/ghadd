@@ -143,6 +143,31 @@ class PersonClipTest {
         assertNull(PersonClip.followed(null, from, to))
     }
 
+    @Test
+    fun `sides on the edge of the list or window are open, inner sides stay`() {
+        val list = BoundingBox(0f, 285f, 1080f, 2274f)
+        val entering = PersonClip.uncut(BoundingBox(141f, 1792f, 939f, 2274f), list)
+        assertEquals(141f, entering.left)
+        assertEquals(1792f, entering.top)
+        assertEquals(939f, entering.right)
+        assertTrue("cut by the list's bottom", entering.bottom > 10_000f)
+        val inside = BoundingBox(141f, 989f, 939f, 2073f)
+        assertEquals(inside, PersonClip.uncut(inside, list))
+        // The photo then moves up 600 px with the content: the person below its old edge stays covered.
+        val person = BoundingBox(300f, 1192f, 700f, 2200f)
+        val cover = PersonClip.cover(person, list, OverlayLayout.shifted(entering, 0f, -600f), null)!!
+        assertEquals(OverlayLayout.patchRect(person, list)!!.bottom, cover.rect.bottom)
+    }
+
+    @Test
+    fun `while the content moves the photo keeps the cover's margin`() {
+        val still = PersonClip.cover(body, clip, video, bodyFace)!!
+        assertEquals(video.bottom, still.rect.bottom)
+        val moving = PersonClip.cover(body, clip, video, bodyFace, moving = true)!!
+        assertEquals(video.bottom + body.height * OverlayLayout.PATCH_MARGIN, moving.rect.bottom)
+        assertEquals(ClipSource.MEDIA, moving.source)
+    }
+
     private fun inside(
         inner: BoundingBox,
         outer: BoundingBox,

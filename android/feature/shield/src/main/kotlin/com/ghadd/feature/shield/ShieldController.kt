@@ -385,6 +385,9 @@ internal class ShieldController(
     /** 2026-12-21: the photo or video view each cover is clipped to. Read again after each still check. */
     private val mediaViews = HashMap<Int, ViewAnchor>()
 
+    /** 2026-12-21: the list or window that cuts each of those views ([PersonClip.uncut]). */
+    private val mediaViewports = HashMap<Int, BoundingBox>()
+
     /** Item 16: a view in the list that scrolled, to measure its scrolls when no cover follows a view in it. */
     private var probe: Anchored? = null
     private var probeRegion: BoundingBox? = null
@@ -789,6 +792,8 @@ internal class ShieldController(
         risk?.onEvent(RiskEvent.Scrolled(clock.nowMillis(), packageName))
         scrolls++
         noteScroll(container, atMillis)
+        // 2026-12-21: covers with no photo or video view yet get one more look after this scroll settles.
+        mediaLooked.retainAll(mediaViews.keys)
         // Decision 0059: while no person is checked no person cover moves. Sponsored post covers still follow the feed.
         if (checksPeople()) {
             if (dx != null && dy != null && (dx != 0 || dy != 0)) onKnownScroll(dx, dy, container) else onUnknownScroll(container)
@@ -904,6 +909,7 @@ internal class ShieldController(
         unanchored.clear()
         mediaLooked.clear()
         mediaViews.clear()
+        mediaViewports.clear()
         probe = null
         probeRegion = null
         unmeasuredRegion = null
@@ -974,6 +980,8 @@ internal class ShieldController(
                     motionStats.onRound(micros)
                 }
             }
+            // 2026-12-21: the motion is over, so a clipped cover loses the margin it kept while moving.
+            if (running && !systemUiInFront && patches.any { it.media != null }) render()
         } finally {
             motionStats.onLoop(uptime() - loopStart)
         }
@@ -1054,13 +1062,16 @@ internal class ShieldController(
         if (still && stillSinceCheck()) {
             val hits = HashMap<Int, AnchorHit?>()
             for ((i, patch) in walk.withIndex()) {
-                if (mediaWanted.any { it.trackId == patch.trackId }) {
-                    hits[patch.trackId] =
-                        lookups.getOrNull(i)?.media
-                }
+                if (mediaWanted.none { it.trackId == patch.trackId }) continue
+                val lookup = lookups.getOrNull(i)
+                hits[patch.trackId] = lookup?.media?.takeIf { lookup.mediaViewport != null }
+                lookup?.mediaViewport?.let { mediaViewports[patch.trackId] = it }
             }
             val now = HashMap<Int, BoundingBox?>()
-            for ((i, entry) in reread.withIndex()) now[entry.first] = rereadBounds.getOrNull(i)
+            for ((i, entry) in reread.withIndex()) {
+                val viewport = mediaViewports[entry.first]
+                now[entry.first] = viewport?.let { v -> rereadBounds.getOrNull(i)?.let { PersonClip.uncut(it, v) } }
+            }
             clipToMedia(hits, now)
         }
         for ((i, patch) in wanted.withIndex()) {
@@ -1098,6 +1109,7 @@ internal class ShieldController(
                 val id = patch.trackId
                 if (id in hits) mediaLooked.add(id)
                 val hit = hits[id]
+                if (id in hits && hit == null) trace { "media #$id none" }
                 when {
                     hit != null && PersonClip.holds(hit.bounds, patch.box, patch.face) -> {
                         mediaViews[id] = hit.anchor
@@ -1112,6 +1124,7 @@ internal class ShieldController(
                             patch.copy(media = bounds)
                         } else {
                             mediaViews.remove(id)
+                            mediaViewports.remove(id)
                             mediaLooked.remove(id)
                             if (patch.media != null) changed = true
                             patch.copy(media = null)
@@ -2064,6 +2077,7 @@ internal class ShieldController(
         unanchored.retainAll(ids)
         mediaLooked.retainAll(ids)
         mediaViews.keys.retainAll(ids)
+        mediaViewports.keys.retainAll(ids)
         // 2026-12-21: a cover whose view no longer holds the person is looked up again.
         for (patch in patches) if (patch.media == null && mediaViews.remove(patch.trackId) != null) mediaLooked.remove(patch.trackId)
         val window = contentBounds()
@@ -2527,13 +2541,14 @@ internal class ShieldController(
         val clip = drawArea(area)
         val ahead = ahead()
         if (ahead != null) for (p in patches) if (inside(p.box, predictor.region)) markMoved(p.trackId, MoveSource.SHIFT)
+        val moving = movingNow()
         val visible =
             patches.mapNotNull { p ->
                 // A cover is cut where the scroller cuts the view it follows (item 16).
                 val cut = anchors[p.trackId]?.clip()
                 val inside = if (cut == null) clip else OverlayLayout.intersect(cut, clip) ?: return@mapNotNull null
                 val moved = followed(p.box, ahead)
-                coverOf(p, moved, followClip(p.box, ahead, inside) ?: return@mapNotNull null)?.let {
+                coverOf(p, moved, followClip(p.box, ahead, inside) ?: return@mapNotNull null, moving)?.let {
                     val blur = if (style == HideStyle.BLUR) p.blur?.shifted(moved.left - p.box.left, moved.top - p.box.top) else null
                     Patch(p.trackId, it.rect, blur)
                 }
@@ -2560,13 +2575,21 @@ internal class ShieldController(
         patch: Patch,
         moved: BoundingBox,
         clip: BoundingBox,
+        moving: Boolean,
     ): ClippedCover? =
         PersonClip.cover(
             moved,
             clip,
             PersonClip.followed(patch.media, patch.box, moved),
             PersonClip.followed(patch.face, patch.box, moved),
+            moving,
         )
+
+    /**
+     * 2026-12-21: covers may trail or lead their photos now: a scroll event came in the last
+     * [SCROLL_ACTIVE_MILLIS], the prediction still moves them, or a scroll nothing measured grows them.
+     */
+    private fun movingNow(): Boolean = scrolling() || (predict() && predictor.moving(uptime())) || uncertainRegion != null
 
     /** Decision 0046: how each person's cover was limited after this check, as drawn without motion. */
     private fun clipNotes(): Map<Int, ClipNote> {
@@ -2574,7 +2597,7 @@ internal class ShieldController(
         val notes = HashMap<Int, ClipNote>(patches.size)
         for (p in patches) {
             val full = OverlayLayout.patchRect(p.box, clip) ?: continue
-            val cover = coverOf(p, p.box, clip) ?: continue
+            val cover = coverOf(p, p.box, clip, moving = false) ?: continue
             notes[p.trackId] = ClipNote(cover.source, full.area, cover.rect.area)
         }
         return notes
@@ -2662,9 +2685,10 @@ internal class ShieldController(
         if (scrolls == scrollsAtCheck) return
         val ahead = ahead()
         val clip = contentBounds()
+        val moving = movingNow()
         for (p in patches) {
             val moved = followed(p.box, ahead)
-            coverOf(p, moved, clip)?.let { drawnAtCapture[p.trackId] = it.rect }
+            coverOf(p, moved, clip, moving)?.let { drawnAtCapture[p.trackId] = it.rect }
             PersonClip.followed(p.media, p.box, moved)?.let { mediaAtCapture[p.trackId] = it }
             movedAtCapture[p.trackId] = movedBy[p.trackId] ?: 0
         }

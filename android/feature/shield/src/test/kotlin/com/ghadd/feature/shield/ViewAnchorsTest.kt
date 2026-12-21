@@ -215,7 +215,10 @@ class ViewAnchorsTest {
 
         val found = AnchorFinder.find(root, Tree, listOf(body, head), s26, faces = faces)
         assertSame("the first of two views of one size", player, found[0].media)
-        assertEquals(BoundingBox(0f, 290f, 1080f, 1640f), found[0].mediaBounds)
+        assertEquals("the list's sides may cut it, its top and bottom do not", 290f, found[0].mediaBounds!!.top)
+        assertEquals(1640f, found[0].mediaBounds!!.bottom)
+        assertTrue(found[0].mediaBounds!!.left < -1_000f && found[0].mediaBounds!!.right > 10_000f)
+        assertEquals(list.bounds, found[0].mediaViewport)
         assertSame(player, found[1].media)
         assertSame("the cover follows the video too", player, found[0].node)
     }
@@ -237,6 +240,19 @@ class ViewAnchorsTest {
                 children = listOf(View(drawn.bounds)),
             )
         assertNull(AnchorFinder.find(View(window, children = listOf(bare)), Tree, listOf(person), window).single().media)
+    }
+
+    /** A photo entering at the bottom of the list ends at the list's edge on screen, but goes on behind it. */
+    @Test
+    fun `a side of a photo that its list cuts limits nothing`() {
+        val photo = View(BoundingBox(100f, 1700f, 980f, 2300f), "android.widget.ImageView")
+        val list = View(BoundingBox(0f, 200f, 1080f, 2300f), "androidx.recyclerview.widget.RecyclerView", true, children = listOf(photo))
+        val root = View(window, children = listOf(list))
+        val found = AnchorFinder.find(root, Tree, listOf(BoundingBox(300f, 1750f, 700f, 2300f)), window).single()
+        assertSame(photo, found.media)
+        val limit = found.mediaBounds!!
+        assertEquals(BoundingBox(100f, 1700f, 980f, limit.bottom), limit)
+        assertTrue("open below the list's edge", limit.bottom > 10_000f)
     }
 
     @Test

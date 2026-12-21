@@ -211,9 +211,14 @@ internal class AnchorFound<N>(
     val miss: AnchorMiss?,
     /** For a miss: the smallest view that held the box but was refused, as "class 62%" of the window. */
     val detail: String = "",
-    /** 2026-12-21: the smallest photo or video view that [PersonClip.holds] the box, whether or not [node] was found. */
+    /**
+     * 2026-12-21: the smallest photo or video view that [PersonClip.holds] the box, whether or not
+     * [node] was found. [mediaBounds] has its cut sides moved far away ([PersonClip.uncut]);
+     * [mediaViewport] is the list or window that cuts it.
+     */
     val media: N? = null,
     val mediaBounds: BoundingBox? = null,
+    val mediaViewport: BoundingBox? = null,
 )
 
 /** One lookup for the controller: the view a cover follows, or why there is none (item 24). */
@@ -221,8 +226,12 @@ internal class AnchorLookup(
     val hit: AnchorHit?,
     val miss: AnchorMiss? = if (hit == null) AnchorMiss.NO_HOLDER else null,
     val detail: String = "",
-    /** 2026-12-21: the photo or video view the person is in, to limit the cover. Null: none found. */
+    /**
+     * 2026-12-21: the photo or video view the person is in, to limit the cover. Null: none found.
+     * Its bounds have their cut sides moved far away; [mediaViewport] is the list or window that cuts it.
+     */
     val media: AnchorHit? = null,
+    val mediaViewport: BoundingBox? = null,
 ) {
     companion object {
         val NO_TREE = AnchorLookup(null, AnchorMiss.NO_TREE)
@@ -255,14 +264,16 @@ internal object AnchorFinder {
         val best = arrayOfNulls<Any>(boxes.size)
         val media = arrayOfNulls<Any>(boxes.size)
         val mediaBounds = arrayOfNulls<BoundingBox>(boxes.size)
+        val mediaUncut = arrayOfNulls<BoundingBox>(boxes.size)
+        val mediaViewport = arrayOfNulls<BoundingBox>(boxes.size)
         val bestBounds = arrayOfNulls<BoundingBox>(boxes.size)
         val refused = arrayOfNulls<String>(boxes.size)
         val refusedArea = FloatArray(boxes.size) { Float.MAX_VALUE }
         var visited = 0
         val stack = ArrayDeque<Entry<N>>()
-        stack.addLast(Entry(root, 0, underScroller = false))
+        stack.addLast(Entry(root, 0, underScroller = false, viewport = window))
         while (stack.isNotEmpty() && visited < maxNodes) {
-            val (node, depth, underScroller) = stack.removeLast()
+            val (node, depth, underScroller, viewport) = stack.removeLast()
             visited++
             val bounds = tree.bounds(node)
             if (boxes.none { it.intersection(bounds) > 0f } || !tree.isVisible(node)) continue
@@ -270,12 +281,15 @@ internal object AnchorFinder {
             val scroller = tree.isScrollable(node) || scrollers.any { FrameMotion.sameRegion(it, bounds) && sameSize(it, bounds) }
             val moves = AnchorRules.movesWithContent(underScroller, scroller, className)
             val isMedia = PersonClip.isMediaView(className, tree.description(node))
+            val uncut = if (isMedia) PersonClip.uncut(bounds, viewport) else null
             for (i in boxes.indices) {
-                if (isMedia && PersonClip.holds(bounds, boxes[i], faces.getOrNull(i))) {
+                if (uncut != null && PersonClip.holds(uncut, boxes[i], faces.getOrNull(i))) {
                     val m = mediaBounds[i]
                     if (m == null || bounds.area < m.area) {
                         media[i] = node
                         mediaBounds[i] = bounds
+                        mediaUncut[i] = uncut
+                        mediaViewport[i] = viewport
                     }
                 }
                 if (!holds(bounds, boxes[i])) continue
@@ -294,7 +308,8 @@ internal object AnchorFinder {
             if (depth >= MAX_DEPTH) continue
             for (i in tree.childCount(node) - 1 downTo 0) {
                 val child = tree.child(node, i) ?: continue
-                stack.addLast(Entry(child, depth + 1, underScroller || scroller))
+                val inner = if (scroller) OverlayLayout.intersect(bounds, viewport) ?: viewport else viewport
+                stack.addLast(Entry(child, depth + 1, underScroller || scroller, inner))
             }
         }
         val cut = stack.isNotEmpty()
@@ -302,12 +317,13 @@ internal object AnchorFinder {
         return boxes.indices.map { i ->
             val node = best[i] as N?
             val m = media[i] as N?
-            val mb = mediaBounds[i]
+            val mb = mediaUncut[i]
+            val mv = mediaViewport[i]
             when {
-                node != null -> AnchorFound(node, bestBounds[i], null, media = m, mediaBounds = mb)
-                cut -> AnchorFound(null, null, AnchorMiss.BUDGET, refused[i].orEmpty(), m, mb)
-                refused[i] != null -> AnchorFound(null, null, AnchorMiss.FIXED_ONLY, refused[i]!!, m, mb)
-                else -> AnchorFound(null, null, AnchorMiss.NO_HOLDER, media = m, mediaBounds = mb)
+                node != null -> AnchorFound(node, bestBounds[i], null, media = m, mediaBounds = mb, mediaViewport = mv)
+                cut -> AnchorFound(null, null, AnchorMiss.BUDGET, refused[i].orEmpty(), m, mb, mv)
+                refused[i] != null -> AnchorFound(null, null, AnchorMiss.FIXED_ONLY, refused[i]!!, m, mb, mv)
+                else -> AnchorFound(null, null, AnchorMiss.NO_HOLDER, media = m, mediaBounds = mb, mediaViewport = mv)
             }
         }
     }
@@ -330,6 +346,8 @@ internal object AnchorFinder {
         val node: N,
         val depth: Int,
         val underScroller: Boolean,
+        /** The nearest scrolling view above the node, inside the window: where Android cuts its visible bounds. */
+        val viewport: BoundingBox,
     )
 }
 

@@ -189,9 +189,12 @@ class ShieldControllerTest {
                         ?.let { AnchorHit(it.key, it.value!!) },
                     media =
                         mediaViews.entries
-                            .filter { (_, bounds) -> bounds != null && PersonClip.holds(bounds, box, faces.getOrNull(i)) }
-                            .minByOrNull { it.value!!.area }
-                            ?.let { AnchorHit(it.key, it.value!!) },
+                            .filter { (_, bounds) ->
+                                bounds != null &&
+                                    PersonClip.holds(PersonClip.uncut(bounds, screenBounds), box, faces.getOrNull(i))
+                            }.minByOrNull { it.value!!.area }
+                            ?.let { AnchorHit(it.key, PersonClip.uncut(it.value!!, screenBounds)) },
+                    mediaViewport = screenBounds,
                 )
             }
         }
@@ -4404,6 +4407,22 @@ class ShieldControllerTest {
         }
 
     @Test
+    fun `a cover with no photo or video view found gets one more look after each scroll`() =
+        runTest {
+            val h = facebookSelfie(video = false)
+            h.controller.onWindowChanged(app, "MainActivity", 7, true)
+            advanceUntilIdle()
+            val walks = h.platform.walks
+            h.controller.onContentChanged(app, 7, structural = true) { true }
+            advanceUntilIdle()
+            assertEquals("no new walk on a still screen", walks, h.platform.walks)
+            h.platform.mediaViews[FakeView("video")] = fbVideo
+            h.controller.onScrolled(app, dx = 0, dy = 30, container = s26)
+            advanceUntilIdle()
+            assertEquals(fbVideo, h.coverOf(fbBody))
+        }
+
+    @Test
     fun `a tree read during a scroll is not trusted, the settle check's is`() =
         runTest {
             val h = facebookSelfie()
@@ -4416,8 +4435,9 @@ class ShieldControllerTest {
             assertEquals(fbVideo, h.coverOf(fbBody))
         }
 
+    /** While the feed moves a cover can trail its photo. Its margin then hides the difference, so the clip keeps it. */
     @Test
-    fun `a clipped cover moves with the content, and so does its clip`() =
+    fun `a clipped cover moves with the content, and so does its clip, with the margin while it moves`() =
         runTest {
             val h = facebookSelfie()
             h.controller.onWindowChanged(app, "MainActivity", 7, true)
@@ -4425,9 +4445,11 @@ class ShieldControllerTest {
             h.platform.gate = CompletableDeferred()
             h.controller.onScrolled(app, dx = 0, dy = 200, container = s26)
             runCurrent()
-            assertEquals(BoundingBox(0f, s26Area.top, 1080f, fbVideo.bottom - 200f), h.coverOf(fbBody))
+            val margin = fbBody.height * OverlayLayout.PATCH_MARGIN
+            assertEquals(BoundingBox(0f, s26Area.top, 1080f, fbVideo.bottom - 200f + margin), h.coverOf(fbBody))
             h.platform.gate!!.complete(Unit)
             advanceUntilIdle()
+            assertEquals("tight again after the settle check", fbVideo, h.coverOf(fbBody))
         }
 
     @Test
