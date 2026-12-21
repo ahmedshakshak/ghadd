@@ -1,6 +1,6 @@
 # 0039. Shield overlays after motion, screenshot mapping and stage timings
 
-- **Status:** Accepted (amended 2026-12-16 after the final emulator run: system UI in front, patch margin; amended by phone review items 14 and 16: system bars, covers that follow scrolling; amended by items 19, 22 and 24: covers follow scrolling in every app; amended by 0061: blurred covers move their blur with them; amended 2026-12-21: a person's cover stays inside their photo or video)
+- **Status:** Accepted (amended 2026-12-16 after the final emulator run: system UI in front, patch margin; amended by phone review items 14 and 16: system bars, covers that follow scrolling; amended by items 19, 22 and 24: covers follow scrolling in every app; amended by 0061: blurred covers move their blur with them; amended 2026-12-21: a person's cover stays inside their photo or video; then cover box tuning: split, giant weak boxes, trailing edge)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:shield` (`ShieldController`, `CaptureScheduler`, `FrameAnalyzer`, `FrameMotion`, `FrameMemory`, `CaptureGeometry`, `FrameReader`, `ShieldRuntime`, `ShieldMetrics`, `ShieldWindows`, `OverlayLayout`, `ViewAnchors`, `ScrollPredictor`, `ImageShift`, `CaptureLog`, `PersonClip`, `accessibility_service_config.xml`), `core:policy` (`Tracker`), `core:detection` (`TensorRunner`, `Preprocessor`, `PersonDetector`), `app` (Diagnostics). Amends 0029.
@@ -270,3 +270,85 @@ Emulator check (Pixel-like 1080 x 2400, Android 16, apk debug test build, Smart 
 - The cost of the extra view reads was not measured on a phone.
 - Tests: `PersonClipTest`, `ViewAnchorsTest`, `FacePathTest`, `ShieldControllerTest` ("facebook selfie").
 
+## Amended (2026-12-21, later): cover box tuning
+
+Ahmed approved three fixes the same day. They build on the clip above.
+
+**Evidence.** Galaxy S26, Facebook, 13:37:56 to 13:38:04 (debug captures 415 to 430).
+
+- The detector returned one box from a man's video at the top, through the next post's header, into its photo.
+- The box was about (7, 129) to (1075, 2246) on a 1080 x 2340 screen: 89% of the screen.
+- It came in 12 captures. Its score was 0.28 to 0.31 in 6, 0.43 to 0.47 in 3, and 0.54 to 0.74 in 3.
+- The detector's threshold is 0.25.
+- Once (#255) it stayed NOT_SURE_YET and covered almost the whole app area for 1.5 s.
+- No single media view held half of the box and the face. So the clip did nothing (`clip by: none`).
+- While scrolling, Ahmed saw a photo's cover over the comments and shares row below the photo.
+
+**Rule 1: split a box that spans several pictures** (`PersonClip.parts`, `PersonClip.cover`, `ShieldController.render`).
+
+- A real person cannot stand across two posts.
+- A part is a photo or video view that holds at least 15% of the box (`PART_MIN_BOX`).
+- The view that holds the face is a part too, however little of the box it holds.
+- Two views whose shares of the box overlap more than 25% (`PART_MAX_OVERLAP`) are one picture. The larger share counts.
+- At most 4 parts (`MAX_PARTS`).
+- With two parts or more, the person gets one cover per part: the cover with its margin, cut to that picture.
+- Nothing between the pictures is covered: headers, captions, buttons.
+- The face box plus its margin stays covered. A face on no picture keeps its own cover.
+- A part that meets no picture is dropped only when another part exists. A cover is never dropped this way.
+- The split only changes what is drawn. The person's votes stay as they are.
+- The item 24 walk finds the parts in the same pass (`AnchorFinder`). It reads no extra nodes.
+- The walk keeps up to 8 candidate views per box (`MAX_PART_CANDIDATES`).
+- After each still check, each part's view is read again, as a clipped cover's view is.
+- A split stays only while every picture is there and still a part. Else the cover is whole again until the next still check.
+
+**Rule 2: drop giant weak boxes** (`GiantBoxes`, `FrameAnalyzer`).
+
+- A detection over 60% of the screen's area (`MIN_SCREEN_SHARE`) with a score under 0.5 (`MIN_SCORE`) is ignored.
+- It runs in `FrameAnalyzer`, after the detector and before the tracker.
+- So the box never becomes a track, is never classified, and never votes.
+- Not in the detector: the detector does not know the screen. Any `PersonDetector` gets the same rule.
+- The debug report keeps the box in `detections`. Its `-boxes.jpg` still draws it.
+- In the S26 and A13 reports, giant boxes alone in a frame scored 0.71 to 0.95. They are kept.
+
+**Rule 3: trim the trailing edge while scrolling** (`PersonClip.cover`, `ShieldController.direction`).
+
+- While the content moves one known way, the cover keeps its margin only on the edge the content moves toward.
+- For a feed scrolling up, that is the top edge. The bottom is the trailing edge.
+- The trailing edge ends at the media view's moved bounds, or at the box's own edge with no media view.
+- The side edges keep their margin.
+- The direction comes from the last measured move of this scroll: a distance, the views, or a clear frame shift.
+- A new scroll, 400 ms or more after the last event (`ScrollPredictor.QUIET_MILLIS`), forgets it.
+- Unknown direction keeps today's margins. That is a scroll nothing measured, or none measured yet.
+- The prediction also keeps today's margins. A predicted cover can lead its photo: the photo's trailing part then shows.
+
+**The s04 leak was the trailing edge.** In `s04-slow-5.png` the page moved up. The cover's top was 53 px above the photo's top. Its bottom was 135 px above the photo's bottom. The cover led its photo, so the trailing edge showed the photo. So a trailing edge clipped tight is not safe when the cover leads. The leading edge kept its margin.
+
+**Emulator check** (Pixel-like 1080 x 2400, Android 16, apk debug test build, Smart Strict, solid covers, Women; Chrome on the local page of 7 portraits).
+
+- At rest the cover stayed inside its photo: `clipped #1 media 77%`.
+- The first build trimmed predicted covers too. During a slow drag the photo's lower 242 px showed below its cover.
+- Logs showed why: in Chrome, a cover moved by both the content view's distances and the WebView's anchors. It led the photo by up to 380 px before a check.
+- With predicted covers left whole, 8 drags (slow and medium) and 40 screenshots each: build with rule 3: 6 screenshots showed a photo, 485 px in all. Build without it: 5, 496 px.
+- Every one of those leaks was at the leading edge (the photo's top): the cover trailed after a check. No trailing-edge leak.
+- The debug line said `trimmed #1 x15` during a drag: frames drawn with the trailing edge trimmed.
+- No two-post Facebook layout and no giant weak box were seen on the emulator. Rules 1 and 2 are covered by tests only.
+
+**Debug reports** (decision 0046):
+
+- `log.json`, per hidden person, `clip` adds `parts` (covers drawn) and `trims` (frames drawn trimmed since the last check).
+- `clip.by` can be `split`. `areaAfter` is the sum of the parts.
+- Each capture adds `giantWeakDropped`: detections ignored by rule 2.
+- The logcat capture line adds `dropped giant 1`, `clipped #12 split 2 78%` and `trimmed #12 x5`.
+- The "analysis:" line adds `dropped giant weak N`.
+
+**Consequences:**
+
+- 13:38 fixture at 0.6: the cover was the whole app area. It is now the video and the photo: 78% of it. The 470 px header between them shows.
+- 13:38 fixture at 0.31: no track, no cover. Other people in the two posts keep their own boxes.
+- Rule 2 drops the box in 9 of its 12 captures. Rule 1 splits it in the other 3.
+- The fixture's view bounds were read off the screenshot. No real Facebook tree was read for this case.
+- Instagram, S26 2026-12-21 (#206, #234, #236): a woman's close-up had a giant box at 0.28 to 0.46 and a smaller one. Rule 2 drops the giant box. Her body below the smaller box then shows.
+- A Facebook cover the prediction moves keeps its bottom margin while scrolling. Rule 3 then does not fix Ahmed's comments row.
+- Chrome's double move (distances plus anchors) is a motion bug. It is not fixed here.
+- A split person shows several covers, each with the shield icon.
+- Tests: `PersonClipTest` (rules 1 to 3, the 13:38 fixture), `ViewAnchorsTest`, `FrameAnalyzerTest`, `ShieldControllerTest` ("facebook two posts", trims, unknown direction).
