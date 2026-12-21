@@ -47,7 +47,8 @@ Contents:
 
 **Filled in on 2026-12-21 (the console marked it overdue).** The form asked five things. Answers given:
 
-- Core purpose (is a VPN the core functionality): Yes.
+- Core purpose (is a VPN the core functionality): **No**. Permitted use: **Device security (including anti-virus, firewall)**.
+  - The first answer was Yes. Google rejected 1.0.2 on 2026-12-21 under "Play Console Requirements": VPN apps need an organization account, and this account is personal. Ghadd's VPN is an on-device DNS filter, not a VPN service, so No with the firewall use is the accurate answer.
 - General VPN service: No.
 - Video instructions and prominent disclosure video: the demo video `https://www.youtube.com/watch?v=eR9rb0pS0tc`.
 - Data collection: Yes, "Web browsing history" only (the DNS lookups, as in section 5).
