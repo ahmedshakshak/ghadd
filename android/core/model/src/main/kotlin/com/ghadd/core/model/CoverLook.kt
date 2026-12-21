@@ -60,11 +60,11 @@ object BlurStrength {
     const val MAX = 100
     const val DEFAULT = 50
 
-    /** The weakest stop. On a full-screen portrait no face and no body outline is readable. */
-    const val MIN_CELL_DP = 32f
+    /** The weakest stop. Ahmed asked for lighter (2026-12-21): a body's rough shape can show, no face. */
+    const val MIN_CELL_DP = 20f
 
     /** The strongest stop. A cover reads as a soft colour wash. */
-    const val MAX_CELL_DP = 96f
+    const val MAX_CELL_DP = 72f
 
     /** Smoothing passes over the small picture. They hide the cell edges. */
     const val PASSES = 2

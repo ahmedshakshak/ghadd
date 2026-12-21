@@ -81,13 +81,13 @@ class CoverLookTest {
     fun `the strength maps to the cell size from the minimum to the maximum`() {
         assertEquals(BlurStrength.MIN_CELL_DP, BlurStrength.cellDp(BlurStrength.MIN))
         assertEquals(BlurStrength.MAX_CELL_DP, BlurStrength.cellDp(BlurStrength.MAX))
-        assertEquals(64f, BlurStrength.cellDp(BlurStrength.DEFAULT))
+        assertEquals(46f, BlurStrength.cellDp(BlurStrength.DEFAULT))
         assertTrue(BlurStrength.cellDp(40) < BlurStrength.cellDp(60))
     }
 
     @Test
     fun `a strength outside the slider is pulled in, never below the readable limit`() {
-        assertEquals(32f, BlurStrength.cellDp(-50))
-        assertEquals(96f, BlurStrength.cellDp(1000))
+        assertEquals(20f, BlurStrength.cellDp(-50))
+        assertEquals(72f, BlurStrength.cellDp(1000))
     }
 }

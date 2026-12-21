@@ -61,7 +61,7 @@ class CoverLookTest {
         show(FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.BLUR))
         compose.onNodeWithText("Blurred").performScrollTo().assertIsSelected()
         compose.onNodeWithTag(COVER_LOOK_STRENGTH_TAG).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Even the lightest stop hides faces and body shapes.").assertIsDisplayed()
+        compose.onNodeWithText("Even the lightest stop hides faces.").assertIsDisplayed()
         compose.onNodeWithTag(COVER_LOOK_PREVIEW_TAG).performScrollTo().assertIsDisplayed()
     }
 

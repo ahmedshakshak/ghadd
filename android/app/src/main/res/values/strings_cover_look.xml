@@ -10,7 +10,7 @@
     <string name="cover_look_strength_slider">Cover blur strength</string>
     <string name="cover_look_strength_less">Lighter</string>
     <string name="cover_look_strength_more">Stronger</string>
-    <string name="cover_look_strength_hint">Even the lightest stop hides faces and body shapes.</string>
+    <string name="cover_look_strength_hint">Even the lightest stop hides faces.</string>
     <string name="cover_look_preview">Preview</string>
     <string name="cover_look_preview_desc">A drawn landscape with a cover in the middle, in the chosen look</string>
 </resources>

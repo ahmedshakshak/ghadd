@@ -272,6 +272,6 @@ private fun landscapePixels(
 }
 
 private const val PREVIEW_RATIO = 16f / 9f
-private const val COVER_SHARE_W = 0.42f
-private const val COVER_SHARE_H = 0.62f
+private const val COVER_SHARE_W = 0.72f
+private const val COVER_SHARE_H = 0.78f
 private const val ICON_DP = 40

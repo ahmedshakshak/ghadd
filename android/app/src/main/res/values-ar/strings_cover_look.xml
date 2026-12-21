@@ -10,7 +10,7 @@
     <string name="cover_look_strength_slider">قوة تمويه الأغطية</string>
     <string name="cover_look_strength_less">أخف</string>
     <string name="cover_look_strength_more">أقوى</string>
-    <string name="cover_look_strength_hint">حتى أخف درجة تُخفي الوجوه وأشكال الأجسام.</string>
+    <string name="cover_look_strength_hint">حتى أخف درجة تُخفي الوجوه.</string>
     <string name="cover_look_preview">معاينة</string>
     <string name="cover_look_preview_desc">منظر طبيعي مرسوم في وسطه غطاء بالشكل المختار</string>
 </resources>

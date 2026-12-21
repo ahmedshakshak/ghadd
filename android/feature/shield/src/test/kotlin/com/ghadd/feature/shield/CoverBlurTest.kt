@@ -31,9 +31,9 @@ class CoverBlurTest {
 
     @Test
     fun `the strength gives the cell size in screen pixels`() {
-        assertEquals(BlurSpec(32f * 2.625f, BlurStrength.PASSES), BlurSpec.of(BlurStrength.MIN, 2.625f))
-        assertEquals(BlurSpec(96f * 2.625f, BlurStrength.PASSES), BlurSpec.of(BlurStrength.MAX, 2.625f))
-        assertEquals(BlurSpec(64f * 0.5f, BlurStrength.PASSES), BlurSpec.of(BlurStrength.DEFAULT, 0f))
+        assertEquals(BlurSpec(20f * 2.625f, BlurStrength.PASSES), BlurSpec.of(BlurStrength.MIN, 2.625f))
+        assertEquals(BlurSpec(72f * 2.625f, BlurStrength.PASSES), BlurSpec.of(BlurStrength.MAX, 2.625f))
+        assertEquals(BlurSpec(46f * 0.5f, BlurStrength.PASSES), BlurSpec.of(BlurStrength.DEFAULT, 0f))
     }
 
     @Test
@@ -80,10 +80,10 @@ class CoverBlurTest {
             assertEquals(frame.screenBounds, blur.rect)
             assertTrue(blur.image.pixels.size <= CoverBlur.MAX_CELLS * CoverBlur.MAX_CELLS)
         }
-        // The weakest stop on this phone: cells of 84 screen pixels, so 13 x 29.
+        // The weakest stop on this phone: cells of 52.5 screen pixels, so 21 x 46.
         val weakest = CoverBlur.screen(frame, BlurSpec.of(BlurStrength.MIN, 2.625f))!!.image
-        assertEquals(13, weakest.columns)
-        assertEquals(29, weakest.rows)
+        assertEquals(21, weakest.columns)
+        assertEquals(46, weakest.rows)
     }
 
     @Test

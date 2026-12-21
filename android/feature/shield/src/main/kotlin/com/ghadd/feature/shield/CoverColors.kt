@@ -6,7 +6,7 @@ object CoverColors {
     const val SOLID = 0xFF3E4A47.toInt()
 
     /** The slate at 33% over a blurred cover. It mutes the colours, so shapes fade more. */
-    const val BLUR_TINT = 0x553E4A47
+    const val BLUR_TINT = 0x403E4A47
 
     /** Round corners of a person's cover. */
     const val PERSON_CORNER_DP = 8f

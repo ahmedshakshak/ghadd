@@ -49,6 +49,6 @@ class CoverLookArabicTest {
         assertEquals("مموّه", app.getString(R.string.cover_look_blurred))
         assertEquals("يظهر ما خلف الغطاء مموّهًا بشدة، ويتجدد بضع مرات في الثانية.", app.getString(R.string.cover_look_blurred_desc))
         assertEquals("قوة تمويه الأغطية", app.getString(R.string.cover_look_strength_slider))
-        assertEquals("حتى أخف درجة تُخفي الوجوه وأشكال الأجسام.", app.getString(R.string.cover_look_strength_hint))
+        assertEquals("حتى أخف درجة تُخفي الوجوه.", app.getString(R.string.cover_look_strength_hint))
     }
 }

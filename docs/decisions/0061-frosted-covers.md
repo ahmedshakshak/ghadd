@@ -118,3 +118,11 @@ Android 16 emulator, 1080 x 2400 at 420 dpi, frame 461 x 1024. From the "analysi
 - Without blur (Android 11, battery saver, a phone that disables it) covers kept the mode's look. Diagnostics had a "Frosted covers" section, and reports a `frostedCovers` field.
 - On the Galaxy S26 (Android 17) cross-window blur is off: `mBlurEnabled=false`, no `ro.surface_flinger.supports_background_blur`. Samsung does not enable it. So Ahmed dropped it on 2026-12-21.
 - Removed in the rework: the window pool, its planner and rules, the availability listener, the Diagnostics section, the report field, and their tests.
+
+## Amended 2026-12-21: lighter blur, a clearer preview
+
+- Ahmed found the blur too strong on the S26, and the preview hardly changed with the slider.
+- Cells now go from 20 dp (lightest) to 72 dp (strongest), default 46 dp. Before: 32 to 96 dp.
+- At 20 dp a body's rough shape can show; a face does not. The hint now says "Even the lightest stop hides faces."
+- The tint over the blur is 25% slate, down from 33%.
+- The preview's cover takes 72% by 78% of the picture, so each stop shows a visible change.
