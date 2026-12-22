@@ -37,6 +37,7 @@ Ahmed adds changes here while he tests on his phone and on the Play closed test.
 | 31 | Release, GitHub | Publish the signed APK on GitHub now. Testers stay on Play. | Order of decision 0037. The page must say that APK and Play builds cannot update each other. Ahmed says when to tag. | Waiting. |
 | 32 | Closed test | Ask testers: "Which bothers you more: someone covered by mistake, or someone seen briefly before the cover?" Also: what did you turn off, and why? | Neutral wording, with Neither and Both. Include testers beyond friends. | Waiting. |
 | 33 | Test, veiled women | Measure how often Ghadd misses veiled women, before Play production. | Never measured (0025, 0043). Since row 23, a woman Ghadd stays unsure about is not covered while scrolling. Use screenshots that testers knowingly share. | Waiting. |
+| 34 | Site filter, DNS server | Ahmed (2026-12-22): when the address has no protocol, add `https://` by itself. | Today `dns.adguard-dns.com` is refused because it does not start with `https://`. With row 15, that name alone becomes `https://dns.adguard-dns.com/dns-query`. A host with a port and no protocol works too. A protocol the user typed is never changed: `http://` and `tls://` keep today's message, because Ghadd only sends encrypted lookups over HTTPS (decision 0048, to amend). The field shows the full address after the save. | Waiting. Build it together with rows 24 to 33. |
 
 Resolved without a change:
 
