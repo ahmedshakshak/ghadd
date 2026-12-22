@@ -139,7 +139,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 **Parts the user can switch off (decisions 0047, 0059):**
 
-- In Settings → Screen shield → Advanced the user can switch parts of the shield off. The parts: hiding people while scrolling, covering full-screen ads, the hole over an ad's X, the corner peek, covering a Sponsored post first (only the post, not the screen, decision 0049), and covering first at the start of Reels and Shorts. All are on by default.
+- In Settings → Screen shield → Advanced the user can switch parts of the shield off. The parts: hiding people while scrolling, covering full-screen ads, covering a Sponsored post first (only the post, not the screen, decision 0049), and covering first at the start of Reels and Shorts. All are on by default. The hole over an ad's X and the corner peek are always on.
 - "Hide people while scrolling" off stops the checks during normal scrolling: no screenshots and no detection model there.
 - The shield still checks people in three special cases, while their rows are on: a full-screen ad, a Reels or Shorts player, and a Sponsored post (only inside that post).
 - Inside a special case the shield works exactly as with the switch on. A full-screen ad is covered, checked for people, and shown after a short check of about 2 seconds when nobody needs hiding.
@@ -319,7 +319,7 @@ Rules:
 - Works on your phone only: no account, no ads, no tracking
 - Free and open source (AGPL-3.0), in English and Arabic
 
-**Full description (3095 characters):**
+**Full description (3144 characters):**
 
 ```text
 Ghadd comes from "ghadd al-basar", lowering the gaze (Quran 24:30). It is a free, open-source tool that helps you guard your gaze on your phone. No account. No tracking. No payment.
@@ -345,7 +345,7 @@ It has two layers. Use either one or both.
 
 <b>Honest limits</b>
 • It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain, so Ghadd leans toward hiding.
-• By default, a person can show for a moment before the cover appears, for example while you scroll. If Ghadd stays unsure, they keep showing. To cover each new person until checked, turn on "Safety check first".
+• By default, a person can show for a moment before the cover appears, for example while you scroll. If Ghadd stays unsure, they keep showing, except at risky moments such as full-screen ads. To cover each new person until checked, turn on "Safety check first".
 • There is no PIN or lock. Ghadd is for people who chose to install it, and one tap pauses it. It is not a parental-control lock app.
 • Ghadd is not an accessibility tool for people with disabilities. It uses the Accessibility Service only for the shield.
 • Android 11 or later. There is no iPhone version yet: iOS does not let apps see other apps' screens.
@@ -371,7 +371,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 - يعمل على هاتفك فقط: بلا حساب ولا إعلانات ولا تتبّع
 - مجاني ومفتوح المصدر (AGPL-3.0)، بالعربية والإنجليزية
 
-**Full description (2800 characters):**
+**Full description (2846 characters):**
 
 ```text
 اسم «غضّ» مأخوذ من «غضّ البصر» في سورة النور (الآيتان 30 و31). تطبيق مجاني ومفتوح المصدر يعينك على غضّ بصرك على هاتفك. بلا حساب، ولا تتبّع، ولا مدفوعات.
@@ -397,7 +397,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 
 <b>حدود نذكرها بصراحة</b>
 • غضّ ليس كاملًا: قد يُخفي أكثر من اللازم، وقد يفوته أحد. وتمييز الجنس من الجسم كله غير مؤكد، لذلك يميل غضّ إلى الإخفاء.
-• افتراضيًا قد يظهر شخص لحظةً قبل تغطيته، مثلًا أثناء التمرير. وإذا بقي غضّ غير متأكد، يظل الشخص ظاهرًا. ولتغطية كل شخص جديد حتى يُفحص، فعّل «الفحص قبل الإظهار».
+• افتراضيًا قد يظهر شخص لحظةً قبل تغطيته، مثلًا أثناء التمرير. وإذا بقي غضّ غير متأكد، يظل الشخص ظاهرًا، إلا في اللحظات الخطرة مثل إعلانات ملء الشاشة. ولتغطية كل شخص جديد حتى يُفحص، فعّل «الفحص قبل الإظهار».
 • لا يوجد رمز PIN ولا قفل. غضّ لمن اختار تثبيته بنفسه، ولمسة واحدة توقفه مؤقتًا. وليس تطبيق رقابة أبوية.
 • غضّ ليس أداة لذوي الإعاقة، ويستخدم خدمة «إمكانية الوصول» لستر الشاشة فقط.
 • يعمل على أندرويد 11 أو أحدث. ولا توجد نسخة للآيفون بعد، لأن iOS لا يسمح للتطبيقات برؤية شاشات التطبيقات الأخرى.

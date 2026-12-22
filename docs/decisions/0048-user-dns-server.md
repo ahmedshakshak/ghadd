@@ -103,3 +103,10 @@ Rules:
 - If it fails, the user sees "Add the path, for example /dns-query." The old setting stays.
 - A path the user typed is never changed, even when its check fails.
 - Every other rule above stays.
+
+## Amendment 2026-12-22 (test-phase changes 34 and 35)
+
+- An address with no protocol gets `https://`. With the rule above, `dns.example.com` becomes `https://dns.example.com/dns-query`. A host with a port works too.
+- A protocol the user typed is never changed. `http://`, `tls://` and `sdns:` keep their message: Ghadd sends lookups over HTTPS only.
+- "Check and save" dims when tapped and says "Checking…". The check shows for at least 0.6 s, so a quick answer does not look like a dead button.
+- After a save it stays dimmed until the address changes, the check fails, or the saved server stops answering.

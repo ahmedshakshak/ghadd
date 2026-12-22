@@ -52,7 +52,7 @@ Android 14 and newer cover a full-screen ad at once. The shield then checks the 
 | 1 | No frame to check: Ghadd's cover in it, a failed screenshot, or a model error | One more peek, 2 s later |
 | 2 | Someone to hide | Covered to the end |
 | 2 | Nobody | Uncovered |
-| 2 | Only people not decided yet | Safety check first on: covered to the end. Off: uncovered |
+| 2 | Only people not decided yet | Covered to the end (since 2026-12-22, also with Safety check first off: 0053) |
 | 2 | A blank frame | Covered to the end, as Android 14 keeps a blank ad covered (item 23) |
 | 2 | No frame to check | Covered to the end |
 

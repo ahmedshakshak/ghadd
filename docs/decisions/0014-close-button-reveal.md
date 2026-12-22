@@ -116,3 +116,7 @@ On the Android 16 emulator, a cold start of a test ad app ended the ad cover aft
 - The X search runs on the peek frames only. Item 27's "Android 11 to 13 captures show our cover, so they are not searched" no longer holds for them.
 - No once-a-second X search there: a covered ad gets no capture after its peeks.
 - An ad shown after its peek follows the sticky rule above: anyone who needs hiding covers it until it ends.
+
+## Amended (2026-12-22): both ways out are always on
+
+The hole over the ad's X and the corner peek have no switch any more (0047, amended).

@@ -120,7 +120,8 @@ class AdPeekPlan(
             when (finding) {
                 PeekFinding.TARGET -> PeekVerdict.KEEP_COVERED
                 PeekFinding.NOBODY -> PeekVerdict.UNCOVER
-                PeekFinding.NOT_SURE, PeekFinding.BLANK, PeekFinding.FAILED -> if (more) PeekVerdict.PEEK_AGAIN else PeekVerdict.KEEP_COVERED
+                PeekFinding.NOT_SURE, PeekFinding.BLANK, PeekFinding.FAILED ->
+                    if (more) PeekVerdict.PEEK_AGAIN else PeekVerdict.KEEP_COVERED
             }
         nextPeekAtMillis = if (verdict == PeekVerdict.PEEK_AGAIN) nowMillis + AdPeek.AGAIN_AFTER_MILLIS else null
         lastVerdict = verdict

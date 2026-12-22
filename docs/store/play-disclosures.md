@@ -144,7 +144,7 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 
 **Why the API is needed:** Android offers no other way to see other apps' screens without asking for screen recording consent in every session. The overlay must sit above other apps.
 
-- The user can switch parts of the shield off in Settings → Screen shield → Advanced (decision 0047): hiding people while scrolling, covering full-screen ads, the hole over an ad's X, the corner peek, and covering first on Sponsored posts or at the start of Reels and Shorts. All are on by default.
+- The user can switch parts of the shield off in Settings → Screen shield → Advanced (decision 0047): hiding people while scrolling, covering full-screen ads, and covering first on Sponsored posts or at the start of Reels and Shorts. All are on by default. The hole over an ad's X and the corner peek are always on.
 - "Hide people while scrolling" off stops the checks during normal scrolling (decision 0059). The shield still checks people in full-screen ads, Reels and Shorts, and Sponsored posts. Person hiding cannot be switched off completely. The full text is in `docs/store/play-console.md`, section 3.
 - Android 11 to 13 can only take screenshots of the whole display, which show Ghadd's own cover. There the shield lifts its cover over a full-screen ad for about a twentieth of a second, takes one screenshot, and covers it again; at most twice per ad (decision 0060). The ad may flash for that moment.
 

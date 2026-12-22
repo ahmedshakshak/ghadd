@@ -136,3 +136,9 @@ Ahmed decided that users must not switch person hiding off completely.
 
 - "How covers look" (Solid or Blurred, with a strength slider and a preview) sits on How the shield hides, not on Advanced. The mode decides the default look.
 - Blurred covers keep every label, the corner peek and the hole over the X.
+
+## Amended (2026-12-22): fewer switches
+
+- "Hole over the ad's X" and "Corner peek after 5 s" are gone (change 28). Both are always on, so a user can always find the way out of an ad. Cover full-screen ads names them in one line. Rule 6 and the skip lines `x_hole_off` and `corner_peek_off` no longer apply.
+- The stored fields `adCloseHole` and `adCornerPeek` stay, and the shield ignores them. A user who had turned one off sees a note in Advanced until OK. OK sets both back to on.
+- Safety check first moved to How the shield hides (change 25, 0053).

@@ -122,3 +122,8 @@ Advanced shield settings, first group, under Safety check first:
 - The person is checked again on later captures. A target answer then hides them for good.
 - Cost: on the CI test faces about 1 in 120 face answers at 0.92 or more is wrong, against about 1 in 200 at 0.95.
 - Normal mode does not change.
+
+## Amended (2026-12-22): plain words for the phone's speed
+
+- The row no longer shows milliseconds. Automatic "turns it on when this is a slow phone", and says whether it is on now. With On or Off chosen, no such line shows. The 150 ms line itself does not change. Reports and logcat keep the time.
+- On a slow phone the row also shows the download of the faster model (0057) and its size: waiting for Wi-Fi, downloading, on this phone, or failed. It asks nothing. A phone that needs no download shows no line (change 29).

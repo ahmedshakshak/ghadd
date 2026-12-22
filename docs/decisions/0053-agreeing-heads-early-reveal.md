@@ -163,8 +163,20 @@ Ahmed asked for a switch in Advanced shield settings (2026-12-18). With it off, 
 - Only Cover every change first (`STRICT_EVERYWHERE`) now has the switch on by default. A user's own choice stays.
 - Users who never flipped the switch get the new default with the update.
 - Risky moments still cover first: full-screen ads, the start of Reels and Shorts, Sponsored posts.
-- After that first check, the switch decides about people Ghadd is not sure of. Off: they show, in ads too. On Android 11 to 13, an ad still "not sure yet" after the second peek opens (0060).
+- After that first check, the switch decides about people Ghadd is not sure of. Off: they show. Risky moments are an exception (next section).
 - Cover the rest (0055) is unchanged: in light mode, the people beyond the 2 biggest stay covered in the cover-first modes.
-- The cost: a woman shows for about one check before her cover, and a woman Ghadd stays unsure about is never covered.
+- The cost: a woman shows for about one check before her cover, and a woman Ghadd stays unsure about is never covered outside a risky moment.
 - The council of 2026-12-22 (UX, UI, business, audience) advised keeping it on. Its condition for off: the mode description and the store text change in the same release. Both are changed here. The store first dropped "Ghadd leans toward hiding"; Ahmed asked for it back the same day, and it is restored.
 - Paste the new full descriptions in Play Console only with the release that has this change. 1.0.2 still has the switch on.
+
+## Amended (2026-12-22): not-sure people stay covered at risky moments
+
+Ahmed chose this (change 24), so that the store's "leans toward hiding" is true where it matters most.
+
+- With Safety check first off, a person Ghadd is not sure about stays covered at a risky moment: a full-screen ad, the start of Reels and Shorts, a Sponsored post. Everywhere else they show.
+- The rule sticks to the person. Someone covered at the start of a Reel stays covered after the start window, until a check decides. Someone who comes in later shows.
+- An ad with only not-sure people keeps its full cover, and the checks go on. It is never kept covered for good because of them alone. Once the ad shows, only the not-sure person keeps a cover.
+- On Android 11 to 13, a second not-sure peek keeps the ad covered (0060).
+- With the switch on, nothing changes. For All people, nothing changes.
+- The cost: ads stay covered more often. On the Galaxy S26, 103 of 235 first decisions were "not sure yet". Not measured on a phone yet.
+- The Safety check first row moved from Advanced to How the shield hides, under the modes (change 25). It says "On by default in this mode" or "Off by default in this mode", and in Cover risky moments first it names this rule.
