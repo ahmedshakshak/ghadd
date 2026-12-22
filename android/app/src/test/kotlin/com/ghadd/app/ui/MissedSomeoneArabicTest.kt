@@ -37,7 +37,7 @@ class MissedSomeoneArabicTest {
         compose.onNodeWithText("الفحص قبل الإظهار").assertIsDisplayed()
         compose.onNodeWithText("يبقى كل شخص جديد مغطّى حتى يُفحص.").assertIsDisplayed()
         compose.onNodeWithContentDescription("تشغيل «الفحص قبل الإظهار»").assertIsDisplayed()
-        compose.onNodeWithText("متوازن").assertIsDisplayed()
+        compose.onNodeWithText("الآن: متوازن").assertIsDisplayed()
         compose.onNodeWithText("إخفاء أكثر").assertIsDisplayed()
         compose.onNodeWithText("إغلاق").assertIsDisplayed()
     }

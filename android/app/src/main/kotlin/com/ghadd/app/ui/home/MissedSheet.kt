@@ -75,7 +75,7 @@ fun MissedSheet(
                 }
                 RowDivider()
                 Fix(stringResource(R.string.settings_sensitivity), stringResource(R.string.settings_sensitivity_hint)) {
-                    Done(stringResource(SENSITIVITY_NAMES[state.sensitivityStop]))
+                    Done(stringResource(R.string.missed_now, stringResource(SENSITIVITY_NAMES[state.sensitivityStop])))
                     if (state.sensitivityStop == SENSITIVITY_STOPS.lastIndex) {
                         Hint(stringResource(R.string.missed_strongest))
                     } else {

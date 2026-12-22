@@ -5,6 +5,7 @@
     <string name="missed_safety_desc">Each new person stays covered until checked.</string>
     <string name="missed_safety_on">It is on.</string>
     <string name="missed_safety_turn_on_desc">Turn on Safety check first</string>
+    <string name="missed_now">Now: %1$s</string>
     <string name="missed_strongest">Already at the strongest setting.</string>
     <string name="missed_close">Close</string>
     <string name="onb_done_slip_hint">A person can show for a moment before the cover appears.</string>
