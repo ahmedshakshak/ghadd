@@ -33,6 +33,7 @@ import com.ghadd.app.ui.home.HomeScreen
 import com.ghadd.app.ui.home.HomeViewModel
 import com.ghadd.app.ui.home.IGNORED_BAR_TAG
 import com.ghadd.app.ui.home.LAST_APP_TILE_TAG
+import com.ghadd.app.ui.home.MISSED_SHEET_TAG
 import com.ghadd.app.ui.home.PAUSE_SHEET_TAG
 import com.ghadd.app.ui.home.SHIELD_ROW_TAG
 import com.ghadd.app.ui.home.customPause
@@ -289,5 +290,57 @@ class HomeScreenTest {
         compose.onNodeWithText("This copy cannot find people").assertIsDisplayed()
         compose.onNodeWithText("Get the latest version").assertIsDisplayed()
         compose.onNodeWithContentDescription("Pause the screen shield").assertDoesNotExist()
+    }
+
+    private fun inMissed(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(MISSED_SHEET_TAG)))
+
+    @Test
+    fun `someone was missed turns on the safety check and hides more, one stop a tap`() {
+        shield.last.value = "com.example.bank"
+        show()
+        compose.onNodeWithText("Wrong cover?").assertIsDisplayed()
+        click("Someone was missed?")
+        inMissed("Each new person stays covered until checked.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Turn on Safety check first").performClick()
+        compose.waitForIdle()
+        assertEquals(true, settings.state.value?.safetyCheckFirst)
+        inMissed("It is on.").assertIsDisplayed()
+        inMissed("Hides more").assertIsDisplayed()
+        inMissed("Hide more").performClick()
+        compose.waitForIdle()
+        assertEquals(FilterSettings.MIN_HIDE_SENSITIVITY, settings.state.value!!.hideSensitivity, 0.001f)
+        assertEquals(true, settings.state.value?.hideSensitivityChosen)
+        inMissed("Hides the most").assertIsDisplayed()
+        inMissed("Already at the strongest setting.").assertIsDisplayed()
+        inMissed("Hide more").assertDoesNotExist()
+    }
+
+    @Test
+    fun `someone was missed shows the safety check as on where the mode has it on`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.STRICT_EVERYWHERE)
+        show()
+        click("Someone was missed?")
+        inMissed("It is on.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Turn on Safety check first").assertDoesNotExist()
+    }
+
+    @Test
+    fun `someone was missed stays with no last app and while the shield is paused`() {
+        show()
+        compose.onNodeWithText("Someone was missed?").assertIsDisplayed()
+        shield.last.value = "com.example.bank"
+        shield.pause(1.hours)
+        compose.waitForIdle()
+        compose.onNodeWithText("Wrong cover?").assertDoesNotExist()
+        compose.onNodeWithText("Someone was missed?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `no someone was missed link when all people are hidden`() {
+        settings.state.value = FilterSettings(GenderTarget.BOTH, hideAllPeople = true)
+        shield.last.value = "com.example.bank"
+        show()
+        compose.onNodeWithText("Wrong cover?").assertIsDisplayed()
+        compose.onNodeWithText("Someone was missed?").assertDoesNotExist()
     }
 }

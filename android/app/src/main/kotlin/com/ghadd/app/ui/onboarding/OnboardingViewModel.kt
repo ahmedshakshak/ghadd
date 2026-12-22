@@ -53,7 +53,15 @@ data class OnboardingUiState(
     /** The user came to a disclosure from Done's "Turn on": the step returns to Done. */
     val fromDone: Boolean = false,
     val finished: Boolean = false,
+    /** The stored settings, for Done's two lines. */
+    val settings: FilterSettings? = null,
 ) {
+    /** A person can show before the cover. Not for All people, nor with Safety check first on. */
+    val slipHint: Boolean
+        get() = shieldEnabled && settings != null && HideChoice.of(settings) != HideChoice.ALL && !settings.safetyCheckFirstEffective
+
+    val pauseButtonHint: Boolean get() = shieldEnabled && settings?.pauseButtonShown == true
+
     val filterOn: Boolean get() = vpnState == VpnState.RUNNING || vpnState == VpnState.STARTING
 }
 
@@ -74,8 +82,8 @@ class OnboardingViewModel(
     private val local = MutableStateFlow(OnboardingUiState())
 
     val state: StateFlow<OnboardingUiState> =
-        combine(local, protection.vpnState, shield.accessibilityEnabled) { s, vpn, shieldOn ->
-            s.copy(vpnState = vpn, shieldEnabled = shieldOn)
+        combine(local, protection.vpnState, shield.accessibilityEnabled, settings.settings) { s, vpn, shieldOn, saved ->
+            s.copy(vpnState = vpn, shieldEnabled = shieldOn, settings = saved)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, local.value)
 
     /** The language chosen in the app; [AppLanguage.SYSTEM] follows the phone. */
