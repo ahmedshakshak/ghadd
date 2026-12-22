@@ -146,6 +146,8 @@ fun HomeScreen(
                     undoIgnore = viewModel::undoIgnore,
                     dismissIgnoredBar = viewModel::dismissIgnoredBar,
                     reportWrongCover = viewModel::reportWrongCover,
+                    turnOnSafetyCheckFirst = viewModel::turnOnSafetyCheckFirst,
+                    hideMore = viewModel::hideMore,
                 ),
             navigation = navigation,
         )
@@ -167,6 +169,8 @@ class HomeActions(
     val undoIgnore: () -> Unit = {},
     val dismissIgnoredBar: () -> Unit = {},
     val reportWrongCover: () -> Unit = {},
+    val turnOnSafetyCheckFirst: () -> Unit = {},
+    val hideMore: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -179,6 +183,7 @@ fun HomeContent(
 ) {
     var sheetFor by rememberSaveable { mutableStateOf<Feature?>(null) }
     var bankingHelp by rememberSaveable { mutableStateOf(false) }
+    var missed by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -220,7 +225,7 @@ fun HomeContent(
                     FilterRow(state, actions, navigation) { sheetFor = Feature.FILTER }
                     ShieldRow(state, actions, navigation) { sheetFor = Feature.SHIELD }
                     Spacer(Modifier.weight(1f))
-                    LastAppCard(state, actions, navigation)
+                    LastAppCard(state, actions, navigation) { missed = true }
                 }
                 Spacer(Modifier.height(4.dp))
             }
@@ -239,6 +244,9 @@ fun HomeContent(
                 bankingHelp = true
             },
         )
+    }
+    if (missed && state.missedOffered) {
+        MissedSheet(state, actions) { missed = false }
     }
     if (bankingHelp) {
         AlertDialog(
@@ -617,18 +625,20 @@ private fun LinkButton(
     }
 }
 
-/** The last app the shield saw, with "Wrong cover?" and "Let the shield ignore <app>" (item 5). */
+/**
+ * The last app the shield saw, with "Wrong cover?" and "Let the shield ignore <app>" (item 5).
+ * "Someone was missed?" stays here also with no app to name.
+ */
 @Composable
 private fun LastAppCard(
     state: HomeUiState,
     actions: HomeActions,
     navigation: HomeNavigation,
+    openMissed: () -> Unit,
 ) {
-    val app = state.lastApp ?: return
     // Only while the shield works: "Wrong cover?" means nothing while it is paused or off.
-    if (state.shield != ShieldRowStatus.ON && state.shield != ShieldRowStatus.LOADING) return
-    val name = isolate(app.label)
-    var noted by rememberSaveable(app.packageName) { mutableStateOf(false) }
+    val app = state.lastApp.takeIf { state.shield == ShieldRowStatus.ON || state.shield == ShieldRowStatus.LOADING }
+    if (app == null && !state.missedOffered) return
     Column(
         Modifier
             .fillMaxWidth()
@@ -637,6 +647,16 @@ private fun LastAppCard(
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
+        val color = MaterialTheme.colorScheme.primary
+        val missedLink: @Composable () -> Unit = {
+            if (state.missedOffered) LinkButton(RowLink(stringResource(R.string.missed_link), openMissed), color)
+        }
+        if (app == null) {
+            missedLink()
+            return@Column
+        }
+        val name = isolate(app.label)
+        var noted by rememberSaveable(app.packageName) { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppIcon(app, Modifier.testTag(LAST_APP_TILE_TAG), size = 28.dp)
             Spacer(Modifier.width(10.dp))
@@ -644,7 +664,6 @@ private fun LastAppCard(
         }
         if (noted && !state.lastAppIgnored) Hint(stringResource(R.string.wrong_cover_noted, name), Modifier.padding(top = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val color = MaterialTheme.colorScheme.primary
             if (state.lastAppIgnored) {
                 Text(
                     stringResource(R.string.home_shield_app_allowed, name),
@@ -659,6 +678,7 @@ private fun LastAppCard(
                     ),
                     color,
                 )
+                missedLink()
             } else {
                 if (!noted) {
                     LinkButton(
@@ -673,6 +693,7 @@ private fun LastAppCard(
                         color,
                     )
                 }
+                missedLink()
                 TextButton(onClick = actions.ignoreLastApp, contentPadding = PaddingValues(horizontal = 4.dp)) {
                     AppIcon(app, Modifier.testTag(LAST_APP_TILE_TAG), size = 20.dp)
                     Spacer(Modifier.width(6.dp))

@@ -18,6 +18,8 @@ import com.ghadd.app.shield.WrongCoverLog
 import com.ghadd.app.ui.common.Disclosure
 import com.ghadd.app.ui.common.DisclosureGate
 import com.ghadd.app.ui.common.HideChoice
+import com.ghadd.app.ui.settings.SENSITIVITY_STOPS
+import com.ghadd.app.ui.settings.sensitivityStop
 import com.ghadd.core.model.asRun
 import com.ghadd.feature.shield.ShieldState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -94,7 +96,18 @@ data class HomeUiState(
     val loading: Boolean = false,
     /** The user's own DNS server keeps failing, so Cloudflare answers for now (decision 0048). A calm line, not amber. */
     val dnsServerFailing: Boolean = false,
+    val safetyCheckFirst: Boolean = false,
+    /** The Sensitivity position, an index in [SENSITIVITY_STOPS]. The last one hides the most. */
+    val sensitivityStop: Int = 0,
 ) {
+    /** "Someone was missed?": the shield is set up, and there is a gender check that can miss. */
+    val missedOffered: Boolean
+        get() =
+            choice != null &&
+                choice != HideChoice.ALL &&
+                shield != ShieldRowStatus.NOT_SET_UP &&
+                shield != ShieldRowStatus.NO_MODELS
+
     /** The headline follows one rule: amber wins, then grey, then teal. */
     val headline: Tone
         get() =
@@ -159,6 +172,8 @@ class HomeViewModel(
                 lastApp = last,
                 lastAppIgnored = last != null && s?.shieldAllowlist.orEmpty().contains(last.packageName),
                 dnsServerFailing = details.dnsServerFailing && s?.dnsServer != null,
+                safetyCheckFirst = s?.safetyCheckFirstEffective == true,
+                sensitivityStop = s?.let { sensitivityStop(it.hideThreshold) } ?: 0,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState(loading = true))
 
@@ -233,6 +248,20 @@ class HomeViewModel(
     /** "Wrong cover?" for the last app: a local count only (decision 0036). */
     fun reportWrongCover() {
         state.value.lastApp?.let { wrongCovers.record(it.packageName) }
+    }
+
+    fun turnOnSafetyCheckFirst() {
+        viewModelScope.launch { settings.update { it.copy(safetyCheckFirst = true) } }
+    }
+
+    /** One Sensitivity stop toward hiding more, stored as the slider stores it. */
+    fun hideMore() {
+        viewModelScope.launch {
+            settings.update {
+                val next = (sensitivityStop(it.hideThreshold) + 1).coerceAtMost(SENSITIVITY_STOPS.lastIndex)
+                it.copy(hideSensitivity = SENSITIVITY_STOPS[next], hideSensitivityChosen = true)
+            }
+        }
     }
 
     private fun setIgnored(

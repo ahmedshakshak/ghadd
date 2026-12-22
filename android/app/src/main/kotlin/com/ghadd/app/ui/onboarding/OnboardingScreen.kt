@@ -269,6 +269,12 @@ private fun DonePage(
             Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
         )
+        if (state.slipHint) {
+            Hint(stringResource(R.string.onb_done_slip_hint), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
+        if (state.pauseButtonHint) {
+            Hint(stringResource(R.string.onb_done_pause_button_hint), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
         val brandName = brand.displayName()
         if (brandName != null) {
             Column(

@@ -26,6 +26,7 @@ import com.ghadd.app.ui.onboarding.OnboardingStep
 import com.ghadd.app.ui.onboarding.OnboardingViewModel
 import com.ghadd.app.ui.onboarding.stepTag
 import com.ghadd.app.ui.theme.GhaddTheme
+import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -192,5 +193,54 @@ class OnboardingFlowTest {
         click("Agree and turn on")
         assertStep(OnboardingStep.SHIELD)
         assertEquals(0f, scrollOffset(OnboardingStep.SHIELD))
+    }
+
+    private val slipLine = "A person can show for a moment before the cover appears."
+    private val buttonLine = "One tap on the floating pause button pauses the shield for 15 minutes. You can drag it away."
+
+    private fun finishWithShieldOn(choice: String) {
+        start()
+        click(choice)
+        click("Continue")
+        click("Not now")
+        click("Agree and open settings")
+        compose.waitForIdle()
+        shield.setEnabled(true)
+        compose.waitForIdle()
+        assertStep(OnboardingStep.DONE)
+    }
+
+    private fun change(transform: (FilterSettings) -> FilterSettings) {
+        settings.state.value = transform(settings.state.value!!)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `done with the shield on says both lines, each while it is true`() {
+        finishWithShieldOn("Women")
+        compose.onNodeWithText(slipLine).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(buttonLine).performScrollTo().assertIsDisplayed()
+        change { it.copy(safetyCheckFirst = true) }
+        compose.onNodeWithText(slipLine).assertDoesNotExist()
+        change { it.withPauseButton(false) }
+        compose.onNodeWithText(buttonLine).assertDoesNotExist()
+    }
+
+    @Test
+    fun `done with all people hidden says only the pause button line`() {
+        finishWithShieldOn("All people")
+        compose.onNodeWithText(slipLine).assertDoesNotExist()
+        compose.onNodeWithText(buttonLine).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `done without the shield says neither line`() {
+        start()
+        click("Women")
+        click("Continue")
+        click("Not now")
+        click("Not now")
+        compose.onNodeWithText(slipLine).assertDoesNotExist()
+        compose.onNodeWithText(buttonLine).assertDoesNotExist()
     }
 }
