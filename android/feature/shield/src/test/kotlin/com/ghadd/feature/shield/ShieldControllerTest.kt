@@ -473,13 +473,15 @@ class ShieldControllerTest {
                     .single()
                     .blur,
             )
-            // A cover-first mode covers each new person until checked.
-            val strict = harness()
-            strict.classifier.answer = { GenderResult(Gender.MALE, 0.7f) }
-            strict.start(settings(mode = ShieldMode.SMART_STRICT, safetyCheckFirst = null))
-            strict.controller.onWindowChanged(app, "MainActivity", 7, true)
-            advanceUntilIdle()
-            assertEquals(1, strict.platform.scene.patches.size)
+            // Smart Strict shows a new person while checked too, unless the user turned the switch on.
+            for ((choice, covers) in listOf(null to 0, true to 1)) {
+                val smart = harness()
+                smart.classifier.answer = { GenderResult(Gender.MALE, 0.7f) }
+                smart.start(settings(mode = ShieldMode.SMART_STRICT, safetyCheckFirst = choice))
+                smart.controller.onWindowChanged(app, "MainActivity", 7, true)
+                advanceUntilIdle()
+                assertEquals("choice $choice", covers, smart.platform.scene.patches.size)
+            }
         }
 
     /**

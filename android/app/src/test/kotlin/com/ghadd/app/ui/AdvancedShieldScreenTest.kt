@@ -127,7 +127,8 @@ class AdvancedShieldScreenTest {
 
     /** Decision 0053: Safety check first follows the mode until the user flips it. */
     @Test
-    fun `safety check first is on in cover-first modes and follows the mode until flipped`() {
+    fun `safety check first is on in cover every change first and follows the mode until flipped`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.STRICT_EVERYWHERE)
         show()
         compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsOn()
         compose.onNodeWithTag(SAFETY_CHECK_TAG).assertIsEnabled()
@@ -139,14 +140,14 @@ class AdvancedShieldScreenTest {
         compose.onNodeWithTag(SAFETY_CHECK_TAG).assertIsOff()
         assertEquals(0, count("Follows How the shield hides: on in this mode."))
         // The choice stays when the mode changes.
-        settings.state.value = settings.state.value!!.copy(shieldMode = ShieldMode.STRICT_EVERYWHERE)
+        settings.state.value = settings.state.value!!.copy(shieldMode = ShieldMode.SMART_STRICT)
         compose.waitForIdle()
         compose.onNodeWithTag(SAFETY_CHECK_TAG).assertIsOff()
     }
 
     @Test
-    fun `safety check first is off by default in blur after it shows`() {
-        settings.state.value = FilterSettings(GenderTarget.MEN, shieldMode = ShieldMode.BLUR)
+    fun `safety check first is off by default in cover risky moments first`() {
+        settings.state.value = FilterSettings(GenderTarget.MEN, shieldMode = ShieldMode.SMART_STRICT)
         show()
         compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsOff()
         text("Follows How the shield hides: off in this mode.").assertIsDisplayed()
@@ -505,7 +506,12 @@ class AdvancedShieldScreenTest {
     @Test
     fun `without ad covering how the shield hides names no ad`() {
         show(adCoverAllowed = false) { ShieldModeScreen(it, onBack = {}) }
-        text("Blurs in normal use. Covers first at risky moments, such as the start of Reels and Shorts.").assertIsDisplayed()
-        compose.onNodeWithText("Blurs in normal use. Covers first at risky moments, such as full-screen ads.").assertDoesNotExist()
+        text(
+            "People show until a check finds someone you hide. Covers first at risky moments, such as the start of Reels and Shorts.",
+        ).assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "People show until a check finds someone you hide. Covers first at risky moments, such as full-screen ads.",
+            ).assertDoesNotExist()
     }
 }

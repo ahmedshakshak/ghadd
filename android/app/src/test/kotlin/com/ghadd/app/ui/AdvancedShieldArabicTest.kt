@@ -48,9 +48,9 @@ class AdvancedShieldArabicTest {
                 "عند الإيقاف يظل غضّ يُخفي الأشخاص في إعلانات ملء الشاشة ومقاطع Reels وShorts والمنشورات المموّلة، إن كانت مفعّلة.",
             ).assertIsDisplayed()
         compose.onNodeWithText("تغطية إعلانات ملء الشاشة").assertIsDisplayed()
-        // Decision 0053: Safety check first, on in the default mode.
+        // Decision 0053, amended 2026-12-22: Safety check first, off in the default mode.
         compose.onNodeWithText("الفحص قبل الإظهار").assertIsDisplayed()
-        compose.onNodeWithText("يتبع «طريقة الإخفاء»: مفعّل في هذا الوضع.").assertIsDisplayed()
+        compose.onNodeWithText("يتبع «طريقة الإخفاء»: متوقف في هذا الوضع.").assertIsDisplayed()
         // Decision 0055: Light mode and Cover the rest.
         compose.onNodeWithText("الوضع الخفيف").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("للهواتف الأبطأ: يفحص الوجوه فقط، ولا يفحص إلا أكبر شخصين على الشاشة.").performScrollTo().assertIsDisplayed()

@@ -275,7 +275,9 @@ class HidePolicyTest {
     fun `the settings overload follows the mode default of safety check first`() {
         val unsure = votes("MALE 0.8")
         val smart = FilterSettings(genderTarget = GenderTarget.WOMEN)
-        assertEquals(HIDE, HidePolicy.decide(unsure, smart))
+        assertEquals(SHOW, HidePolicy.decide(unsure, smart))
+        assertEquals(HIDE, HidePolicy.decide(unsure, smart.copy(shieldMode = ShieldMode.STRICT_EVERYWHERE)))
+        assertEquals(HIDE, HidePolicy.decide(unsure, smart.copy(safetyCheckFirst = true)))
         assertEquals(SHOW, HidePolicy.decide(unsure, smart.copy(shieldMode = ShieldMode.BLUR)))
         assertEquals(HIDE, HidePolicy.decide(unsure, smart.copy(shieldMode = ShieldMode.BLUR, safetyCheckFirst = true)))
         assertEquals(SHOW, HidePolicy.decide(unsure, smart.copy(safetyCheckFirst = false)))

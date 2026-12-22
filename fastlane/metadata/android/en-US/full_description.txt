@@ -20,8 +20,8 @@ It has two layers. Use either one or both.
 • Screenshots are checked in memory and thrown away. Ghadd never sends them. Only if you switch on "Help improve detection" does it keep the last minute on your phone, for a report you share yourself. The shield never taps, scrolls or types in other apps, and never performs any action for you.
 
 <b>Honest limits</b>
-• It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain, so Ghadd leans toward hiding.
-• With "Blur after it shows", a person can show for a moment before the blur appears, for example while you scroll.
+• It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain.
+• By default, a person can show for a moment before the cover appears, for example while you scroll. If Ghadd stays unsure, they keep showing. To cover each new person until checked, turn on "Safety check first".
 • There is no PIN or lock. Ghadd is for people who chose to install it, and one tap pauses it. It is not a parental-control lock app.
 • Ghadd is not an accessibility tool for people with disabilities. It uses the Accessibility Service only for the shield.
 • Android 11 or later. There is no iPhone version yet: iOS does not let apps see other apps' screens.

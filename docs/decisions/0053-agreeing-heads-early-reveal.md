@@ -105,7 +105,7 @@ Ahmed asked for a switch in Advanced shield settings (2026-12-18). With it off, 
 | How the shield hides | Default |
 | --- | --- |
 | Blur after it shows (`BLUR`) | Off |
-| Cover risky moments first (`SMART_STRICT`) | On |
+| Cover risky moments first (`SMART_STRICT`) | Off since 2026-12-22 (was On) |
 | Cover every change first (`STRICT_EVERYWHERE`) | On |
 
 - A flip stores the user's choice. It stays when the mode changes.
@@ -156,3 +156,15 @@ Ahmed asked for a switch in Advanced shield settings (2026-12-18). With it off, 
 
 - With "Hide people while scrolling" off, people are still checked in special cases. Safety check first applies there.
 - So the row is no longer dimmed with the switch off. It is still dimmed under All people.
+
+## Amended (2026-12-22): off by default in Cover risky moments first
+
+- Ahmed asked for it after phone tests: too many men stayed covered as "not sure yet". On the Galaxy S26, 103 of 235 first decisions were "not sure yet".
+- Only Cover every change first (`STRICT_EVERYWHERE`) now has the switch on by default. A user's own choice stays.
+- Users who never flipped the switch get the new default with the update.
+- Risky moments still cover first: full-screen ads, the start of Reels and Shorts, Sponsored posts.
+- After that first check, the switch decides about people Ghadd is not sure of. Off: they show, in ads too. On Android 11 to 13, an ad still "not sure yet" after the second peek opens (0060).
+- Cover the rest (0055) is unchanged: in light mode, the people beyond the 2 biggest stay covered in the cover-first modes.
+- The cost: a woman shows for about one check before her cover, and a woman Ghadd stays unsure about is never covered.
+- The council of 2026-12-22 (UX, UI, business, audience) advised keeping it on. Its condition for off: the mode description and the store text change in the same release. Both are changed here. The store no longer says Ghadd "leans toward hiding".
+- Paste the new full descriptions in Play Console only with the release that has this change. 1.0.2 still has the switch on.

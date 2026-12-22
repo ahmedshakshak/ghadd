@@ -36,8 +36,8 @@
     <string name="mode_blur_desc">Hides people right after they appear.</string>
     <string name="mode_smart_strict">Cover risky moments first</string>
     <string name="mode_smart_strict_choice">Cover risky moments first (recommended)</string>
-    <string name="mode_smart_strict_desc">Blurs in normal use. Covers first at risky moments, such as full-screen ads.</string>
-    <string name="mode_smart_strict_desc_no_ads">Blurs in normal use. Covers first at risky moments, such as the start of Reels and Shorts.</string>
+    <string name="mode_smart_strict_desc">People show until a check finds someone you hide. Covers first at risky moments, such as full-screen ads.</string>
+    <string name="mode_smart_strict_desc_no_ads">People show until a check finds someone you hide. Covers first at risky moments, such as the start of Reels and Shorts.</string>
     <string name="mode_strict_everywhere">Cover every change first (beta)</string>
     <string name="mode_strict_everywhere_desc">Covers every screen change first, then shows the safe parts. May feel choppy and use more battery.</string>
 

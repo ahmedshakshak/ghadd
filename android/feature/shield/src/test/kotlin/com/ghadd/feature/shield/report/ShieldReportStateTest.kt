@@ -116,7 +116,7 @@ class ShieldReportStateTest {
         val hide = slow["settings"]!!.jsonObject
         assertEquals("AUTOMATIC", hide.text("lightMode"))
         assertTrue("Smart Strict covers the rest by default", hide["coverRest"]!!.jsonPrimitive.boolean)
-        assertTrue(hide["safetyCheckFirst"]!!.jsonPrimitive.boolean)
+        assertEquals(false, hide["safetyCheckFirst"]!!.jsonPrimitive.boolean)
 
         report.models = ModelState.Ready("detector gpu, classifier gpu, face path off", genderModelMillis = 39L)
         val fast = report.toJson(settings, uptimeMillis = 0, wallMillis = 0, state = ShieldState.Disabled, pause = null)

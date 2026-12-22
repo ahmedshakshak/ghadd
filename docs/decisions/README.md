@@ -56,7 +56,7 @@ Every business, technical or policy decision gets a record here. Rules are in `A
 | [0050](0050-arabic-voice.md) | Arabic voice, terms, digits and plurals | Business | Accepted (native review 2026-12-17) |
 | [0051](0051-privacy-policy-on-github-pages.md) | Privacy policy on GitHub Pages, data safety declares DNS lookups | Policy | Accepted |
 | [0052](0052-settings-guide-sheet.md) | A short guide before Android settings open, per phone maker and Android version | Business | Accepted |
-| [0053](0053-agreeing-heads-early-reveal.md) | New people: agreeing heads show them at once; Safety check first | Technical | Proposed (part 1 pending the models CI wrong-reveal numbers) |
+| [0053](0053-agreeing-heads-early-reveal.md) | New people: agreeing heads show them at once; Safety check first | Technical | Accepted (amended 2026-12-22: Safety check first is off by default in Cover risky moments first) |
 | [0054](0054-reset-settings-per-feature.md) | Reset settings for the screen shield and the site filter, each on its own | Business | Accepted (amended by 0055: Light mode and Cover the rest reset too; by 0058: the floating pause button too; by 0061: the cover look too) |
 | [0055](0055-light-mode-for-slow-phones.md) | Light mode for slow phones: faces only, the 2 biggest people; Cover the rest | Technical | Accepted 2026-12-19 (not shipped yet; amended by 0057; by 0059: its rows apply with Hide people while scrolling off) |
 | [0056](0056-gpu-gender-encoder.md) | A second gender encoder for phone GPUs, with calibrated heads | Technical | Accepted 2026-12-20 (not shipped yet; amended: the app downloads the asset) |

@@ -89,7 +89,7 @@ Play Console path: Policy and programs, App content, VpnService.
 | Question | Answer |
 | --- | --- |
 | Does the app use `VpnService`? | Yes |
-| Is VPN the core functionality? | Yes: the site filter |
+| Is VPN the core functionality? | No: permitted use is device security (firewall), see above |
 | Does the app encrypt traffic to a remote server? | No remote tunnel. Allowed DNS lookups use DNS over HTTPS to a public resolver. |
 | Does the app collect or share personal data through the VPN? | See section 5. Describe the DNS lookups truthfully. |
 | Does the app change ads, insert ads, or block ads in other apps? | No. The VPN does not touch ads. The `play` build ships no ad-network lists (decision 0007). It has one small "observe" list (about 50 ad-SDK domains) that never blocks: it only warns the shield (decision 0027). The screen shield's ad cover is not a VPN feature. Section 3 declares it, and section 8 explains it. |
@@ -315,11 +315,11 @@ Rules:
 - Blocks adult, immodest, gambling and dating sites, and filter bypasses
 - Safe search and YouTube Restricted Mode (Moderate)
 - Blur or cover people on screen: women, men, or all people
-- "Cover risky moments first": covers, then checks
+- "Cover risky moments first": covers full-screen ads and the start of short videos, then checks
 - Works on your phone only: no account, no ads, no tracking
 - Free and open source (AGPL-3.0), in English and Arabic
 
-**Full description (2881 characters):**
+**Full description (3065 characters):**
 
 ```text
 Ghadd comes from "ghadd al-basar", lowering the gaze (Quran 24:30). It is a free, open-source tool that helps you guard your gaze on your phone. No account. No tracking. No payment.
@@ -344,8 +344,8 @@ It has two layers. Use either one or both.
 • Screenshots are checked in memory and thrown away. Ghadd never sends them. Only if you switch on "Help improve detection" does it keep the last minute on your phone, for a report you share yourself. The shield never taps, scrolls or types in other apps, and never performs any action for you.
 
 <b>Honest limits</b>
-• It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain, so Ghadd leans toward hiding.
-• With "Blur after it shows", a person can show for a moment before the blur appears, for example while you scroll.
+• It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain.
+• By default, a person can show for a moment before the cover appears, for example while you scroll. If Ghadd stays unsure, they keep showing. To cover each new person until checked, turn on "Safety check first".
 • There is no PIN or lock. Ghadd is for people who chose to install it, and one tap pauses it. It is not a parental-control lock app.
 • Ghadd is not an accessibility tool for people with disabilities. It uses the Accessibility Service only for the shield.
 • Android 11 or later. There is no iPhone version yet: iOS does not let apps see other apps' screens.
@@ -367,11 +367,11 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 - يحجب المواقع الإباحية وغير المحتشمة ومواقع القمار والمواعدة، وطرق تجاوز الحجب
 - البحث الآمن، و«الوضع المقيّد» في يوتيوب (معتدل)
 - تمويه الأشخاص على الشاشة أو تغطيتهم: النساء أو الرجال أو الجميع
-- «تغطية ذكية»: يغطّي أولًا، ثم يفحص
+- «تغطية ذكية»: يغطّي أولًا في اللحظات الخطرة، ثم يفحص
 - يعمل على هاتفك فقط: بلا حساب ولا إعلانات ولا تتبّع
 - مجاني ومفتوح المصدر (AGPL-3.0)، بالعربية والإنجليزية
 
-**Full description (2604 characters):**
+**Full description (2773 characters):**
 
 ```text
 اسم «غضّ» مأخوذ من «غضّ البصر» في سورة النور (الآيتان 30 و31). تطبيق مجاني ومفتوح المصدر يعينك على غضّ بصرك على هاتفك. بلا حساب، ولا تتبّع، ولا مدفوعات.
@@ -396,8 +396,8 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 • تُفحص لقطات الشاشة في الذاكرة ثم تُحذف، ولا يرسلها غضّ أبدًا. ولا يحتفظ بآخر دقيقة على هاتفك إلا إذا فعّلت «المساعدة في تحسين الكشف»، وذلك لتقرير لا يُرسَل إلا إذا شاركته بنفسك. ولا يضغط ستر الشاشة أو يمرّر أو يكتب في التطبيقات الأخرى، ولا ينفّذ أي إجراء نيابةً عنك.
 
 <b>حدود نذكرها بصراحة</b>
-• غضّ ليس كاملًا: قد يُخفي أكثر من اللازم، وقد يفوته أحد. وتمييز الجنس من الجسم كله غير مؤكد، لذلك يميل غضّ إلى الإخفاء.
-• مع «تمويه بعد الظهور» قد يظهر شخص لحظةً قبل التمويه، مثلًا أثناء التمرير.
+• غضّ ليس كاملًا: قد يُخفي أكثر من اللازم، وقد يفوته أحد. وتمييز الجنس من الجسم كله غير مؤكد.
+• افتراضيًا قد يظهر شخص لحظةً قبل تغطيته، مثلًا أثناء التمرير. وإذا بقي غضّ غير متأكد، يظل الشخص ظاهرًا. ولتغطية كل شخص جديد حتى يُفحص، فعّل «الفحص قبل الإظهار».
 • لا يوجد رمز PIN ولا قفل. غضّ لمن اختار تثبيته بنفسه، ولمسة واحدة توقفه مؤقتًا. وليس تطبيق رقابة أبوية.
 • غضّ ليس أداة لذوي الإعاقة، ويستخدم خدمة «إمكانية الوصول» لستر الشاشة فقط.
 • يعمل على أندرويد 11 أو أحدث. ولا توجد نسخة للآيفون بعد، لأن iOS لا يسمح للتطبيقات برؤية شاشات التطبيقات الأخرى.

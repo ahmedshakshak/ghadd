@@ -271,8 +271,8 @@ data class FilterSettings(
         const val MAX_HIDE_SENSITIVITY = 0.90f
         const val DEFAULT_HIDE_SENSITIVITY = 0.60f
 
-        /** Decision 0053: Blur after it shows checks without covering first. The cover-first modes cover first. */
-        fun safetyCheckFirstDefault(mode: ShieldMode): Boolean = mode != ShieldMode.BLUR
+        /** Decision 0053, amended 2026-12-22: only Cover every change first covers each new person until checked. */
+        fun safetyCheckFirstDefault(mode: ShieldMode): Boolean = mode == ShieldMode.STRICT_EVERYWHERE
 
         /** Decision 0055: Blur after it shows lets the rest show. The cover-first modes cover them. */
         fun coverRestDefault(mode: ShieldMode): Boolean = mode != ShieldMode.BLUR

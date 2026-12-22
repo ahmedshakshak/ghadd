@@ -193,7 +193,7 @@ class FilterSettingsTest {
     fun `safety check first follows the mode until the user chooses`() {
         val unset = FilterSettings(GenderTarget.WOMEN)
         assertEquals(null, unset.safetyCheckFirst)
-        assertEquals(true, unset.safetyCheckFirstEffective)
+        assertEquals(false, unset.safetyCheckFirstEffective)
         assertEquals(false, unset.copy(shieldMode = ShieldMode.BLUR).safetyCheckFirstEffective)
         assertEquals(true, unset.copy(shieldMode = ShieldMode.STRICT_EVERYWHERE).safetyCheckFirstEffective)
         // A choice stays across a mode change.

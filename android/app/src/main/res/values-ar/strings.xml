@@ -33,8 +33,8 @@
     <string name="mode_blur_desc">يُخفي الأشخاص فور ظهورهم.</string>
     <string name="mode_smart_strict">تغطية ذكية</string>
     <string name="mode_smart_strict_choice">تغطية ذكية (موصى بها)</string>
-    <string name="mode_smart_strict_desc">يموّه في الاستخدام العادي. ويغطّي الشاشة أولًا في اللحظات الخطرة، مثل إعلانات ملء الشاشة.</string>
-    <string name="mode_smart_strict_desc_no_ads">يموّه في الاستخدام العادي. ويغطّي الشاشة أولًا في اللحظات الخطرة، مثل بداية مقاطع Reels وShorts.</string>
+    <string name="mode_smart_strict_desc">يظهر الأشخاص حتى يكتشف الفحص من اخترت إخفاءهم. ويغطّي الشاشة أولًا في اللحظات الخطرة، مثل إعلانات ملء الشاشة.</string>
+    <string name="mode_smart_strict_desc_no_ads">يظهر الأشخاص حتى يكتشف الفحص من اخترت إخفاءهم. ويغطّي الشاشة أولًا في اللحظات الخطرة، مثل بداية مقاطع Reels وShorts.</string>
     <string name="mode_strict_everywhere">تغطية شاملة (تجريبية)</string>
     <string name="mode_strict_everywhere_desc">يغطّي كل تغيّر في الشاشة أولًا، ثم يكشف ما هو آمن. قد يبدو العرض متقطّعًا، ويستهلك بطارية أكثر.</string>
 
