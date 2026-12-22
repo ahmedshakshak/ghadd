@@ -166,5 +166,5 @@ Ahmed asked for a switch in Advanced shield settings (2026-12-18). With it off, 
 - After that first check, the switch decides about people Ghadd is not sure of. Off: they show, in ads too. On Android 11 to 13, an ad still "not sure yet" after the second peek opens (0060).
 - Cover the rest (0055) is unchanged: in light mode, the people beyond the 2 biggest stay covered in the cover-first modes.
 - The cost: a woman shows for about one check before her cover, and a woman Ghadd stays unsure about is never covered.
-- The council of 2026-12-22 (UX, UI, business, audience) advised keeping it on. Its condition for off: the mode description and the store text change in the same release. Both are changed here. The store no longer says Ghadd "leans toward hiding".
+- The council of 2026-12-22 (UX, UI, business, audience) advised keeping it on. Its condition for off: the mode description and the store text change in the same release. Both are changed here. The store first dropped "Ghadd leans toward hiding"; Ahmed asked for it back the same day, and it is restored.
 - Paste the new full descriptions in Play Console only with the release that has this change. 1.0.2 still has the switch on.

@@ -319,7 +319,7 @@ Rules:
 - Works on your phone only: no account, no ads, no tracking
 - Free and open source (AGPL-3.0), in English and Arabic
 
-**Full description (3065 characters):**
+**Full description (3095 characters):**
 
 ```text
 Ghadd comes from "ghadd al-basar", lowering the gaze (Quran 24:30). It is a free, open-source tool that helps you guard your gaze on your phone. No account. No tracking. No payment.
@@ -344,7 +344,7 @@ It has two layers. Use either one or both.
 • Screenshots are checked in memory and thrown away. Ghadd never sends them. Only if you switch on "Help improve detection" does it keep the last minute on your phone, for a report you share yourself. The shield never taps, scrolls or types in other apps, and never performs any action for you.
 
 <b>Honest limits</b>
-• It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain.
+• It is not perfect. It can hide too much, and it can miss someone. Gender from a whole body is uncertain, so Ghadd leans toward hiding.
 • By default, a person can show for a moment before the cover appears, for example while you scroll. If Ghadd stays unsure, they keep showing. To cover each new person until checked, turn on "Safety check first".
 • There is no PIN or lock. Ghadd is for people who chose to install it, and one tap pauses it. It is not a parental-control lock app.
 • Ghadd is not an accessibility tool for people with disabilities. It uses the Accessibility Service only for the shield.
@@ -371,7 +371,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 - يعمل على هاتفك فقط: بلا حساب ولا إعلانات ولا تتبّع
 - مجاني ومفتوح المصدر (AGPL-3.0)، بالعربية والإنجليزية
 
-**Full description (2773 characters):**
+**Full description (2800 characters):**
 
 ```text
 اسم «غضّ» مأخوذ من «غضّ البصر» في سورة النور (الآيتان 30 و31). تطبيق مجاني ومفتوح المصدر يعينك على غضّ بصرك على هاتفك. بلا حساب، ولا تتبّع، ولا مدفوعات.
@@ -396,7 +396,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 • تُفحص لقطات الشاشة في الذاكرة ثم تُحذف، ولا يرسلها غضّ أبدًا. ولا يحتفظ بآخر دقيقة على هاتفك إلا إذا فعّلت «المساعدة في تحسين الكشف»، وذلك لتقرير لا يُرسَل إلا إذا شاركته بنفسك. ولا يضغط ستر الشاشة أو يمرّر أو يكتب في التطبيقات الأخرى، ولا ينفّذ أي إجراء نيابةً عنك.
 
 <b>حدود نذكرها بصراحة</b>
-• غضّ ليس كاملًا: قد يُخفي أكثر من اللازم، وقد يفوته أحد. وتمييز الجنس من الجسم كله غير مؤكد.
+• غضّ ليس كاملًا: قد يُخفي أكثر من اللازم، وقد يفوته أحد. وتمييز الجنس من الجسم كله غير مؤكد، لذلك يميل غضّ إلى الإخفاء.
 • افتراضيًا قد يظهر شخص لحظةً قبل تغطيته، مثلًا أثناء التمرير. وإذا بقي غضّ غير متأكد، يظل الشخص ظاهرًا. ولتغطية كل شخص جديد حتى يُفحص، فعّل «الفحص قبل الإظهار».
 • لا يوجد رمز PIN ولا قفل. غضّ لمن اختار تثبيته بنفسه، ولمسة واحدة توقفه مؤقتًا. وليس تطبيق رقابة أبوية.
 • غضّ ليس أداة لذوي الإعاقة، ويستخدم خدمة «إمكانية الوصول» لستر الشاشة فقط.
