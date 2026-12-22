@@ -84,6 +84,7 @@ internal class ShieldRuntime(
 ) : ShieldPlatform {
     private val executor = Executors.newSingleThreadExecutor { Thread(it, "ghadd-shield").apply { isDaemon = true } }
     private val inference = executor.asCoroutineDispatcher()
+    private val screenshotExecutor = DropWhenClosedExecutor(executor)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val treeDispatcher = Dispatchers.Default.limitedParallelism(1)
@@ -610,14 +611,14 @@ internal class ShieldRuntime(
     ): CaptureResult =
         suspendCancellableCoroutine { continuation ->
             val callback = ScreenshotCallback(bounds, screenBounds, includesOverlay = false, frame) { continuation.resume(it) }
-            service.takeScreenshotOfWindow(windowId, executor, callback)
+            service.takeScreenshotOfWindow(windowId, screenshotExecutor, callback)
         }
 
     private suspend fun captureDisplay(frame: PixelFrame): CaptureResult =
         suspendCancellableCoroutine { continuation ->
             // The whole display includes our own overlay (Android 11 to 13).
             val callback = ScreenshotCallback(null, screenBounds, includesOverlay = true, frame) { continuation.resume(it) }
-            service.takeScreenshot(Display.DEFAULT_DISPLAY, executor, callback)
+            service.takeScreenshot(Display.DEFAULT_DISPLAY, screenshotExecutor, callback)
         }
 
     /**
@@ -635,7 +636,7 @@ internal class ShieldRuntime(
             val answered: () -> Unit = { mainHandler.postAtFrontOfQueue(onAnswered) }
             val callback =
                 ScreenshotCallback(null, screenBounds, includesOverlay = false, frame, answered) { continuation.resume(it) }
-            service.takeScreenshot(Display.DEFAULT_DISPLAY, executor, callback)
+            service.takeScreenshot(Display.DEFAULT_DISPLAY, screenshotExecutor, callback)
             onRequested()
         }
 
