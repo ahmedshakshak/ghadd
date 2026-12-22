@@ -155,7 +155,7 @@ Ghadd: Gaze Guard helps Muslims lower their gaze. The screen shield uses the Acc
 - Screenshots are processed in memory on the device and discarded. The only exception is the optional "Help improve detection" switch (decision 0046): while it is on, the last minute of scaled-down screenshots, screen text and detection notes stays in private storage for a report. Nothing is sent by the app.
 - It does not change settings, install apps or grant permissions.
 
-**Data handling:** No data leaves the device through this service by itself. A debug report leaves it only when the user shares it through Android's share sheet. The app has no account and no analytics.
+**Data handling:** No data leaves the device through this service by itself. A debug report leaves it only when the user sends it by email or shares it through Android's share sheet. The app has no account and no analytics.
 
 **User control:** The user turns the service on in Android settings and off there. Home has a Pause button for the screen shield (15 minutes, 1 hour, a custom time, or until the user turns it back on). Its pause sheet links to Android's accessibility settings. A floating pause button, on by default, pauses the shield for 15 minutes with one tap and turns it back on with the next. The user can drag it to an X to hide it, or switch it off in Settings (decision 0058).
 

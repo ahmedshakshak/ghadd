@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- "Someone was missed?" on Home, and two lines on the last first-run screen. -->
 <resources>
-    <string name="missed_link">فات أحدٌ دون تغطية؟</string>
+    <string name="missed_link">ظهر شخص كان يجب إخفاؤه؟</string>
     <string name="missed_safety_desc">يبقى كل شخص جديد مغطّى حتى يُفحص.</string>
     <string name="missed_safety_on">مفعّل.</string>
     <string name="missed_safety_turn_on_desc">تشغيل «الفحص قبل الإظهار»</string>

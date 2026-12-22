@@ -1,6 +1,6 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields, and on 2026-12-20 the download fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields; amended by 0061: cover look fields; amended 2026-12-21: how each cover was clipped, then split, trimmed and skipped boxes)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields, and on 2026-12-20 the download fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields; amended by 0061: cover look fields; amended 2026-12-21: how each cover was clipped, then split, trimmed and skipped boxes; amended 2026-12-22: the note in the email, Send by email)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`, `SkipCounts`, `ShieldReportState`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`, `ShieldDiagnostics`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen and `ReportShare`, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
@@ -184,3 +184,16 @@ Decision 0039 (cover box tuning, 2026-12-21) splits covers, trims their trailing
 - Each capture adds `giantWeakSkipped`: giant weak boxes drawn with no cover.
 - The logcat capture line adds `skipped giant #12 spans 2 pictures`, `clipped #12 split 2 78%` and `trimmed #12 x5`.
 - No new personal data: counts only.
+
+## Amended (2026-12-22): the note in the email, and Send by email
+
+Ahmed, after sending a report: the note was only inside the zip, and Share listed every app before the email app.
+
+- **Send by email** is the main button of a saved report. It opens email apps only: `ACTION_SEND` with the zip, and a `mailto:` selector. The phone's only email app, or the user's default one, opens at once. With several and no default, Android asks once and offers "Always".
+- Without an email app, it opens the share sheet.
+- **Share** stays next to it for WhatsApp, Drive and other apps.
+- The email's text is the user's note. The zip still has `note.txt`.
+- The note on screen is saved before the zip is made. Before, both ran at once and the zip could miss the last edit.
+- The subject is "Ghadd report <id>" in every language. The support inbox has a filter on it, because reports went to Spam.
+- The user still presses send in the email app. The privacy policy and `docs/store/play-console.md` say so.
+- Sending time is the email app's: a report of 13 captures is 0.7 MB. Leaving out `boxes.jpg` would halve it, but the boxes are what a reviewer reads first.

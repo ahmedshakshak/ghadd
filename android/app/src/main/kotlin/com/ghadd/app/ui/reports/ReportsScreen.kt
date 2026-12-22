@@ -2,7 +2,7 @@ package com.ghadd.app.ui.reports
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -38,7 +38,7 @@ const val REPORT_MISS_TAG = "reports_report_miss"
 
 /**
  * Saved debug reports (decision 0046). Reached from Settings, Diagnostics and the "Report a miss"
- * notifications. Nothing leaves the phone until the user taps Share and picks an app.
+ * notifications. Nothing leaves the phone until the user sends a report, by email or with another app.
  */
 @Composable
 fun ReportsScreen(
@@ -77,7 +77,12 @@ fun ReportsScreen(
                     ReportRow(
                         item,
                         onNote = { viewModel.setNote(item.report.id, it) },
-                        onShare = { viewModel.share(item.report.id) { file -> context.shareReport(file, item.report.id) } },
+                        onEmail = { note ->
+                            viewModel.share(item.report.id, note) { file -> context.emailReport(file, item.report.id, note) }
+                        },
+                        onShare = { note ->
+                            viewModel.share(item.report.id, note) { file -> context.shareReport(file, item.report.id, note) }
+                        },
                         onDelete = { viewModel.delete(item.report.id) },
                     )
                 }
@@ -90,7 +95,8 @@ fun ReportsScreen(
 private fun ReportRow(
     item: ReportItem,
     onNote: (String) -> Unit,
-    onShare: () -> Unit,
+    onEmail: (String) -> Unit,
+    onShare: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
     val report = item.report
@@ -111,12 +117,10 @@ private fun ReportRow(
             label = { Text(stringResource(R.string.reports_note_label)) },
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (note != report.note) TextButton(onClick = { onNote(note) }) { Text(stringResource(R.string.reports_save_note)) }
-            OutlinedButton(onClick = {
-                if (note != report.note) onNote(note)
-                onShare()
-            }) { Text(stringResource(R.string.reports_share)) }
+            OutlinedButton(onClick = { onEmail(note) }) { Text(stringResource(R.string.reports_email)) }
+            TextButton(onClick = { onShare(note) }) { Text(stringResource(R.string.reports_share)) }
             TextButton(onClick = onDelete) { Text(stringResource(R.string.reports_delete)) }
         }
     }

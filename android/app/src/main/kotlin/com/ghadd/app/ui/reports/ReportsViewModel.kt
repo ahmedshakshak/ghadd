@@ -60,11 +60,15 @@ class ReportsViewModel(
         viewModelScope.launch { reports.delete(id) }
     }
 
-    /** Zips report [id], then hands the file to [share] on the main thread. */
+    /** Saves [note], zips report [id] with it, then hands the file to [share] on the main thread. */
     fun share(
         id: String,
+        note: String,
         share: (File) -> Unit,
     ) {
-        viewModelScope.launch { reports.zip(id)?.let(share) }
+        viewModelScope.launch {
+            reports.setNote(id, note)
+            reports.zip(id)?.let(share)
+        }
     }
 }

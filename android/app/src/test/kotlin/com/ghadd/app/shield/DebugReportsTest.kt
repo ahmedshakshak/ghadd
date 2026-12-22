@@ -8,14 +8,18 @@ import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import com.ghadd.app.R
 import com.ghadd.app.REPORTS_SHARE_DIR
+import com.ghadd.app.ui.reports.ReportsViewModel
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.feature.shield.report.CaptureFiles
 import com.ghadd.feature.shield.report.DebugReportStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -31,6 +35,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.zip.ZipFile
 
 /** Decision 0046: "Help improve detection" in the app. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -103,6 +108,29 @@ class DebugReportsTest {
             val info = Json.parseToJsonElement(File(root, "reports/${report.id}/report.json").readText()).jsonObject
             assertEquals(JsonPrimitive("MEN"), info["shield"]!!.jsonObject["target"])
             assertEquals(0, report.captures)
+        }
+
+    /** Ahmed, 2026-12-22: a note typed just before sending must be in the report. */
+    @Test
+    fun `sending a report saves the note on screen first`() =
+        runTest(UnconfinedTestDispatcher()) {
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+            try {
+                val reports = reports(testBuild = true)
+                reports.start(backgroundScope)
+                reports.store.add(capture())
+                val id = reports.reportMiss("old")!!.id
+                var sent: File? = null
+                ReportsViewModel(reports).share(id, "covers flicker") { sent = it }
+                val note =
+                    ZipFile(sent!!).use { zip ->
+                        val entry = zip.entries().asSequence().single { it.name.endsWith("/note.txt") }
+                        zip.getInputStream(entry).reader().readText()
+                    }
+                assertEquals("covers flicker", note)
+            } finally {
+                Dispatchers.resetMain()
+            }
         }
 
     @Test

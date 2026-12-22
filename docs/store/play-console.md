@@ -218,7 +218,7 @@ The shorter answer ("No data collected or shared") is not used. `docs/store/play
 | Question | Answer | Reason |
 | --- | --- | --- |
 | Does your app collect or share any of the required user data types? | Yes | DNS lookups carry web browsing history to a public resolver. Debug reports the user chooses to share (decision 0046). |
-| Is all of the user data collected by your app encrypted in transit? | Yes | DNS over HTTPS and HTTPS for downloads. A report goes through the app the user picks in the share sheet, such as email. |
+| Is all of the user data collected by your app encrypted in transit? | Yes | DNS over HTTPS and HTTPS for downloads. A report goes through the user's email app, or the app the user picks in the share sheet. |
 | Do you provide a way for users to request that their data is deleted? | Yes: by email (the privacy policy contact) | The developer holds only reports that users sent. The resolver keeps data under its own policy. |
 | Independent security review | No | |
 | Committed to the Play Families Policy | No | Not designed for children |
@@ -227,7 +227,7 @@ The shorter answer ("No data collected or shared") is not used. `docs/store/play
 
 For every type not listed here, answer "not collected". Do not tick a type for data that stays on the device.
 
-Debug reports (decision 0046) add three optional, user-initiated rows: screenshots, screen text and diagnostics. The "Help improve detection" switch is off by default in store builds. A report leaves the device only when the user taps Share and picks an app or person in Android's share sheet. An email app gets the support address and a subject filled in; the user still sends it. Nothing is sent automatically. For each of these rows answer: Collected: Yes. Shared: No. Processed ephemerally: No. Required or optional: Optional (the user can choose). Purpose: App functionality (finding and fixing detection mistakes).
+Debug reports (decision 0046) add three optional, user-initiated rows: screenshots, screen text and diagnostics. The "Help improve detection" switch is off by default in store builds. A report leaves the device only when the user taps Send by email, or Share and picks an app or person in Android's share sheet. An email gets the support address, a subject and the user's note filled in; the user still sends it. Nothing is sent automatically. For each of these rows answer: Collected: Yes. Shared: No. Processed ephemerally: No. Required or optional: Optional (the user can choose). Purpose: App functionality (finding and fixing detection mistakes).
 
 | Data type | Collected? | Shared? | Notes |
 | --- | --- | --- | --- |

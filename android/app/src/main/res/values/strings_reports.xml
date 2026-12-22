@@ -9,7 +9,7 @@
     </plurals>
 
     <string name="reports_title">Reports</string>
-    <string name="reports_intro">Right after the shield gets it wrong, tap Report a miss. Ghadd saves the last minute as a report. Reports stay on this phone and are deleted after 24 hours. Share sends one as a zip file to the app you choose.</string>
+    <string name="reports_intro">Right after the shield gets it wrong, tap Report a miss. Ghadd saves the last minute as a report. Reports stay on this phone and are deleted after 24 hours. Send by email opens your email app with the report and your note. Share sends it with another app.</string>
     <string name="reports_off">Switch on \"Help improve detection\" in Settings first. Then Ghadd keeps the last minute for a report.</string>
     <string name="reports_report_miss">Report a miss</string>
     <string name="reports_note_label">What went wrong? (optional)</string>
@@ -21,15 +21,16 @@
         <item quantity="other">%d screen checks</item>
     </plurals>
     <string name="reports_save_note">Save note</string>
+    <string name="reports_email">Send by email</string>
     <string name="reports_share">Share</string>
     <string name="reports_share_title">Send the report with</string>
     <string name="reports_delete">Delete</string>
 
-    <string name="diag_report_hint">Saves the last minute as a report. Add a note and share it from Reports.</string>
+    <string name="diag_report_hint">Saves the last minute as a report. Add a note and send it from Reports.</string>
 
     <string name="notif_reports_channel">Detection reports</string>
     <string name="notif_reports_title">Keeping the last minute for reports</string>
     <string name="notif_reports_text">Tap Report a miss right after the shield gets it wrong.</string>
     <string name="notif_report_saved_title">Report saved</string>
-    <string name="notif_report_saved_text">Tap to add a note or share it. It is deleted after 24 hours.</string>
+    <string name="notif_report_saved_text">Tap to add a note or send it. It is deleted after 24 hours.</string>
 </resources>

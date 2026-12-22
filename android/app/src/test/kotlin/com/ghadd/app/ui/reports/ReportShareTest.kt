@@ -8,6 +8,8 @@ import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,7 +28,7 @@ class ReportShareTest {
 
     @Test
     fun `email apps get the support address and a subject with the report id`() {
-        val send = reportShareIntent(context, zip, id)
+        val send = reportShareIntent(context, zip, id, "")
 
         assertEquals(Intent.ACTION_SEND, send.action)
         assertEquals("application/zip", send.type)
@@ -36,7 +38,7 @@ class ReportShareTest {
 
     @Test
     fun `the zip goes as a stream the chosen app may read`() {
-        val send = reportShareIntent(context, zip, id)
+        val send = reportShareIntent(context, zip, id, "")
 
         assertEquals(zip, IntentCompat.getParcelableExtra(send, Intent.EXTRA_STREAM, Uri::class.java))
         assertEquals(zip, send.clipData!!.getItemAt(0).uri)
@@ -44,11 +46,29 @@ class ReportShareTest {
     }
 
     @Test
-    @Config(qualifiers = "ar")
-    fun `the subject is in Arabic too`() {
-        val send = reportShareIntent(context, zip, id)
+    fun `the user's note is the email's text`() {
+        val send = reportShareIntent(context, zip, id, " covers flicker while scrolling ")
 
-        assertEquals("تقرير من تطبيق غضّ $id", send.getStringExtra(Intent.EXTRA_SUBJECT))
+        assertEquals("covers flicker while scrolling", send.getStringExtra(Intent.EXTRA_TEXT))
+        assertFalse(reportShareIntent(context, zip, id, " ").hasExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test
+    fun `send by email reaches email apps only, with the same zip and note`() {
+        val send = reportEmailIntent(context, zip, id, "a note")
+
+        assertEquals(Intent.ACTION_SENDTO, send.selector!!.action)
+        assertEquals("mailto", send.selector!!.data!!.scheme)
+        assertNull("a file type matches no mailto: filter", send.type)
+        assertEquals("a note", send.getStringExtra(Intent.EXTRA_TEXT))
+        assertEquals(zip, IntentCompat.getParcelableExtra(send, Intent.EXTRA_STREAM, Uri::class.java))
         assertArrayEquals(arrayOf("ghadd.support@gmail.com"), send.getStringArrayExtra(Intent.EXTRA_EMAIL))
+    }
+
+    /** The support inbox keeps mail with this subject out of Spam. */
+    @Test
+    @Config(qualifiers = "ar")
+    fun `the subject is the same in Arabic`() {
+        assertEquals("Ghadd report $id", reportShareIntent(context, zip, id, "").getStringExtra(Intent.EXTRA_SUBJECT))
     }
 }

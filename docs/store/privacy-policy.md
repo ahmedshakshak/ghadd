@@ -7,7 +7,7 @@
 ## English
 
 **Ghadd: Gaze Guard. Privacy policy.**
-Last updated: 20 December 2026
+Last updated: 22 December 2026
 
 **Short version.** Ghadd has no server, no account, no ads and no analytics. The developer receives no data from your phone, unless you choose to send a report. Your settings stay on your phone, unless you send a report. Three things use the network: block-list downloads, on slow phones one model download, and encrypted DNS lookups. All are explained below.
 
@@ -25,7 +25,7 @@ Last updated: 20 December 2026
 - Password fields are never read. Older parts of the minute are deleted as new ones come.
 - "Report a miss" saves that minute as a report, with a note if you write one. Ghadd keeps at most 20 reports and deletes each one after 24 hours.
 - Switching it off deletes the minute and every report at once.
-- A report leaves your phone only when you tap Share and choose an app or a person. Ghadd sends nothing by itself. If you choose an email app, Ghadd fills in the developer's address and a subject. You still decide whether to send it.
+- A report leaves your phone only when you send it yourself: with Send by email, or with Share and the app or person you choose. Ghadd sends nothing by itself. In an email, Ghadd fills in the developer's address, a subject and your note. You still decide whether to send it.
 - If you send a report to the developer, the developer uses it only to find and fix detection mistakes. It is deleted when it is no longer needed, or when you ask by email.
 
 ### What leaves your phone
@@ -35,7 +35,7 @@ Last updated: 20 December 2026
     **Your own DNS server (optional).** In Settings, Site filter, DNS server, you can choose a DNS-over-HTTPS server instead. Then allowed lookups go, encrypted, to that server. It sees the website names you look up and your IP address. Its own privacy policy applies. Cloudflare and Quad9 then get only two things. They get your server's name, so Ghadd can reach it, unless you enter an IP address. They also get the lookups your server does not answer. Before Ghadd saves the server, it sends the server one test lookup for `example.com`.
 2. **Block-list downloads.** Ghadd downloads updated block lists from GitHub (releases of `ahmedshakshak/ghadd`). GitHub sees your IP address and the app's User-Agent, as any website would. Ghadd sends no identifier, account or setting. GitHub's privacy statement applies.
 3. **One model download, on slow phones only.** On a phone where detection is slow, Ghadd downloads one more detection model, about 78 MB, from the same GitHub releases. It downloads only on Wi-Fi or another unmetered network, never on mobile data. GitHub sees your IP address and the app's User-Agent, as for the block lists. Ghadd sends no identifier, account or setting. Ghadd checks the file before it uses it.
-4. **Reports you share.** Only when you tap Share on a report (see above). It goes to the app or person you choose, through Android's share sheet.
+4. **Reports you share.** Only when you tap Send by email or Share on a report (see above). It goes through your email app, or to the app or person you choose in Android's share sheet.
 
 Nothing else leaves your phone.
 
@@ -69,7 +69,7 @@ If this policy changes, the new version will be here with a new date, and the ch
 ## العربية
 
 **غضّ: عونك على غضّ البصر. سياسة الخصوصية.**
-آخر تحديث: 20 ديسمبر 2026
+آخر تحديث: 22 ديسمبر 2026
 
 **باختصار.** ليس لغضّ خادم ولا حساب ولا إعلانات ولا أدوات تحليل. ولا يتلقّى المطوّر أي بيانات من هاتفك، إلا إذا اخترت إرسال تقرير. وتبقى إعداداتك على هاتفك، إلا إذا أرسلت تقريرًا. ويستخدم غضّ الشبكة لثلاثة أمور: تنزيل قوائم الحجب، وتنزيل نموذج واحد على الهواتف البطيئة، وطلبات DNS المشفّرة، ويأتي شرحها أدناه.
 
@@ -87,7 +87,7 @@ If this policy changes, the new version will be here with a new date, and the ch
 - لا تُقرأ حقول كلمات المرور أبدًا. وتُحذف الأجزاء الأقدم من الدقيقة كلما جاءت أجزاء جديدة.
 - زر «الإبلاغ عن خطأ» يحفظ تلك الدقيقة في تقرير، مع ملاحظة إن كتبتها. ولا يحتفظ غضّ بأكثر من 20 تقريرًا، ويحذف كل تقرير بعد 24 ساعة.
 - إيقاف المفتاح يحذف الدقيقة وكل التقارير فورًا.
-- لا يغادر التقرير هاتفك إلا إذا ضغطت على «مشاركة» واخترت تطبيقًا أو شخصًا. ولا يرسل غضّ شيئًا من تلقاء نفسه. وإذا اخترت تطبيق بريد إلكتروني، يملأ غضّ بريد المطوّر وموضوع الرسالة مسبقًا، ويبقى قرار الإرسال لك.
+- لا يغادر التقرير هاتفك إلا إذا أرسلته بنفسك: بزر «إرسال بالبريد»، أو بزر «مشاركة» مع التطبيق أو الشخص الذي تختاره. ولا يرسل غضّ شيئًا من تلقاء نفسه. وفي رسالة البريد يملأ غضّ مسبقًا بريد المطوّر وموضوع الرسالة وملاحظتك، ويبقى قرار الإرسال لك.
 - إذا أرسلت تقريرًا إلى المطوّر، فلا يستخدمه إلا لإيجاد أخطاء الكشف وإصلاحها. ويُحذف حين لا تبقى إليه حاجة، أو إذا طلبت ذلك بالبريد الإلكتروني.
 
 ### ما يغادر هاتفك
@@ -97,7 +97,7 @@ If this policy changes, the new version will be here with a new date, and the ch
     **خادم DNS الخاص بك (اختياري).** يمكنك بدلًا من ذلك اختيار خادم DNS عبر HTTPS، من «الإعدادات»، ثم «حجب المواقع»، ثم «خادم DNS». وحينها تُرسَل الطلبات المسموح بها مشفّرةً إلى ذلك الخادم. ويرى هذا الخادم أسماء المواقع التي يسأل عنها هاتفك وعنوان IP الخاص بك، وتسري عليه سياسة الخصوصية الخاصة به. ولا يصل إلى Cloudflare وQuad9 حينها إلا أمران. الأول اسم خادمك، ليتمكّن غضّ من الوصول إليه، إلا إذا أدخلت عنوان IP. والثاني الطلبات التي لا يجيب عنها خادمك. وقبل أن يحفظ غضّ الخادم، يرسل إليه طلب اختبار واحدًا عن `example.com`.
 2. **تنزيل قوائم الحجب.** يُنزّل غضّ قوائم الحجب المحدّثة من GitHub (إصدارات المستودع `ahmedshakshak/ghadd`). ويرى GitHub عنوان IP الخاص بك وترويسة User-Agent الخاصة بالتطبيق، كما يراهما أي موقع آخر. ولا يرسل غضّ أي معرِّف أو حساب أو إعداد. ويسري بيان الخصوصية الخاص بـGitHub.
 3. **تنزيل نموذج واحد، على الهواتف البطيئة فقط.** على الهاتف الذي يكون فيه الكشف بطيئًا، يُنزّل غضّ نموذج كشف إضافيًا واحدًا، بحجم 78 ميغابايت تقريبًا، من إصدارات GitHub نفسها. ولا يُنزّله إلا عبر شبكة Wi-Fi أو أي شبكة غير محدودة الاستهلاك، ولا يُنزّله عبر بيانات الجوّال أبدًا. ويرى GitHub عنوان IP الخاص بك وترويسة User-Agent الخاصة بالتطبيق، كما في قوائم الحجب. ولا يرسل غضّ أي معرِّف أو حساب أو إعداد. ويتحقّق غضّ من الملف قبل استخدامه.
-4. **التقارير التي شاركتها.** فقط إذا ضغطت على «مشاركة» في تقرير (التفاصيل أعلاه). ويذهب التقرير إلى التطبيق أو الشخص الذي اخترته، عبر قائمة المشاركة في أندرويد.
+4. **التقارير التي شاركتها.** فقط إذا ضغطت على «إرسال بالبريد» أو «مشاركة» في تقرير (التفاصيل أعلاه). ويذهب التقرير عبر تطبيق البريد، أو إلى التطبيق أو الشخص الذي اخترته في قائمة المشاركة في أندرويد.
 
 لا يغادر هاتفك شيء آخر.
 
