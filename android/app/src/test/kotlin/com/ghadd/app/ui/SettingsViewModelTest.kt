@@ -192,15 +192,11 @@ class SettingsViewModelTest {
     @Test
     fun `every advanced part can be switched and is stored`() {
         vm.setAdWithNobody(AdWithNobody.KEEP_COVERED)
-        vm.setAdCloseHole(false)
-        vm.setAdCornerPeek(false)
         vm.setCoverFirstSponsored(false)
         vm.setCoverFirstShortVideoStart(false)
         vm.setCoverAds(false)
         val s = store.state.value!!
         assertEquals(AdWithNobody.KEEP_COVERED, s.adWithNobody)
-        assertFalse(s.adCloseHole)
-        assertFalse(s.adCornerPeek)
         assertFalse(s.coverFirstSponsored)
         assertFalse(s.coverFirstShortVideoStart)
         assertFalse(s.coverAds)

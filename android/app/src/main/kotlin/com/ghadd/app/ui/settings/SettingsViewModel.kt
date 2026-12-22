@@ -23,6 +23,7 @@ import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.CoverLook
 import com.ghadd.core.model.Distribution
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.core.model.YouTubeRestriction
@@ -54,6 +55,14 @@ data class SettingsUiState(
     val dnsServerFailing: Boolean = false,
     /** Decision 0055: one gender-model run on this phone, in ms. Null until the shield's models are open. */
     val genderModelMillis: Long? = null,
+    /** Decision 0057: the download of the faster gender model, on slow phones. Null until the shield's models are open. */
+    val gpuDownload: GpuDownloadStatus? = null,
+)
+
+/** What the shield knows about this phone. */
+private data class PhoneSpeed(
+    val genderModelMillis: Long?,
+    val gpuDownload: GpuDownloadStatus?,
 )
 
 /**
@@ -109,10 +118,10 @@ class SettingsViewModel(
             combine(
                 vpnDetails,
                 appPrefs?.state?.map { it.themeChoice } ?: flowOf(ThemeChoice.SYSTEM),
-                shield?.genderModelMillis ?: flowOf(null),
+                combine(shield?.genderModelMillis ?: flowOf(null), shield?.gpuDownload ?: flowOf(null), ::PhoneSpeed),
                 ::Triple,
             ),
-        ) { s, lang, m, saved, (details, theme, genderMillis) ->
+        ) { s, lang, m, saved, (details, theme, speed) ->
             SettingsUiState(
                 s?.asRun(coverFirstSupported, adCoverAllowed),
                 lang,
@@ -121,7 +130,8 @@ class SettingsViewModel(
                 keepReports = s?.keepsReports(testBuild) ?: testBuild,
                 reportCount = saved.size,
                 dnsServerFailing = details.dnsServerFailing,
-                genderModelMillis = genderMillis,
+                genderModelMillis = speed.genderModelMillis,
+                gpuDownload = speed.gpuDownload,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
@@ -158,9 +168,8 @@ class SettingsViewModel(
 
     fun setAdWithNobody(choice: AdWithNobody) = change { it.copy(adWithNobody = choice) }
 
-    fun setAdCloseHole(on: Boolean) = change { it.copy(adCloseHole = on) }
-
-    fun setAdCornerPeek(on: Boolean) = change { it.copy(adCornerPeek = on) }
+    /** OK on the note that the hole and the corner peek are always on (decision 0047, amended 2026-12-22). */
+    fun adWaysOutSeen() = change { it.withAdWaysOutSeen() }
 
     /** Off is refused when it is the last special case left with the switch off (decision 0059). */
     fun setCoverFirstSponsored(on: Boolean) = changePart { it.copy(coverFirstSponsored = on) }

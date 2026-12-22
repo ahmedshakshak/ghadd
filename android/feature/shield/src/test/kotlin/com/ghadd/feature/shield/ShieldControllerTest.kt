@@ -1075,6 +1075,99 @@ class ShieldControllerTest {
             )
         }
 
+    /** Decision 0053, amended 2026-12-22: not sure keeps an ad covered while the checks go on, but never for good. */
+    @Test
+    fun `with safety check first off an ad with someone not sure stays covered until the checks are sure`() =
+        runTest {
+            val h = harness()
+            h.platform.textured = true
+            h.classifier.answer = { GenderResult(Gender.MALE, 0.8f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT, safetyCheckFirst = null))
+            h.controller.onWindowChanged(app, adActivity, 7, true)
+            advanceTimeBy(6_000)
+            assertEquals(
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            h.classifier.answer = { GenderResult(Gender.MALE, 0.95f) }
+            advanceTimeBy(3_000)
+            assertNull("sure he is a man: the ad shows", h.platform.scene.shroud)
+            assertTrue(
+                h.platform.scene.patches
+                    .isEmpty(),
+            )
+            // Someone new Ghadd is not sure about, in the ad that shows: only their box is covered.
+            val other = BoundingBox(600f, 1300f, 900f, 2000f)
+            h.detector.detections = listOf(Detection(person, 0.9f), Detection(other, 0.9f))
+            h.classifier.answer = { GenderResult(Gender.MALE, 0.8f) }
+            advanceTimeBy(2_000)
+            assertNull(h.platform.scene.shroud)
+            assertEquals(1, h.platform.scene.patches.size)
+            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.9f) }
+            advanceTimeBy(1_000)
+            assertEquals(
+                "a woman covers the ad for good",
+                ShroudReason.AD,
+                h.platform.scene.shroud
+                    ?.reason,
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    /** Decision 0053, amended 2026-12-22: the start of a Reel, but not someone who comes later in it. */
+    @Test
+    fun `with safety check first off a person not sure at the start of a short video stays covered, a later one shows`() =
+        runTest {
+            val h = harness()
+            val youTube = "com.google.android.youtube"
+            val player = SnapshotNode(null, null, "com.google.android.youtube:id/reel_recycler", null, false, screen, emptyList())
+            h.platform.tree = TreeSnapshot(youTube, node(children = listOf(player)))
+            h.classifier.answer = { GenderResult(Gender.MALE, 0.8f) }
+            h.start(settings(mode = ShieldMode.SMART_STRICT, safetyCheckFirst = null))
+            h.controller.onWindowChanged(youTube, "WatchWhileActivity", 7, true)
+            advanceTimeBy(1_500)
+            assertEquals(1, h.platform.scene.patches.size)
+            advanceTimeBy(5_000)
+            val later = BoundingBox(600f, 1300f, 900f, 2000f)
+            h.detector.detections = listOf(Detection(person, 0.9f), Detection(later, 0.9f))
+            h.controller.onContentChanged(youTube, 7, structural = true) { true }
+            advanceTimeBy(1_000)
+            assertTrue(
+                "${h.platform.scene.patches}",
+                h.platform.scene.patches
+                    .single()
+                    .box
+                    .let { it.intersection(person) == person.area },
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `with safety check first off a person not sure stays covered inside a sponsored post only`() =
+        runTest {
+            val (h, feed) = fbHarness()
+            h.controller.updateSettings(settings(mode = ShieldMode.SMART_STRICT, safetyCheckFirst = null))
+            h.classifier.answer = { GenderResult(Gender.MALE, 0.8f) }
+            val inPost = BoundingBox(100f, 1400f, 400f, 2000f)
+            h.detector.detections = listOf(Detection(BoundingBox(100f, 400f, 400f, 900f), 0.9f), Detection(inPost, 0.9f))
+            feed.add(200f, label = "2h")
+            feed.add(1_200f)
+            h.controller.onWindowChanged(facebook, fbMain, 7, true)
+            advanceTimeBy(1_500)
+            assertTrue(
+                "${h.platform.scene.patches}",
+                h.platform.scene.patches
+                    .single()
+                    .box
+                    .let { it.intersection(inPost) == inPost.area },
+            )
+            h.controller.onWindowChanged(app, "MainActivity", 8, true)
+            advanceUntilIdle()
+        }
+
     /**
      * Items 15 and 23: an ad with nobody to hide settles for 2 s and 3 checks, then is shown. It is
      * checked as often as Android allows while it settles and while it shows.
@@ -2772,14 +2865,12 @@ class ShieldControllerTest {
     fun `with the switch off the ad settings apply as with the switch on`() =
         runTest {
             val h = harness()
-            h.sink.recording = true
             h.platform.textured = true
             h.detector.detections = emptyList()
             val stored =
                 settings(mode = ShieldMode.SMART_STRICT).copy(
                     hidePeople = false,
                     adWithNobody = AdWithNobody.KEEP_COVERED,
-                    adCloseHole = false,
                 )
             h.start(stored)
             h.controller.onWindowChanged(app, adActivity, 7, true)
@@ -2789,9 +2880,7 @@ class ShieldControllerTest {
                 h.platform.scene.shroud
                     ?.reason,
             )
-            assertTrue("people are checked, also with the X hole off", h.detector.calls > 0)
-            assertTrue("${h.sink.notes}", h.sink.notes.contains("skip x_hole_off $app"))
-            assertTrue("${h.sink.notes}", h.sink.notes.none { it.startsWith("ad x ") })
+            assertTrue("people are checked", h.detector.calls > 0)
             h.controller.onWindowChanged(app, "MainActivity", 8, true)
             advanceUntilIdle()
         }
@@ -2857,8 +2946,9 @@ class ShieldControllerTest {
             advanceUntilIdle()
         }
 
+    /** Decision 0047, amended 2026-12-22: settings stored with the old switches off open both ways out again. */
     @Test
-    fun `with the X hole off no corner is searched and no close button gets a hole`() =
+    fun `the hole over the X and the corner peek work with their old switches stored off`() =
         runTest {
             val h = harness()
             h.sink.recording = true
@@ -2866,64 +2956,20 @@ class ShieldControllerTest {
             h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
             val close = BoundingBox(980f, 60f, 1060f, 140f)
             h.platform.tree = TreeSnapshot(app, node(children = listOf(node(text = "Close", clickable = true, bounds = close))))
-            h.platform.density = 2.625f
-            h.platform.paint = { drawCloseButton(it, cx = 500, cy = 60) }
             h.start(settings(mode = ShieldMode.SMART_STRICT).copy(adCloseHole = false, adCornerPeek = false))
             h.controller.onWindowChanged(app, adActivity, 7, true)
             repeat(3) {
                 h.controller.onContentChanged(app, 7, structural = true) { true }
                 advanceTimeBy(1_000)
             }
-            assertEquals(
-                ShroudReason.AD,
-                h.platform.scene.shroud
-                    ?.reason,
-            )
             assertTrue(
+                "${h.platform.scene}",
                 h.platform.scene.shroud!!
                     .cutouts
-                    .isEmpty(),
+                    .any { it.intersection(close) > 0f },
             )
-            assertTrue("${h.sink.notes}", h.sink.notes.none { it.startsWith("ad x ") || it.startsWith("ad tree ") })
-            assertTrue("${h.sink.notes}", h.sink.notes.contains("skip x_hole_off $app"))
-            // Both ways off: the edges after the delay remain.
-            advanceTimeBy(30_000)
-            assertEquals(
-                OverlayLayout.edgesUncovered(screen),
-                h.platform.scene.shroud!!
-                    .bounds,
-            )
-            assertTrue(
-                h.platform.scene.shroud!!
-                    .cutouts
-                    .isEmpty(),
-            )
-            h.controller.onWindowChanged(app, "MainActivity", 8, true)
-            advanceUntilIdle()
-        }
-
-    @Test
-    fun `with the corner peek off the corners of a covered ad stay closed`() =
-        runTest {
-            val h = harness()
-            h.sink.recording = true
-            h.platform.textured = true
-            h.classifier.answer = { GenderResult(Gender.FEMALE, 0.99f) }
-            h.start(settings(mode = ShieldMode.SMART_STRICT).copy(adCornerPeek = false))
-            h.controller.onWindowChanged(app, adActivity, 7, true)
-            advanceTimeBy(8_000)
-            assertEquals(
-                ShroudReason.AD,
-                h.platform.scene.shroud
-                    ?.reason,
-            )
-            assertTrue(
-                h.platform.scene.shroud!!
-                    .cutouts
-                    .isEmpty(),
-            )
-            assertTrue("${h.sink.notes}", h.sink.notes.contains("skip corner_peek_off $app"))
-            assertTrue("${h.sink.notes}", h.sink.notes.none { it.startsWith("ad corners open") })
+            advanceTimeBy(5_000)
+            assertTrue("${h.sink.notes}", h.sink.notes.any { it.startsWith("ad corners open") })
             h.controller.onWindowChanged(app, "MainActivity", 8, true)
             advanceUntilIdle()
         }
@@ -3850,9 +3896,9 @@ class ShieldControllerTest {
             assertEquals(false, entry.safetyCheckFirst)
             assertEquals(true, entry.lightMode)
             assertEquals(false, entry.coverRest)
-            // Safety check first off: a person not decided yet shows while checked, as with the switch on.
+            // The start of a Reel is a risky moment: not decided yet stays covered, as with the switch on.
             assertEquals(
-                HideRule.CHECKING,
+                HideRule.NOT_SURE_YET,
                 entry.analysis.tracks
                     .single()
                     .rule,
@@ -3940,7 +3986,7 @@ class ShieldControllerTest {
         }
 
     @Test
-    fun `only people not sure yet get one more peek, then safety check first decides`() =
+    fun `only people not sure yet get one more peek, then the ad stays covered`() =
         runTest {
             for (safety in listOf(true, false)) {
                 val h = oldPhone(settings(mode = ShieldMode.SMART_STRICT, safetyCheckFirst = safety))
@@ -3955,16 +4001,12 @@ class ShieldControllerTest {
                 )
                 advanceTimeBy(2_200)
                 assertEquals("safety $safety", 2, h.platform.peeks)
-                if (safety) {
-                    assertEquals(
-                        LabelText.AD_STAYS_COVERED,
-                        h.platform.scene.shroud!!
-                            .label!!
-                            .text,
-                    )
-                } else {
-                    assertNull(h.platform.scene.shroud)
-                }
+                assertEquals(
+                    LabelText.AD_STAYS_COVERED,
+                    h.platform.scene.shroud!!
+                        .label!!
+                        .text,
+                )
                 advanceTimeBy(4_000)
                 assertEquals("never a third peek", 2, h.platform.peeks)
                 h.controller.onWindowChanged(app, "MainActivity", 8, true)

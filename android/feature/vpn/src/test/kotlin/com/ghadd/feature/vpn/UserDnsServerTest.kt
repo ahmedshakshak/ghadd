@@ -422,7 +422,13 @@ class UserDnsServerTest {
 
     @Test
     fun `an address with no path passes with the default path and is saved with it`() {
-        for (typed in listOf("https://dns.example.com", "https://dns.example.com/", " https://dns.example.com{?dns}")) {
+        for (typed in listOf(
+            "https://dns.example.com",
+            "https://dns.example.com/",
+            " https://dns.example.com{?dns}",
+            "dns.example.com",
+            "dns.example.com/",
+        )) {
             val asked = mutableListOf<String>()
             val result = runBlocking { defaultPathCheck(asked, answers = true).check(typed) }
             assertEquals(typed, DnsServerCheckResult.Ok(URL), result)

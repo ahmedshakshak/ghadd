@@ -506,7 +506,6 @@ internal class ShieldController(
      */
     private val peopleOn: Boolean get() = settings?.hidePeople != false
     private val adsOn: Boolean get() = adCoverAllowed && settings?.coverAds != false
-    private val holeOn: Boolean get() = settings?.adCloseHole != false
 
     /**
      * With no models the shield still covers HIGH-risk screens first (fail closed, decision 0036).
@@ -542,10 +541,6 @@ internal class ShieldController(
         // Decision 0049: a mode or a switch that ends Sponsored cover-first ends the post covers.
         if (risk?.sponsoredFrames.isNullOrEmpty()) posts.clear()
         if (risk?.sponsoredLabels.isNullOrEmpty()) sponsoredKeys = emptyList()
-        if (!holeOn && adCover != null) {
-            resetCloseButtons()
-            adCover?.onCloseButton(null)
-        }
         updateAdCover()
         syncChecking()
         refresh()
@@ -1678,12 +1673,10 @@ internal class ShieldController(
                         s.closeButtonDelay,
                         screen.rewarded,
                         keepCovered = keep,
-                        cornerPeek = s.adCornerPeek,
                         // Decision 0060: one peek decides on Android 11 to 13.
                         settleChecks = if (adPeek) 1 else AdCoverController.SETTLE_CHECKS,
                     )
                 adCover = ad
-                if (!holeOn) logSkip(foregroundPackage, SkipReason.X_HOLE_OFF)
                 // Decision 0049: the ad covers the app area; the posts are found again when it ends.
                 posts.clear()
                 peekNote = null
@@ -1777,7 +1770,7 @@ internal class ShieldController(
         val plan = peekPlan ?: return
         if (shot.coverInFrame) peekSawCover = true
         val attempt = plan.peeks + 1
-        val verdict = plan.onPeek(finding, clock.nowMillis(), settings?.safetyCheckFirstEffective != false)
+        val verdict = plan.onPeek(finding, clock.nowMillis())
         when (verdict) {
             PeekVerdict.KEEP_COVERED -> ad.onChecked(CheckResult.FLAGGED)
             PeekVerdict.UNCOVER -> ad.onChecked(CheckResult.SAFE)
@@ -1854,6 +1847,7 @@ internal class ShieldController(
         val window = if (apiLevel >= MIN_WINDOW_CAPTURE_API) windowId else null
         val shroudAtCapture = shroudReason()
         val region = peopleRegion(special)
+        val risky = riskyMoments()
         // Decision 0061: what our overlay shows now, in case the frame shows it (Android 11 to 13).
         val drawnAtStart = drawnCovers()
         val postsAtStart = posts.associateWith { it.box }
@@ -1899,7 +1893,7 @@ internal class ShieldController(
                 epoch = epoch,
                 held = heldBoxes(),
                 // Item 27: every capture under the ad cover is searched, also after the tree found a button (log).
-                findCloseGlyph = adCovering() && holeOn,
+                findCloseGlyph = adCovering(),
                 motion = frameMotion,
                 hideThreshold = settings.hideThreshold,
                 marks = settings.showDetections,
@@ -1908,6 +1902,7 @@ internal class ShieldController(
                 density = platform.density,
                 region = region,
                 safetyCheckFirst = settings.safetyCheckFirstEffective,
+                risky = risky,
                 light = settings.lightMode.isOn(genderModelMillis),
                 coverRest = settings.coverRestEffective,
                 blur = blurSpec,
@@ -2010,6 +2005,19 @@ internal class ShieldController(
     private fun peopleRegion(special: SpecialCase?): List<BoundingBox>? {
         if (special != SpecialCase.SPONSORED || risk?.sponsoredFrames.isNullOrEmpty()) return null
         return posts.map { it.box }
+    }
+
+    /**
+     * Decision 0053, amended 2026-12-22: where a person not decided yet stays covered in this capture:
+     * everywhere in a full-screen ad, at the start of a Reel or Short, and for a Sponsored label with
+     * no frame; else inside the Sponsored posts.
+     */
+    private fun riskyMoments(): List<BoundingBox> {
+        val risk = risk ?: return emptyList()
+        val everywhere =
+            risk.specialCase == SpecialCase.AD ||
+                risk.assess(clock.nowMillis()).reason.let { it == RiskReason.SHORT_VIDEO_START || it == RiskReason.SPONSORED_POST }
+        return if (everywhere) listOf(platform.screenBounds) else posts.map { it.box }
     }
 
     /** Decision 0059, debug mode: `capture people_off <case> <package>`, rate-limited like the skip lines. */
@@ -2191,7 +2199,9 @@ internal class ShieldController(
      * in a row with nobody to hide (no one, or only people shown by the hide policy) on frames
      * with content. A person who needs hiding (a target answer, or still unsure after two frames,
      * or anyone under All people) flags it: covered until the ad screen closes, also after a
-     * reveal, where any hidden person flags it at once. A check also looks for an unlabeled close button.
+     * reveal, where any hidden person flags it at once. With Safety check first off, people who are
+     * only not decided yet do not flag it: the ad, or their own box once it shows, stays covered while
+     * the checks go on (decision 0053, amended 2026-12-22). A check also looks for an unlabeled close button.
      * Decision 0060: on Android 11 to 13 a covered ad is decided by its peeks ([shot]). Once shown,
      * it follows the Android 14 rules.
      */
@@ -2203,6 +2213,7 @@ internal class ShieldController(
     ) {
         val revealed = ad.state == CoverState.Revealed
         val hideAll = settings.hideAllPeople || settings.genderTarget == GenderTarget.BOTH
+        val onlyNotSure = !settings.safetyCheckFirstEffective && analysis.hidden.all { it.rule == HideRule.NOT_SURE_YET }
         when {
             shot != null -> {
                 val finding = PeekFinding.of(analysis.hidden.map { it.rule }, analysis.shownRules, frameBlank)
@@ -2215,6 +2226,7 @@ internal class ShieldController(
             }
             // Item 23: a blank or black frame is the ad loading; it proves nothing.
             analysis.hidden.isEmpty() -> ad.onChecked(if (frameBlank && !revealed) CheckResult.UNSURE else CheckResult.SAFE)
+            onlyNotSure -> ad.onChecked(CheckResult.UNSURE)
             // Once shown, anyone who needs hiding covers the ad again, for good (item 15, option B).
             revealed || hideAll -> ad.onChecked(CheckResult.FLAGGED)
             analysis.hidden.any { it.rule == HideRule.TARGET_VOTE || it.settled } -> ad.onChecked(CheckResult.FLAGGED)
@@ -2290,7 +2302,7 @@ internal class ShieldController(
         if (sponsored && !sponsoredOn) logSkip(pkg, SkipReason.SPONSORED_OFF)
         if (shortVideo && !shortVideoOn) logSkip(pkg, SkipReason.SHORT_VIDEO_OFF)
         val smartTriggers = (sponsored && sponsoredOn) || (shortVideo && shortVideoOn)
-        if ((adCover != null && holeOn) || smartTriggers) {
+        if (adCover != null || smartTriggers) {
             if (treeEventsSince == null) treeEventsSince = atMillis
             treeScheduler.onScreenChanged()
         }
@@ -2315,7 +2327,7 @@ internal class ShieldController(
             requestCapture(urgent = true)
         }
         val ad = adCover
-        if (ad != null && closeFinder != null && holeOn) {
+        if (ad != null && closeFinder != null) {
             val screen = platform.screenBounds
             val found = closeFinder.best(snapshot.root, screen.width.toInt(), screen.height.toInt())
             val button = found?.bounds
@@ -2568,11 +2580,7 @@ internal class ShieldController(
         ad: AdCoverController,
         area: BoundingBox,
     ): List<BoundingBox> {
-        if (!ad.cornersOpen) {
-            // Decision 0047: the user switched the corner peek off.
-            if (ad.cornersDue) logSkip(foregroundPackage, SkipReason.CORNER_PEEK_OFF)
-            return emptyList()
-        }
+        if (!ad.cornersOpen) return emptyList()
         val people = patches.mapNotNull { OverlayLayout.patchRect(it.box, area) }
         val peeks = OverlayLayout.cornerPeeks(drawArea(area), PEEK_DP * platform.density, people)
         val line = peeks.withIndex().joinToString(" ") { (i, p) -> if (p != null) Corner.entries[i].code else "-" }

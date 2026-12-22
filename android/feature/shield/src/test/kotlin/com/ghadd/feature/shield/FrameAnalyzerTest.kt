@@ -109,6 +109,27 @@ class FrameAnalyzerTest {
         assertEquals(3, classifier.classified.size)
     }
 
+    /** Decision 0053, amended 2026-12-22: a risky moment covers people not decided yet, until decided. */
+    @Test
+    fun `in a risky moment a person not decided yet stays covered until decided, also after it`() {
+        val outside = BoundingBox(100f, 1300f, 400f, 1900f)
+        detector.detections = listOf(Detection(person, 0.9f), Detection(outside, 0.9f))
+        classifier.answer = { GenderResult(Gender.MALE, 0.8f) }
+        val post = listOf(BoundingBox(0f, 0f, 1080f, 1200f))
+        val moment = analyzer.analyze(frame, checkingRequest().copy(risky = post))
+        assertEquals(listOf(person), moment.hidden.map { it.box })
+        assertEquals(HideRule.NOT_SURE_YET, moment.hidden.single().rule)
+        assertEquals("outside it, not sure shows", listOf(HideRule.CHECKING), moment.shownRules)
+        val after = analyzer.analyze(changed(), checkingRequest())
+        assertEquals("still covered after the moment", listOf(person), after.hidden.map { it.box })
+        classifier.answer = { GenderResult(Gender.MALE, 0.95f) }
+        analyzer.analyze(changed(), checkingRequest())
+        assertTrue("two sure answers show him", analyzer.analyze(changed(), checkingRequest()).hidden.isEmpty())
+        // Another app in front: nothing is remembered.
+        classifier.answer = { GenderResult(Gender.MALE, 0.8f) }
+        assertTrue(analyzer.analyze(changed(), checkingRequest().copy(epoch = 2)).hidden.isEmpty())
+    }
+
     @Test
     fun `with safety check first off all people are still hidden at once`() {
         val all = analyzer.analyze(frame, checkingRequest().copy(target = GenderTarget.BOTH, hideAllPeople = true))

@@ -54,7 +54,7 @@ sealed interface CoverState {
  * [PEEK_AFTER_MILLIS] the corners open (item 27). Never taps anything. Not thread-safe.
  *
  * Decision 0047: with [keepCovered] the ad is flagged from the start, so it stays covered until it
- * ends: the user chose "Keep it covered to the end". With [cornerPeek] off the corners never open.
+ * ends: the user chose "Keep it covered to the end".
  * Decision 0060: Android 11 to 13 peek at the ad instead of checking it 3 times, so one safe check
  * there reveals it ([settleChecks] 1). The 2 s still hold.
  */
@@ -63,7 +63,6 @@ class AdCoverController(
     private val closeButtonDelay: CloseButtonDelay,
     rewarded: Boolean = false,
     keepCovered: Boolean = false,
-    private val cornerPeek: Boolean = true,
     private val settleChecks: Int = SETTLE_CHECKS,
 ) {
     init {
@@ -91,13 +90,10 @@ class AdCoverController(
      * it is covered, and stay open until it ends, so the user can find a Close button no check found.
      * The shield keeps a corner closed while a hidden person reaches into it.
      */
-    val cornersOpen: Boolean get() = cornerPeek && cornersDue
+    val cornersOpen: Boolean get() = isCovered && clock.nowMillis() - startedAt >= PEEK_AFTER_MILLIS
 
     /** Item 27: when the corners open, while the ad is covered and they are still closed; else null. */
-    val cornersOpenAtMillis: Long? get() = if (cornerPeek && isCovered && !cornersOpen) startedAt + PEEK_AFTER_MILLIS else null
-
-    /** The corners would be open now if the user had not switched the corner peek off (decision 0047). */
-    val cornersDue: Boolean get() = isCovered && clock.nowMillis() - startedAt >= PEEK_AFTER_MILLIS
+    val cornersOpenAtMillis: Long? get() = if (isCovered && !cornersOpen) startedAt + PEEK_AFTER_MILLIS else null
 
     private val isCovered: Boolean get() = !ended && (flagged || !revealed)
 

@@ -6,7 +6,7 @@ import java.net.IDN
 enum class DnsServerUrlProblem {
     EMPTY,
 
-    /** Not `https://`. Plain DNS and plain HTTP would send lookups unencrypted. */
+    /** Another protocol than `https://`. Plain DNS and plain HTTP would send lookups unencrypted. */
     NOT_HTTPS,
     BAD_HOST,
     BAD_PORT,
@@ -31,8 +31,8 @@ sealed interface DnsServerUrlCheck {
 
 /**
  * A DNS-over-HTTPS address the user chose (decision 0048): `https://host[:port]/path`. [host] is a
- * name or an IP literal, without brackets. [url] is the normal form that is stored. Checking it
- * never does a network lookup.
+ * name or an IP literal, without brackets. [url] is the normal form that is stored. An address with
+ * no protocol gets `https://`. Checking it never does a network lookup.
  */
 data class DnsServerUrl(
     val url: String,
@@ -44,14 +44,18 @@ data class DnsServerUrl(
         /** RFC 8484 URI templates end with this. Providers often list them in that form. */
         private const val TEMPLATE_SUFFIX = "{?dns}"
         private const val SCHEME = "https://"
+
+        /** A protocol the user typed, such as `http://` or `tls://`. Not a port (`name:8443`) and not an IPv6 address. */
+        private val PROTOCOL = Regex("^[A-Za-z][A-Za-z0-9+-]*:(?![0-9:])")
         private const val DEFAULT_PORT = 443
         private const val MAX_PORT = 65_535
         private const val MAX_HOST = 253
         private const val MAX_LABEL = 63
 
         fun check(input: String): DnsServerUrlCheck {
-            val text = input.trim().removeSuffix(TEMPLATE_SUFFIX)
-            if (text.isEmpty()) return invalid(DnsServerUrlProblem.EMPTY)
+            val typed = input.trim().removeSuffix(TEMPLATE_SUFFIX)
+            if (typed.isEmpty()) return invalid(DnsServerUrlProblem.EMPTY)
+            val text = if (PROTOCOL.containsMatchIn(typed)) typed else SCHEME + typed
             if (!text.startsWith(SCHEME, ignoreCase = true)) return invalid(DnsServerUrlProblem.NOT_HTTPS)
             if (text.length > MAX_LENGTH || text.any { it.isWhitespace() || it in "?#@\\" }) {
                 return invalid(DnsServerUrlProblem.INVALID)

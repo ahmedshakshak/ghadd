@@ -1,5 +1,6 @@
 package com.ghadd.app.integration
 
+import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.feature.shield.ShieldState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -23,6 +24,9 @@ interface ShieldStatus {
     /** Decision 0055: one gender-model run on this phone, in ms, once the shield's models are open. Null before. */
     val genderModelMillis: Flow<Long?> get() = flowOf(null)
 
+    /** Decision 0057: the Wi-Fi download of the gender model for the graphics chip, on slow phones. Null before the first check. */
+    val gpuDownload: Flow<GpuDownloadStatus?> get() = flowOf(null)
+
     /** Stops captures and covers for [duration], or until [resume] when it is null. The service stays on. */
     fun pause(duration: Duration?) = Unit
 
@@ -37,6 +41,7 @@ class ServiceShieldStatus : ShieldStatus {
     override val state: Flow<ShieldState> = ShieldServiceStatus.state
     override val lastApp: Flow<String?> = ShieldServiceStatus.lastApp
     override val genderModelMillis: Flow<Long?> = ShieldServiceStatus.genderModelMillis
+    override val gpuDownload: Flow<GpuDownloadStatus?> = ShieldServiceStatus.gpuDownload
 
     override fun pause(duration: Duration?) = ShieldServiceStatus.pause(duration)
 

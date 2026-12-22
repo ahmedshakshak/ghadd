@@ -21,6 +21,7 @@ import com.ghadd.app.ui.common.GroupCard
 import com.ghadd.app.ui.common.GroupLabel
 import com.ghadd.app.ui.common.HideChoice
 import com.ghadd.app.ui.common.Hint
+import com.ghadd.app.ui.common.InfoCard
 import com.ghadd.app.ui.common.RadioRow
 import com.ghadd.app.ui.common.RowDivider
 import com.ghadd.app.ui.common.ScreenScaffold
@@ -29,13 +30,16 @@ import com.ghadd.app.ui.common.SwitchRow
 import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GpuDownloadPhase
+import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
+import kotlin.math.roundToInt
 
 const val HIDE_PEOPLE_TAG = "advanced_hide_people"
 const val COVER_ADS_TAG = "advanced_cover_ads"
 const val PAUSE_INSTEAD_TAG = "advanced_pause_instead"
-const val SAFETY_CHECK_TAG = "advanced_safety_check"
+const val WAYS_OUT_SEEN_TAG = "advanced_ways_out_seen"
 const val LIGHT_MODE_TAG = "advanced_light_mode"
 const val COVER_REST_TAG = "advanced_cover_rest"
 
@@ -65,9 +69,7 @@ fun AdvancedShieldScreen(
                     modifier = Modifier.testTag(HIDE_PEOPLE_TAG),
                 )
                 RowDivider()
-                SafetyCheckRow(s, viewModel)
-                RowDivider()
-                LightModeRow(s, state.genderModelMillis, viewModel)
+                LightModeRow(s, state.genderModelMillis, state.gpuDownload, viewModel)
                 RowDivider()
                 CoverRestRow(s, viewModel)
             }
@@ -88,9 +90,16 @@ private fun AdsGroup(
     val why = R.string.advanced_blur_no_ads.takeIf { s.shieldMode == ShieldMode.BLUR }
     val usable = why == null
     val parts = usable && s.coverAds
-    val details = mutableListOf(stringResource(R.string.advanced_cover_ads_desc))
+    val details = mutableListOf(stringResource(R.string.advanced_cover_ads_desc), stringResource(R.string.advanced_ads_ways_out))
     if (!viewModel.coverFirstSupported) details.add(stringResource(R.string.advanced_ads_peek_note))
     GroupLabel(stringResource(R.string.advanced_group_ads))
+    if (s.adWaysOutWereOff) {
+        InfoCard(stringResource(R.string.advanced_ways_out_back_title), stringResource(R.string.advanced_ways_out_back_body)) {
+            TextButton(onClick = viewModel::adWaysOutSeen, modifier = Modifier.testTag(WAYS_OUT_SEEN_TAG)) {
+                Text(stringResource(R.string.advanced_ways_out_back_ok))
+            }
+        }
+    }
     GroupCard {
         SwitchRow(
             checked = s.coverAds,
@@ -120,22 +129,6 @@ private fun AdsGroup(
             }
         }
         RowDivider()
-        SwitchRow(
-            checked = s.adCloseHole,
-            onChange = viewModel::setAdCloseHole,
-            title = stringResource(R.string.advanced_x_hole),
-            details = listOf(stringResource(R.string.advanced_x_hole_desc)),
-            enabled = parts,
-        )
-        RowDivider()
-        SwitchRow(
-            checked = s.adCornerPeek,
-            onChange = viewModel::setAdCornerPeek,
-            title = stringResource(R.string.advanced_peek),
-            details = listOf(stringResource(R.string.advanced_peek_desc)),
-            enabled = parts,
-        )
-        RowDivider()
         // Moved here from the main Settings screen (decision 0047). Same values, same behaviour.
         Block(R.string.settings_delay, enabled = parts) {
             Segmented(
@@ -153,46 +146,22 @@ private fun AdsGroup(
 }
 
 /**
- * Decision 0053: cover each new person until checked. Null follows the mode, so the row says which.
- * All people hides everyone with no check, so the row does nothing there.
- */
-@Composable
-private fun SafetyCheckRow(
-    s: FilterSettings,
-    viewModel: SettingsViewModel,
-) {
-    val why = genderCheckWhy(s)
-    val details = mutableListOf(stringResource(R.string.safety_check_desc))
-    if (s.safetyCheckFirst == null) {
-        val default = FilterSettings.safetyCheckFirstDefault(s.shieldMode)
-        details.add(stringResource(if (default) R.string.safety_check_mode_on else R.string.safety_check_mode_off))
-    }
-    SwitchRow(
-        checked = s.safetyCheckFirstEffective,
-        onChange = viewModel::setSafetyCheckFirst,
-        title = stringResource(R.string.safety_check),
-        details = details,
-        enabled = why == null,
-        note = why?.let { stringResource(it) },
-        modifier = Modifier.testTag(SAFETY_CHECK_TAG),
-    )
-}
-
-/**
  * Why a row about the gender check does nothing now: All people hides everyone with no check. With
  * Hide people while scrolling off the special cases still check people, so it applies (decision 0059).
  */
 @StringRes
-private fun genderCheckWhy(s: FilterSettings): Int? = R.string.safety_check_needs_gender.takeIf { HideChoice.of(s) == HideChoice.ALL }
+internal fun genderCheckWhy(s: FilterSettings): Int? = R.string.safety_check_needs_gender.takeIf { HideChoice.of(s) == HideChoice.ALL }
 
 /**
  * Decision 0055: light mode for slow phones. Automatic decides from one gender-model run, which the
- * shield measures when it opens its models. Once measured, the row says whether light mode is on now.
+ * shield measures when it opens its models. Once measured, the row says whether light mode is on now,
+ * and where the download of the faster gender model is.
  */
 @Composable
 private fun LightModeRow(
     s: FilterSettings,
     genderModelMillis: Long?,
+    download: GpuDownloadStatus?,
     viewModel: SettingsViewModel,
 ) {
     val why = genderCheckWhy(s)
@@ -208,16 +177,31 @@ private fun LightModeRow(
             enabled = enabled,
             modifier = Modifier.padding(vertical = 4.dp).testTag(LIGHT_MODE_TAG),
         )
-        val line = LightMode.SLOW_GENDER_MODEL_MILLIS.toInt()
-        Hint(pluralStringResource(R.plurals.light_mode_automatic_desc, line, line), enabled = enabled)
-        if (genderModelMillis != null) {
-            val now = if (s.lightMode.isOn(genderModelMillis)) R.plurals.light_mode_now_on else R.plurals.light_mode_now_off
-            val millis = genderModelMillis.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            Hint(pluralStringResource(now, millis, millis), enabled = enabled)
+        Hint(stringResource(R.string.light_mode_automatic_desc), enabled = enabled)
+        if (s.lightMode == LightMode.AUTOMATIC && genderModelMillis != null) {
+            val now = if (s.lightMode.isOn(genderModelMillis)) R.string.light_mode_now_on else R.string.light_mode_now_off
+            Hint(stringResource(now), enabled = enabled)
         }
+        download?.line()?.let { Hint(it, enabled = enabled) }
         if (why != null) Hint(stringResource(why))
     }
 }
+
+/** Decision 0057: where the faster gender model's download is, or null on a phone that needs none. */
+@Composable
+private fun GpuDownloadStatus.line(): String? {
+    val size = ((size ?: return null) / BYTES_PER_MEGABYTE).roundToInt()
+    return when (phase) {
+        GpuDownloadPhase.NOT_NEEDED -> null
+        GpuDownloadPhase.WAITING_FOR_WIFI -> stringResource(R.string.light_mode_model_waiting, size)
+        GpuDownloadPhase.DOWNLOADING ->
+            stringResource(R.string.light_mode_model_downloading, ((bytes ?: 0L) / BYTES_PER_MEGABYTE).roundToInt(), size)
+        GpuDownloadPhase.DOWNLOADED -> stringResource(R.string.light_mode_model_downloaded, size)
+        GpuDownloadPhase.FAILED -> stringResource(R.string.light_mode_model_failed, size)
+    }
+}
+
+private const val BYTES_PER_MEGABYTE = 1_000_000.0
 
 @StringRes
 private fun lightModeLabel(mode: LightMode): Int =

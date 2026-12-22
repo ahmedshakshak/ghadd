@@ -54,12 +54,6 @@ internal enum class SkipReason(
     /** Cover full-screen ads is off: a full-screen ad window is not covered as a whole. */
     AD_COVER_OFF("ad_cover_off"),
 
-    /** The hole over an ad's X is off: no X search, no element-tree read for it, no cut-out. */
-    X_HOLE_OFF("x_hole_off"),
-
-    /** The corner peek is off: the corners of a covered ad stay closed. */
-    CORNER_PEEK_OFF("corner_peek_off"),
-
     /** Cover first at Sponsored posts is off: no tree read for the label. */
     SPONSORED_OFF("sponsored_off"),
 

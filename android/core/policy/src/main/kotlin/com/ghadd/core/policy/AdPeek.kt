@@ -105,14 +105,13 @@ class AdPeekPlan(
     fun due(nowMillis: Long): Boolean = nextPeekAtMillis?.let { nowMillis >= it } == true
 
     /**
-     * A peek ended with [finding]. [safetyCheckFirst] decides a second peek that is still not sure:
-     * on keeps the ad covered, off shows it. A second blank frame keeps it covered, as on Android 14
-     * (item 23). A peek that was not due changes nothing.
+     * A peek ended with [finding]. A second peek that is still not sure keeps the ad covered: an ad
+     * is a risky moment (decision 0053, amended 2026-12-22). So does a second blank frame, as on
+     * Android 14 (item 23). A peek that was not due changes nothing.
      */
     fun onPeek(
         finding: PeekFinding,
         nowMillis: Long,
-        safetyCheckFirst: Boolean,
     ): PeekVerdict {
         if (nextPeekAtMillis == null) return lastVerdict ?: PeekVerdict.KEEP_COVERED
         peeks++
@@ -121,13 +120,7 @@ class AdPeekPlan(
             when (finding) {
                 PeekFinding.TARGET -> PeekVerdict.KEEP_COVERED
                 PeekFinding.NOBODY -> PeekVerdict.UNCOVER
-                PeekFinding.NOT_SURE ->
-                    when {
-                        more -> PeekVerdict.PEEK_AGAIN
-                        safetyCheckFirst -> PeekVerdict.KEEP_COVERED
-                        else -> PeekVerdict.UNCOVER
-                    }
-                PeekFinding.BLANK, PeekFinding.FAILED -> if (more) PeekVerdict.PEEK_AGAIN else PeekVerdict.KEEP_COVERED
+                PeekFinding.NOT_SURE, PeekFinding.BLANK, PeekFinding.FAILED -> if (more) PeekVerdict.PEEK_AGAIN else PeekVerdict.KEEP_COVERED
             }
         nextPeekAtMillis = if (verdict == PeekVerdict.PEEK_AGAIN) nowMillis + AdPeek.AGAIN_AFTER_MILLIS else null
         lastVerdict = verdict

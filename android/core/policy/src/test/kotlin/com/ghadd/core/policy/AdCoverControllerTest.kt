@@ -32,8 +32,7 @@ class AdCoverControllerTest {
         delay: CloseButtonDelay = CloseButtonDelay.THIRTY,
         rewarded: Boolean = false,
         keepCovered: Boolean = false,
-        cornerPeek: Boolean = true,
-    ) = AdCoverController(clock, delay, rewarded, keepCovered, cornerPeek)
+    ) = AdCoverController(clock, delay, rewarded, keepCovered)
 
     private fun at(offsetMillis: Long) {
         clock.now = START + offsetMillis
@@ -372,20 +371,6 @@ class AdCoverControllerTest {
         val ad = cover(rewarded = true, keepCovered = true)
         at(1_000)
         assertEquals(RewardedCountdown(MAX_REWARDED_MILLIS - 1_000), ad.state)
-    }
-
-    @Test
-    fun `with the corner peek off the corners never open, and the shield can still tell when they would`() {
-        val ad = cover(cornerPeek = false)
-        assertNull(ad.cornersOpenAtMillis)
-        assertFalse(ad.cornersDue)
-        at(5_000)
-        assertFalse(ad.cornersOpen)
-        assertTrue(ad.cornersDue)
-        assertNull(ad.cornersOpenAtMillis)
-        at(30_000)
-        assertEquals(EdgesUncovered, ad.state)
-        assertFalse(ad.cornersOpen)
     }
 
     private companion object {

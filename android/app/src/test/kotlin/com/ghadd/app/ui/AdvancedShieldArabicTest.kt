@@ -15,6 +15,8 @@ import com.ghadd.app.ui.settings.SettingsViewModel
 import com.ghadd.app.ui.theme.GhaddTheme
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.GpuDownloadPhase
+import com.ghadd.core.model.GpuDownloadStatus
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -38,7 +40,11 @@ class AdvancedShieldArabicTest {
             FakeSettingsStore(
                 FilterSettings(GenderTarget.WOMEN, coverAds = false, coverFirstSponsored = false, coverFirstShortVideoStart = false),
             )
-        val shield = FakeShieldStatus(true).apply { genderMillis.value = 1614L }
+        val shield =
+            FakeShieldStatus(true).apply {
+                genderMillis.value = 1614L
+                download.value = GpuDownloadStatus(GpuDownloadPhase.WAITING_FOR_WIFI, size = 78_000_000L)
+            }
         val vm = SettingsViewModel(settings, shield = shield)
         compose.setContent { GhaddTheme { AdvancedShieldScreen(vm, onBack = {}) } }
         compose.onNodeWithText("إعدادات متقدّمة لستر الشاشة").assertIsDisplayed()
@@ -48,21 +54,13 @@ class AdvancedShieldArabicTest {
                 "عند الإيقاف يظل غضّ يُخفي الأشخاص في إعلانات ملء الشاشة ومقاطع Reels وShorts والمنشورات المموّلة، إن كانت مفعّلة.",
             ).assertIsDisplayed()
         compose.onNodeWithText("تغطية إعلانات ملء الشاشة").assertIsDisplayed()
-        // Decision 0053, amended 2026-12-22: Safety check first, off in the default mode.
-        compose.onNodeWithText("الفحص قبل الإظهار").assertIsDisplayed()
-        compose.onNodeWithText("يتبع «طريقة الإخفاء»: متوقف في هذا الوضع.").assertIsDisplayed()
         // Decision 0055: Light mode and Cover the rest.
         compose.onNodeWithText("الوضع الخفيف").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("للهواتف الأبطأ: يفحص الوجوه فقط، ولا يفحص إلا أكبر شخصين على الشاشة.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("تلقائي").performScrollTo().assertIsDisplayed()
-        // The digits depend on the locale wrapper (decision 0050), so match the words only. LatinDigitsTest checks the digits.
-        compose.onNodeWithText("في «تلقائي» يعمل إذا تجاوز فحص الجنس الواحد", substring = true).performScrollTo().assertIsDisplayed()
-        compose
-            .onNodeWithText(
-                "الوضع الخفيف مفعّل الآن. يستغرق فحص الجنس الواحد",
-                substring = true,
-            ).performScrollTo()
-            .assertIsDisplayed()
+        compose.onNodeWithText("في «تلقائي» يعمل إذا كان الهاتف بطيئًا.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("الوضع الخفيف مفعّل الآن لأن هذا الهاتف بطيء.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("يُنزَّل نموذج أسرع (78 ميغابايت) عند الاتصال بشبكة Wi-Fi.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("تغطية باقي الأشخاص").performScrollTo().assertIsDisplayed()
         compose
             .onNodeWithText(

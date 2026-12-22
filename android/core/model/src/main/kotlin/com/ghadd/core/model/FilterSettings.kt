@@ -124,9 +124,9 @@ data class FilterSettings(
     val coverAds: Boolean = true,
     /** A full-screen ad with nobody to hide: show it, or keep it covered to the end. */
     val adWithNobody: AdWithNobody = AdWithNobody.SHOW,
-    /** The four-corner X search and the hole over a covered ad's close button (decision 0014). */
+    /** An old switch (decision 0047, amended 2026-12-22): the hole over a covered ad's X is always on. See [adWaysOutWereOff]. */
     val adCloseHole: Boolean = true,
-    /** The corners of a covered ad open after 5 s (decision 0014, item 27). */
+    /** An old switch, as [adCloseHole]: the corners of a covered ad always open after 5 s. */
     val adCornerPeek: Boolean = true,
     /** Smart Strict covers first when a Sponsored post shows (decision 0009). */
     val coverFirstSponsored: Boolean = true,
@@ -175,6 +175,12 @@ data class FilterSettings(
 
     /** The user's choice, else the build's default: true for test builds only (decision 0046). */
     fun keepsReports(testBuild: Boolean): Boolean = keepReports ?: testBuild
+
+    /** The user once turned off the hole or the corner peek. Advanced says they are back until the user taps OK. */
+    val adWaysOutWereOff: Boolean get() = !adCloseHole || !adCornerPeek
+
+    /** The user read the note on [adWaysOutWereOff]. */
+    fun withAdWaysOutSeen(): FilterSettings = copy(adCloseHole = true, adCornerPeek = true)
 
     /** The user's [safetyCheckFirst] choice, else the default of [shieldMode]. */
     val safetyCheckFirstEffective: Boolean get() = safetyCheckFirst ?: safetyCheckFirstDefault(shieldMode)

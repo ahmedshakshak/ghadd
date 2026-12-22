@@ -51,7 +51,8 @@ enum class HideRule(
  * - One answer for the target label at the user's threshold ([FilterSettings.hideThreshold],
  *   0.50 to 0.90, default 0.70) or more hides the person for good.
  * - With Safety check first off ([FilterSettings.safetyCheckFirstEffective]), a person not decided
- *   yet is shown while checked. Only a target answer hides them.
+ *   yet is shown while checked. Only a target answer hides them. In a risky moment the shield asks
+ *   as with the switch on: that person stays covered until decided (amended 2026-12-22).
  * - In light mode, a person outside the biggest people ([BiggestPeople]) is never checked. They are
  *   covered or shown by "Cover the rest" ([FilterSettings.coverRestEffective]). Their own earlier
  *   answers still count: a target vote keeps them hidden.

@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.ghadd.core.data.LatinDigits
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,27 +37,14 @@ class LatinDigitsTest {
         assertEquals("30 ثانية", res.getQuantityString(R.plurals.settings_delay_seconds, 30, 30))
         assertEquals("ينتهي الإعلان بعد 24 ثانية", res.getQuantityString(ShieldR.plurals.shield_label_ad_ends_in, 24, 24))
         assertEquals("قائمة المواقع و4 فئات أخرى", res.getQuantityString(R.plurals.settings_lists_summary, 4, "قائمة المواقع", 4))
-        // Decision 0055: the light mode line and the measured time.
-        assertEquals(
-            "في «تلقائي» يعمل إذا تجاوز فحص الجنس الواحد 150 ملّي ثانية.",
-            res.getQuantityString(R.plurals.light_mode_automatic_desc, 150, 150),
-        )
-        assertEquals(
-            "الوضع الخفيف مفعّل الآن. يستغرق فحص الجنس الواحد 1614 ملّي ثانية على هذا الهاتف.",
-            res.getQuantityString(R.plurals.light_mode_now_on, 1614, 1614),
-        )
-        assertEquals(
-            "الوضع الخفيف متوقف الآن. يستغرق فحص الجنس الواحد 39 ملّي ثانية على هذا الهاتف.",
-            res.getQuantityString(R.plurals.light_mode_now_off, 39, 39),
-        )
     }
 
     @Test
     fun `a number typed into a string renders like a %d one`() {
         val res = LatinDigits.wrap(egypt()).resources
-        val typed = res.getString(R.string.advanced_peek)
+        val typed = res.getString(R.string.advanced_ads_ways_out)
         val formatted = res.getQuantityString(R.plurals.settings_delay_seconds, 5, 5)
-        assertEquals("كشف الزوايا بعد $formatted", typed)
+        assertTrue(typed, "بعد $formatted" in typed)
     }
 
     @Test
@@ -74,6 +62,6 @@ class LatinDigitsTest {
         )
         assertNull(LatinDigits.locales(LocaleList.forLanguageTags("en-US,fr-FR")))
         assertNull(LatinDigits.locales(LocaleList.forLanguageTags("ar-u-nu-latn")))
-        assertEquals("Corner peek after 5 s", LatinDigits.wrap(app).getString(R.string.advanced_peek))
+        assertTrue("after 5 s" in LatinDigits.wrap(app).getString(R.string.advanced_ads_ways_out))
     }
 }

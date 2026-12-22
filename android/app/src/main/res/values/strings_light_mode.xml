@@ -6,18 +6,13 @@
     <string name="light_mode_automatic">Automatic</string>
     <string name="light_mode_on">On</string>
     <string name="light_mode_off">Off</string>
-    <plurals name="light_mode_automatic_desc">
-        <item quantity="one">Automatic turns it on when one gender check takes more than %d ms.</item>
-        <item quantity="other">Automatic turns it on when one gender check takes more than %d ms.</item>
-    </plurals>
-    <plurals name="light_mode_now_on">
-        <item quantity="one">Light mode is on now. One gender check takes %d ms on this phone.</item>
-        <item quantity="other">Light mode is on now. One gender check takes %d ms on this phone.</item>
-    </plurals>
-    <plurals name="light_mode_now_off">
-        <item quantity="one">Light mode is off now. One gender check takes %d ms on this phone.</item>
-        <item quantity="other">Light mode is off now. One gender check takes %d ms on this phone.</item>
-    </plurals>
+    <string name="light_mode_automatic_desc">Automatic turns it on when this is a slow phone.</string>
+    <string name="light_mode_now_on">Light mode is on now: this is a slow phone.</string>
+    <string name="light_mode_now_off">Light mode is off now: this phone is fast enough.</string>
+    <string name="light_mode_model_waiting">A faster model (%1$s MB) downloads when this phone is on Wi-Fi.</string>
+    <string name="light_mode_model_downloading">Downloading a faster model: %1$s of %2$s MB.</string>
+    <string name="light_mode_model_downloaded">The faster model (%1$s MB) is on this phone.</string>
+    <string name="light_mode_model_failed">The faster model (%1$s MB) did not download. Ghadd tries again later.</string>
     <string name="cover_rest">Cover the rest</string>
     <string name="cover_rest_desc">Light mode checks only the 2 biggest people. On: everyone else stays covered. Off: everyone else shows.</string>
     <string name="cover_rest_mode_on">Follows How the shield hides: covered in this mode.</string>

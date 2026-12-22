@@ -61,21 +61,19 @@ class AdPeekTest {
     /** The decision table of decision 0060, second peek. */
     @Test
     fun `the second peek decides for good`() {
-        assertEquals(KEEP_COVERED, second(TARGET, safetyCheckFirst = false))
-        assertEquals(UNCOVER, second(NOBODY, safetyCheckFirst = true))
-        assertEquals(KEEP_COVERED, second(NOT_SURE, safetyCheckFirst = true))
-        assertEquals(UNCOVER, second(NOT_SURE, safetyCheckFirst = false))
+        assertEquals(KEEP_COVERED, second(TARGET))
+        assertEquals(UNCOVER, second(NOBODY))
+        // An ad is a risky moment (decision 0053, amended 2026-12-22): not sure keeps it covered.
+        assertEquals(KEEP_COVERED, second(NOT_SURE))
         // A blank frame keeps the ad covered, as on Android 14 (item 23). So does a second failed peek.
-        for (safety in listOf(true, false)) {
-            assertEquals(KEEP_COVERED, second(BLANK, safety))
-            assertEquals(KEEP_COVERED, second(FAILED, safety))
-        }
+        assertEquals(KEEP_COVERED, second(BLANK))
+        assertEquals(KEEP_COVERED, second(FAILED))
     }
 
     @Test
     fun `a second peek comes 2 s after the first`() {
         val plan = AdPeekPlan(0, keepCovered = false)
-        plan.onPeek(NOT_SURE, nowMillis = 2_100, safetyCheckFirst = true)
+        plan.onPeek(NOT_SURE, nowMillis = 2_100)
         assertEquals(2_100 + AdPeek.AGAIN_AFTER_MILLIS, plan.nextPeekAtMillis)
     }
 
@@ -85,7 +83,7 @@ class AdPeekTest {
         val plan = AdPeekPlan(0, keepCovered = false)
         var now = 2_000L
         repeat(5) {
-            if (plan.due(now)) plan.onPeek(finding, now, safetyCheckFirst = true)
+            if (plan.due(now)) plan.onPeek(finding, now)
             now += 2_000
         }
         assertTrue(plan.peeks <= AdPeek.MAX_PEEKS)
@@ -95,8 +93,8 @@ class AdPeekTest {
     @Test
     fun `a peek that was not due changes nothing`() {
         val plan = AdPeekPlan(0, keepCovered = false)
-        plan.onPeek(NOBODY, 2_000, true)
-        assertEquals(UNCOVER, plan.onPeek(TARGET, 2_500, true))
+        plan.onPeek(NOBODY, 2_000)
+        assertEquals(UNCOVER, plan.onPeek(TARGET, 2_500))
         assertEquals(1, plan.peeks)
     }
 
@@ -123,15 +121,11 @@ class AdPeekTest {
         assertEquals(BLANK, PeekFinding.of(none, none, blank = true))
     }
 
-    private fun first(finding: PeekFinding): PeekVerdict =
-        AdPeekPlan(0, keepCovered = false).onPeek(finding, 2_000, safetyCheckFirst = true)
+    private fun first(finding: PeekFinding): PeekVerdict = AdPeekPlan(0, keepCovered = false).onPeek(finding, 2_000)
 
-    private fun second(
-        finding: PeekFinding,
-        safetyCheckFirst: Boolean,
-    ): PeekVerdict {
+    private fun second(finding: PeekFinding): PeekVerdict {
         val plan = AdPeekPlan(0, keepCovered = false)
-        plan.onPeek(NOT_SURE, 2_000, safetyCheckFirst)
-        return plan.onPeek(finding, 4_000, safetyCheckFirst)
+        plan.onPeek(NOT_SURE, 2_000)
+        return plan.onPeek(finding, 4_000)
     }
 }

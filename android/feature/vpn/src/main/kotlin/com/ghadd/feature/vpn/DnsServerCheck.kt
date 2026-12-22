@@ -55,8 +55,9 @@ class DnsServerCheck internal constructor(
     })
 
     /**
-     * An address with no path gets [DEFAULT_PATH] added and is checked again. If that fails too, the
-     * answer is the missing-path problem. A path the user typed is never changed.
+     * An address with no protocol gets `https://` ([DnsServerUrl]). One with no path gets
+     * [DEFAULT_PATH] added and is checked again. If that fails too, the answer is the missing-path
+     * problem. A protocol or path the user typed is never changed.
      */
     suspend fun check(input: String): DnsServerCheckResult {
         val result = checkAddress(input)

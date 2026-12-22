@@ -2,6 +2,8 @@ package com.ghadd.app.ui
 
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -27,7 +29,9 @@ import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import com.ghadd.feature.vpn.DnsServerCheckFailure
 import com.ghadd.feature.vpn.DnsServerCheckResult
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -39,10 +43,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** Decision 0048: Site filter settings, then DNS server. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class, sdk = [34], qualifiers = "w411dp-h2400dp")
 class DnsServerScreenTest {
-    private val main = MainDispatcherRule()
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val main = MainDispatcherRule(dispatcher)
     private val compose = createComposeRule()
 
     @get:Rule val chain: RuleChain = RuleChain.outerRule(main).around(compose)
@@ -58,8 +64,8 @@ class DnsServerScreenTest {
             result
         }
 
-    private fun show(): DnsServerViewModel {
-        val vm = DnsServerViewModel(settings, checker, details)
+    private fun show(minCheckingMillis: Long = 0): DnsServerViewModel {
+        val vm = DnsServerViewModel(settings, checker, details, minCheckingMillis)
         compose.setContent { GhaddTheme { DnsServerScreen(vm, onBack = {}) } }
         return vm
     }
@@ -100,6 +106,41 @@ class DnsServerScreenTest {
         type("https://dns.example.com")
         assertEquals(URL, settings.state.value!!.dnsServer)
         compose.onNodeWithTag(DNS_ADDRESS_TAG).assert(hasText(URL))
+    }
+
+    /** Change 35: the tap must be seen to work, also when the check is quick. */
+    @Test
+    fun `the button dims while it checks, stays dimmed once saved, and comes back with a new address`() {
+        show(minCheckingMillis = 600)
+        text("Your own server").performClick()
+        compose.onNodeWithTag(DNS_ADDRESS_TAG).performTextReplacement(URL)
+        val button = compose.onNodeWithTag(DNS_SAVE_TAG)
+        button.assertIsEnabled().performClick()
+        button.assertIsNotEnabled()
+        text("Checking…").assertExists()
+        dispatcher.scheduler.advanceTimeBy(500)
+        button.assertIsNotEnabled()
+        assertNull("the check takes at least 0.6 s", settings.state.value!!.dnsServer)
+        dispatcher.scheduler.advanceTimeBy(200)
+        compose.waitForIdle()
+        assertEquals(URL, settings.state.value!!.dnsServer)
+        text("Check and save").assertIsNotEnabled()
+        // The saved server stopped answering: the user can check it again.
+        details.value = VpnDetails(dnsServerFailing = true)
+        button.assertIsEnabled()
+        details.value = VpnDetails()
+        button.assertIsNotEnabled()
+        compose.onNodeWithTag(DNS_ADDRESS_TAG).performTextReplacement("other.example")
+        button.assertIsEnabled()
+    }
+
+    @Test
+    fun `a failed check can be tried again`() {
+        show()
+        text("Your own server").performClick()
+        result = DnsServerCheckResult.Failed(DnsServerCheckFailure.NO_ANSWER)
+        type(URL)
+        compose.onNodeWithTag(DNS_SAVE_TAG).assertIsEnabled()
     }
 
     @Test

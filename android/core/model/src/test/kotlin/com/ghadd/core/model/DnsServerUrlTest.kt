@@ -44,9 +44,22 @@ class DnsServerUrlTest {
     @Test
     fun `only https is accepted`() {
         assertEquals(DnsServerUrlProblem.NOT_HTTPS, problem("http://dns.example.com/dns-query"))
-        assertEquals(DnsServerUrlProblem.NOT_HTTPS, problem("dns.example.com/dns-query"))
         assertEquals(DnsServerUrlProblem.NOT_HTTPS, problem("tls://dns.example.com"))
-        assertEquals(DnsServerUrlProblem.NOT_HTTPS, problem("192.0.2.53"))
+        assertEquals(DnsServerUrlProblem.NOT_HTTPS, problem("https:/dns.example.com/dns-query"))
+        assertEquals(DnsServerUrlProblem.NOT_HTTPS, problem("sdns:AgcAAAAAAAAA"))
+    }
+
+    @Test
+    fun `an address with no protocol gets https`() {
+        assertEquals("https://dns.example.com/dns-query", valid(" dns.example.com/dns-query{?dns} ").url)
+        assertEquals("https://dns.example.com:8443/dns-query", valid("dns.example.com:8443/dns-query").url)
+        assertEquals("https://router:8443/dns-query", valid("router:8443/dns-query").url)
+        assertEquals("https://192.0.2.53/dns-query", valid("192.0.2.53/dns-query").url)
+        assertEquals("https://[2001:db8::53]/dns-query", valid("[2001:db8::53]/dns-query").url)
+        assertEquals(DnsServerUrlProblem.NO_PATH, problem("dns.example.com"))
+        assertEquals(DnsServerUrlProblem.BAD_PORT, problem("dns.example.com:/dns-query"))
+        assertEquals(DnsServerUrlProblem.BAD_HOST, problem("fe80::1/dns-query"))
+        assertEquals(DnsServerUrlProblem.INVALID, problem("not an address"))
     }
 
     @Test

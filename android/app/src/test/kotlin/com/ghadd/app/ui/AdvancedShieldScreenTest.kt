@@ -26,11 +26,14 @@ import com.ghadd.app.ui.settings.SettingsNavigation
 import com.ghadd.app.ui.settings.SettingsScreen
 import com.ghadd.app.ui.settings.SettingsViewModel
 import com.ghadd.app.ui.settings.ShieldModeScreen
+import com.ghadd.app.ui.settings.WAYS_OUT_SEEN_TAG
 import com.ghadd.app.ui.theme.GhaddTheme
 import com.ghadd.core.model.AdWithNobody
 import com.ghadd.core.model.CloseButtonDelay
 import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
+import com.ghadd.core.model.GpuDownloadPhase
+import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.core.model.LightMode
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.feature.shield.ShieldState
@@ -69,6 +72,9 @@ class AdvancedShieldScreenTest {
 
     private companion object {
         const val NEEDS_GENDER = "Needs Women or Men in Who to hide. All people hides everyone at once."
+        const val RISKY = "At risky moments, people stay covered until Ghadd is sure, even when this is off."
+        const val WAYS_OUT =
+            "The shield opens a hole over the ad's X. The four corners open after 5 s, but never over a hidden person."
         const val SWITCH_DESC =
             "Off: people are still hidden in full-screen ads, Reels and Shorts, and Sponsored posts, if those are on."
         const val SMART_BODY =
@@ -111,16 +117,12 @@ class AdvancedShieldScreenTest {
         text("Show an ad's close button after").assertIsDisplayed()
         text("10 s").performClick()
         text("Keep it covered to the end").performClick()
-        text("Hole over the ad's X").performClick()
-        text("Corner peek after 5 s").performClick()
         text("Sponsored posts").performClick()
         text("Start of Reels and Shorts").performClick()
         compose.waitForIdle()
         val s = settings.state.value!!
         assertEquals(CloseButtonDelay.TEN, s.closeButtonDelay)
         assertEquals(AdWithNobody.KEEP_COVERED, s.adWithNobody)
-        assertEquals(false, s.adCloseHole)
-        assertEquals(false, s.adCornerPeek)
         assertEquals(false, s.coverFirstSponsored)
         assertEquals(false, s.coverFirstShortVideoStart)
     }
@@ -129,16 +131,16 @@ class AdvancedShieldScreenTest {
     @Test
     fun `safety check first is on in cover every change first and follows the mode until flipped`() {
         settings.state.value = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.STRICT_EVERYWHERE)
-        show()
+        show { ShieldModeScreen(it, onBack = {}) }
         compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsOn()
         compose.onNodeWithTag(SAFETY_CHECK_TAG).assertIsEnabled()
         text("Safety check first").assertIsDisplayed()
-        text("Follows How the shield hides: on in this mode.").assertIsDisplayed()
+        text("On by default in this mode.").assertIsDisplayed()
         compose.onNodeWithTag(SAFETY_CHECK_TAG).performClick()
         compose.waitForIdle()
         assertEquals(false, settings.state.value!!.safetyCheckFirst)
         compose.onNodeWithTag(SAFETY_CHECK_TAG).assertIsOff()
-        assertEquals(0, count("Follows How the shield hides: on in this mode."))
+        assertEquals(0, count("On by default in this mode."))
         // The choice stays when the mode changes.
         settings.state.value = settings.state.value!!.copy(shieldMode = ShieldMode.SMART_STRICT)
         compose.waitForIdle()
@@ -148,9 +150,10 @@ class AdvancedShieldScreenTest {
     @Test
     fun `safety check first is off by default in cover risky moments first`() {
         settings.state.value = FilterSettings(GenderTarget.MEN, shieldMode = ShieldMode.SMART_STRICT)
-        show()
+        show { ShieldModeScreen(it, onBack = {}) }
         compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsOff()
-        text("Follows How the shield hides: off in this mode.").assertIsDisplayed()
+        text("Off by default in this mode.").assertIsDisplayed()
+        text(RISKY).assertIsDisplayed()
         compose.onNodeWithTag(SAFETY_CHECK_TAG).performClick()
         compose.waitForIdle()
         assertEquals(true, settings.state.value!!.safetyCheckFirst)
@@ -159,9 +162,42 @@ class AdvancedShieldScreenTest {
     @Test
     fun `safety check first is dimmed under all people, with a note`() {
         settings.state.value = FilterSettings(GenderTarget.BOTH, hideAllPeople = true)
-        show()
+        show { ShieldModeScreen(it, onBack = {}) }
         compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsNotEnabled()
-        assertEquals("Safety check first, Light mode and Cover the rest", 3, count(NEEDS_GENDER))
+        assertEquals(1, count(NEEDS_GENDER))
+    }
+
+    /** Moved to How the shield hides (2026-12-22). */
+    @Test
+    fun `advanced no longer has safety check first`() {
+        show()
+        compose.onNodeWithTag(SAFETY_CHECK_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the note on risky moments shows only in cover risky moments first`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, shieldMode = ShieldMode.BLUR)
+        show { ShieldModeScreen(it, onBack = {}) }
+        assertEquals(0, count(RISKY))
+    }
+
+    /** Decision 0047, amended 2026-12-22: the hole over the X and the corner peek are always on. */
+    @Test
+    fun `the ways to close an ad have no switch`() {
+        show()
+        text(WAYS_OUT).assertIsDisplayed()
+        compose.onNodeWithTag(WAYS_OUT_SEEN_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a user who had turned off a way to close an ad is told it is back, until OK`() {
+        settings.state.value = FilterSettings(GenderTarget.WOMEN, adCornerPeek = false)
+        show()
+        text("The ways to close an ad are always on now").assertIsDisplayed()
+        compose.onNodeWithTag(WAYS_OUT_SEEN_TAG).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(WAYS_OUT_SEEN_TAG).assertDoesNotExist()
+        assertEquals(FilterSettings(GenderTarget.WOMEN), settings.state.value)
     }
 
     /** Decision 0055: light mode for slow phones, Automatic by default. */
@@ -171,10 +207,10 @@ class AdvancedShieldScreenTest {
         compose.onNodeWithTag(LIGHT_MODE_TAG).performScrollTo()
         text("Light mode").assertIsDisplayed()
         text("For slower phones: checks faces only, and only the 2 biggest people.").assertIsDisplayed()
-        text("Automatic turns it on when one gender check takes more than 150 ms.").assertIsDisplayed()
+        text("Automatic turns it on when this is a slow phone.").assertIsDisplayed()
         text("Automatic").assertIsSelected()
         // The shield has not measured this phone yet.
-        assertEquals(0, count("Light mode is on now. One gender check takes 1614 ms on this phone."))
+        assertEquals(0, count("Light mode is on now: this is a slow phone."))
         text("On").performClick()
         compose.waitForIdle()
         assertEquals(LightMode.ON, settings.state.value!!.lightMode)
@@ -194,13 +230,38 @@ class AdvancedShieldScreenTest {
     fun `the light mode row says whether light mode is on for this phone now`() {
         shield.genderMillis.value = 1614L
         show()
-        text("Light mode is on now. One gender check takes 1614 ms on this phone.").assertIsDisplayed()
+        text("Light mode is on now: this is a slow phone.").assertIsDisplayed()
         shield.genderMillis.value = 39L
         compose.waitForIdle()
-        text("Light mode is off now. One gender check takes 39 ms on this phone.").assertIsDisplayed()
+        text("Light mode is off now: this phone is fast enough.").assertIsDisplayed()
         settings.state.value = settings.state.value!!.copy(lightMode = LightMode.ON)
         compose.waitForIdle()
-        text("Light mode is on now. One gender check takes 39 ms on this phone.").assertIsDisplayed()
+        assertEquals("the user chose On", 0, count("Light mode is on now: this is a slow phone."))
+        assertEquals(0, count("Light mode is off now: this phone is fast enough."))
+    }
+
+    /** Row 29: the 78 MB download is no surprise. */
+    @Test
+    fun `the light mode row says where the faster model's download is`() {
+        show()
+        assertEquals(0, compose.onAllNodesWithText("faster model", substring = true).fetchSemanticsNodes().size)
+
+        fun shows(
+            phase: GpuDownloadPhase,
+            line: String,
+            bytes: Long? = null,
+        ) {
+            shield.download.value = GpuDownloadStatus(phase, bytes = bytes, size = 78_000_000L)
+            compose.waitForIdle()
+            text(line).assertIsDisplayed()
+        }
+        shows(GpuDownloadPhase.WAITING_FOR_WIFI, "A faster model (78 MB) downloads when this phone is on Wi-Fi.")
+        shows(GpuDownloadPhase.DOWNLOADING, "Downloading a faster model: 12 of 78 MB.", bytes = 12_100_000L)
+        shows(GpuDownloadPhase.DOWNLOADED, "The faster model (78 MB) is on this phone.")
+        shows(GpuDownloadPhase.FAILED, "The faster model (78 MB) did not download. Ghadd tries again later.")
+        shield.download.value = GpuDownloadStatus(GpuDownloadPhase.NOT_NEEDED, size = 78_000_000L)
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText("faster model", substring = true).fetchSemanticsNodes().size)
     }
 
     /** Decision 0055: Cover the rest follows the mode until the user flips it, as Safety check first does. */
@@ -307,11 +368,8 @@ class AdvancedShieldScreenTest {
         // Ads are checked for people as with the switch on, so the ad choices apply.
         text("Show it").assertIsEnabled()
         text("Keep it covered to the end").assertIsEnabled()
-        compose.onNodeWithTag(SAFETY_CHECK_TAG).performScrollTo().assertIsEnabled()
         compose.onNodeWithTag(COVER_REST_TAG).performScrollTo().assertIsEnabled()
         text("Automatic").assertIsEnabled()
-        text("Hole over the ad's X").assertIsEnabled()
-        text("Corner peek after 5 s").assertIsEnabled()
         text("10 s").assertIsEnabled()
         text("Sponsored posts").assertIsEnabled()
         text("Start of Reels and Shorts").assertIsEnabled()
@@ -379,8 +437,6 @@ class AdvancedShieldScreenTest {
         settings.state.value = FilterSettings(GenderTarget.WOMEN, coverAds = false)
         show()
         text("Show it").assertIsNotEnabled()
-        text("Hole over the ad's X").assertIsNotEnabled()
-        text("Corner peek after 5 s").assertIsNotEnabled()
         text("10 s").assertIsNotEnabled()
         text("Sponsored posts").assertIsEnabled()
     }
@@ -418,8 +474,6 @@ class AdvancedShieldScreenTest {
         for (row in listOf(
             "Show it",
             "Keep it covered to the end",
-            "Hole over the ad's X",
-            "Corner peek after 5 s",
         )) {
             text(row).assertIsEnabled()
         }
@@ -468,7 +522,7 @@ class AdvancedShieldScreenTest {
         show(adCoverAllowed = false)
         compose.onNodeWithTag(HIDE_PEOPLE_TAG).assertIsOn()
         compose.onNodeWithTag(COVER_ADS_TAG).assertDoesNotExist()
-        for (row in listOf("Full-screen ads", "When an ad has nobody to hide", "Hole over the ad's X", "Corner peek after 5 s")) {
+        for (row in listOf("Full-screen ads", "When an ad has nobody to hide", WAYS_OUT)) {
             compose.onNodeWithText(row).assertDoesNotExist()
         }
         compose.onNodeWithText("Show an ad's close button after").assertDoesNotExist()

@@ -147,7 +147,7 @@ private fun OwnServer(
         }
         Button(
             onClick = viewModel::checkAndSave,
-            enabled = !state.checking,
+            enabled = state.canSave,
             modifier = Modifier.heightIn(min = MinTouchTarget).testTag(DNS_SAVE_TAG),
         ) {
             if (state.checking) {

@@ -60,6 +60,12 @@ internal data class AnalysisRequest(
     /** Decision 0053: false shows a person not decided yet while checked ([FilterSettings.safetyCheckFirstEffective]). */
     val safetyCheckFirst: Boolean = true,
     /**
+     * Decision 0053, amended 2026-12-22: the risky moments on screen, in screen pixels: the whole
+     * screen for an ad or the start of a Reel, or the Sponsored posts. A person mostly inside who is
+     * not decided yet stays covered until decided, also with [safetyCheckFirst] off.
+     */
+    val risky: List<BoundingBox> = emptyList(),
+    /**
      * Decision 0055: light mode. Only the [BiggestPeople] on screen are checked, on the face path
      * alone ([GenderClassifier.classifyFaceOnly]). The rest are never classified.
      */
@@ -206,6 +212,9 @@ internal class FrameAnalyzer(
     /** 2026-12-21: each track's last usable face, as shares of its box then: left, top, right, bottom. */
     private val faces = HashMap<Int, FloatArray>()
 
+    /** Decision 0053, amended 2026-12-22: tracks a risky moment covered. They stay covered until decided, also after it. */
+    private val riskyTracks = HashSet<Int>()
+
     fun analyze(
         frame: PixelFrame,
         request: AnalysisRequest,
@@ -215,6 +224,7 @@ internal class FrameAnalyzer(
             epoch = request.epoch
             sameFrames.forget()
             faces.clear()
+            riskyTracks.clear()
         }
         // A frame identical to the last one gives the same detections and crops: skip the models.
         val unchanged = sameFrames.matchesLast(frame)
@@ -300,12 +310,13 @@ internal class FrameAnalyzer(
             // pixels), so it would cover the wrong place.
             val confirmed = track.isVisible
             if (!onScreen(track, motion)) continue
+            if (inRegion(track.box, request.risky)) riskyTracks.add(track.id)
             val rule =
                 track.rule(
                     request.target,
                     request.hideAllPeople,
                     request.hideThreshold,
-                    request.safetyCheckFirst,
+                    request.safetyCheckFirst || track.id in riskyTracks,
                     rest,
                     request.coverRest,
                     request.light,
@@ -349,7 +360,11 @@ internal class FrameAnalyzer(
                 )
             }
         }
-        if (faces.isNotEmpty()) faces.keys.retainAll(tracks.mapTo(HashSet()) { it.id })
+        if (faces.isNotEmpty() || riskyTracks.isNotEmpty()) {
+            val ids = tracks.mapTo(HashSet()) { it.id }
+            faces.keys.retainAll(ids)
+            riskyTracks.retainAll(ids)
+        }
         // Android 11 to 13 frames show our own cover in the corners: nothing to find there.
         val glyph = if (request.findCloseGlyph && !frame.includesOverlay) corners.search(frame, request.density) else null
         val times =

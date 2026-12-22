@@ -9,6 +9,7 @@ import com.ghadd.core.model.DnsServerUrlProblem
 import com.ghadd.feature.vpn.DnsServerCheckFailure
 import com.ghadd.feature.vpn.DnsServerCheckResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,6 +46,11 @@ data class DnsServerUiState(
 ) {
     /** The saved server's host, for display. */
     val savedHost: String? get() = DnsServerUrl.parse(saved)?.host
+
+    /** The field holds the saved server and it answers: nothing to check or save. */
+    val nothingToSave: Boolean get() = saved != null && draft == saved && !failing && error == null
+
+    val canSave: Boolean get() = !checking && !nothingToSave
 }
 
 /** "DNS server" in Site filter settings (decision 0048). */
@@ -52,6 +58,8 @@ class DnsServerViewModel(
     private val store: SettingsStore,
     private val checker: DnsServerChecker,
     vpnDetails: Flow<VpnDetails> = flowOf(VpnDetails()),
+    /** "Checking…" shows at least this long, so the user sees the tap worked. */
+    private val minCheckingMillis: Long = MIN_CHECKING_MILLIS,
 ) : ViewModel() {
     /** What the user did on this screen. Null fields follow the stored settings. */
     private data class Form(
@@ -96,10 +104,11 @@ class DnsServerViewModel(
 
     /** Checks the address with one test lookup, then saves it. A failed check keeps the old setting. */
     fun checkAndSave() {
-        if (form.value.checking) return
+        if (form.value.checking || state.value.nothingToSave) return
         val input = state.value.draft
         form.update { it.copy(checking = true, error = null, justSaved = false) }
         viewModelScope.launch {
+            val shown = launch { delay(minCheckingMillis) }
             val result =
                 try {
                     checker.check(input)
@@ -108,6 +117,7 @@ class DnsServerViewModel(
                 } catch (_: Exception) {
                     DnsServerCheckResult.Failed(DnsServerCheckFailure.NO_ANSWER)
                 }
+            shown.join()
             when (result) {
                 is DnsServerCheckResult.Ok -> {
                     store.update { it.copy(dnsServer = result.url) }
@@ -135,4 +145,8 @@ class DnsServerViewModel(
             DnsServerCheckFailure.NOT_DNS -> DnsServerError.NOT_DNS
             DnsServerCheckFailure.REFUSED -> DnsServerError.REFUSED
         }
+
+    companion object {
+        const val MIN_CHECKING_MILLIS = 600L
+    }
 }

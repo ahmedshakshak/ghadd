@@ -14,6 +14,7 @@ import com.ghadd.core.blocklist.Manifest
 import com.ghadd.core.blocklist.ManifestList
 import com.ghadd.core.data.RefreshOutcome
 import com.ghadd.core.model.FilterSettings
+import com.ghadd.core.model.GpuDownloadStatus
 import com.ghadd.core.model.ShieldMode
 import com.ghadd.feature.shield.ShieldState
 import kotlinx.coroutines.flow.Flow
@@ -62,6 +63,10 @@ class FakeShieldStatus(
     /** Decision 0055: one gender-model run, as the shield measured it. Null until the models open. */
     val genderMillis = MutableStateFlow<Long?>(null)
     override val genderModelMillis: Flow<Long?> = genderMillis
+
+    /** Decision 0057: the download of the faster gender model. Null until the shield checked. */
+    val download = MutableStateFlow<GpuDownloadStatus?>(null)
+    override val gpuDownload: Flow<GpuDownloadStatus?> = download
 
     /** The user switched the accessibility service on or off. */
     fun setEnabled(on: Boolean) {

@@ -48,7 +48,7 @@ class DnsServerArabicTest {
         assertEquals(android.view.View.LAYOUT_DIRECTION_RTL, context.resources.configuration.layoutDirection)
         val settings = FakeSettingsStore(FilterSettings(GenderTarget.WOMEN))
         val checker = DnsServerChecker { DnsServerCheckResult.Failed(DnsServerCheckFailure.REFUSED) }
-        val vm = DnsServerViewModel(settings, checker, flowOf(VpnDetails()))
+        val vm = DnsServerViewModel(settings, checker, flowOf(VpnDetails()), minCheckingMillis = 0)
         compose.setContent { GhaddTheme { DnsServerScreen(vm, onBack = {}) } }
         compose.onNodeWithText("خادم DNS").assertIsDisplayed()
         text("يستخدم غضّ الآن Cloudflare").assertIsDisplayed()
