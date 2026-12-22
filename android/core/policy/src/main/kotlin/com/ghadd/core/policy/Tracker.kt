@@ -72,7 +72,7 @@ class Tracker(
         for (t in live.indices) {
             val track = live[t]
             if (!trackMatched[t]) track.missedFrames++
-            if (track.missedFrames < expireAfterMissedFrames) live[kept++] = track else remember(track)
+            if (track.missedFrames - track.followedFrames < expireAfterMissedFrames) live[kept++] = track else remember(track)
         }
         while (live.size > kept) live.removeAt(live.lastIndex)
         for (d in detections.indices) {
@@ -145,6 +145,19 @@ class Tracker(
         if (visible != null) {
             removeTracks { it.box.area <= 0f || it.box.intersection(visible) / it.box.area < MIN_VISIBLE_SHARE }
         }
+    }
+
+    /**
+     * The detector missed [track] in this frame, but their picture is at [box] (decision 0039, amended
+     * 2026-12-22). Only while [Track.canFollow].
+     */
+    fun follow(
+        track: Track,
+        box: BoundingBox,
+    ) {
+        check(track.canFollow) { "cannot follow $track" }
+        track.box = box
+        track.followedFrames++
     }
 
     /**
@@ -242,6 +255,7 @@ class Tracker(
         track.box = box
         track.framesSeen++
         track.missedFrames = 0
+        track.followedFrames = 0
     }
 
     private fun BoundingBox.mostlyInside(other: BoundingBox): Boolean = area > 0f && intersection(other) / area >= CONTAINED_SHARE
@@ -299,6 +313,9 @@ class Tracker(
 
         /** A track is dropped after this many frames in a row without a match: about 1 s at 3 fps. */
         const val EXPIRE_AFTER_MISSED_FRAMES = 3
+
+        /** A missed person is followed by their picture for this many frames in a row at most: about 2 s at 3 fps. */
+        const val MAX_FOLLOWED_FRAMES = 5
 
         /** A confident classification is refreshed after this many frames: about 3 s at 3 fps. */
         const val RECLASSIFY_AFTER_FRAMES = 9

@@ -560,4 +560,43 @@ class TrackerTest {
         val tracks = tracker.update(listOf(BoundingBox(20f, 0f, 300f, 900f), BoundingBox(600f, 0f, 900f, 900f)))
         assertEquals(listOf(1, 2), tracks.map { it.id })
     }
+
+    @Test
+    fun `a missed person is followed for a while, then expires as usual`() {
+        val tracker = Tracker()
+        val track = tracker.update(listOf(box(0f, 0f))).single()
+        repeat(Tracker.MAX_FOLLOWED_FRAMES) { i ->
+            tracker.update(emptyList())
+            assertFalse(track.isFollowed)
+            tracker.follow(track, box(0f, 10f * (i + 1)))
+            assertTrue(track.isFollowed)
+        }
+        tracker.update(emptyList())
+        assertFalse(track.canFollow)
+        tracker.update(emptyList())
+        assertEquals(1, tracker.tracks.size)
+        tracker.update(emptyList())
+        assertTrue(tracker.tracks.isEmpty())
+    }
+
+    @Test
+    fun `a followed person found again is the same person`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.update(emptyList())
+        tracker.follow(tracker.tracks.single(), box(0f, 300f))
+        val found = tracker.update(listOf(box(0f, 310f))).single()
+        assertEquals(1, found.id)
+        assertTrue(found.isVisible)
+        assertFalse(found.isFollowed)
+    }
+
+    @Test
+    fun `a person not followed in one frame cannot be followed in the next`() {
+        val tracker = Tracker()
+        tracker.update(listOf(box(0f, 0f)))
+        tracker.update(emptyList())
+        tracker.update(emptyList())
+        assertFalse(tracker.tracks.single().canFollow)
+    }
 }

@@ -3,6 +3,7 @@ package com.ghadd.feature.shield
 import com.ghadd.core.detection.PixelFrame
 import com.ghadd.core.model.BoundingBox
 import kotlin.math.abs
+import kotlin.math.floor
 
 /**
  * How the content moved between two analyzed frames, in screen pixels (decision 0039).
@@ -156,6 +157,78 @@ internal class FrameMemory {
         return total <= STILL_DIFF * GRID * GRID
     }
 
+    private val sampleX = IntArray(GRID)
+    private val sampleY = IntArray(GRID)
+    private val sampleGray = IntArray(GRID * GRID)
+    private var followCosts = FloatArray(0)
+
+    /**
+     * Where the picture inside [box] (screen pixels, in the frame before) is in this frame, or null
+     * when it is not there (decision 0039, amended 2026-12-22). [motion] is what the scroll events said:
+     * it gives the direction and widens the search, but the pixels decide. The best place must look the
+     * same, and clearly better than every other place: a plain or repeating picture gives null.
+     */
+    fun follow(
+        box: BoundingBox,
+        motion: FrameMotion,
+    ): BoundingBox? {
+        if (unchanged) return box
+        // Android 11 to 13: our own cover is in the picture.
+        if (!last.sameGeometry(prior) || last.overlay || prior.overlay) return null
+        for (i in 0 until GRID) {
+            val share = (2 * i + 1) / (2f * GRID)
+            sampleX[i] = floor((box.left + box.width * share - prior.left) / prior.scale).toInt()
+            sampleY[i] = floor((box.top + box.height * share - prior.top) / prior.scale).toInt()
+        }
+        for (gy in 0 until GRID) {
+            for (gx in 0 until GRID) {
+                val inside = sampleX[gx] in 0 until prior.width && sampleY[gy] in 0 until prior.height
+                sampleGray[gy * GRID + gx] = if (inside) prior.gray(sampleY[gy] * prior.width + sampleX[gx]) else -1
+            }
+        }
+        val sideways = abs(motion.dx) > abs(motion.dy)
+        val told = (if (sideways) motion.dx else motion.dy) / last.scale
+        val reach = FOLLOW_REACH / last.scale
+        val from = (minOf(0f, told) - reach).toInt()
+        val count = (maxOf(0f, told) + reach).toInt() - from + 1
+        if (followCosts.size < count) followCosts = FloatArray(count)
+        var best = 0
+        for (i in 0 until count) {
+            followCosts[i] = if (sideways) costAt(from + i, 0) else costAt(0, from + i)
+            if (followCosts[i] < followCosts[best]) best = i
+        }
+        val cost = followCosts[best]
+        if (cost > FOLLOW_DIFF) return null
+        val near = FOLLOW_NEAR / last.scale
+        val clearlyWorse = maxOf(FOLLOW_CLEAR_SHARE * cost, FOLLOW_CLEAR_DIFF)
+        for (i in 0 until count) if (abs(i - best) > near && followCosts[i] < clearlyWorse) return null
+        val shift = (from + best) * last.scale
+        val dx = if (sideways) shift else 0f
+        val dy = if (sideways) 0f else shift
+        return BoundingBox(box.left + dx, box.top + dy, box.right + dx, box.bottom + dy)
+    }
+
+    /** Mean gray difference of the samples moved by ([dx], [dy]) cells. Under half of them on screen: no match. */
+    private fun costAt(
+        dx: Int,
+        dy: Int,
+    ): Float {
+        var total = 0
+        var n = 0
+        for (gy in 0 until GRID) {
+            val y = sampleY[gy] + dy
+            if (y !in 0 until last.height) continue
+            for (gx in 0 until GRID) {
+                val x = sampleX[gx] + dx
+                val before = sampleGray[gy * GRID + gx]
+                if (before < 0 || x !in 0 until last.width) continue
+                total += abs(last.gray(y * last.width + x) - before)
+                n++
+            }
+        }
+        return if (n * 2 >= GRID * GRID) total.toFloat() / n else Float.MAX_VALUE
+    }
+
     fun forget() {
         last.valid = false
         prior.valid = false
@@ -227,6 +300,24 @@ internal class FrameMemory {
 
         /** Mean gray difference, 0 to 255, below which a box counts as unchanged. */
         const val STILL_DIFF = 10
+
+        /**
+         * [follow]: mean gray difference up to which a moved picture is the same one. In the report of
+         * 2026-12-22 the right place had 6 to 19, any other place 28 or more.
+         */
+        const val FOLLOW_DIFF = 20f
+
+        /** [follow]: every other place must differ this many times more than the best one. */
+        const val FOLLOW_CLEAR_SHARE = 2f
+
+        /** [follow]: and by at least this much, so a plain picture is never followed. */
+        const val FOLLOW_CLEAR_DIFF = 15f
+
+        /** [follow]: screen pixels searched past no move and past the move the scroll events told. */
+        const val FOLLOW_REACH = 300f
+
+        /** [follow]: places this close to the best one, in screen pixels, look alike and are not rivals. */
+        const val FOLLOW_NEAR = 27f
 
         /** Item 24: a view under this many frame pixels on a side is too small to measure a shift in. */
         const val MIN_SHIFT_CELLS = 48

@@ -207,6 +207,9 @@ internal class FrameAnalyzer(
     private val corners = CornerGlyphSearch()
     private var classifierNanos = LongArray(4)
     private val sameFrames = FrameMemory()
+
+    /** Where each track was in the frame before, by track id. */
+    private val placedBefore = HashMap<Int, BoundingBox>()
     private var lastDetections: List<Detection> = emptyList()
 
     /** 2026-12-21: each track's last usable face, as shares of its box then: left, top, right, bottom. */
@@ -240,6 +243,8 @@ internal class FrameAnalyzer(
                 request.motion
             }
         val placeable = motion.placeable(visible)
+        placedBefore.clear()
+        for (track in tracker.tracks) placedBefore[track.id] = track.box
         if (!motion.isNone) {
             tracker.shift(if (motion.known) motion.dx else 0f, if (motion.known) motion.dy else 0f, motion.region, visible)
             if (!placeable) tracker.dropMissed()
@@ -259,6 +264,7 @@ internal class FrameAnalyzer(
             if (request.held.none { mostlyInside(detection.box, it) }) boxes.add(detection.box)
         }
         val tracks = tracker.update(boxes)
+        if (placeable) followMissed(tracks, motion)
         val skipClassifier = request.hideAllPeople || request.target == GenderTarget.BOTH
         val stopOn = targetLabel(request.target)
         // Decision 0055: light mode checks only the biggest people this frame shows. Ranked again each capture.
@@ -305,9 +311,9 @@ internal class FrameAnalyzer(
                 if (request.record) answer = answerLog(result, source, nanos)
                 answers.add("${track.id} ${track.gender} ${(track.confidence * 100).toInt()}% ${track.source.label} ${track.votes}")
             }
-            // A person missed in this frame keeps their cover once, and only while the pixels under
-            // it stayed the same: after a move the box trails the content (scroll events lag the
-            // pixels), so it would cover the wrong place.
+            // A person missed in this frame keeps their cover where their picture is now ([followMissed]),
+            // or once while the pixels under it stayed the same. Scroll events alone would put it in
+            // the wrong place: they lag the pixels.
             val confirmed = track.isVisible
             if (!onScreen(track, motion)) continue
             if (inRegion(track.box, request.risky)) riskyTracks.add(track.id)
@@ -416,11 +422,36 @@ internal class FrameAnalyzer(
         )
     }
 
-    /** Seen in this frame, or missed once on a still screen: the track keeps its place on screen for one frame. */
+    /**
+     * The detector loses small or far people now and then while a list scrolls, and each miss
+     * uncovered them for a moment (Ahmed's report, 2026-12-22). A person missed after a move keeps
+     * their track where their picture is now. The picture decides, not the scroll events: those were
+     * off by up to 380 px in that report.
+     */
+    private fun followMissed(
+        tracks: List<Track>,
+        motion: FrameMotion,
+    ) {
+        for (track in tracks) {
+            if (!track.canFollow) continue
+            val before = placedBefore[track.id] ?: continue
+            val now = sameFrames.follow(before, motion) ?: continue
+            // Nothing moved: the rule for a still screen decides ([onScreen]).
+            if (motion.isNone && now == before && track.followedFrames == 0) continue
+            // Found there as somebody else: that track covers or shows them.
+            if (tracks.any { it.isVisible && it.box.iou(now) >= Tracker.IOU_THRESHOLD }) continue
+            tracker.follow(track, now)
+        }
+    }
+
+    /**
+     * Seen in this frame, followed by their picture, or missed once on a still screen: the track keeps
+     * its place on screen for one frame.
+     */
     private fun onScreen(
         track: Track,
         motion: FrameMotion,
-    ): Boolean = track.isVisible || (motion.isNone && track.missedFrames == 1 && sameFrames.regionStill(track.box))
+    ): Boolean = track.isVisible || track.isFollowed || (motion.isNone && track.missedFrames == 1 && sameFrames.regionStill(track.box))
 
     /** Decision 0059: [box] lies mostly inside one of [region]'s boxes, or there is no region. */
     private fun inRegion(

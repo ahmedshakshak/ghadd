@@ -1,6 +1,6 @@
 # 0039. Shield overlays after motion, screenshot mapping and stage timings
 
-- **Status:** Accepted (amended 2026-12-16 after the final emulator run: system UI in front, patch margin; amended by phone review items 14 and 16: system bars, covers that follow scrolling; amended by items 19, 22 and 24: covers follow scrolling in every app; amended by 0061: blurred covers move their blur with them; amended 2026-12-21: a person's cover stays inside their photo or video; then cover box tuning: split, giant weak boxes, trailing edge)
+- **Status:** Accepted (amended 2026-12-16 after the final emulator run: system UI in front, patch margin; amended by phone review items 14 and 16: system bars, covers that follow scrolling; amended by items 19, 22 and 24: covers follow scrolling in every app; amended by 0061: blurred covers move their blur with them; amended 2026-12-21: a person's cover stays inside their photo or video; then cover box tuning: split, giant weak boxes, trailing edge; amended 2026-12-22: a missed person is followed by their picture)
 - **Date:** 2026-12-16
 - **Type:** Technical
 - **Affects:** `feature:shield` (`ShieldController`, `CaptureScheduler`, `FrameAnalyzer`, `FrameMotion`, `FrameMemory`, `CaptureGeometry`, `FrameReader`, `ShieldRuntime`, `ShieldMetrics`, `ShieldWindows`, `OverlayLayout`, `ViewAnchors`, `ScrollPredictor`, `ImageShift`, `CaptureLog`, `PersonClip`, `accessibility_service_config.xml`), `core:policy` (`Tracker`), `core:detection` (`TensorRunner`, `Preprocessor`, `PersonDetector`), `app` (Diagnostics). Amends 0029.
@@ -365,3 +365,22 @@ Ahmed approved three fixes the same day. They build on the clip above.
 - Ahmed: while scrolling, covers keep their full margin, as before rule 3.
 - `ShieldController.TRIM_TRAILING_EDGE` is false. The trim code stays, behind that switch. Its tests are skipped while it is off.
 - A still screen is still clipped to the picture.
+
+## Amended (2026-12-22): a missed person is followed by their picture
+
+**Why.** Ahmed's report `20261222-171342` (S26, Facebook, 1.0.2): two women in a post were covered and uncovered while he scrolled. Every check that found them said hide. But the detector lost them in some captures: their scores were 0.26 to 0.47 and the threshold is 0.25. A cover then went at once, because a miss during a move was never kept.
+
+**What.**
+
+- After a move, a person the detector missed is looked for by their picture: 16 x 16 samples of their box in the frame before, compared along the scroll in this frame (`FrameMemory.follow`).
+- Found: the track moves there (`Tracker.follow`) and keeps its cover and votes.
+- The match must be close (mean gray difference up to 20) and clearly better than any other place (twice as different, and at least 15). A plain or repeating picture is not followed.
+- The scroll events only give the direction and widen the search. They were off by up to 380 px in the report: 618 px told, about 240 px moved.
+- At most 5 captures in a row, about 2 s. Then the cover goes.
+- If another visible person is found at that place, the missed track is not kept, so nobody gets two covers.
+- Not after a move of a third of the view, or of unknown distance. Not on Android 11 to 13, where our own cover is in the picture and the held boxes do this job.
+- A still screen keeps the old rule: one capture.
+
+**Checked.** On the report's own frames, by a script with the same rule: the right place differed by 6 to 19, any other place by 28 or more. Both women stay covered in captures 8 and 9. In captures 2 to 5, one passes behind the app's bar and is lost, and the other is lost in capture 4. `FollowMissedTest` and `TrackerTest` cover the rule. Not tried on a phone yet.
+
+**Not solved.** A person the detector never found has no cover to keep. A lower detector threshold would find more people, and more things that are not people.

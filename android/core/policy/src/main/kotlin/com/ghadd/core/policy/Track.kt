@@ -21,6 +21,10 @@ class Track internal constructor(
     var missedFrames: Int = 0
         internal set
 
+    /** Of the last [missedFrames], how many found the person's picture again, moved ([Tracker.follow]). */
+    var followedFrames: Int = 0
+        internal set
+
     /** The last answer, or [Gender.UNKNOWN] before the first one. */
     var gender: Gender = Gender.UNKNOWN
         internal set
@@ -53,6 +57,12 @@ class Track internal constructor(
     internal var nextIdWhenSeen: Int = id + 1
 
     val isVisible: Boolean get() = missedFrames == 0
+
+    /** Missed, but their picture was found in every frame since: [box] is where they are now. */
+    val isFollowed: Boolean get() = missedFrames > 0 && followedFrames == missedFrames
+
+    /** Missed in this frame only, or followed in every one before it, and not for too long. */
+    val canFollow: Boolean get() = missedFrames == followedFrames + 1 && followedFrames < Tracker.MAX_FOLLOWED_FRAMES
 
     /**
      * [threshold] is the user's sticky-hide threshold ([FilterSettings.hideThreshold]).
