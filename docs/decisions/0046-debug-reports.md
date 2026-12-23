@@ -1,6 +1,6 @@
 # 0046. Debug reports: keep the last minute, report a miss, share
 
-- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields, and on 2026-12-20 the download fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields; amended by 0061: cover look fields; amended 2026-12-21: how each cover was clipped, then split, trimmed and skipped boxes; amended 2026-12-22: the note in the email, Send by email)
+- **Status:** Accepted (amended 2026-12-16 by phone review item 25: skip lines in logcat; amended 2026-12-18: the shield's state in reports, email share; amended by 0055: light mode fields; amended by 0057: gender model fields, and on 2026-12-20 the download fields; amended by 0059: Hide people while scrolling; amended by 0060: ad peek fields; amended by 0061: cover look fields; amended 2026-12-21: how each cover was clipped, then split, trimmed and skipped boxes; amended 2026-12-22: the note in the email, Send by email; amended 2026-12-23: Send a report from Home, empty reports)
 - **Date:** 2026-12-16
 - **Type:** Policy
 - **Affects:** `core:model` (`FilterSettings.keepReports`), `core:policy` (`HideRule`, `AnswerSource`), `feature:shield` (`report/`: `DebugReportStore`, `DebugRecorder`, `CaptureLog`, `ScreenText`, `SkipCounts`, `ShieldReportState`; `ShieldController`, `ShieldRuntime`, `FrameAnalyzer`, `ShieldHost`, `ShieldDiagnostics`), `app` (`BuildConfig.TEST_BUILD`, `DebugReports`, `DebugReportNotifier`, Reports screen and `ReportShare`, Settings, Diagnostics, `FileProvider`, strings), `docs/store/*`, `fastlane/metadata`. Amends 0006 ("no images leave the phone") and 0029 (screenshots are checked in memory only).
@@ -197,3 +197,14 @@ Ahmed, after sending a report: the note was only inside the zip, and Share liste
 - The subject is "Ghadd report <id>" in every language. The support inbox has a filter on it, because reports went to Spam.
 - The user still presses send in the email app. The privacy policy and `docs/store/play-console.md` say so.
 - Sending time is the email app's: a report of 13 captures is 0.7 MB. Leaving out `boxes.jpg` would halve it, but the boxes are what a reviewer reads first.
+
+## Amended (2026-12-23): Send a report from Home, and empty reports
+
+From the design council's review of the screens, approved by Ahmed (changes 40 and 41).
+
+- "Someone was missed?" on Home has a small **Send a report** link (Arabic: «إرسال تقرير») under its two fixes. It is a link, not a third filled button.
+- It shows only while reports are on and the last minute holds a capture. Ghadd's own screens are not captured, so the minute runs from the last app.
+- A tap saves the last minute at once, closes the sheet and opens Reports. Nothing is sent: the user adds a note and sends it from there.
+- If the minute runs out while the sheet is open, the report is saved empty and Reports says so.
+- The Reports text now says that a report holds screenshots and screen text. It opens right after the link, so the user reads it before sending.
+- A report with no captures says "Nothing was recorded, so this report may not help." instead of "0 screen checks". It can still be sent: `report.json` has the shield's state.

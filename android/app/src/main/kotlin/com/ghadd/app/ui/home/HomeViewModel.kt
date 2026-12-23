@@ -13,6 +13,7 @@ import com.ghadd.app.integration.ShieldStatus
 import com.ghadd.app.integration.SystemEnvironment
 import com.ghadd.app.integration.VpnDetails
 import com.ghadd.app.integration.VpnState
+import com.ghadd.app.shield.DebugReports
 import com.ghadd.app.shield.InMemoryWrongCoverLog
 import com.ghadd.app.shield.WrongCoverLog
 import com.ghadd.app.ui.common.Disclosure
@@ -131,6 +132,7 @@ class HomeViewModel(
     private val wrongCovers: WrongCoverLog = InMemoryWrongCoverLog(),
     /** Decision 0011 fallback: false in a build that may not cover ads. Hide people then stays on. */
     private val adCoverAllowed: Boolean = true,
+    private val reports: DebugReports? = null,
 ) : ViewModel() {
     /** Turn on and the fixes pass through the disclosures first (decisions 0026, 0040). */
     val disclosures = DisclosureGate(prefs)
@@ -145,6 +147,10 @@ class HomeViewModel(
     /** The app just ignored, for the "Undo · Manage" bar. Null when the bar is gone. */
     private val justIgnored = MutableStateFlow<AppEntry?>(null)
     val ignoredBar: StateFlow<AppEntry?> = justIgnored.asStateFlow()
+
+    /** "Someone was missed?" offers a report: reports are on and the last minute has a capture (decision 0046). */
+    private val mutableCanReport = MutableStateFlow(false)
+    val canReport: StateFlow<Boolean> = mutableCanReport.asStateFlow()
 
     // Only launcher apps can be ignored (decision 0026), so others get no quick action.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -248,6 +254,19 @@ class HomeViewModel(
     /** "Wrong cover?" for the last app: a local count only (decision 0036). */
     fun reportWrongCover() {
         state.value.lastApp?.let { wrongCovers.record(it.packageName) }
+    }
+
+    /** Call when "Someone was missed?" opens. */
+    fun checkCanReport() {
+        viewModelScope.launch { mutableCanReport.value = reports?.hasRecentCaptures() == true }
+    }
+
+    /** Saves the last minute as a report, then runs [open] to show it. Nothing is sent. */
+    fun saveReport(open: () -> Unit) {
+        viewModelScope.launch {
+            reports?.reportMiss()
+            open()
+        }
     }
 
     fun turnOnSafetyCheckFirst() {

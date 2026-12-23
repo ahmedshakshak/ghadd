@@ -46,6 +46,21 @@ class DebugReportStoreTest {
     }
 
     @Test
+    fun `recent captures are those a report made now would hold`() {
+        val store = store()
+        assertFalse(store.hasRecentCaptures())
+        store.add(capture())
+        now += 60_000
+        assertTrue(store.hasRecentCaptures())
+        now += 1
+        assertFalse(store.hasRecentCaptures())
+        assertEquals(0, store.freeze(null)!!.captures)
+        store.add(capture())
+        store.setEnabled(false)
+        assertFalse(store.hasRecentCaptures())
+    }
+
+    @Test
     fun `the buffer stays under its size cap, oldest first`() {
         val store = store(maxBytes = 25_000)
         repeat(30) {

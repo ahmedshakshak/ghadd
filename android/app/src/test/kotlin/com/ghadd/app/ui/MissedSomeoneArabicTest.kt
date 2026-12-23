@@ -32,13 +32,14 @@ class MissedSomeoneArabicTest {
     @Test
     fun `the link and the sheet read in Arabic`() {
         val state = HomeUiState(shield = ShieldRowStatus.ON, choice = HideChoice.WOMEN, sensitivityStop = 2)
-        compose.setContent { GhaddTheme { HomeContent(state) } }
+        compose.setContent { GhaddTheme { HomeContent(state, canReport = true) } }
         compose.onNodeWithText("ظهر شخص كان يجب إخفاؤه؟").performScrollTo().performClick()
         compose.onNodeWithText("الفحص قبل الإظهار").assertIsDisplayed()
         compose.onNodeWithText("يبقى كل شخص جديد مغطّى حتى يُفحص.").assertIsDisplayed()
         compose.onNodeWithContentDescription("تشغيل «الفحص قبل الإظهار»").assertIsDisplayed()
         compose.onNodeWithText("الآن: متوازن").assertIsDisplayed()
         compose.onNodeWithText("إخفاء أكثر").assertIsDisplayed()
+        compose.onNodeWithText("إرسال تقرير").assertIsDisplayed()
         compose.onNodeWithText("إغلاق").assertIsDisplayed()
     }
 

@@ -43,6 +43,8 @@ Ahmed adds changes here while he tests on his phone and on the Play closed test.
 | 37 | Home, Arabic | «فات أحدٌ دون تغطية؟» does not sound human. | Ahmed chose «ظهر شخص كان يجب إخفاؤه؟». | Done, not shipped yet. |
 | 38 | Reports, email | Ahmed (2026-12-22): the note is not in the email, and Share opens every app. | "Send by email" opens the email app with the note as text. Share stays for other apps. One subject in both languages, for the Spam filter. | Done, not shipped yet (decision 0046, amended). |
 | 39 | Screen shield, crash | Switching the shield off while Android still takes a screenshot could crash the app (emulator, 2026-12-22). In every version so far. | The screenshot thread was closed, and Android's late answer was refused. | Done, not shipped yet: a late screenshot is dropped. |
+| 40 | Reports | Council (2026-12-23), approved by Ahmed: say what a report holds, and flag an empty one. | The text did not say that a report has screenshots and screen text. An empty report said "0 screen checks". | Done, not shipped yet (decision 0046, amended). |
+| 41 | Home, "Someone was missed?" | Council (2026-12-23), approved by Ahmed: add "Send a report" as a small link. | Shows while reports are on and the last minute holds a capture. It saves the report and opens Reports. | Done, not shipped yet (decision 0046, amended). |
 
 Resolved without a change:
 

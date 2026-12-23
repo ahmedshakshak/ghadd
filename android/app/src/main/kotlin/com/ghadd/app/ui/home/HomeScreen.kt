@@ -99,6 +99,7 @@ class HomeNavigation(
     val openFilterIgnored: () -> Unit = {},
     val openKeepRunning: () -> Unit = {},
     val openDnsServer: () -> Unit = {},
+    val openReports: () -> Unit = {},
 )
 
 /**
@@ -115,6 +116,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val ignored by viewModel.ignoredBar.collectAsState()
+    val canReport by viewModel.canReport.collectAsState()
     val context = LocalContext.current
     val openPrivateDns = rememberSettingsOpener(GuideTopic.PRIVATE_DNS)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
@@ -131,6 +133,7 @@ fun HomeScreen(
         HomeContent(
             state = state,
             ignoredBar = ignored,
+            canReport = canReport,
             actions =
                 HomeActions(
                     pause = viewModel::pause,
@@ -148,6 +151,8 @@ fun HomeScreen(
                     reportWrongCover = viewModel::reportWrongCover,
                     turnOnSafetyCheckFirst = viewModel::turnOnSafetyCheckFirst,
                     hideMore = viewModel::hideMore,
+                    checkCanReport = viewModel::checkCanReport,
+                    sendReport = { viewModel.saveReport(navigation.openReports) },
                 ),
             navigation = navigation,
         )
@@ -171,6 +176,9 @@ class HomeActions(
     val reportWrongCover: () -> Unit = {},
     val turnOnSafetyCheckFirst: () -> Unit = {},
     val hideMore: () -> Unit = {},
+    val checkCanReport: () -> Unit = {},
+    /** Saves the last minute as a report and opens Reports. The user sends it from there. */
+    val sendReport: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -180,6 +188,7 @@ fun HomeContent(
     actions: HomeActions = HomeActions(),
     navigation: HomeNavigation = HomeNavigation(),
     ignoredBar: AppEntry? = null,
+    canReport: Boolean = false,
 ) {
     var sheetFor by rememberSaveable { mutableStateOf<Feature?>(null) }
     var bankingHelp by rememberSaveable { mutableStateOf(false) }
@@ -246,7 +255,7 @@ fun HomeContent(
         )
     }
     if (missed && state.missedOffered) {
-        MissedSheet(state, actions) { missed = false }
+        MissedSheet(state, actions, canReport) { missed = false }
     }
     if (bankingHelp) {
         AlertDialog(

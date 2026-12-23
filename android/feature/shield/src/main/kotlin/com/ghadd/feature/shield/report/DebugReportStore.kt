@@ -236,6 +236,13 @@ class DebugReportStore(
     /** Captures in the buffer now, oldest first. For tests and the logs. */
     fun bufferedCaptures(): Int = synchronized(lock) { index().size }
 
+    /** True while a report made now would hold at least one capture. */
+    fun hasRecentCaptures(): Boolean =
+        synchronized(lock) {
+            val oldest = clock() - windowMillis
+            mutableEnabled.value && index().any { it.timeMillis >= oldest }
+        }
+
     fun bufferedBytes(): Long = synchronized(lock) { bufferBytes }
 
     private fun index(): ArrayDeque<Entry> {

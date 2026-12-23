@@ -101,6 +101,7 @@ fun GhaddNavHost(
                     openFilterIgnored = { nav.navigate(Routes.FILTER_BYPASS) },
                     openKeepRunning = { nav.navigate(Routes.KEEP_RUNNING) },
                     openDnsServer = { nav.navigate(Routes.DNS_SERVER) },
+                    openReports = { nav.navigate(Routes.REPORTS) },
                 ),
             )
         }

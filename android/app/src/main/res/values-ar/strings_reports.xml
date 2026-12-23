@@ -12,7 +12,7 @@
     </plurals>
 
     <string name="reports_title">التقارير</string>
-    <string name="reports_intro">عندما يخطئ ستر الشاشة، يكفي الضغط على «الإبلاغ عن خطأ» مباشرةً، فيحفظ غضّ آخر دقيقة في تقرير. تبقى التقارير على هذا الهاتف وتُحذف بعد 24 ساعة. وزر «إرسال بالبريد» يفتح تطبيق البريد وفيه التقرير والملاحظة، وزر «مشاركة» يرسله عبر تطبيق آخر.</string>
+    <string name="reports_intro">عندما يخطئ ستر الشاشة، يكفي الضغط على «الإبلاغ عن خطأ» مباشرةً، فيحفظ غضّ آخر دقيقة في تقرير يضم لقطات الشاشة ونصوصها. تبقى التقارير على هذا الهاتف وتُحذف بعد 24 ساعة. وزر «إرسال بالبريد» يفتح تطبيق البريد وفيه التقرير والملاحظة، وزر «مشاركة» يرسله عبر تطبيق آخر.</string>
     <string name="reports_off">يلزم أولًا تفعيل «المساعدة في تحسين الكشف» من الإعدادات، وبعدها يحتفظ غضّ بآخر دقيقة للتقرير.</string>
     <string name="reports_report_miss">الإبلاغ عن خطأ</string>
     <string name="reports_note_label">ما الخطأ الذي حدث؟ (اختياري)</string>
@@ -27,6 +27,7 @@
         <item quantity="many">%d فحصًا للشاشة</item>
         <item quantity="other">%d فحص للشاشة</item>
     </plurals>
+    <string name="reports_item_empty">لم يُسجَّل شيء، فقد لا يفيد هذا التقرير.</string>
     <string name="reports_save_note">حفظ الملاحظة</string>
     <string name="reports_email">إرسال بالبريد</string>
     <string name="reports_share">مشاركة</string>

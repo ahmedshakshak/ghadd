@@ -110,7 +110,13 @@ private fun ReportRow(
             if (item.appLabel != null) stringResource(R.string.reports_item_title, time, isolate(item.appLabel)) else time,
             style = MaterialTheme.typography.titleSmall,
         )
-        Hint(pluralStringResource(R.plurals.reports_item_captures, report.captures, report.captures))
+        Hint(
+            if (report.captures == 0) {
+                stringResource(R.string.reports_item_empty)
+            } else {
+                pluralStringResource(R.plurals.reports_item_captures, report.captures, report.captures)
+            },
+        )
         OutlinedTextField(
             value = note,
             onValueChange = { note = it.take(NOTE_MAX) },

@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -33,14 +34,19 @@ import com.ghadd.app.ui.settings.SENSITIVITY_STOPS
 
 const val MISSED_SHEET_TAG = "missed_sheet"
 
-/** "Someone was missed?": two ways to hide more. The sheet stays open, so it shows what changed. */
+/**
+ * "Someone was missed?": two ways to hide more. The sheet stays open, so it shows what changed.
+ * With [canReport], a link saves the last minute as a report and opens Reports (decision 0046).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MissedSheet(
     state: HomeUiState,
     actions: HomeActions,
+    canReport: Boolean,
     onDismiss: () -> Unit,
 ) {
+    LaunchedEffect(Unit) { actions.checkCanReport() }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -82,6 +88,15 @@ fun MissedSheet(
                         FixButton(stringResource(R.string.settings_sensitivity_more), actions.hideMore)
                     }
                 }
+            }
+            if (canReport) {
+                TextButton(
+                    onClick = {
+                        onDismiss()
+                        actions.sendReport()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.missed_report)) }
             }
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missed_close)) }
         }

@@ -9,7 +9,7 @@
     </plurals>
 
     <string name="reports_title">Reports</string>
-    <string name="reports_intro">Right after the shield gets it wrong, tap Report a miss. Ghadd saves the last minute as a report. Reports stay on this phone and are deleted after 24 hours. Send by email opens your email app with the report and your note. Share sends it with another app.</string>
+    <string name="reports_intro">Right after the shield gets it wrong, tap Report a miss. Ghadd saves the last minute, with screenshots and screen text, as a report. Reports stay on this phone and are deleted after 24 hours. Send by email opens your email app with the report and your note. Share sends it with another app.</string>
     <string name="reports_off">Switch on \"Help improve detection\" in Settings first. Then Ghadd keeps the last minute for a report.</string>
     <string name="reports_report_miss">Report a miss</string>
     <string name="reports_note_label">What went wrong? (optional)</string>
@@ -20,6 +20,7 @@
         <item quantity="one">%d screen check</item>
         <item quantity="other">%d screen checks</item>
     </plurals>
+    <string name="reports_item_empty">Nothing was recorded, so this report may not help.</string>
     <string name="reports_save_note">Save note</string>
     <string name="reports_email">Send by email</string>
     <string name="reports_share">Share</string>

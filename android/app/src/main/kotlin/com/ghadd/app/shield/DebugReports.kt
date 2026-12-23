@@ -49,6 +49,9 @@ class DebugReports(
     suspend fun reportMiss(note: String? = null): DebugReport? =
         withContext(io) { store.freeze(note, meta, shieldState(settings.first())) }
 
+    /** True while a report made now would hold at least one capture. */
+    suspend fun hasRecentCaptures(): Boolean = withContext(io) { store.hasRecentCaptures() }
+
     suspend fun setNote(
         id: String,
         note: String,

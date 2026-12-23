@@ -7,6 +7,7 @@
     <string name="missed_safety_turn_on_desc">Turn on Safety check first</string>
     <string name="missed_now">Now: %1$s</string>
     <string name="missed_strongest">Already at the strongest setting.</string>
+    <string name="missed_report">Send a report</string>
     <string name="missed_close">Close</string>
     <string name="onb_done_slip_hint">A person can show for a moment before the cover appears.</string>
     <string name="onb_done_pause_button_hint">One tap on the floating pause button pauses the shield for 15 minutes. You can drag it away.</string>

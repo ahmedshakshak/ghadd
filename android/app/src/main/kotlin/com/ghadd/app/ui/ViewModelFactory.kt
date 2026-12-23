@@ -49,6 +49,7 @@ class ViewModelFactory(
                     container.appPrefs,
                     container.shieldV1.wrongCoverLog,
                     container.adCoverAllowed,
+                    container.debugReports,
                 )
             SettingsViewModel::class.java ->
                 SettingsViewModel(
