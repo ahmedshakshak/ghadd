@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
+      fail-fast: false
       matrix:
         part: [train-0, train-1, train-2, train-3, validation, validation-small, openimages]
     defaults:

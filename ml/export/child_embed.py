@@ -74,7 +74,8 @@ def face_embedder(detector: FaceDetector, encode: Callable[[np.ndarray], np.ndar
         box, score = best
         if score < fusion["minFaceScore"] or min(box[2] - box[0], box[3] - box[1]) < fusion["minFaceSize"]:
             return None
-        square, _ = letterbox(crop(image, box, spec["crop"]["expand"]), spec["inputSize"], spec["resize"]["padColor"])
+        face = crop(image, box, spec["crop"]["expand"])
+        square, _ = letterbox(face, spec["inputSize"], tuple(spec["resize"]["padColor"]))
         tensor = to_input(square, spec["normalize"]["mean"], spec["normalize"]["std"], spec["layout"])
         return l2_normalize(encode(tensor))[0]
 

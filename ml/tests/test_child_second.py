@@ -105,3 +105,44 @@ def test_test_rows_have_one_answer_per_view_and_keep_missed_faces():
     answer, age, female, _ = done[0]
     assert answer.shape == (3, 4) and age == 1 and not female
     assert not np.isnan(answer[0]).any() and np.isnan(answer[1:]).all()
+
+
+@pytest.mark.parametrize(("size", "found"), [(30, True), (20, False)])
+def test_face_embedder_cuts_like_the_face_path_and_skips_tiny_faces(size, found):
+    spec = {
+        "inputSize": 8,
+        "layout": "NHWC",
+        "resize": {"mode": "letterbox", "padColor": [114, 114, 114]},
+        "normalize": {"mean": [0.5] * 3, "std": [0.5] * 3},
+        "crop": {"expand": 0.25},
+        "fusion": {"minFaceScore": 0.5, "minFaceSize": 24.0},
+    }
+
+    class Detector:
+        def best(self, image, region):
+            return np.array([5.0, 5.0, 5.0 + size, 5.0 + size]), 0.9
+
+    embed = child_embed.face_embedder(Detector(), lambda t: np.full((1, 4), t.shape[1], dtype=np.float32), spec)
+    answer = embed(Image.new("RGB", (60, 60)))
+    assert (answer is not None) == found
+    if found:
+        assert np.allclose(answer, 0.5)
+
+
+def test_openimages_uses_the_child_labels_only_for_children(tmp_path, monkeypatch):
+    built = {}
+
+    def build(split, name, per_class, out, raw, rng):
+        built[name] = dict(child_embed.datasets.OI_GENDERS)
+        folder = out / "openimages" / name
+        folder.mkdir(parents=True)
+        Image.new("RGB", (40, 40)).save(folder / "a.jpg")
+        (folder / "crops.json").write_text('[{"file": "a.jpg", "gender": "female"}]')
+
+    monkeypatch.setattr(child_embed.datasets, "build_openimages", build)
+    adults = dict(child_embed.datasets.OI_GENDERS)
+    child_embed.openimages(tmp_path / "out", tmp_path / "raw", lambda i: np.ones(4), 4, np.random.default_rng(0))
+    assert built == {"oi-train": adults, "oi-adults": adults, "oi-children": child_embed.OI_CHILDREN}
+    assert adults == child_embed.datasets.OI_GENDERS
+    assert Faces.load(tmp_path / "out" / "oi-adults.npz").embeddings.shape == (1, 3, 4)
+    assert Faces.load(tmp_path / "out" / "oi-train.npz").embeddings.shape == (1, 1, 4)
