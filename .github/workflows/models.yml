@@ -22,7 +22,7 @@ on:
         type: boolean
         default: false
   push:
-    branches-ignore: [ml-child-head-2]
+    branches-ignore: [ml-child-head-2, ml-baby-gpu]
     paths:
       - "ml/**"
       - ".github/workflows/models.yml"

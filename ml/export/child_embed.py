@@ -9,6 +9,8 @@
   - `validation`, `validation-small`: the whole FairFace validation split, as it is or shrunk to a quarter.
   - `openimages`: person crops from everyday photos. `oi-train` (Man, Woman) trains; `oi-adults` (Man, Woman) and
     `oi-children` (Boy, Girl) test. Open Images gives no ages, and a "Girl" there can be a teenager or older.
+  - `gpu-0` to `gpu-3`: the validation split again, on the encoder for phone GPUs (decision 0057). Every face aged
+    0-9, and a third of the rest.
 - Views: the train sets have one per image. The test sets have config-style trims, which stand for later captures.
 
 Writes <out>/<set>.npz: `embeddings` (images, views, dim), float16, L2-normalized, NaN where no face was found, and
@@ -40,7 +42,14 @@ TRAIN_FILES = (
     "train-00002-of-00004-239e931aa9c3b3e6.parquet",
     "train-00003-of-00004-847c279691a19548.parquet",
 )
-PARTS = (*(f"train-{i}" for i in range(len(TRAIN_FILES))), "validation", "validation-small", "openimages")
+GPU_SPLIT = 4
+PARTS = (
+    *(f"train-{i}" for i in range(len(TRAIN_FILES))),
+    "validation",
+    "validation-small",
+    "openimages",
+    *(f"gpu-{i}" for i in range(GPU_SPLIT)),
+)
 TEEN = face_data.AGES.index("10-19")
 OLDER_SHARE = 0.27  # about 4,500 of each shard's faces aged 20 and up
 SMALL_SCALE = 0.25
@@ -53,9 +62,12 @@ SEED = 20261223
 Embed = Callable[[Image.Image], "np.ndarray | None"]
 
 
-def embedder(models: Path) -> tuple[Embed, int]:
-    """Finds the best face as the face path does and returns its normalized embedding, or None."""
+def embedder(models: Path, gpu: bool = False) -> tuple[Embed, int]:
+    """Finds the best face as the face path does and returns its normalized embedding, or None. `gpu`: with the encoder
+    for phone GPUs."""
     spec = json.loads((models / "models.json").read_text())
+    if gpu:
+        spec["faceGender"] = spec["gpu"]["faceGender"]
     for part in ("faceDetector", "faceGender"):
         if sha256_file(models / spec[part]["file"]) != spec[part]["sha256"]:
             raise RuntimeError(f"{spec[part]['file']} does not match models.json")
@@ -128,9 +140,17 @@ def train_rows(rows: Iterable[Mapping], embed: Embed, dim: int, shard: int, rng:
     return done
 
 
-def test_rows(rows: Iterable[Mapping], embed: Embed, dim: int, scale: float | None) -> list[tuple]:
+def in_gpu_part(i: int, age: int, part: int) -> bool:
+    return i % GPU_SPLIT == part and (age < TEEN or i // GPU_SPLIT % 3 == 0)
+
+
+def test_rows(
+    rows: Iterable[Mapping], embed: Embed, dim: int, scale: float | None, gpu_part: int | None = None
+) -> list[tuple]:
     done = []
     for i, row in enumerate(rows):
+        if gpu_part is not None and not in_gpu_part(i, row["age"], gpu_part):
+            continue
         if i % 1000 == 0:
             print(f"validation: image {i}", flush=True)
         image = decode(row)
@@ -170,7 +190,8 @@ def main() -> None:
     parser.add_argument("--raw", type=Path, default=Path("build/raw-child"))
     args = parser.parse_args()
     rng = np.random.default_rng([SEED, PARTS.index(args.part)])
-    embed, dim = embedder(args.models)
+    gpu_part = int(args.part.removeprefix("gpu-")) if args.part.startswith("gpu-") else None
+    embed, dim = embedder(args.models, gpu=gpu_part is not None)
     if args.part == "openimages":
         openimages(args.out, args.raw, embed, dim, rng)
         return
@@ -179,7 +200,7 @@ def main() -> None:
     path = datasets.fetch(face_data.FAIRFACE_URL.format(face_data.FAIRFACE_REVISION, file), args.raw / file)
     rows = face_data.rows(path)
     if shard is None:
-        done = test_rows(rows, embed, dim, SMALL_SCALE if args.part == "validation-small" else None)
+        done = test_rows(rows, embed, dim, SMALL_SCALE if args.part == "validation-small" else None, gpu_part)
     else:
         done = train_rows(rows, embed, dim, shard, rng)
     save(args.out, args.part, done)

@@ -1,0 +1,44 @@
+name: Baby head on the GPU encoder
+
+# Benchmark only, by branch: does the baby head (decision 0062) give the same answers on the encoder for phone GPUs?
+# Nothing here changes models.json or any shipped file. See ml/export/child_embed.py.
+
+on:
+  push:
+    branches: [ml-baby-gpu]
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  MODELS: models-20261220-a403f9b
+
+jobs:
+  embed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        part: [gpu-0, gpu-1, gpu-2, gpu-3]
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install . pyarrow "ai-edge-litert==2.4.1"
+      - name: Get the released models
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release download "$MODELS" --repo "$GITHUB_REPOSITORY" --dir build/models
+          -p models.json -p gender-gpu.tflite -p face_detector.tflite
+      - run: python -m export.child_embed --part ${{ matrix.part }} --models build/models --out build/embed
+      - uses: actions/upload-artifact@v7
+        with:
+          name: child-embed-${{ matrix.part }}
+          path: ml/build/embed/
+          if-no-files-found: error

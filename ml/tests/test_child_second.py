@@ -146,3 +146,8 @@ def test_openimages_uses_the_child_labels_only_for_children(tmp_path, monkeypatc
     assert adults == child_embed.datasets.OI_GENDERS
     assert Faces.load(tmp_path / "out" / "oi-adults.npz").embeddings.shape == (1, 3, 4)
     assert Faces.load(tmp_path / "out" / "oi-train.npz").embeddings.shape == (1, 1, 4)
+
+
+def test_the_gpu_parts_split_the_faces_and_keep_every_child():
+    kept = [(i, age) for part in range(4) for age in (0, 1, 2, 5) for i in range(120) if child_embed.in_gpu_part(i, age, part)]
+    assert len(kept) == len(set(kept)) == 2 * 120 + 2 * 40
