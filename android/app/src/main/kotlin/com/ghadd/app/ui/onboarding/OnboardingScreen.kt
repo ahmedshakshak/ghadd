@@ -160,6 +160,7 @@ private fun WelcomePage(
             }
         }
         Hint(stringResource(R.string.onb_target_hint))
+        Hint(stringResource(R.string.choice_babies_shown))
     }
 }
 

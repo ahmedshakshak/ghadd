@@ -275,6 +275,16 @@ internal object CaptureLog {
                         }
                         a.faceGender?.let { put("answer", genderJson(it)) }
                     }
+                    // Decision 0062: only when a usable face got an answer from the age head.
+                    a.baby?.let {
+                        putJsonObject("baby") {
+                            put("isBaby", it)
+                            a.babyScore?.let { s ->
+                                put("babyLogOdds", round(s.baby))
+                                put("childLogOdds", round(s.child))
+                            }
+                        }
+                    }
                 }
             }
         }

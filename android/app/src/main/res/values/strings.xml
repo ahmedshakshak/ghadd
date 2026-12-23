@@ -29,6 +29,7 @@
     <string name="choice_women">Women</string>
     <string name="choice_men">Men</string>
     <string name="choice_all">All people</string>
+    <string name="choice_babies_shown">With Women or Men, a baby is shown when Ghadd is sure it is one.</string>
     <string name="choice_all_desc">The safest choice. Ghadd does not guess gender.</string>
 
     <!-- How the shield hides -->
@@ -52,7 +53,7 @@
     <string name="onb_welcome_title">Lower your gaze, with help</string>
     <string name="onb_welcome_body">Ghadd hides people on your screen and blocks harmful sites. It is free. No account. No ads.</string>
     <string name="onb_target_title">Who should Ghadd hide?</string>
-    <string name="onb_target_hint">Ghadd guesses gender from the body, so it can be wrong. You can change this later.</string>
+    <string name="onb_target_hint">Ghadd guesses gender from the face or the body, so it can be wrong. You can change this later.</string>
 
     <string name="onb_vpn_agree">Agree and turn on</string>
     <string name="onb_shield_agree">Agree and open settings</string>

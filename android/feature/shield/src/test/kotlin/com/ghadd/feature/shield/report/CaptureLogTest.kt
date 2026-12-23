@@ -1,5 +1,6 @@
 package com.ghadd.feature.shield.report
 
+import com.ghadd.core.detection.BabyScore
 import com.ghadd.core.detection.Detection
 import com.ghadd.core.detection.FaceDetection
 import com.ghadd.core.detection.GenderResult
@@ -342,4 +343,37 @@ class CaptureLogTest {
     private fun JsonObject.text(key: String): String = this[key]!!.jsonPrimitive.content
 
     private fun JsonObject.obj(key: String): JsonObject = this[key]!!.jsonObject
+
+    @Test
+    fun `the log line has the baby answer only when the age head gave one`() {
+        val without = CaptureLog.json(entry(faceAnswer), timeMillis = 0L, backend = "cpu")
+        assertFalse(
+            "baby" in
+                without["people"]!!
+                    .jsonArray
+                    .single()
+                    .jsonObject
+                    .obj("answer"),
+        )
+        val answer =
+            AnswerLog(
+                result = GenderResult(Gender.FEMALE, 0.98f),
+                source = AnswerSource.FACE,
+                body = null,
+                face = face,
+                faceGender = GenderResult(Gender.FEMALE, 0.98f),
+                nanos = 1L,
+                bodySkipped = true,
+                baby = true,
+                babyScore = BabyScore(2.5f, 6f, isBaby = true),
+            )
+        val json = CaptureLog.json(entry(answer, rule = HideRule.BABY), timeMillis = 0L, backend = "cpu")
+        val p = json["people"]!!.jsonArray.single().jsonObject
+        assertEquals("SHOW", p.text("decision"))
+        assertEquals("BABY", p.text("rule"))
+        val baby = p.obj("answer").obj("baby")
+        assertTrue(baby["isBaby"]!!.jsonPrimitive.boolean)
+        assertEquals(2.5, baby["babyLogOdds"]!!.jsonPrimitive.double, 1e-6)
+        assertEquals(6.0, baby["childLogOdds"]!!.jsonPrimitive.double, 1e-6)
+    }
 }

@@ -1,6 +1,6 @@
 # 0053. New people: agreeing heads show them at once; Safety check first
 
-- **Status:** Accepted 2026-12-18 (not shipped yet). Threshold 0.92 for both targets, chosen by Ahmed after the models run below. Amended by 0055: light mode adds the rest to the rule order. Amended by 0059: the Safety check first row is no longer dimmed with Hide people while scrolling off.
+- **Status:** Accepted 2026-12-18 (not shipped yet). Threshold 0.92 for both targets, chosen by Ahmed after the models run below. Amended by 0055: light mode adds the rest to the rule order. Amended by 0059: the Safety check first row is no longer dimmed with Hide people while scrolling off. Amended by 0062: a baby is shown in spite of a target answer.
 - **Date:** 2026-12-18
 - **Type:** Technical
 - **Affects:** `core:policy` (`HidePolicy`, `HideRule`, `Votes`, `Track`, `Tracker`), `core:model` (`FilterSettings.safetyCheckFirst`), `feature:shield` (`FrameAnalyzer`, `ShieldController`, `report/CaptureLog`), `app` (`AdvancedShieldScreen`, `SettingsViewModel`, `strings_safety_check.xml` in English and Arabic). Amends 0042 for a track's first capture, and 0047 (a new Advanced row).

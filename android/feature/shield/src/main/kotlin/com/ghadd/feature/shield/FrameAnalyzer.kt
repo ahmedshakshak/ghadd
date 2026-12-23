@@ -1,5 +1,6 @@
 package com.ghadd.feature.shield
 
+import com.ghadd.core.detection.BabyScore
 import com.ghadd.core.detection.Detection
 import com.ghadd.core.detection.FaceAwareGenderClassifier
 import com.ghadd.core.detection.FaceDetection
@@ -114,6 +115,9 @@ internal class AnswerLog(
     val nanos: Long,
     /** True when a sure face answer for the target stopped early: the body head did not run (decision 0043). */
     val bodySkipped: Boolean = false,
+    /** Decision 0062: true for a baby, false for a usable face that is not surely one, else null. */
+    val baby: Boolean? = null,
+    val babyScore: BabyScore? = null,
 ) {
     val facePath: Boolean get() = body != null || bodySkipped
 }
@@ -290,13 +294,14 @@ internal class FrameAnalyzer(
             var answer: AnswerLog? = null
             // A held crop shows our own patch, not the person: never classify it. The same pixels give
             // the same answer, which is not a new vote. A person hidden for good needs no more answers.
-            // Light mode never classifies the rest.
+            // Light mode never classifies the rest. A baby is shown in spite of a target answer, so their
+            // checks go on (decision 0062).
             if (!skipClassifier &&
                 !rest &&
                 !held &&
                 track.needsClassification &&
                 !(unchanged && track.classifiedAtFrame >= 0) &&
-                !HidePolicy.targetVoted(track.votes, request.target, request.hideThreshold)
+                (track.votes.isBaby || !HidePolicy.targetVoted(track.votes, request.target, request.hideThreshold))
             ) {
                 val classifyStart = System.nanoTime()
                 // Decision 0055: light mode runs the face path alone.
@@ -306,7 +311,7 @@ internal class FrameAnalyzer(
                 if (classified == classifierNanos.size) classifierNanos = classifierNanos.copyOf(classified * 2 + 4)
                 classifierNanos[classified++] = nanos
                 val source = sourceOf(result)
-                tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f), source, agreement(result))
+                tracker.classify(track.id, result.gender, result.confidence.coerceIn(0f, 1f), source, agreement(result), babyAnswer())
                 rememberFace(track.id, box)
                 if (request.record) answer = answerLog(result, source, nanos)
                 answers.add("${track.id} ${track.gender} ${(track.confidence * 100).toInt()}% ${track.source.label} ${track.votes}")
@@ -487,13 +492,26 @@ internal class FrameAnalyzer(
         return min(face.confidence, body.confidence).coerceIn(0f, 1f)
     }
 
+    /** Decision 0062: this call's baby answer. Null without the face path or a usable face. */
+    private fun babyAnswer(): Boolean? = (classifier as? FaceAwareGenderClassifier)?.last?.baby
+
     private fun answerLog(
         result: GenderResult,
         source: AnswerSource,
         nanos: Long,
     ): AnswerLog {
         val detail = (classifier as? FaceAwareGenderClassifier)?.last
-        return AnswerLog(result, source, detail?.body, detail?.face, detail?.faceGender, nanos, detail?.bodySkipped == true)
+        return AnswerLog(
+            result,
+            source,
+            detail?.body,
+            detail?.face,
+            detail?.faceGender,
+            nanos,
+            detail?.bodySkipped == true,
+            detail?.baby,
+            detail?.babyScore,
+        )
     }
 
     /** The label that hides a person for [target]: a sure face answer for it skips the body head (decision 0043). */

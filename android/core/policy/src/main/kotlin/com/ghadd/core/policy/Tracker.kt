@@ -89,6 +89,7 @@ class Tracker(
     /**
      * Stores a classifier result for [trackId]. Returns false if the track is gone. [agreement] is the
      * weaker of the face and body probabilities for [gender] when both gave it, else 0 (decision 0053).
+     * [baby] is this capture's baby answer, null without one (decision 0062).
      */
     fun classify(
         trackId: Int,
@@ -96,6 +97,7 @@ class Tracker(
         confidence: Float,
         source: AnswerSource = AnswerSource.BODY,
         agreement: Float = 0f,
+        baby: Boolean? = null,
     ): Boolean {
         require(confidence in 0f..1f) { "confidence out of range: $confidence" }
         require(agreement in 0f..1f) { "agreement out of range: $agreement" }
@@ -103,7 +105,7 @@ class Tracker(
         // Agreeing heads count on the track's first capture only (decision 0053).
         val agreed = if (agreeingHeads && track.classifiedAtFrame < 0) agreement else 0f
         // A second answer for the same capture is not a second vote (decision 0042).
-        track.votes = track.votes.add(gender, confidence, newCapture = track.classifiedAtFrame != frame, agreement = agreed)
+        track.votes = track.votes.add(gender, confidence, newCapture = track.classifiedAtFrame != frame, agreement = agreed).addBaby(baby)
         track.gender = gender
         track.confidence = confidence
         track.source = source
@@ -180,7 +182,8 @@ class Tracker(
     /** Remembers a track that left, if any answer voted for a label (decision 0042). */
     private fun remember(track: Track) {
         val votes = track.votes
-        if (rememberLeftMillis == 0L || !(votes.female || votes.male)) return
+        // A baby's answers for a label hide nobody, so they must not hide who appears here next (decision 0062).
+        if (rememberLeftMillis == 0L || votes.isBaby || !(votes.female || votes.male)) return
         if (gone.size == MAX_GONE) gone.removeAt(0)
         gone.add(Gone(track.box, votes, track.nextIdWhenSeen, clock() + rememberLeftMillis))
     }

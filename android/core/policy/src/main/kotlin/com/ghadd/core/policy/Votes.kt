@@ -25,7 +25,15 @@ data class Votes(
     val bothFemale: Float = 0f,
     /** First capture only: the weaker of the face and body probabilities when both gave the man label; else 0 (decision 0053). */
     val bothMale: Float = 0f,
+    /**
+     * Decision 0062: what the captures with a usable face said. Null: none yet. The first "no" stays for
+     * the track's whole life, so a person who is not a baby gets one chance to look like one, not many.
+     */
+    val baby: Boolean? = null,
 ) {
+    /** Every capture with a usable face so far showed a baby, 0 to 2 years. */
+    val isBaby: Boolean get() = baby == true
+
     /** Some answer could count for the woman label at the most sensitive setting. */
     val female: Boolean get() = topFemale >= HidePolicy.MIN_TARGET_VOTE
 
@@ -49,7 +57,7 @@ data class Votes(
         val pFemale = if (gender == Gender.FEMALE) confidence else 1f - confidence
         val pMale = if (gender == Gender.MALE) confidence else 1f - confidence
         val sure = HidePolicy.REVEAL_VOTE_CONFIDENCE
-        return Votes(
+        return copy(
             topFemale = if (pFemale >= HidePolicy.MIN_TARGET_VOTE) max(topFemale, pFemale) else topFemale,
             topMale = if (pMale >= HidePolicy.MIN_TARGET_VOTE) max(topMale, pMale) else topMale,
             sureFemale = sureFemale + if (newCapture && pFemale >= sure) 1 else 0,
@@ -59,17 +67,21 @@ data class Votes(
         )
     }
 
+    /** Adds one capture's baby answer (decision 0062). Null, no usable face, changes nothing. */
+    fun addBaby(answer: Boolean?): Votes = if (answer == null || baby == false) this else copy(baby = answer)
+
     /** The strongest answers of [other], a person that left where this one appeared. Reveal votes and agreeing heads are not passed on. */
     fun inherit(other: Votes): Votes = copy(topFemale = max(topFemale, other.topFemale), topMale = max(topMale, other.topMale))
 
     /**
      * For debug logs: sure answers per label, then the strongest answer in percent, as "F1@97 M0".
-     * Agreeing heads follow as "both M@95" (decision 0053).
+     * Agreeing heads follow as "both M@95" (decision 0053), then "baby" (decision 0062).
      */
     override fun toString(): String =
         "F$sureFemale${top(topFemale)} M$sureMale${top(topMale)}" +
             (if (bothFemale > 0f) " both F${top(bothFemale)}" else "") +
-            (if (bothMale > 0f) " both M${top(bothMale)}" else "")
+            (if (bothMale > 0f) " both M${top(bothMale)}" else "") +
+            (if (isBaby) " baby" else "")
 
     private fun top(p: Float): String = if (p > 0f) "@${(p * 100).roundToInt()}" else ""
 

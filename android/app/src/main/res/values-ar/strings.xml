@@ -27,6 +27,7 @@
     <string name="choice_women">النساء</string>
     <string name="choice_men">الرجال</string>
     <string name="choice_all">الجميع</string>
+    <string name="choice_babies_shown">عند اختيار النساء أو الرجال، لا يُخفي غضّ الرُّضّع متى تأكّد من ذلك.</string>
     <string name="choice_all_desc">الخيار الأحوط: يُخفي كل شخص، دون الحاجة إلى التمييز بين الرجال والنساء.</string>
 
     <string name="mode_blur">تمويه بعد الظهور</string>

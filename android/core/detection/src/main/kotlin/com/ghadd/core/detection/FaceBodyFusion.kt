@@ -85,6 +85,10 @@ data class FaceAnswer(
     /** The face model's answer; null when no usable face was found. */
     val faceGender: GenderResult?,
     val combined: GenderResult,
+    /** True: a baby. False: a usable face that is not surely one. Null: no usable face, or no age head (decision 0062). */
+    val baby: Boolean? = null,
+    /** The age head's score for [face], for debug reports. */
+    val babyScore: BabyScore? = null,
 ) {
     /** True when the body head did not run: a sure target face stopped early, or light mode ran the face path only. */
     val bodySkipped: Boolean get() = body == null
@@ -122,13 +126,15 @@ class FaceAwareGenderClassifier(
     ): GenderResult {
         val face = faces.detect(frame, box)
         val faceResult = if (face != null && rule.usable(face, frame)) faceGender.classify(frame, face.box) else null
+        val score = if (faceResult != null) faceGender.lastBaby else null
+        val baby = isBaby(frame, box, face, score)
         if (faceResult != null && rule.stopsEarly(faceResult, stopOn)) {
-            last = FaceAnswer(face, null, faceResult, faceResult)
+            last = FaceAnswer(face, null, faceResult, faceResult, baby, score)
             return faceResult
         }
         val bodyResult = body.classify(frame, box)
         val combined = rule.combine(bodyResult, faceResult)
-        last = FaceAnswer(face, bodyResult, faceResult, combined)
+        last = FaceAnswer(face, bodyResult, faceResult, combined, baby, score)
         return combined
     }
 
@@ -145,13 +151,49 @@ class FaceAwareGenderClassifier(
         val face = faces.detect(frame, box)
         val faceResult = if (face != null && rule.usable(face, frame)) faceGender.classify(frame, face.box) else null
         val result = rule.faceOnly(faceResult, hideOn)
-        last = FaceAnswer(face, null, faceResult, result)
+        val score = if (faceResult != null) faceGender.lastBaby else null
+        last = FaceAnswer(face, null, faceResult, result, isBaby(frame, box, face, score), score)
         return result
+    }
+
+    /**
+     * Decision 0062: true when the person in [box] is a baby (0-2). The age head must say so on three
+     * views: the box as it is ([score]), then the box trimmed by each of [BABY_TRIMS], with the face
+     * found again each time. Only a face that passed the first view costs the other two. Null without
+     * an answer.
+     *
+     * The face must be the person's own. A mother who holds a baby can have the baby's face in her
+     * box: so no other face may be in it, and the face must be near its top.
+     */
+    private fun isBaby(
+        frame: PixelFrame,
+        box: BoundingBox,
+        face: FaceDetection?,
+        score: BabyScore?,
+    ): Boolean? {
+        if (face == null || score == null) return null
+        if (!score.isBaby || !face.alone || face.box.top - box.top > face.box.height * MAX_ABOVE_FACE) return false
+        return BABY_TRIMS.all { trim ->
+            val dx = box.width * trim
+            val dy = box.height * trim
+            val again = faces.detect(frame, BoundingBox(box.left + dx, box.top + dy, box.right - dx, box.bottom - dy))
+            if (again == null || !again.alone || !rule.usable(again, frame)) return@all false
+            faceGender.classify(frame, again.box)
+            faceGender.lastBaby?.isBaby == true
+        }
     }
 
     override fun close() {
         body.close()
         faces.close()
         faceGender.close()
+    }
+
+    private companion object {
+        /** Shares cut from each side of the person box for the second and third view, as in the benchmark. */
+        val BABY_TRIMS = floatArrayOf(0.05f, 0.10f)
+
+        /** Most room above a baby's own face, in face heights. A face lower in the box is held in front of somebody. */
+        const val MAX_ABOVE_FACE = 1f
     }
 }

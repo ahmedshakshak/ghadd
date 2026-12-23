@@ -10,6 +10,8 @@ import kotlin.math.min
 data class FaceDetection(
     val box: BoundingBox,
     val score: Float,
+    /** False when the detector found other faces in the same person box. Then it may be somebody else's (decision 0062). */
+    val alone: Boolean = true,
 )
 
 /**
@@ -35,6 +37,9 @@ interface FaceGenderClassifier : Closeable {
         frame: PixelFrame,
         face: BoundingBox,
     ): GenderResult
+
+    /** The age head's score for the last classified face (decision 0062). Null: no age head, or no answer. */
+    val lastBaby: BabyScore? get() = null
 }
 
 /** Where the face detector looks inside a person box. Mirrors `ml/ghadd_ml/faces.py` `search_region`. */

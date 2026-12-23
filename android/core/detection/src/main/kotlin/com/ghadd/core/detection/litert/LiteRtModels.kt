@@ -1,5 +1,7 @@
 package com.ghadd.core.detection.litert
 
+import com.ghadd.core.detection.BabyHead
+import com.ghadd.core.detection.BabyScore
 import com.ghadd.core.detection.BlazeFaceDecoder
 import com.ghadd.core.detection.Detection
 import com.ghadd.core.detection.FaceAwareGenderClassifier
@@ -145,7 +147,8 @@ class LiteRtFaceDetector internal constructor(
         if (!region.inside || region.width < MIN_REGION || region.height < MIN_REGION) return null
         preprocessor.fill(frame, region.into(letterbox, spec.inputSize), input)
         runner.runAll(input, outputs)
-        return decoder.decode(outputs[boxesIndex], outputs[scoresIndex], letterbox, frame).firstOrNull()
+        val faces = decoder.decode(outputs[boxesIndex], outputs[scoresIndex], letterbox, frame)
+        return faces.firstOrNull()?.copy(alone = faces.size == 1)
     }
 
     override fun close() {
@@ -167,6 +170,8 @@ class LiteRtFaceGenderClassifier internal constructor(
     private val spec: ModelSpec.Classifier,
     private val runner: TensorRunner,
     private val input: TensorInput = TensorInput(spec.inputType, spec.inputSize),
+    /** Decision 0062: the age head, only for the encoder files it was checked on. */
+    private val babyHead: BabyHead? = BabyHead.forEncoder(spec.sha256),
 ) : FaceGenderClassifier {
     private val output = FloatArray(runner.outputSize)
     private val letterbox = Letterbox()
@@ -174,6 +179,9 @@ class LiteRtFaceGenderClassifier internal constructor(
     private val preprocessor = Preprocessor(spec.normalize, spec.quantization, spec.resize.padColorArray())
     private val head = GenderHead(spec)
     private val expand = spec.crop?.expand ?: 0f
+
+    override var lastBaby: BabyScore? = null
+        private set
 
     init {
         require(runner.outputSize == spec.outputSize) {
@@ -187,10 +195,12 @@ class LiteRtFaceGenderClassifier internal constructor(
         frame: PixelFrame,
         face: BoundingBox,
     ): GenderResult {
+        lastBaby = null
         val crop = bounds.setFromScreen(frame, face, expand)
         if (!crop.inside || crop.width < MIN_CROP || crop.height < MIN_CROP) return GenderResult.UNKNOWN
         preprocessor.fill(frame, crop.into(letterbox, spec.inputSize), input)
         runner.run(input, output)
+        lastBaby = babyHead?.decode(output)
         return head.decode(output)
     }
 

@@ -1,5 +1,6 @@
 package com.ghadd.core.detection.fake
 
+import com.ghadd.core.detection.BabyScore
 import com.ghadd.core.detection.Detection
 import com.ghadd.core.detection.FaceDetection
 import com.ghadd.core.detection.FaceDetector
@@ -85,8 +86,13 @@ class FakeFaceDetector(
 
 /** Test double. Answers with [answer] for each face box; records the boxes it saw. */
 class FakeFaceGenderClassifier(
+    /** The age head's score for each face box (decision 0062). */
+    var baby: (BoundingBox) -> BabyScore? = { null },
     var answer: (BoundingBox) -> GenderResult = { GenderResult.UNKNOWN },
 ) : FaceGenderClassifier {
+    override var lastBaby: BabyScore? = null
+        private set
+
     val classified = ArrayList<BoundingBox>()
 
     var closed: Boolean = false
@@ -98,6 +104,7 @@ class FakeFaceGenderClassifier(
     ): GenderResult {
         check(!closed) { "face gender classifier is closed" }
         classified.add(face)
+        lastBaby = baby(face)
         return answer(face)
     }
 

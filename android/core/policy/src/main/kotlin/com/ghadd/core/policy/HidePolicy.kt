@@ -12,6 +12,9 @@ enum class HideRule(
     /** All people, or "hide all people": no gender check. */
     ALL_PEOPLE(HideDecision.HIDE),
 
+    /** The face is a baby's, 0 to 2 years: shown (decision 0062). */
+    BABY(HideDecision.SHOW),
+
     /** One answer gave the target label at the user's sensitivity or more: hidden for good. */
     TARGET_VOTE(HideDecision.HIDE),
 
@@ -41,7 +44,7 @@ enum class HideRule(
 }
 
 /**
- * Decides whether one tracked person is hidden (decisions 0006, 0012, 0042, 0044, 0053, 0055).
+ * Decides whether one tracked person is hidden (decisions 0006, 0012, 0042, 0044, 0053, 0055, 0062).
  * Leans toward hiding. One confident wrong answer must never reveal a person:
  *
  * - A person is shown when [REVEAL_VOTES] answers from different captures give the
@@ -50,6 +53,8 @@ enum class HideRule(
  *   at least [EARLY_REVEAL_CONFIDENCE]: two heads on two crops agree. Provisional until a second sure vote.
  * - One answer for the target label at the user's threshold ([FilterSettings.hideThreshold],
  *   0.50 to 0.90, default 0.70) or more hides the person for good.
+ * - A baby (0 to 2 years) is shown, whatever the answers for a label ([Votes.isBaby], decision 0062).
+ *   Everybody older, children included, follows the rules here. All people still hides babies.
  * - With Safety check first off ([FilterSettings.safetyCheckFirstEffective]), a person not decided
  *   yet is shown while checked. Only a target answer hides them. In a risky moment the shield asks
  *   as with the switch on: that person stays covered until decided (amended 2026-12-22).
@@ -115,6 +120,7 @@ object HidePolicy {
         light: Boolean = false,
     ): HideRule {
         if (hideAllPeople || target == GenderTarget.BOTH) return HideRule.ALL_PEOPLE
+        if (votes.isBaby) return HideRule.BABY
         if (targetVoted(votes, target, threshold)) return HideRule.TARGET_VOTE
         val reveal = if (target == GenderTarget.WOMEN) votes.sureMale else votes.sureFemale
         if (reveal >= REVEAL_VOTES) return HideRule.TWO_SURE_VOTES

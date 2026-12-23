@@ -175,6 +175,8 @@ private fun ShieldGroup(
                     )
                 }
             }
+            // Decision 0062.
+            if (choice != HideChoice.ALL) Hint(stringResource(R.string.choice_babies_shown))
         }
         // Sensitivity has no effect when every person is hidden (decision 0044).
         if (choice != HideChoice.ALL) {
