@@ -175,3 +175,8 @@ On the emulator, a cold start of a test ad app ended the ad cover after 0.3 s.
 - The dialog for Android 11 to 13 now says: "On Android 13 and older, without Hide people while scrolling, the shield checks people only in full-screen ads. Cover full-screen ads is off now, so the shield would do nothing. You can pause the shield instead, until you turn it back on."
 - Arabic: «في أندرويد 13 وما قبله، من دون «إخفاء الأشخاص أثناء التمرير» لا يفحص ستر الشاشة الأشخاص إلا في إعلانات ملء الشاشة. ولا تعمل «تغطية إعلانات ملء الشاشة» الآن، فلن يفعل ستر الشاشة شيئًا. ويمكن بدلًا من ذلك إيقافه مؤقتًا حتى استئنافه يدويًا.»
 - On Android 11 to 13 in Blur after it shows, the Blur dialog shows.
+
+## Amended by 0050 (2026-12-23): the Arabic name
+
+- The switch is now «إخفاء الأشخاص أثناء الاستخدام العادي» in Arabic. With it off, no person is checked outside the special cases, also when the screen is still. «أثناء التمرير» did not say that. The English name stays.
+- The Arabic texts quoted above are the earlier ones. The current ones are in the string files.

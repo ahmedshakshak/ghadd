@@ -48,18 +48,23 @@ class AdvancedShieldArabicTest {
         val vm = SettingsViewModel(settings, shield = shield)
         compose.setContent { GhaddTheme { AdvancedShieldScreen(vm, onBack = {}) } }
         compose.onNodeWithText("إعدادات متقدّمة لستر الشاشة").assertIsDisplayed()
-        compose.onNodeWithText("إخفاء الأشخاص أثناء التمرير").assertIsDisplayed()
+        compose.onNodeWithText("إخفاء الأشخاص أثناء الاستخدام العادي").assertIsDisplayed()
         compose
             .onNodeWithText(
-                "عند الإيقاف يظل غضّ يُخفي الأشخاص في إعلانات ملء الشاشة ومقاطع Reels وShorts والمنشورات المموّلة، إن كانت مفعّلة.",
+                "عند الإيقاف لا يُخفي غضّ الأشخاص إلا في إعلانات ملء الشاشة ومقاطع Reels وShorts والمنشورات المموّلة، إذا " +
+                    "كانت خياراتها مفعّلة.",
             ).assertIsDisplayed()
         compose.onNodeWithText("تغطية إعلانات ملء الشاشة").assertIsDisplayed()
         // Decision 0055: Light mode and Cover the rest.
         compose.onNodeWithText("الوضع الخفيف").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("للهواتف الأبطأ: يفحص الوجوه فقط، ولا يفحص إلا أكبر شخصين على الشاشة.").performScrollTo().assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "للهواتف البطيئة: يفحص الوجوه فقط، ويكتفي بالشخصين الأكبر مساحةً على الشاشة.",
+            ).performScrollTo()
+            .assertIsDisplayed()
         compose.onNodeWithText("تلقائي").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("في «تلقائي» يعمل إذا كان الهاتف بطيئًا.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("الوضع الخفيف مفعّل الآن لأن هذا الهاتف بطيء.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("مع «تلقائي» يعمل الوضع الخفيف إذا كان الهاتف بطيئًا.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("يعمل الآن لأن هاتفك بطيء.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("يُنزَّل نموذج أسرع (78 ميغابايت) عند الاتصال بشبكة Wi-Fi.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("تغطية باقي الأشخاص").performScrollTo().assertIsDisplayed()
         compose
@@ -67,15 +72,13 @@ class AdvancedShieldArabicTest {
                 "لا يفحص الوضع الخفيف إلا أكبر شخصين. عند التفعيل يُغطّى باقي الأشخاص، وعند الإيقاف يظهرون.",
             ).performScrollTo()
             .assertIsDisplayed()
-        compose.onNodeWithText("يتبع «طريقة الإخفاء»: يُغطَّون في هذا الوضع.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(HIDE_PEOPLE_TAG).performScrollTo().performClick()
-        compose.onNodeWithText("لن يفعل ستر الشاشة شيئًا").assertIsDisplayed()
+        compose.onNodeWithText("لن يُخفي ستر الشاشة أحدًا").assertIsDisplayed()
         compose
             .onNodeWithText(
-                "من دون «إخفاء الأشخاص أثناء التمرير» لا يفحص ستر الشاشة الأشخاص إلا في إعلانات ملء الشاشة ومقاطع Reels وShorts " +
-                    "والمنشورات المموّلة. ولا يعمل أيٌّ منها الآن، فلن يفعل ستر الشاشة شيئًا. ويمكن بدلًا من ذلك إيقافه مؤقتًا حتى استئنافه يدويًا.",
+                "هذا آخر جزء يعمل من ستر الشاشة. ويمكنك بدلًا من ذلك إيقاف ستر الشاشة مؤقتًا، حتى الضغط على «استئناف».",
             ).assertIsDisplayed()
         compose.onNodeWithText("إيقاف مؤقت").assertIsDisplayed()
-        compose.onNodeWithText("إبقاؤه يعمل").performClick()
+        compose.onNodeWithText("إبقاء الخيار مفعّلًا").performClick()
     }
 }

@@ -2,7 +2,7 @@
 <!-- Shield v1: wrong-cover feedback, diagnostics, keep running (decisions 0035, 0036). -->
 <resources>
     <!-- Home: wrong-cover feedback -->
-    <string name="wrong_cover_noted">سُجّلت الملاحظة على هذا الهاتف فقط، ولم تُحفظ أي صورة ولم تُرسَل. وإذا تكرر الخطأ في %1$s، فالأفضل استثناؤه من ستر الشاشة.</string>
+    <string name="wrong_cover_noted">سجّل غضّ ملاحظتك على هذا الهاتف فقط، ولم يحفظ أي صورة ولم يرسلها. وإذا تكرر الخطأ في %1$s، يمكنك استثناء هذا التطبيق من ستر الشاشة.</string>
 
     <!-- Diagnostics -->
     <string name="diag_title">التشخيص</string>
@@ -43,10 +43,10 @@
     <string name="diag_show_detections_hint">يحيط كل شخص يكتشفه ستر الشاشة بإطار، مع إجابة النموذج: F أو M ودرجة الثقة، ثم face (الوجه) أو body (الجسم) لمصدر الإجابة، أو ? قبل الإجابة. الكهرماني: مخفي. الأزرق: ظاهر. للاختبار فقط.</string>
 
     <!-- Keep the shield running -->
-    <string name="settings_keep_running">إبقاء غضّ يعمل</string>
-    <string name="settings_keep_running_desc">منع الهاتف من إغلاقه</string>
-    <string name="keep_title">إبقاء غضّ يعمل</string>
-    <string name="keep_intro">بعض الهواتف توقف التطبيقات العاملة في الخلفية لتوفير البطارية، فقد يتوقف حجب المواقع أو ستر الشاشة دون تنبيه. وهذه الخطوات تساعد على إبقائهما يعملان.</string>
+    <string name="settings_keep_running">منع توقف غضّ</string>
+    <string name="settings_keep_running_desc">خطوات حتى لا يُغلقه الهاتف</string>
+    <string name="keep_title">منع توقف غضّ</string>
+    <string name="keep_intro">بعض الهواتف توقف التطبيقات العاملة في الخلفية لتوفير البطارية، فقد يتوقف حجب المواقع أو ستر الشاشة. وهذه الخطوات تساعد على منع ذلك.</string>
     <string name="keep_shield_title">ستر الشاشة: البطارية</string>
     <string name="keep_battery_ok">لا يقيّد أندرويد استهلاك غضّ للبطارية.</string>
     <string name="keep_battery_limited">قد يوقف أندرويد غضّ لتوفير البطارية.</string>
@@ -56,7 +56,7 @@
     <string name="keep_brand_hint">تختلف أسماء القوائم بين الهواتف وإصداراتها. وإذا لم تظهر خطوة ما، فلا بأس بتخطّيها.</string>
     <string name="keep_more_help">مزيد من المساعدة على dontkillmyapp.com</string>
     <string name="keep_stopped_title">إذا ظل ستر الشاشة يتوقف</string>
-    <string name="keep_stopped_body">يعرض غضّ إشعارًا حين يتوقف ستر الشاشة. وبالضغط عليه تُفتح إعدادات «إمكانية الوصول»، وفيها يُوقَف غضّ ثم يُفعَّل من جديد.</string>
+    <string name="keep_stopped_body">إذا توقف ستر الشاشة، يعرض غضّ إشعارًا. والضغط على الإشعار يفتح إعدادات «إمكانية الوصول». والحل فيها: إيقاف غضّ ثم تفعيله من جديد.</string>
 
     <string name="brand_xiaomi">شاومي وريدمي وبوكو</string>
     <string name="brand_samsung">سامسونج</string>
@@ -105,6 +105,6 @@
     <!-- Notification when the shield stops -->
     <string name="notif_shield_channel">حالة ستر الشاشة</string>
     <string name="notif_shield_stopped_title">توقف ستر الشاشة</string>
-    <string name="notif_shield_stopped_text">أوقفه الهاتف، غالبًا لتوفير البطارية. وبالضغط هنا تُفتح إعدادات «إمكانية الوصول» لتفعيله من جديد.</string>
+    <string name="notif_shield_stopped_text">أوقفه الهاتف، فالأشخاص غير مخفيّين الآن. الضغط هنا يفتح الإعدادات لتفعيله من جديد.</string>
     <string name="notif_shield_keep_running">منع توقفه</string>
 </resources>

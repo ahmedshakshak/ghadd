@@ -59,7 +59,6 @@ fun AdvancedShieldScreen(
         if (s == null) {
             Body(stringResource(R.string.settings_loading))
         } else {
-            Hint(stringResource(R.string.advanced_intro))
             GroupCard {
                 SwitchRow(
                     checked = s.hidePeople,
@@ -90,7 +89,7 @@ private fun AdsGroup(
     val why = R.string.advanced_blur_no_ads.takeIf { s.shieldMode == ShieldMode.BLUR }
     val usable = why == null
     val parts = usable && s.coverAds
-    val details = mutableListOf(stringResource(R.string.advanced_cover_ads_desc), stringResource(R.string.advanced_ads_ways_out))
+    val details = mutableListOf(stringResource(R.string.advanced_ads_ways_out))
     if (!viewModel.coverFirstSupported) details.add(stringResource(R.string.advanced_ads_peek_note))
     GroupLabel(stringResource(R.string.advanced_group_ads))
     if (s.adWaysOutWereOff) {
@@ -221,16 +220,11 @@ private fun CoverRestRow(
     viewModel: SettingsViewModel,
 ) {
     val why = genderCheckWhy(s) ?: R.string.cover_rest_needs_light.takeIf { s.lightMode == LightMode.OFF }
-    val details = mutableListOf(stringResource(R.string.cover_rest_desc))
-    if (s.coverRest == null) {
-        val default = FilterSettings.coverRestDefault(s.shieldMode)
-        details.add(stringResource(if (default) R.string.cover_rest_mode_on else R.string.cover_rest_mode_off))
-    }
     SwitchRow(
         checked = s.coverRestEffective,
         onChange = viewModel::setCoverRest,
         title = stringResource(R.string.cover_rest),
-        details = details,
+        details = listOf(stringResource(R.string.cover_rest_desc)),
         enabled = why == null,
         note = why?.let { stringResource(it) },
         modifier = Modifier.testTag(COVER_REST_TAG),

@@ -2,11 +2,11 @@
 <!-- حجب المواقع، الإصدار 1: النشاط الأخير، والمواقع المسموح بها دائمًا، وتجاوز التطبيقات (القراران 0032 و0033). -->
 <resources>
     <string name="settings_activity">النشاط الأخير</string>
-    <string name="settings_activity_desc">المواقع التي حُجبت، ويمكن السماح بأيٍّ منها من هنا.</string>
+    <string name="settings_activity_desc">موقع لا يفتح؟ إن كان غضّ قد حجبه، فيمكن السماح به من هنا.</string>
     <string name="settings_bypass">التطبيقات المستثناة من الحجب</string>
 
     <string name="activity_title">النشاط الأخير</string>
-    <string name="activity_body">آخر 500 قرار للحجب. تبقى في الذاكرة فقط، ولا يحفظها غضّ أبدًا، وتختفي عند إغلاق التطبيق.</string>
+    <string name="activity_body">آخر 500 نتيجة لفحص المواقع: ما حُجب وما سُمح به. لا يحفظها غضّ أبدًا، وتختفي عند إغلاق التطبيق.</string>
     <string name="activity_blocked_only">المحجوبة فقط</string>
     <string name="activity_clear">مسح</string>
     <string name="activity_clear_desc">مسح النشاط الأخير</string>
@@ -20,8 +20,8 @@
     <string name="activity_always_allow">السماح بهذا الموقع دائمًا</string>
     <string name="activity_always_allow_for">السماح دائمًا بالموقع %1$s</string>
     <string name="activity_allowed_title">مواقع مسموح بها دائمًا</string>
-    <string name="activity_allowed_body">لا تُحجب هذه المواقع ولا نطاقاتها الفرعية أبدًا، ويبقى البحث الآمن مفعّلًا. قد تحتاج التطبيقات إلى دقيقة لترى التغيير.</string>
-    <string name="activity_allowed_empty">لا يوجد بعد. يمكن إضافة موقع بالضغط على «السماح بهذا الموقع دائمًا» تحت أي موقع محجوب.</string>
+    <string name="activity_allowed_body">لا يحجب غضّ هذه المواقع ولا المواقع الفرعية التابعة لها أبدًا، ويبقى البحث الآمن مفعّلًا. وقد يتأخر التغيير حتى دقيقة.</string>
+    <string name="activity_allowed_empty">لا مواقع هنا بعد. تُضاف بزر «السماح بهذا الموقع دائمًا» تحت أي موقع محجوب.</string>
     <string name="activity_remove">إزالة</string>
     <string name="activity_remove_for">إزالة %1$s من المواقع المسموح بها دائمًا</string>
 

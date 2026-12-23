@@ -101,8 +101,8 @@ class ShroudLabelTest {
             assertEquals(setOf("zero", "one", "two", "few", "many", "other"), plurals(ar).getValue(key).keys)
         }
         val edges = plurals(ar).getValue("shield_label_edges_open_in")
-        assertEquals("تنكشف الحواف بعد 24 ثانية", String.format(java.util.Locale.ROOT, edges.getValue("many"), 24))
-        assertEquals("تنكشف الحواف بعد 5 ثوانٍ", String.format(java.util.Locale.ROOT, edges.getValue("few"), 5))
+        assertEquals("تنكشف أطراف الإعلان بعد 24 ثانية", String.format(java.util.Locale.ROOT, edges.getValue("many"), 24))
+        assertEquals("تنكشف أطراف الإعلان بعد 5 ثوانٍ", String.format(java.util.Locale.ROOT, edges.getValue("few"), 5))
     }
 
     private fun labels(xml: String): Map<String, String> =

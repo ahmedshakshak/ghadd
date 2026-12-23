@@ -7,7 +7,7 @@
     <string name="settings_dns_failing">‏Cloudflare مؤقتًا، حتى يجيب %1$s من جديد</string>
 
     <!-- DNS server screen -->
-    <string name="dns_intro">يفحص غضّ كل طلب في قوائم الحجب أولًا، ولا يُرسَل إلى خادم DNS إلا الطلبات المسموح بها.</string>
+    <string name="dns_intro">خادم DNS يدلّ هاتفك على عنوان كل موقع. ولا يصل إليه إلا ما سمحت به قوائم الحجب.</string>
     <string name="dns_in_use_default">يستخدم غضّ الآن Cloudflare، وQuad9 إذا كان Cloudflare بطيئًا أو معطّلًا.</string>
     <string name="dns_in_use_own">يستخدم غضّ الآن %1$s.</string>
     <string name="dns_failing_title">خادمك لا يجيب</string>

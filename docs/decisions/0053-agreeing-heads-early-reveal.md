@@ -179,4 +179,4 @@ Ahmed chose this (change 24), so that the store's "leans toward hiding" is true 
 - On Android 11 to 13, a second not-sure peek keeps the ad covered (0060).
 - With the switch on, nothing changes. For All people, nothing changes.
 - The cost: ads stay covered more often. On the Galaxy S26, 103 of 235 first decisions were "not sure yet". Not measured on a phone yet.
-- The Safety check first row moved from Advanced to How the shield hides, under the modes (change 25). It says "On by default in this mode" or "Off by default in this mode", and in Cover risky moments first it names this rule.
+- The Safety check first row moved from Advanced to How the shield hides, under the modes (change 25). It says "On by default in this mode" or "Off by default in this mode", and in Cover risky moments first it names this rule. Since 2026-12-23 it no longer says that; the switch shows the state (0050).

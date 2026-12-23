@@ -24,7 +24,7 @@ class ShieldV1ArabicTest {
     fun `keep running reads in Arabic`() {
         val vm = KeepRunningViewModel({ false }, OemBrand.XIAOMI, FakeAppPrefs())
         compose.setContent { GhaddTheme { KeepRunningScreen(vm, onBack = {}) } }
-        compose.onNodeWithText("إبقاء غضّ يعمل").assertIsDisplayed()
+        compose.onNodeWithText("منع توقف غضّ").assertIsDisplayed()
         compose.onNodeWithText("حجب المواقع: شبكة VPN قيد التشغيل دائمًا").assertIsDisplayed()
         compose.onNodeWithText("خطوات لهواتف شاومي وريدمي وبوكو").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("تفعيل «التشغيل التلقائي».").performScrollTo().assertIsDisplayed()

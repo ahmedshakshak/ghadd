@@ -12,7 +12,7 @@
     </plurals>
 
     <string name="reports_title">التقارير</string>
-    <string name="reports_intro">عندما يخطئ ستر الشاشة، يكفي الضغط على «الإبلاغ عن خطأ» مباشرةً، فيحفظ غضّ آخر دقيقة في تقرير يضم لقطات الشاشة ونصوصها. تبقى التقارير على هذا الهاتف وتُحذف بعد 24 ساعة. وزر «إرسال بالبريد» يفتح تطبيق البريد وفيه التقرير والملاحظة، وزر «مشاركة» يرسله عبر تطبيق آخر.</string>
+    <string name="reports_intro">إذا أخطأ ستر الشاشة، فالضغط على «الإبلاغ عن خطأ» مباشرةً يحفظ آخر دقيقة في تقرير، وفيه لقطات الشاشة ونصوصها. تبقى التقارير على هذا الهاتف، وتُحذف بعد 24 ساعة. ولإرسال التقرير: زر «إرسال بالبريد» يفتح تطبيق البريد ومعه التقرير وملاحظتك، وزر «مشاركة» يرسل التقرير عبر تطبيق آخر.</string>
     <string name="reports_off">يلزم أولًا تفعيل «المساعدة في تحسين الكشف» من الإعدادات، وبعدها يحتفظ غضّ بآخر دقيقة للتقرير.</string>
     <string name="reports_report_miss">الإبلاغ عن خطأ</string>
     <string name="reports_note_label">ما الخطأ الذي حدث؟ (اختياري)</string>
@@ -37,8 +37,8 @@
     <string name="diag_report_hint">يحفظ آخر دقيقة في تقرير، ويمكن إضافة ملاحظة إليه وإرساله من «التقارير».</string>
 
     <string name="notif_reports_channel">تقارير الكشف</string>
-    <string name="notif_reports_title">يحتفظ بآخر دقيقة للتقارير</string>
-    <string name="notif_reports_text">عند خطأ ستر الشاشة، يكفي الضغط على «الإبلاغ عن خطأ» مباشرةً.</string>
+    <string name="notif_reports_title">يحتفظ غضّ بآخر دقيقة للتقارير</string>
+    <string name="notif_reports_text">إذا أخطأ ستر الشاشة، يمكنك الضغط على «الإبلاغ عن خطأ» مباشرةً.</string>
     <string name="notif_report_saved_title">حُفظ التقرير</string>
     <string name="notif_report_saved_text">بالضغط هنا يمكن إضافة ملاحظة أو إرسال التقرير. ويُحذف بعد 24 ساعة.</string>
 </resources>

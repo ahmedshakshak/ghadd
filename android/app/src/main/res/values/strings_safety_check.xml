@@ -3,8 +3,6 @@
 <resources>
     <string name="safety_check">Safety check first</string>
     <string name="safety_check_desc">Covers each new person until Ghadd checks them. Off: people show while Ghadd checks, and only the people you hide get covered.</string>
-    <string name="safety_check_mode_on">On by default in this mode.</string>
-    <string name="safety_check_mode_off">Off by default in this mode.</string>
     <string name="safety_check_risky">At risky moments, people stay covered until Ghadd is sure, even when this is off.</string>
     <string name="safety_check_needs_gender">Needs Women or Men in Who to hide. All people hides everyone at once.</string>
 </resources>

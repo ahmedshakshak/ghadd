@@ -2,7 +2,7 @@
 <!-- "Someone was missed?" on Home, and two lines on the last first-run screen. -->
 <resources>
     <string name="missed_link">ظهر شخص كان يجب إخفاؤه؟</string>
-    <string name="missed_safety_desc">يبقى كل شخص جديد مغطّى حتى يُفحص.</string>
+    <string name="missed_safety_desc">يبقى كل شخص جديد مغطّى حتى يفحصه غضّ.</string>
     <string name="missed_safety_on">مفعّل.</string>
     <string name="missed_safety_turn_on_desc">تشغيل «الفحص قبل الإظهار»</string>
     <string name="missed_now">الآن: %1$s</string>
@@ -11,5 +11,5 @@
     <string name="missed_report">إرسال تقرير</string>
     <string name="missed_close">إغلاق</string>
     <string name="onb_done_slip_hint">قد يظهر الشخص لحظةً قبل ظهور الغطاء.</string>
-    <string name="onb_done_pause_button_hint">الضغط على الزر العائم للإيقاف المؤقت يوقف ستر الشاشة مؤقتًا 15 دقيقة، ويمكن سحبه بعيدًا.</string>
+    <string name="onb_done_pause_button_hint">ضغطة على الزر العائم توقف ستر الشاشة 15 دقيقة. ويمكنك سحب الزر بعيدًا.</string>
 </resources>

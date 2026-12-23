@@ -32,7 +32,6 @@ import com.ghadd.core.model.FilterSettings
 import com.ghadd.core.model.GenderTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -75,29 +74,28 @@ class HidePeopleArabicTest {
     fun `the advanced row in settings says the same`() {
         val vm = SettingsViewModel(FakeSettingsStore(switchOff), shield = FakeShieldStatus(true))
         compose.setContent { GhaddTheme { SettingsScreen(vm, SettingsNavigation()) } }
-        compose.onNodeWithText("يُخفي الأشخاص في اللحظات الخطرة فقط").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("لا يُخفي الأشخاص أثناء الاستخدام العادي").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun `the switch, its line, the dialogs and home read in Arabic`() {
-        assertEquals("إخفاء الأشخاص أثناء التمرير", app.getString(R.string.advanced_hide_people))
+        assertEquals("إخفاء الأشخاص أثناء الاستخدام العادي", app.getString(R.string.advanced_hide_people))
         assertEquals("يعمل، ويُخفي الرجال في اللحظات الخطرة فقط.", app.getString(R.string.home_shield_on_risky_men))
-        assertEquals("يعمل، ويُخفي الجميع في اللحظات الخطرة فقط.", app.getString(R.string.home_shield_on_risky_all))
+        assertEquals("يعمل جزئيًا: لا يُخفي أحدًا أثناء الاستخدام العادي.", app.getString(R.string.home_shield_on_risky_all))
         assertEquals(
-            "لا لحظات خطرة في «تمويه بعد الظهور»، فمن دون «إخفاء الأشخاص أثناء التمرير» لن يفعل ستر الشاشة شيئًا. " +
-                "ويمكن بدلًا من ذلك إيقافه مؤقتًا حتى استئنافه يدويًا.",
+            "هذا آخر جزء يعمل من ستر الشاشة. ويمكنك بدلًا من ذلك إيقاف ستر الشاشة مؤقتًا، حتى الضغط على «استئناف».",
             app.getString(R.string.advanced_both_off_body_blur),
         )
         assertEquals(
-            "هذه النسخة من غضّ لا تغطّي الإعلانات، فيبقى «إخفاء الأشخاص أثناء التمرير» مفعّلًا. " +
-                "ويمكن بدلًا من ذلك إيقاف ستر الشاشة مؤقتًا حتى استئنافه يدويًا.",
+            "هذه النسخة من غضّ لا تغطّي الإعلانات، فيبقى «إخفاء الأشخاص أثناء الاستخدام العادي» مفعّلًا. ويمكنك بدلًا " +
+                "من ذلك إيقاف ستر الشاشة مؤقتًا، حتى الضغط على «استئناف».",
             app.getString(R.string.advanced_both_off_body_no_ads),
         )
     }
 
     /** Decision 0050: numbers typed into the Arabic strings are Latin digits, also on a phone set to Egyptian Arabic. */
     @Test
-    fun `android 13 keeps Latin digits`() {
+    fun `the texts keep Latin digits on Egyptian Arabic`() {
         val egypt = app.createConfigurationContext(Configuration().apply { setLocales(LocaleList.forLanguageTags("ar-EG")) })
         val res = LatinDigits.wrap(egypt).resources
         val texts =
@@ -111,7 +109,6 @@ class HidePeopleArabicTest {
                 res.getString(R.string.home_shield_on_risky_women),
                 res.getString(R.string.settings_advanced_risky_only),
             )
-        assertTrue(texts[3], texts[3].startsWith("في أندرويد 13 وما قبله"))
         for (text in texts) assertFalse(text, text.any { it in '\u0660'..'\u0669' || it in '\u06F0'..'\u06F9' })
     }
 }

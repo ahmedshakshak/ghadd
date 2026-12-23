@@ -7,13 +7,13 @@
     <string name="ghadd_vpn_running_first_run">البحث الآمن مفعّل. جارٍ تنزيل قوائم الحجب.</string>
     <string name="ghadd_vpn_private_dns_warning">إعداد «DNS الخاص» يتخطّى الحجب. يُرجى ضبطه على «تلقائي» أو «غير مفعّل».</string>
     <string name="ghadd_vpn_paused_title">حجب المواقع متوقف مؤقتًا</string>
-    <string name="ghadd_vpn_paused_text">يعود للعمل الساعة %1$s.</string>
-    <string name="ghadd_vpn_paused_manual_text">متوقف مؤقتًا حتى استئنافه.</string>
-    <string name="ghadd_vpn_action_pause">إيقاف 15 دقيقة</string>
+    <string name="ghadd_vpn_paused_text">يعود إلى العمل الساعة %1$s.</string>
+    <string name="ghadd_vpn_paused_manual_text">متوقف حتى الضغط على «استئناف».</string>
+    <string name="ghadd_vpn_action_pause">إيقاف الحجب 15 دقيقة</string>
     <string name="ghadd_vpn_action_resume">استئناف</string>
     <string name="ghadd_vpn_status_channel_name">حالة حجب المواقع</string>
     <string name="ghadd_vpn_stopped_title">توقف حجب المواقع</string>
-    <string name="ghadd_vpn_stopped_text">المواقع غير محجوبة الآن. وبالضغط هنا يعود الحجب للعمل.</string>
+    <string name="ghadd_vpn_stopped_text">المواقع غير محجوبة الآن. الضغط هنا يعيد الحجب.</string>
     <string name="ghadd_vpn_other_title">تطبيق VPN آخر يعمل</string>
-    <string name="ghadd_vpn_other_text">المواقع غير محجوبة ما دام يعمل، لأن أندرويد يسمح بشبكة VPN واحدة فقط. وبالضغط هنا يعود حجب المواقع.</string>
+    <string name="ghadd_vpn_other_text">المواقع غير محجوبة ما دام التطبيق الآخر يعمل، لأن أندرويد يسمح بشبكة VPN واحدة فقط. الضغط هنا يعيد الحجب.</string>
 </resources>

@@ -52,9 +52,9 @@ class PauseButtonArabicTest {
         compose.onNodeWithTag(PAUSE_BUTTON_TAG).performScrollTo().assertIsOn()
         compose.onNodeWithText("زر عائم للإيقاف المؤقت").assertIsDisplayed()
         compose
-            .onNodeWithText("زر صغير يظهر فوق التطبيقات الأخرى. الضغط عليه يوقف ستر الشاشة مؤقتًا 15 دقيقة، والضغط مرة أخرى يستأنفه.")
+            .onNodeWithText("زر صغير فوق التطبيقات الأخرى. ضغطة توقف ستر الشاشة 15 دقيقة، وضغطة أخرى تعيد تشغيله.")
             .assertIsDisplayed()
-        compose.onNodeWithText("سحبه إلى علامة × يُخفيه حتى فتح تطبيق غضّ من جديد.").assertIsDisplayed()
+        compose.onNodeWithText("يختفي الزر عند سحبه إلى علامة ×، ويعود عند فتح تطبيق غضّ.").assertIsDisplayed()
         compose.onNodeWithTag(RESET_SHIELD_TAG).performScrollTo().performClick()
         compose.onNodeWithText("«زر عائم للإيقاف المؤقت»", substring = true).assertIsDisplayed()
         compose.onNodeWithText("إلغاء").performClick()
@@ -69,7 +69,7 @@ class PauseButtonArabicTest {
         assertEquals("استئنافه", app.getString(ShieldR.string.pause_button_action_resume))
         // No models: a double-tap opens Ghadd.
         assertEquals("فتح تطبيق غضّ لإصلاحه", app.getString(ShieldR.string.pause_button_action_open))
-        assertEquals("أُخفي زر الإيقاف المؤقت. يكفي فتح تطبيق غضّ ليظهر من جديد.", app.getString(ShieldR.string.pause_button_hidden))
+        assertEquals("أُخفي زر الإيقاف المؤقت، وسيعود عند فتح تطبيق غضّ.", app.getString(ShieldR.string.pause_button_hidden))
     }
 
     /** Numbers typed into the Arabic strings are Latin digits, also on a phone set to Egyptian Arabic. */

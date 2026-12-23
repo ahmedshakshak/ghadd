@@ -2,9 +2,7 @@
 <!-- الفحص قبل الإظهار (القرار 0053)، في «طريقة الإخفاء». -->
 <resources>
     <string name="safety_check">الفحص قبل الإظهار</string>
-    <string name="safety_check_desc">يغطّي كل شخص جديد حتى يفحصه غضّ. وعند الإيقاف يظهر الأشخاص أثناء الفحص، ولا يُغطّى إلا من اخترتهم في «من يُخفى».</string>
-    <string name="safety_check_mode_on">مفعّل افتراضيًا في هذا الوضع.</string>
-    <string name="safety_check_mode_off">متوقف افتراضيًا في هذا الوضع.</string>
-    <string name="safety_check_risky">في اللحظات الخطرة يبقى الأشخاص مغطَّين حتى يتأكد غضّ، حتى عند الإيقاف.</string>
-    <string name="safety_check_needs_gender">يحتاج إلى اختيار «النساء» أو «الرجال» في «من يُخفى». فمع «الجميع» يُخفى كل شخص فورًا.</string>
+    <string name="safety_check_desc">يبقى كل شخص جديد مغطّى حتى يفحصه غضّ. وعند الإيقاف قد يظهر لحظةً أثناء الفحص.</string>
+    <string name="safety_check_risky">أما في اللحظات الخطرة فالفحص أولًا دائمًا.</string>
+    <string name="safety_check_needs_gender">يعمل فقط مع اختيار «النساء» أو «الرجال» في «من يُخفيه غضّ». أما مع «الجميع» فيُخفي غضّ كل شخص فورًا.</string>
 </resources>

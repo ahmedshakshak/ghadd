@@ -2,20 +2,18 @@
 <!-- الوضع الخفيف للهواتف الأبطأ وتغطية باقي الأشخاص (القرار 0055)، في «إعدادات متقدّمة لستر الشاشة». -->
 <resources>
     <string name="light_mode">الوضع الخفيف</string>
-    <string name="light_mode_desc">للهواتف الأبطأ: يفحص الوجوه فقط، ولا يفحص إلا أكبر شخصين على الشاشة.</string>
+    <string name="light_mode_desc">للهواتف البطيئة: يفحص الوجوه فقط، ويكتفي بالشخصين الأكبر مساحةً على الشاشة.</string>
     <string name="light_mode_automatic">تلقائي</string>
     <string name="light_mode_on">مفعّل</string>
     <string name="light_mode_off">متوقف</string>
-    <string name="light_mode_automatic_desc">في «تلقائي» يعمل إذا كان الهاتف بطيئًا.</string>
-    <string name="light_mode_now_on">الوضع الخفيف مفعّل الآن لأن هذا الهاتف بطيء.</string>
-    <string name="light_mode_now_off">الوضع الخفيف متوقف الآن لأن هذا الهاتف سريع بما يكفي.</string>
+    <string name="light_mode_automatic_desc">مع «تلقائي» يعمل الوضع الخفيف إذا كان الهاتف بطيئًا.</string>
+    <string name="light_mode_now_on">يعمل الآن لأن هاتفك بطيء.</string>
+    <string name="light_mode_now_off">لا يعمل الآن لأن هاتفك سريع بما يكفي.</string>
     <string name="light_mode_model_waiting">يُنزَّل نموذج أسرع (%1$s ميغابايت) عند الاتصال بشبكة Wi-Fi.</string>
     <string name="light_mode_model_downloading">جارٍ تنزيل نموذج أسرع: %1$s من %2$s ميغابايت.</string>
     <string name="light_mode_model_downloaded">النموذج الأسرع (%1$s ميغابايت) موجود على هذا الهاتف.</string>
     <string name="light_mode_model_failed">تعذّر تنزيل النموذج الأسرع (%1$s ميغابايت)، وستُعاد المحاولة لاحقًا.</string>
     <string name="cover_rest">تغطية باقي الأشخاص</string>
     <string name="cover_rest_desc">لا يفحص الوضع الخفيف إلا أكبر شخصين. عند التفعيل يُغطّى باقي الأشخاص، وعند الإيقاف يظهرون.</string>
-    <string name="cover_rest_mode_on">يتبع «طريقة الإخفاء»: يُغطَّون في هذا الوضع.</string>
-    <string name="cover_rest_mode_off">يتبع «طريقة الإخفاء»: يظهرون في هذا الوضع.</string>
     <string name="cover_rest_needs_light">الوضع الخفيف متوقف، فيفحص غضّ كل الأشخاص.</string>
 </resources>

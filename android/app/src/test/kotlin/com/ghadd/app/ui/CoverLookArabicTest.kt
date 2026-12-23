@@ -38,8 +38,8 @@ class CoverLookArabicTest {
     fun `the choice and the slider read in Arabic`() {
         val vm = SettingsViewModel(FakeSettingsStore(FilterSettings(GenderTarget.WOMEN, coverLook = CoverLook.BLURRED)))
         compose.setContent { GhaddTheme { ShieldModeScreen(vm) {} } }
-        compose.onNodeWithText("شكل الأغطية").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("مُصمت").assertIsDisplayed()
+        compose.onNodeWithText("شكل الغطاء").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("لون واحد").assertIsDisplayed()
         compose.onNodeWithText("مموّه").assertIsDisplayed()
         compose.onNodeWithText("قوة التمويه").performScrollTo().assertIsDisplayed()
     }

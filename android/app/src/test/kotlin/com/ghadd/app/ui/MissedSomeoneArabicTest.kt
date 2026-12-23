@@ -35,7 +35,7 @@ class MissedSomeoneArabicTest {
         compose.setContent { GhaddTheme { HomeContent(state, canReport = true) } }
         compose.onNodeWithText("ظهر شخص كان يجب إخفاؤه؟").performScrollTo().performClick()
         compose.onNodeWithText("الفحص قبل الإظهار").assertIsDisplayed()
-        compose.onNodeWithText("يبقى كل شخص جديد مغطّى حتى يُفحص.").assertIsDisplayed()
+        compose.onNodeWithText("يبقى كل شخص جديد مغطّى حتى يفحصه غضّ.").assertIsDisplayed()
         compose.onNodeWithContentDescription("تشغيل «الفحص قبل الإظهار»").assertIsDisplayed()
         compose.onNodeWithText("الآن: متوازن").assertIsDisplayed()
         compose.onNodeWithText("زيادة الإخفاء").assertIsDisplayed()
@@ -56,7 +56,7 @@ class MissedSomeoneArabicTest {
         shield.setEnabled(true)
         compose.onNodeWithText("قد يظهر الشخص لحظةً قبل ظهور الغطاء.").performScrollTo().assertIsDisplayed()
         compose
-            .onNodeWithText("الضغط على الزر العائم للإيقاف المؤقت يوقف ستر الشاشة مؤقتًا 15 دقيقة، ويمكن سحبه بعيدًا.")
+            .onNodeWithText("ضغطة على الزر العائم توقف ستر الشاشة 15 دقيقة. ويمكنك سحب الزر بعيدًا.")
             .performScrollTo()
             .assertIsDisplayed()
     }

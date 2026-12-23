@@ -64,7 +64,7 @@ fun ShieldModeScreen(
 }
 
 /**
- * Decision 0053: cover each new person until checked. Null follows the mode, so the row says which.
+ * Decision 0053: cover each new person until checked. Null follows the mode.
  * It sits under the modes, which decide its default (moved from Advanced, 2026-12-22).
  * All people hides everyone with no check, so the row does nothing there.
  */
@@ -75,10 +75,6 @@ private fun SafetyCheckRow(
 ) {
     val why = genderCheckWhy(s)
     val details = mutableListOf(stringResource(R.string.safety_check_desc))
-    if (s.safetyCheckFirst == null) {
-        val default = FilterSettings.safetyCheckFirstDefault(s.shieldMode)
-        details.add(stringResource(if (default) R.string.safety_check_mode_on else R.string.safety_check_mode_off))
-    }
     if (s.shieldMode == ShieldMode.SMART_STRICT && viewModel.coverFirstSupported) {
         details.add(stringResource(R.string.safety_check_risky))
     }

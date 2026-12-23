@@ -20,7 +20,7 @@
 
     <!-- أندرويد 13 وما بعده يمنع المفتاح للتطبيقات المثبّتة من ملف (نسخة APK فقط) -->
     <string name="guide_restricted_title">هل المفتاح رمادي، ويقول أندرويد إن الإعداد محظور؟</string>
-    <string name="guide_restricted_body">يمنعه أندرويد في التطبيقات المثبّتة من ملف. وللسماح به:</string>
+    <string name="guide_restricted_body">يمنع أندرويد هذا المفتاح في التطبيقات المثبّتة من ملف. وللسماح به:</string>
     <string name="guide_restricted_step_1">إغلاق رسالة أندرويد، ثم الرجوع إلى هنا</string>
     <string name="guide_restricted_step_2">الضغط على «فتح معلومات التطبيق»، ثم قائمة النقاط الثلاث</string>
     <string name="guide_restricted_step_3">اختيار السماح بالإعدادات المحظورة، ثم تفعيل غضّ</string>

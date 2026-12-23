@@ -15,7 +15,5 @@
     <string name="light_mode_model_failed">The faster model (%1$s MB) did not download. Ghadd tries again later.</string>
     <string name="cover_rest">Cover the rest</string>
     <string name="cover_rest_desc">Light mode checks only the 2 biggest people. On: everyone else stays covered. Off: everyone else shows.</string>
-    <string name="cover_rest_mode_on">Follows How the shield hides: covered in this mode.</string>
-    <string name="cover_rest_mode_off">Follows How the shield hides: shown in this mode.</string>
     <string name="cover_rest_needs_light">Light mode is Off, so Ghadd checks everyone.</string>
 </resources>

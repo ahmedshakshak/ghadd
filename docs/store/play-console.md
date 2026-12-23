@@ -130,7 +130,7 @@ Play Console path: Policy and programs, App content, Accessibility API (or the d
 
 **Data the service reads:**
 
-- Screenshots, up to three per second and only after the screen changes. Each is checked in memory and discarded. While "Help improve detection" is on, a scaled-down copy is kept for about a minute (decision 0046).
+- Screenshots, up to three per second: after the screen changes, and once a second for up to a minute while Ghadd looks for the close button of a covered ad (decision 0014). Each is checked in memory and discarded. While "Help improve detection" is on, a scaled-down copy is kept for about a minute (decision 0046).
 - While a full-screen ad is covered, each screenshot is also searched at its four corners for the ad's close button (X) (decision 0014). The user can switch this search off ("Hole over the ad's X").
 - Android 11 to 13 have only screenshots of the whole display, which show Ghadd's own cover. There the shield lifts its cover for about a twentieth of a second, takes one screenshot of the ad, and covers it again. It does this at most twice per ad (decision 0060). The ad may flash for that moment.
 - Class names, view ids and short labels of on-screen elements, to find Close, Skip and Sponsored. For a Sponsored post it also reads the bounds of the post and its list, so it covers only that post, not the screen (decision 0049).
@@ -365,7 +365,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 **Feature bullets:**
 
 - يحجب المواقع الإباحية وغير المحتشمة ومواقع القمار والمواعدة، وطرق تجاوز الحجب
-- البحث الآمن، و«الوضع المقيّد» في يوتيوب (معتدل)
+- البحث الآمن، و«وضع تقييد المحتوى» في يوتيوب (معتدل)
 - تمويه الأشخاص على الشاشة أو تغطيتهم: النساء أو الرجال أو الجميع
 - «تغطية ذكية»: يغطّي أولًا في اللحظات الخطرة، ثم يفحص
 - يعمل على هاتفك فقط: بلا حساب ولا إعلانات ولا تتبّع
@@ -380,7 +380,7 @@ Free software under the AGPL-3.0. Source code, issues and block-list sources: ht
 
 <b>حجب المواقع (شبكة VPN محلية لطلبات DNS فقط)</b>
 • يحجب المواقع الإباحية وغير المحتشمة ومواقع القمار والمواعدة والبرمجيات الخبيثة، وطرق تجاوز الحجب.
-• يفعّل البحث الآمن في محركات البحث الكبرى، و«الوضع المقيّد» في يوتيوب (معتدل).
+• يفعّل البحث الآمن في محركات البحث الكبرى، و«وضع تقييد المحتوى» في يوتيوب (معتدل).
 • تُحفظ قوائم الحجب على هاتفك، وتتحدّث من GitHub.
 • لا يحجب غضّ الإعلانات في التطبيقات الأخرى.
 • لا ترى شبكة VPN إلا طلبات DNS، وطلب DNS هو السؤال الذي يرسله هاتفك ليعرف عنوان الموقع من اسمه. أما بقية بياناتك فلا تمرّ عبر غضّ. وهي ليست شبكة VPN للخصوصية، ولا تُخفي عنوان IP الخاص بك.

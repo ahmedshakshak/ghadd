@@ -27,16 +27,16 @@
     <string name="choice_women">النساء</string>
     <string name="choice_men">الرجال</string>
     <string name="choice_all">الجميع</string>
-    <string name="choice_all_desc">الخيار الأحوط، إذ لا يحتاج غضّ معه إلى تخمين الجنس.</string>
+    <string name="choice_all_desc">الخيار الأحوط: يُخفي كل شخص، دون الحاجة إلى التمييز بين الرجال والنساء.</string>
 
     <string name="mode_blur">تمويه بعد الظهور</string>
-    <string name="mode_blur_desc">يُخفي الأشخاص فور ظهورهم.</string>
+    <string name="mode_blur_desc">قد يظهر من اخترت إخفاءهم لحظةً، ثم يُخفيهم غضّ.</string>
     <string name="mode_smart_strict">تغطية ذكية</string>
     <string name="mode_smart_strict_choice">تغطية ذكية (موصى بها)</string>
-    <string name="mode_smart_strict_desc">يظهر الأشخاص حتى يكتشف الفحص من اخترت إخفاءهم. ويغطّي الشاشة أولًا في اللحظات الخطرة، مثل إعلانات ملء الشاشة.</string>
-    <string name="mode_smart_strict_desc_no_ads">يظهر الأشخاص حتى يكتشف الفحص من اخترت إخفاءهم. ويغطّي الشاشة أولًا في اللحظات الخطرة، مثل بداية مقاطع Reels وShorts.</string>
+    <string name="mode_smart_strict_desc">يغطّي الشاشة أولًا في اللحظات الخطرة، مثل إعلانات ملء الشاشة. وفي غيرها قد يظهر من اخترت إخفاءهم لحظةً، ثم يُخفيهم غضّ.</string>
+    <string name="mode_smart_strict_desc_no_ads">يغطّي الشاشة أولًا في اللحظات الخطرة، مثل بداية مقاطع Reels وShorts. وفي غيرها قد يظهر من اخترت إخفاءهم لحظةً، ثم يُخفيهم غضّ.</string>
     <string name="mode_strict_everywhere">تغطية شاملة (تجريبية)</string>
-    <string name="mode_strict_everywhere_desc">يغطّي كل تغيّر في الشاشة أولًا، ثم يكشف ما هو آمن. قد يبدو العرض متقطّعًا، ويستهلك بطارية أكثر.</string>
+    <string name="mode_strict_everywhere_desc">كلما تغيّرت الشاشة غطّاها غضّ أولًا، ثم كشف ما لا يحتاج إلى إخفاء. قد يبدو العرض متقطّعًا، ويستهلك البطارية أكثر.</string>
 
     <string name="lang_label">اللغة</string>
     <string name="lang_system">لغة الهاتف</string>
@@ -44,19 +44,19 @@
     <!-- First run -->
     <string name="onb_step_format">الخطوة %1$d من %2$d</string>
     <string name="onb_welcome_title">عونك على غضّ البصر</string>
-    <string name="onb_welcome_body">يُخفي غضّ الأشخاص على شاشتك، ويحجب المواقع الضارة. مجاني، بلا حساب ولا إعلانات.</string>
+    <string name="onb_welcome_body">يُخفي غضّ النساء أو الرجال أو الجميع على شاشتك، حسب اختيارك، ويحجب المواقع الضارة. مجاني، بلا حساب ولا إعلانات.</string>
     <string name="onb_target_title">من الذي يخفيه غضّ؟</string>
-    <string name="onb_target_hint">يُخمّن غضّ الجنس من هيئة الجسم، لذا قد يخطئ. ويمكنك تغيير اختيارك لاحقًا.</string>
+    <string name="onb_target_hint">يحاول غضّ التمييز بين الرجال والنساء من الوجه أو هيئة الجسم، وقد يخطئ. ويمكنك تغيير اختيارك لاحقًا.</string>
 
     <string name="onb_vpn_agree">الموافقة والتشغيل</string>
     <string name="onb_shield_agree">الموافقة وفتح الإعدادات</string>
-    <string name="onb_shield_next">ستُفتح إعدادات الهاتف الآن. الخطوات:</string>
+    <string name="onb_shield_next">الخطوات في إعدادات الهاتف:</string>
     <string name="onb_shield_step_1">الضغط على «غضّ»</string>
     <string name="onb_shield_step_2">تفعيل المفتاح</string>
     <string name="onb_shield_step_3">الضغط على «سماح»</string>
     <string name="onb_shield_allow">سماح</string>
     <string name="onb_shield_warning">سيُنبّه أندرويد إلى أن غضّ يستطيع رؤية شاشتك، وهذا تنبيه عادي لهذا النوع من التطبيقات.</string>
-    <string name="onb_shield_restricted">إذا ظهر المفتاح رماديًا مع عبارة «الإعداد محظور» (أو «إعداد مقيّد»)، فالحل: فتح «معلومات التطبيق» الخاصة بغضّ، ثم قائمة النقاط الثلاث، ثم «السماح بالإعدادات المحظورة»، ثم المحاولة من جديد.</string>
+    <string name="onb_shield_restricted">المفتاح رمادي مع عبارة «الإعداد محظور» (أو «إعداد مقيّد»)؟ الحل: فتح «معلومات التطبيق» لغضّ، ثم قائمة النقاط الثلاث، ثم «السماح بالإعدادات المحظورة»، ثم المحاولة من جديد.</string>
 
     <string name="onb_done_on_title">الحماية تعمل</string>
     <string name="onb_done_on_body">حجب المواقع وستر الشاشة يعملان.</string>
@@ -64,7 +64,7 @@
     <string name="onb_done_one_off">أحد الجزأين لم يُشغَّل بعد.</string>
     <string name="onb_done_both_off">لم يُشغَّل أيٌّ من الجزأين بعد.</string>
     <string name="onb_done_pause_hint">يمكنك إيقاف أيٍّ منهما مؤقتًا من الصفحة الرئيسية.</string>
-    <string name="onb_done_later_hint">ويمكنك تشغيله لاحقًا من الصفحة الرئيسية.</string>
+    <string name="onb_done_later_hint">يمكنك إكمال التشغيل لاحقًا من الصفحة الرئيسية.</string>
     <string name="onb_done_battery">قد تغلق هواتف %1$s تطبيق غضّ لتوفير البطارية.</string>
     <string name="onb_done_go_home">إلى الصفحة الرئيسية</string>
 
@@ -75,40 +75,40 @@
 
     <string name="disc_vpn_title">حجب المواقع الضارة</string>
     <string name="disc_vpn_summary">يفحص غضّ أسماء المواقع على هاتفك، ويحجب المواقع الإباحية ومواقع القمار وما شابهها، ويفعّل البحث الآمن.</string>
-    <string name="disc_vpn_does_1">يُنشئ شبكة VPN محلية على هاتفك، ويعرض أندرويد رمز مفتاح.</string>
-    <string name="disc_vpn_does_2">لا يدخلها إلا طلبات DNS، أي أسماء المواقع التي يسأل عنها هاتفك. أما بقية البيانات فلا تدخلها.</string>
+    <string name="disc_vpn_does_1">يُنشئ شبكة VPN محلية، أي داخل هاتفك فقط. ولهذا يعرض أندرويد رمز مفتاح أعلى الشاشة.</string>
+    <string name="disc_vpn_does_2">لا يمرّ بها إلا أسماء المواقع التي يطلبها هاتفك (طلبات DNS). أما بقية بياناتك فلا تمرّ بها.</string>
     <string name="disc_vpn_does_3">يقارن كل اسم بقوائم حجب محفوظة على هاتفك، ويحجب المواقع الإباحية ومواقع القمار والمواعدة والبرمجيات الخبيثة وتجاوز الحجب.</string>
-    <string name="disc_vpn_does_4">يرسل الطلبات المسموح بها مشفّرةً إلى Cloudflare (‏1.1.1.1)، وإلى Quad9 (‏9.9.9.10) أيضًا إذا كان Cloudflare بطيئًا أو معطّلًا. ويمكنك اختيار خادم DNS عبر HTTPS خاص بك بدلًا منهما، وحينها لا يصل إلى Cloudflare وQuad9 إلا اسم خادمك والطلبات التي لا يجيب عنها. وترى هذه الخوادم أسماء المواقع وعنوان IP الخاص بك. أما الأسماء المحجوبة فلا تغادر هاتفك أبدًا.</string>
+    <string name="disc_vpn_does_4">أسماء المواقع المحجوبة لا تغادر هاتفك أبدًا. أما الطلبات المسموح بها فتُرسَل مشفّرةً إلى Cloudflare (‏1.1.1.1)، وإلى Quad9 (‏9.9.9.10) أيضًا إذا كان Cloudflare بطيئًا أو معطّلًا. ويمكنك اختيار خادم DNS عبر HTTPS خاص بك بدلًا منهما، وحينها لا يصل إليهما إلا اسم خادمك والطلبات التي لا يجيب عنها. وترى هذه الخوادم أسماء المواقع وعنوان IP الخاص بك.</string>
     <string name="disc_vpn_does_5">يُنزّل قوائم الحجب الجديدة من GitHub، ويرى GitHub عنوان IP الخاص بك. ولا يُرسَل أي إعداد أو معرِّف.</string>
     <string name="disc_vpn_never_1">قراءة الصفحات أو الرسائل أو كلمات المرور.</string>
     <string name="disc_vpn_never_2">الاحتفاظ بالمواقع التي زرتها أو مشاركتها. ليس لغضّ خادم ولا حساب.</string>
-    <string name="disc_vpn_off_1">من الصفحة الرئيسية: الضغط على «إيقاف مؤقت» بجانب «حجب المواقع»، أو إيقاف شبكة VPN من إعدادات الهاتف. لا يوجد رمز PIN.</string>
+    <string name="disc_vpn_off_1">من الصفحة الرئيسية: الضغط على «إيقاف مؤقت» بجانب «حجب المواقع»، أو إيقاف شبكة VPN من إعدادات الهاتف. ولا يطلب غضّ رمز PIN للإيقاف.</string>
 
     <string name="disc_shield_title">إخفاء الأشخاص على شاشتك</string>
-    <string name="disc_shield_does_1">يستخدم خدمة «إمكانية الوصول» في أندرويد، وأنت من يفعّلها بنفسك.</string>
-    <string name="disc_shield_does_2">يلتقط لقطات للشاشة، حتى ثلاث لقطات في الثانية، وفقط حين تتغيّر الشاشة. تُفحص كل لقطة في الذاكرة، ثم تُحذف.</string>
-    <string name="disc_shield_does_3">يقرأ تسميات العناصر على الشاشة وأسماء فئاتها البرمجية، مثل «إغلاق» و«تخطّي» و«مُموَّل».</string>
-    <string name="disc_shield_does_4">يكتشف الأشخاص على هاتفك فقط، ثم يموّههم أو يغطّيهم. وتصل لمساتك إلى التطبيق الذي تحته.</string>
+    <string name="disc_shield_does_1">يستخدم خدمة «إمكانية الوصول» في أندرويد، ولا تعمل إلا إذا فعّلتها بنفسك.</string>
+    <string name="disc_shield_does_2">يلتقط لقطات للشاشة عندما تتغيّر، ومرةً كل ثانية أثناء بعض الإعلانات المغطّاة، بحد أقصى ثلاث لقطات في الثانية. وتُفحص كل لقطة في الذاكرة المؤقتة، ثم تُحذف.</string>
+    <string name="disc_shield_does_3">يقرأ نصوص الأزرار والعناصر على الشاشة، مثل «إغلاق» و«تخطّي» و«مُموَّل»، والاسم البرمجي لنوع كل عنصر.</string>
+    <string name="disc_shield_does_4">يجري اكتشاف الأشخاص داخل هاتفك فقط، ثم يموّههم غضّ أو يغطّيهم. وتمرّ لمساتك عبر الغطاء إلى التطبيق الذي تحته.</string>
     <string name="disc_shield_does_5">ليس كاملًا، فقد يُخفي أكثر من اللازم أو يفوته أحد.</string>
     <string name="disc_shield_does_6">استثناء واحد: إذا فُعّل خيار «المساعدة في تحسين الكشف» في الإعدادات، يحتفظ على هاتفك بآخر دقيقة من لقطات الشاشة ونصوصها وملاحظات الكشف، دون كلمات المرور.</string>
     <string name="disc_shield_does_7">زر «الإبلاغ عن خطأ» يحفظ تلك الدقيقة في تقرير. ولا يغادر التقرير هاتفك إلا إذا شاركته. وتُحذف التقارير بعد 24 ساعة.</string>
     <string name="disc_shield_never_1">إرسال لقطات الشاشة أو نصوصها أو بيانات استخدام التطبيقات من تلقاء نفسه. ومن دون «المساعدة في تحسين الكشف» لا يحفظ أيًّا منها.</string>
     <string name="disc_shield_never_2">تسجيل ما يُكتب، أو جمع كلمات المرور أو الرسائل.</string>
     <string name="disc_shield_never_3">الضغط أو الكتابة أو التصرّف نيابةً عنك.</string>
-    <string name="disc_shield_off_1">من الصفحة الرئيسية: الضغط على «إيقاف مؤقت» بجانب «ستر الشاشة». ولإيقافه تمامًا: فتح إعدادات الهاتف، ثم «إمكانية الوصول» (أو «تسهيل الاستخدام»)، ثم «غضّ». لا يوجد رمز PIN.</string>
+    <string name="disc_shield_off_1">من الصفحة الرئيسية: الضغط على «إيقاف مؤقت» بجانب «ستر الشاشة». ولإيقافه تمامًا: فتح إعدادات الهاتف، ثم «إمكانية الوصول» (أو «تسهيل الاستخدام»)، ثم «غضّ». ولا يطلب غضّ رمز PIN للإيقاف.</string>
 
     <!-- Home -->
     <string name="home_title">غضّ</string>
     <string name="home_open_settings">الإعدادات</string>
     <string name="home_headline_on">الحماية تعمل</string>
     <string name="home_headline_paused">الحماية متوقفة مؤقتًا</string>
-    <string name="home_headline_attention">هناك ما يحتاج إلى انتباهك</string>
+    <string name="home_headline_attention">الحماية غير مكتملة</string>
     <string name="home_sub_shield_paused">ستر الشاشة متوقف مؤقتًا، وحجب المواقع ما زال يعمل.</string>
     <string name="home_sub_filter_paused">حجب المواقع متوقف مؤقتًا، وستر الشاشة ما زال يعمل.</string>
     <string name="home_sub_both_paused">حجب المواقع وستر الشاشة متوقفان مؤقتًا.</string>
-    <string name="home_sub_shield_attention">لا يُخفى الأشخاص على الشاشة الآن.</string>
+    <string name="home_sub_shield_attention">الأشخاص على شاشتك غير مخفيّين الآن.</string>
     <string name="home_sub_filter_attention">المواقع غير محجوبة الآن.</string>
-    <string name="home_sub_both_attention">المواقع غير محجوبة الآن، والأشخاص على الشاشة لا يُخفَون.</string>
+    <string name="home_sub_both_attention">المواقع غير محجوبة الآن، والأشخاص على شاشتك غير مخفيّين.</string>
 
     <string name="home_filter_on">يعمل، ويحجب المواقع الضارة.</string>
     <string name="home_filter_getting_lists">يعمل. جارٍ تنزيل قوائم الحجب، ويلزم اتصال بالإنترنت.</string>
@@ -118,27 +118,27 @@
     <string name="home_shield_on_all">يعمل، ويُخفي الجميع.</string>
     <string name="home_shield_loading">يعمل. جارٍ التجهيز…</string>
     <string name="home_paused_until">متوقف مؤقتًا حتى %1$s</string>
-    <string name="home_paused_manual">متوقف مؤقتًا حتى استئنافه</string>
+    <string name="home_paused_manual">متوقف حتى الضغط على «استئناف»</string>
     <string name="home_apps_ignored">التطبيقات المستثناة</string>
     <string name="home_apps_ignored_count">التطبيقات المستثناة (%1$d)</string>
     <string name="home_why">لماذا حدث هذا؟</string>
     <string name="home_turn_back_on_filter_desc">استئناف حجب المواقع</string>
     <string name="home_turn_back_on_shield_desc">استئناف ستر الشاشة</string>
 
-    <string name="home_filter_not_set_up_say">بتشغيله تُحجب المواقع الضارة. وسيشرح لك غضّ ما يفعله قبل ذلك.</string>
+    <string name="home_filter_not_set_up_say">يحجب المواقع الضارة على هاتفك. وقبل التشغيل يشرح لك غضّ ما يفعله.</string>
     <string name="home_filter_stopped">أوقفه الهاتف</string>
-    <string name="home_filter_stopped_say">سيعيد غضّ تشغيله متى أمكن. وخطوات منعه من التوقف في صفحة «إبقاء غضّ يعمل».</string>
+    <string name="home_filter_stopped_say">يعيد غضّ تشغيل الحجب متى أمكن. وفي صفحة «منع توقف غضّ» خطوات تساعد على منع تكرار ذلك.</string>
     <string name="home_filter_off">متوقف من إعدادات الهاتف</string>
     <string name="home_filter_off_say">يمكن تشغيله من هنا مرة أخرى، وسيطلب أندرويد السماح بشبكة VPN.</string>
     <string name="home_filter_other_vpn">تطبيق VPN آخر يعمل</string>
-    <string name="home_filter_other_vpn_say">يشغّل أندرويد شبكة VPN واحدة فقط في كل مرة، فالمواقع غير محجوبة ما دام يعمل.</string>
+    <string name="home_filter_other_vpn_say">لا يسمح أندرويد إلا بشبكة VPN واحدة، فالمواقع غير محجوبة ما دام التطبيق الآخر يعمل.</string>
     <string name="home_filter_other_vpn_action">التبديل إلى غضّ</string>
-    <string name="home_filter_private_dns">إعداد في الهاتف يتخطّى حجب المواقع</string>
-    <string name="home_filter_private_dns_say">يكفي ضبط «DNS الخاص» على «تلقائي» في إعدادات الهاتف.</string>
-    <string name="home_filter_private_dns_say_host">إعداد «DNS الخاص» مضبوط على %1$s. يكفي ضبطه على «تلقائي» في إعدادات الهاتف.</string>
+    <string name="home_filter_private_dns">المواقع غير محجوبة بسبب إعداد في الهاتف</string>
+    <string name="home_filter_private_dns_say">الحل: ضبط «DNS الخاص» على «تلقائي» في إعدادات الهاتف.</string>
+    <string name="home_filter_private_dns_say_host">إعداد «DNS الخاص» مضبوط على %1$s. الحل: ضبطه على «تلقائي» في إعدادات الهاتف.</string>
     <string name="home_filter_private_dns_action">فتح الإعداد</string>
 
-    <string name="home_shield_not_set_up_say">بتشغيله يُخفى الأشخاص على شاشتك. وسيشرح لك غضّ ما يفعله قبل ذلك.</string>
+    <string name="home_shield_not_set_up_say">يُخفي الأشخاص على شاشتك. وقبل التشغيل يشرح لك غضّ ما يفعله.</string>
     <string name="home_shield_off">متوقف من إعدادات الهاتف</string>
     <string name="home_shield_off_say">يمكن تشغيله من جديد في إعدادات الهاتف، وسيفتح لك غضّ الصفحة المطلوبة.</string>
     <string name="home_shield_no_models">هذه النسخة لا تستطيع اكتشاف الأشخاص</string>
@@ -146,8 +146,8 @@
     <string name="home_shield_no_models_action">تنزيل أحدث إصدار</string>
 
     <string name="home_last_app">آخر تطبيق فحصه ستر الشاشة: %1$s</string>
-    <string name="home_wrong_cover">غُطّي شيء بالخطأ؟</string>
-    <string name="home_wrong_cover_desc">هل غُطّي شيء بالخطأ في %1$s؟</string>
+    <string name="home_wrong_cover">أخفى غضّ شيئًا بالخطأ؟</string>
+    <string name="home_wrong_cover_desc">هل أخفى غضّ شيئًا بالخطأ في %1$s؟</string>
     <string name="home_shield_allow_app">استثناء %1$s من ستر الشاشة</string>
     <string name="home_shield_app_allowed">تطبيق %1$s مستثنى من ستر الشاشة.</string>
     <string name="home_ignored_bar">صار تطبيق %1$s مستثنى من ستر الشاشة.</string>
@@ -155,14 +155,14 @@
     <!-- Pause sheet -->
     <string name="pause_title_shield">إيقاف ستر الشاشة مؤقتًا</string>
     <string name="pause_title_filter">إيقاف حجب المواقع مؤقتًا</string>
-    <string name="pause_hint_shield">لن يُخفى الأشخاص على الشاشة خلال الإيقاف.</string>
-    <string name="pause_hint_filter">لن تُحجب المواقع خلال الإيقاف.</string>
+    <string name="pause_hint_shield">سيظهر الأشخاص على الشاشة خلال الإيقاف.</string>
+    <string name="pause_hint_filter">لن يحجب غضّ أي موقع خلال الإيقاف.</string>
     <string name="pause_15">لمدة 15 دقيقة</string>
     <string name="pause_60">لمدة ساعة</string>
     <string name="pause_manual">حتى أستأنفه بنفسي</string>
     <string name="pause_custom">مدة أخرى…</string>
     <string name="pause_banking">تطبيق البنك لا يفتح؟</string>
-    <string name="pause_banking_body">بعض تطبيقات البنوك لا تعمل ما دامت أي خدمة «إمكانية وصول» مفعّلة، حتى لو كانت متوقفة مؤقتًا. الحل: إيقاف غضّ من إعدادات «إمكانية الوصول» (أو «تسهيل الاستخدام») أثناء استخدام ذلك التطبيق، ثم تفعيله من جديد.</string>
+    <string name="pause_banking_body">بعض تطبيقات البنوك لا تعمل مع أي خدمة «إمكانية وصول» مفعّلة، حتى أثناء الإيقاف المؤقت. الحل: إيقاف غضّ من إعدادات «إمكانية الوصول» (أو «تسهيل الاستخدام») قبل فتح تطبيق البنك، ثم تفعيل غضّ من جديد بعد الانتهاء.</string>
     <string name="pause_banking_action">فتح إعدادات إمكانية الوصول</string>
     <string name="pause_custom_title_shield">إيقاف ستر الشاشة مؤقتًا لمدة…</string>
     <string name="pause_custom_title_filter">إيقاف حجب المواقع مؤقتًا لمدة…</string>
@@ -170,21 +170,21 @@
     <string name="pause_minutes">دقيقة</string>
     <string name="pause_hours_label">الساعات</string>
     <string name="pause_minutes_label">الدقائق</string>
-    <string name="pause_ends">يعود للعمل الساعة %1$s.</string>
+    <string name="pause_ends">يعود إلى العمل الساعة %1$s.</string>
 
-    <string name="notif_shield_pause">إيقاف 15 دقيقة</string>
+    <string name="notif_shield_pause">إيقاف ستر الشاشة 15 دقيقة</string>
     <string name="notif_shield_resume">استئناف ستر الشاشة</string>
 
     <!-- Settings -->
     <string name="settings_title">الإعدادات</string>
     <string name="settings_loading">جارٍ تحميل الإعدادات…</string>
     <string name="settings_group_app">التطبيق</string>
-    <string name="settings_who">من يُخفى</string>
+    <string name="settings_who">من يُخفيه غضّ</string>
     <string name="settings_sensitivity">الحساسية</string>
     <string name="settings_sensitivity_slider">الحساسية. التحريك نحو النهاية يزيد الإخفاء.</string>
     <string name="settings_sensitivity_more">الأقصى</string>
     <string name="settings_sensitivity_less">الأدنى</string>
-    <string name="settings_sensitivity_hint">زيادة الإخفاء تعني رصد أشخاص أكثر، لكنها تعني أيضًا تغطية أشياء أكثر بالخطأ.</string>
+    <string name="settings_sensitivity_hint">كلما زاد الإخفاء، اكتشف غضّ أشخاصًا أكثر، وأخفى أشياء أكثر بالخطأ.</string>
     <string name="sensitivity_most">أقصى إخفاء</string>
     <string name="sensitivity_more">إخفاء أكثر</string>
     <string name="sensitivity_balanced">متوازن</string>
@@ -201,9 +201,9 @@
     </plurals>
     <string name="settings_mode">طريقة الإخفاء</string>
     <string name="warn_old_android_title">أندرويد 11 إلى 13</string>
-    <string name="warn_old_android_body">على هذا الهاتف لا تُغطّى أولًا إلا إعلانات ملء الشاشة. ويرفع ستر الشاشة الغطاء لحظةً قصيرة ليفحص الإعلان، فقد يظهر الإعلان خلالها. وفي غير ذلك يعمل مثل «تمويه بعد الظهور»، فقد يظهر المحتوى لحظةً قبل إخفائه.</string>
+    <string name="warn_old_android_body">على هذا الهاتف يغطّي غضّ إعلانات ملء الشاشة فقط قبل فحصها. ثم يرفع الغطاء لحظةً قصيرة ليفحص الإعلان، فقد يظهر الإعلان خلالها. أما بقية المحتوى فيعمل معه مثل «تمويه بعد الظهور»، فقد يظهر لحظةً قبل إخفائه.</string>
     <string name="settings_delay">كشف أطراف الإعلان المغطّى بعد</string>
-    <string name="settings_delay_body">تنكشف أطراف الإعلان المغطّى من جديد ليمكنك إغلاقه. ولا يضغط غضّ أي شيء نيابةً عنك.</string>
+    <string name="settings_delay_body">إذا لم يجد غضّ زر الإغلاق، تنكشف أطراف الإعلان بعد هذه المدة ليمكنك إغلاقه. ولا يضغط غضّ أي شيء نيابةً عنك.</string>
     <plurals name="settings_delay_seconds">
         <item quantity="zero">%d ثانية</item>
         <item quantity="one">ثانية واحدة</item>
@@ -217,19 +217,17 @@
     <string name="settings_advanced_title">إعدادات متقدّمة لستر الشاشة</string>
     <string name="settings_advanced_all">يُخفي الأشخاص ويغطّي إعلانات ملء الشاشة</string>
     <string name="settings_advanced_people_only">يُخفي الأشخاص، ولا يغطّي الإعلانات.</string>
-    <string name="advanced_intro">يمكنك هنا اختيار الأجزاء التي تعمل من ستر الشاشة.</string>
-    <string name="advanced_hide_people">إخفاء الأشخاص أثناء التمرير</string>
-    <string name="advanced_hide_people_desc">عند الإيقاف يظل غضّ يُخفي الأشخاص في إعلانات ملء الشاشة ومقاطع Reels وShorts والمنشورات المموّلة، إن كانت مفعّلة.</string>
+    <string name="advanced_hide_people">إخفاء الأشخاص أثناء الاستخدام العادي</string>
+    <string name="advanced_hide_people_desc">عند الإيقاف لا يُخفي غضّ الأشخاص إلا في إعلانات ملء الشاشة ومقاطع Reels وShorts والمنشورات المموّلة، إذا كانت خياراتها مفعّلة.</string>
     <string name="advanced_group_ads">إعلانات ملء الشاشة</string>
     <string name="advanced_cover_ads">تغطية إعلانات ملء الشاشة</string>
-    <string name="advanced_cover_ads_desc">يغطّي الإعلان الذي يملأ الشاشة.</string>
-    <string name="advanced_ads_ways_out">يترك ستر الشاشة فتحة فوق علامة X في الإعلان. وتنكشف الزوايا الأربع بعد 5 ثوانٍ، لكن ليس فوق شخص مخفيّ.</string>
+    <string name="advanced_ads_ways_out">يترك غضّ زر الإغلاق (X) مكشوفًا إذا وجده، ويكشف زوايا الإعلان الأربع بعد 5 ثوانٍ، إلا زاوية فيها شخص مخفيّ.</string>
     <string name="advanced_ways_out_back_title">طرق إغلاق الإعلان تعمل دائمًا الآن</string>
-    <string name="advanced_ways_out_back_body">كانت الفتحة فوق علامة X أو كشف الزوايا متوقفة في إعداداتك. وكلاهما يعمل الآن من جديد، حتى يمكن إغلاق الإعلان دائمًا.</string>
+    <string name="advanced_ways_out_back_body">كان كشف علامة X أو كشف زوايا الإعلان متوقفًا في إعداداتك. وكلاهما يعمل الآن من جديد، حتى يمكنك إغلاق الإعلان دائمًا.</string>
     <string name="advanced_ways_out_back_ok">حسنًا</string>
-    <string name="advanced_ad_nobody">إذا لم يكن في الإعلان من يُخفى</string>
+    <string name="advanced_ad_nobody">إعلان ليس فيه من اخترت إخفاءهم</string>
     <string name="advanced_ad_nobody_show">إظهاره</string>
-    <string name="advanced_ad_nobody_show_desc">بعد فحص يستغرق نحو ثانيتين. وإذا ظهر فيه من يجب إخفاؤه، يبقى مغطّى.</string>
+    <string name="advanced_ad_nobody_show_desc">يفحصه غضّ نحو ثانيتين ثم يُظهره. وإذا كان فيه من اخترت إخفاءهم، يبقى مغطّى.</string>
     <string name="advanced_ad_nobody_keep">إبقاؤه مغطّى حتى ينتهي</string>
     <string name="advanced_group_risky">التغطية أولًا في اللحظات الخطرة</string>
     <string name="advanced_sponsored">المنشورات المموّلة</string>
@@ -237,19 +235,19 @@
     <string name="advanced_needs_smart">يعمل فقط مع «تغطية ذكية». ويمكن تغيير ذلك من «طريقة الإخفاء».</string>
     <string name="advanced_blur_no_ads">«تمويه بعد الظهور» لا يغطّي الإعلانات. ويمكن تغيير ذلك من «طريقة الإخفاء».</string>
     <string name="advanced_needs_android_14">يحتاج إلى أندرويد 14 أو أحدث.</string>
-    <string name="advanced_both_off_title">لن يفعل ستر الشاشة شيئًا</string>
-    <string name="advanced_both_off_body">من دون «إخفاء الأشخاص أثناء التمرير» لا يفحص ستر الشاشة الأشخاص إلا في إعلانات ملء الشاشة ومقاطع Reels وShorts والمنشورات المموّلة. ولا يعمل أيٌّ منها الآن، فلن يفعل ستر الشاشة شيئًا. ويمكن بدلًا من ذلك إيقافه مؤقتًا حتى استئنافه يدويًا.</string>
-    <string name="advanced_both_off_body_old">في أندرويد 13 وما قبله، من دون «إخفاء الأشخاص أثناء التمرير» لا يفحص ستر الشاشة الأشخاص إلا في إعلانات ملء الشاشة. ولا تعمل «تغطية إعلانات ملء الشاشة» الآن، فلن يفعل ستر الشاشة شيئًا. ويمكن بدلًا من ذلك إيقافه مؤقتًا حتى استئنافه يدويًا.</string>
-    <string name="advanced_both_off_body_no_ads">هذه النسخة من غضّ لا تغطّي الإعلانات، فيبقى «إخفاء الأشخاص أثناء التمرير» مفعّلًا. ويمكن بدلًا من ذلك إيقاف ستر الشاشة مؤقتًا حتى استئنافه يدويًا.</string>
+    <string name="advanced_both_off_title">لن يُخفي ستر الشاشة أحدًا</string>
+    <string name="advanced_both_off_body">هذا آخر جزء يعمل من ستر الشاشة. ويمكنك بدلًا من ذلك إيقاف ستر الشاشة مؤقتًا، حتى الضغط على «استئناف».</string>
+    <string name="advanced_both_off_body_old">هذا آخر جزء يعمل من ستر الشاشة. ويمكنك بدلًا من ذلك إيقاف ستر الشاشة مؤقتًا، حتى الضغط على «استئناف».</string>
+    <string name="advanced_both_off_body_no_ads">هذه النسخة من غضّ لا تغطّي الإعلانات، فيبقى «إخفاء الأشخاص أثناء الاستخدام العادي» مفعّلًا. ويمكنك بدلًا من ذلك إيقاف ستر الشاشة مؤقتًا، حتى الضغط على «استئناف».</string>
     <string name="advanced_both_off_pause">إيقاف مؤقت</string>
-    <string name="advanced_both_off_keep">إبقاؤه يعمل</string>
+    <string name="advanced_both_off_keep">إبقاء الخيار مفعّلًا</string>
     <string name="settings_protected">تطبيقات تمنع لقطات الشاشة</string>
     <string name="settings_protected_body">بعض التطبيقات تمنع لقطات الشاشة، مثل تطبيقات البنوك والفيديو المدفوع، فلا يستطيع ستر الشاشة فحصها.</string>
     <string name="settings_protected_leave">تركها كما هي</string>
     <string name="settings_protected_leave_desc">لا يفعل ستر الشاشة شيئًا في هذه الشاشات.</string>
     <string name="settings_protected_cover">تغطيتها</string>
-    <string name="settings_protected_cover_desc">تُغطّى شاشة هذه التطبيقات بالكامل.</string>
-    <string name="settings_lists">قوائم الحجب والتطبيقات</string>
+    <string name="settings_protected_cover_desc">يغطّي غضّ الشاشة كاملةً في هذه التطبيقات.</string>
+    <string name="settings_lists">المواقع والتطبيقات المحجوبة</string>
     <plurals name="settings_lists_summary">
         <item quantity="zero">%1$s</item>
         <item quantity="one">%1$s وفئة أخرى</item>
@@ -260,11 +258,11 @@
     </plurals>
     <string name="settings_lists_separator">"، "</string>
     <string name="settings_lists_not_downloaded">لم تُنزَّل بعد</string>
-    <string name="settings_youtube">الوضع المقيّد في يوتيوب</string>
+    <string name="settings_youtube">وضع تقييد المحتوى في يوتيوب</string>
     <string name="settings_youtube_moderate">معتدل</string>
     <string name="settings_youtube_moderate_desc">يخفي ما يصنّفه يوتيوب محتوى صريحًا.</string>
     <string name="settings_youtube_strict">صارم</string>
-    <string name="settings_youtube_strict_desc">ويُخفي أيضًا كثيرًا من الدروس ومقاطع الأخبار السليمة.</string>
+    <string name="settings_youtube_strict_desc">يُخفي أيضًا كثيرًا من المحاضرات ومقاطع الأخبار التي لا ضرر فيها.</string>
     <string name="settings_appearance">المظهر</string>
     <string name="appearance_system">حسب إعداد الهاتف</string>
     <string name="appearance_light">فاتح</string>
@@ -274,20 +272,20 @@
     <string name="settings_allowlist">التطبيقات المستثناة من ستر الشاشة</string>
 
     <!-- Block lists and apps -->
-    <string name="lists_title">قوائم الحجب والتطبيقات</string>
+    <string name="lists_title">المواقع والتطبيقات المحجوبة</string>
     <string name="lists_safe_search">البحث الآمن مفعّل دائمًا في Google وBing وDuckDuckGo ويوتيوب.</string>
-    <string name="lists_group_sites">المواقع</string>
+    <string name="lists_group_sites">حجب المواقع حسب النوع</string>
     <string name="lists_first_run">لم تُنزَّل القوائم بعد، وستُنزَّل عند الاتصال بالإنترنت.</string>
     <string name="lists_refreshing">جارٍ التحديث…</string>
     <string name="lists_update_failed">تعذّر التحديث. يُرجى التحقق من الاتصال بالإنترنت.</string>
     <string name="lists_updated_short">آخر تحديث: %1$s</string>
     <plurals name="lists_domains_count">
-        <item quantity="zero">لا نطاقات</item>
-        <item quantity="one">نطاق واحد</item>
-        <item quantity="two">نطاقان</item>
-        <item quantity="few">%1$s نطاقات</item>
-        <item quantity="many">%1$s نطاقًا</item>
-        <item quantity="other">%1$s نطاق</item>
+        <item quantity="zero">لا مواقع</item>
+        <item quantity="one">موقع واحد</item>
+        <item quantity="two">موقعان</item>
+        <item quantity="few">%1$s مواقع</item>
+        <item quantity="many">%1$s موقعًا</item>
+        <item quantity="other">%1$s موقع</item>
     </plurals>
     <string name="lists_license">الترخيص: %1$s</string>
     <string name="lists_apps_title">حجب تطبيقات بعينها</string>
@@ -303,35 +301,35 @@
     <string name="category_gambling">القمار</string>
     <string name="category_dating">المواعدة</string>
     <string name="category_malware">الاحتيال والبرمجيات الخبيثة</string>
-    <string name="category_bypass">تجاوز الحجب</string>
+    <string name="category_bypass">أدوات تجاوز الحجب</string>
     <string name="category_unsafe_search">محركات بحث بلا بحث آمن</string>
     <string name="category_ads">الإعلانات وأدوات التتبّع</string>
     <string name="category_piracy">القرصنة</string>
-    <string name="category_observe">تنبيهات الإعلانات لستر الشاشة</string>
+    <string name="category_observe">تغطية أسرع للإعلانات</string>
 
     <string name="category_adult_desc">المواقع الإباحية وغيرها من المواقع الفاحشة.</string>
     <string name="category_immodest_desc">مواقع الملابس الداخلية ونحوها مما تكثر فيه الصور غير المحتشمة.</string>
     <string name="category_gambling_desc">المراهنات والكازينوهات واليانصيب.</string>
     <string name="category_dating_desc">مواقع التعارف والمواعدة. وتبقى بعض تطبيقات الزواج الإسلامية متاحة.</string>
     <string name="category_malware_desc">مواقع التصيّد والمواقع الضارة التي تسرق البيانات.</string>
-    <string name="category_bypass_desc">خدمات تتيح للتطبيقات الالتفاف على الحجب.</string>
-    <string name="category_unsafe_search_desc">محركات بحث لا يمكن فرض البحث الآمن فيها.</string>
+    <string name="category_bypass_desc">خدمات تستخدمها بعض التطبيقات لفتح المواقع المحجوبة.</string>
+    <string name="category_unsafe_search_desc">تُحجب لأن غضّ لا يستطيع تفعيل البحث الآمن فيها.</string>
     <string name="category_ads_desc">مواقع الإعلانات والتتبّع. قد تعطّل بعض التطبيقات.</string>
     <string name="category_piracy_desc">بثّ الأفلام والمسلسلات والمباريات، والتورنت، والتطبيقات المهكّرة المنشورة دون إذن.</string>
-    <string name="category_observe_desc">لا يحجب شيئًا، بل ينبّه ستر الشاشة إلى أن إعلانًا يُحمَّل، فيغطّيه أسرع.</string>
+    <string name="category_observe_desc">لا يحجب شيئًا، بل يُعلِم ستر الشاشة ببدء تحميل إعلان، فيغطّيه أسرع.</string>
 
     <string name="category_short_adult">الإباحية</string>
     <string name="category_short_immodest">الصور غير المحتشمة</string>
     <string name="category_short_gambling">القمار</string>
     <string name="category_short_dating">المواعدة</string>
     <string name="category_short_malware">الاحتيال</string>
-    <string name="category_short_bypass">تجاوز الحجب</string>
+    <string name="category_short_bypass">أدوات تجاوز الحجب</string>
     <string name="category_short_unsafe_search">البحث غير الآمن</string>
     <string name="category_short_ads">الإعلانات</string>
     <string name="category_short_piracy">القرصنة</string>
 
     <string name="option_short">قائمة مختصرة</string>
-    <string name="option_short_desc">حجب أقل للمواقع العادية بالخطأ.</string>
+    <string name="option_short_desc">تُخطئ أقل في حجب المواقع العادية.</string>
     <string name="option_full">قائمة كاملة</string>
     <string name="option_gambling_full_desc">تحجب أكثر، وقد تحجب بعض المواقع العادية.</string>
     <string name="option_doh">خوادم DNS المشفّرة فقط</string>
@@ -355,7 +353,7 @@
     <string name="list_hagezi_multi_normal">الإعلانات وأدوات التتبّع، عادية (HaGeZi)</string>
     <string name="list_hagezi_multi_light">الإعلانات وأدوات التتبّع، خفيفة (HaGeZi)</string>
     <string name="list_hagezi_pro">الإعلانات وأدوات التتبّع، موسّعة (HaGeZi)</string>
-    <string name="list_ad_sdk_hints">تنبيهات الإعلانات لستر الشاشة (نطاقات حزم الإعلانات)</string>
+    <string name="list_ad_sdk_hints">تغطية أسرع للإعلانات (نطاقات حزم الإعلانات)</string>
 
     <string name="app_tiktok">TikTok</string>
     <string name="app_instagram">Instagram</string>
@@ -383,7 +381,7 @@
     <string name="about_title">حول التطبيق</string>
     <string name="about_version">الإصدار %1$s</string>
     <string name="about_license_title">الترخيص</string>
-    <string name="about_license_body">«غضّ» برنامج حر بموجب رخصة غنو العمومية أفيرو، الإصدار 3.0 (AGPL-3.0). ويحق لك استخدامه ودراسته وتعديله ومشاركته.</string>
+    <string name="about_license_body">«غضّ» برنامج حر بموجب رخصة غنو أفيرو العمومية، الإصدار 3.0 (AGPL-3.0). ويحق لك استخدامه ودراسته وتعديله ومشاركته.</string>
     <string name="about_source_title">الكود المصدري</string>
     <string name="about_privacy_title">الخصوصية</string>
     <string name="about_privacy_policy">سياسة الخصوصية</string>

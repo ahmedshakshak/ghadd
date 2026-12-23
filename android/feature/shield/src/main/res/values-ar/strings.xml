@@ -5,18 +5,18 @@
     <string name="shield_service_description">يفحص غضّ الشاشة ليكتشف الأشخاص، ثم يموّه أو يغطّي من اخترت إخفاءهم. ويغطّي أيضًا إعلانات ملء الشاشة حتى يفحصها. تُفحص لقطات الشاشة على هاتفك، ولا تغادره إلا في تقرير شاركته بنفسك. ولا يضغط غضّ ولا يكتب ولا يتصرّف في التطبيقات الأخرى نيابةً عنك.</string>
     <!-- Item 18: why the screen is covered. -->
     <string name="shield_label_ad_checking">جارٍ فحص هذا الإعلان…</string>
-    <string name="shield_label_ad_stays_covered">إعلان قيد العرض، وسيبقى مغطّى حتى ينتهي.</string>
-    <string name="shield_label_checking_for_you">جارٍ الفحص من أجلك…</string>
+    <string name="shield_label_ad_stays_covered">هذا إعلان، وسيبقى مغطّى حتى ينتهي.</string>
+    <string name="shield_label_checking_for_you">لحظة، جارٍ الفحص…</string>
     <string name="shield_label_checking">جارٍ الفحص…</string>
     <string name="shield_label_protected">تعذّر فحص هذه الشاشة، لذا تبقى مغطّاة.</string>
     <string name="shield_label_close_button">زر الإغلاق في الأسفل</string>
     <plurals name="shield_label_edges_open_in">
-        <item quantity="zero">تنكشف الحواف الآن</item>
-        <item quantity="one">تنكشف الحواف بعد ثانية</item>
-        <item quantity="two">تنكشف الحواف بعد ثانيتين</item>
-        <item quantity="few">تنكشف الحواف بعد %d ثوانٍ</item>
-        <item quantity="many">تنكشف الحواف بعد %d ثانية</item>
-        <item quantity="other">تنكشف الحواف بعد %d ثانية</item>
+        <item quantity="zero">تنكشف أطراف الإعلان الآن</item>
+        <item quantity="one">تنكشف أطراف الإعلان بعد ثانية</item>
+        <item quantity="two">تنكشف أطراف الإعلان بعد ثانيتين</item>
+        <item quantity="few">تنكشف أطراف الإعلان بعد %d ثوانٍ</item>
+        <item quantity="many">تنكشف أطراف الإعلان بعد %d ثانية</item>
+        <item quantity="other">تنكشف أطراف الإعلان بعد %d ثانية</item>
     </plurals>
     <plurals name="shield_label_ad_ends_in">
         <item quantity="zero">ينتهي الإعلان الآن</item>

@@ -2,6 +2,6 @@
 <!-- مفتاح زر الإيقاف المؤقت العائم في الإعدادات، ضمن «ستر الشاشة» (القرار 0058). -->
 <resources>
     <string name="pause_button_switch">زر عائم للإيقاف المؤقت</string>
-    <string name="pause_button_switch_desc">زر صغير يظهر فوق التطبيقات الأخرى. الضغط عليه يوقف ستر الشاشة مؤقتًا 15 دقيقة، والضغط مرة أخرى يستأنفه.</string>
-    <string name="pause_button_switch_x">سحبه إلى علامة × يُخفيه حتى فتح تطبيق غضّ من جديد.</string>
+    <string name="pause_button_switch_desc">زر صغير فوق التطبيقات الأخرى. ضغطة توقف ستر الشاشة 15 دقيقة، وضغطة أخرى تعيد تشغيله.</string>
+    <string name="pause_button_switch_x">يختفي الزر عند سحبه إلى علامة ×، ويعود عند فتح تطبيق غضّ.</string>
 </resources>

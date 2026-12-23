@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- شكل الأغطية: مُصمت أو مموّه، مع شريط لقوة التمويه ومعاينة (القرار 0061). -->
 <resources>
-    <string name="cover_look_title">شكل الأغطية</string>
-    <string name="cover_look_solid">مُصمت</string>
-    <string name="cover_look_solid_desc">لون هادئ مُصمت لا يظهر شيء من خلاله.</string>
+    <string name="cover_look_title">شكل الغطاء</string>
+    <string name="cover_look_solid">لون واحد</string>
+    <string name="cover_look_solid_desc">لون هادئ لا يظهر شيء من خلاله.</string>
     <string name="cover_look_blurred">مموّه</string>
     <string name="cover_look_blurred_desc">يظهر ما خلف الغطاء مموّهًا بشدة، ويتجدد بضع مرات في الثانية.</string>
     <string name="cover_look_strength">قوة التمويه</string>
