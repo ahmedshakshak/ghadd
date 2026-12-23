@@ -50,6 +50,7 @@ Ahmed adds changes here while he tests on his phone and on the Play closed test.
 | 44 | Advanced, full-screen ads | Council (2026-12-23), approved by Ahmed: "Show an ad's close button after 30 s" reads against "corners open after 5 s". | Renamed "Open a covered ad's edges after". Same setting and values. | Done, not shipped yet (decision 0045, amended). |
 | 45 | Arabic text, whole app | Ahmed (2026-12-23): the user should not have to think to understand it. He chose each text on a review page. | 115 texts changed and 6 lines removed. Two identical notification buttons now differ. The screenshot sentence is corrected in English too. | Done, not shipped yet (decision 0050, amended). |
 | 46 | Screen shield, babies | Ahmed (2026-12-23): only babies are revealed; everybody else is still treated like an adult. | Babies (0 to 2 years) are shown with Women or Men. On test pictures: 69% of babies, 1.6% of children 3-9, 1 of 3,839 women. | Done, not shipped yet (decision 0062). |
+| 47 | Screen shield, speed | Ahmed (2026-12-23): find out why covers are slow, and fix it. | The graphics-chip path that shrinks each screenshot never worked: every check used a copy three to four times slower, and the first check after a start saw a black picture. Fixed (0029, amended). Android still allows only about 3 screenshots a second: that wait is now the largest part. | Built. Test pictures checked on a Galaxy S26; time to cover not measured yet. |
 
 Resolved without a change:
 

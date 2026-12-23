@@ -152,3 +152,10 @@ Decision 0014 (amended) adds ways out of a covered ad. The runtime changes:
 - A limit only shrinks a cover. A shroud does not change.
 - Later the same day: a box over several pictures gets one cover per picture. A weak box over most of the screen and several pictures gets no cover.
 
+## Amended (2026-12-23): the GPU frame path works
+
+- The GPU path never drew anything before this date. Its `RenderNode` was sized inside `apply`, where `width` and `height` are the node's own, still 0.
+- So the first frame after each start was black, the second gave no image, and the software copy took over for good. 1.0.2 has this bug.
+- Fixed and measured on a Galaxy S26 with test pictures: 400 of 400 frames right. Median 9 ms instead of 28 to 32 ms back to back, and 23 ms instead of 62 to 65 ms with 40 ms between frames.
+- The fixed frame matches the software copy: a mean difference of 0.4 of 255 on a detailed picture.
+- `FrameReaderDeviceTest` checks the pixels on a phone or an emulator. It does not run in CI.

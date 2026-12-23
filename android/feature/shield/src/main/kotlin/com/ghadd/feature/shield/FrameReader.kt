@@ -30,6 +30,9 @@ internal class FrameReader(
 ) : Closeable {
     private var gpu: GpuScaler? = null
     private var gpuFailed = false
+
+    /** True after the GPU failed once: every later frame costs several times more. */
+    val usesSoftware: Boolean get() = gpuFailed
     private var software: Bitmap? = null
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val rect = Rect()
@@ -123,7 +126,9 @@ internal class FrameReader(
                 2,
                 HardwareBuffer.USAGE_CPU_READ_OFTEN or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT,
             )
-        private val node = RenderNode("ghadd-frame").apply { setPosition(0, 0, width, height) }
+
+        // `also`, not `apply`: inside `apply`, width and height are the node's own, still 0, and nothing is drawn.
+        private val node = RenderNode("ghadd-frame").also { it.setPosition(0, 0, width, height) }
         private val renderer =
             HardwareRenderer().apply {
                 setSurface(reader.surface)
