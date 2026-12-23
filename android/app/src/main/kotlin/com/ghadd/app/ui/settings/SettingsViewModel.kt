@@ -66,8 +66,8 @@ private data class PhoneSpeed(
 )
 
 /**
- * The five stops of the Sensitivity slider in slider order: "Hide less" (0.90) at the start,
- * "Hide more" (0.50) at the end (decisions 0044, 0045, item 13). Stored values keep their meaning.
+ * The five stops of the Sensitivity slider in slider order: "Least" (0.90) at the start,
+ * "Most" (0.50) at the end (decisions 0044, 0045, item 13). Stored values keep their meaning.
  */
 val SENSITIVITY_STOPS: List<Float> = listOf(0.90f, 0.80f, 0.70f, 0.60f, 0.50f)
 

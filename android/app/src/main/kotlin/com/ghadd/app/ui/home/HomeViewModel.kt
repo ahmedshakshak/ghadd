@@ -101,13 +101,12 @@ data class HomeUiState(
     /** The Sensitivity position, an index in [SENSITIVITY_STOPS]. The last one hides the most. */
     val sensitivityStop: Int = 0,
 ) {
-    /** "Someone was missed?": the shield is set up, and there is a gender check that can miss. */
+    /** "Someone was missed?": the shield works now, and there is a gender check that can miss. Off or paused explains the miss itself. */
     val missedOffered: Boolean
         get() =
             choice != null &&
                 choice != HideChoice.ALL &&
-                shield != ShieldRowStatus.NOT_SET_UP &&
-                shield != ShieldRowStatus.NO_MODELS
+                (shield == ShieldRowStatus.ON || shield == ShieldRowStatus.LOADING)
 
     /** The headline follows one rule: amber wins, then grey, then teal. */
     val headline: Tone

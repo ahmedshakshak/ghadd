@@ -20,7 +20,7 @@ A new screen: **Settings, Screen shield, Advanced** ("Advanced shield settings")
 | When an ad has nobody to hide | Show it | "Show it" is option B (0014): the ad shows after its settle checks; once anyone in it needs hiding, it stays covered. "Keep it covered to the end" never shows it. |
 | Hole over the ad's X | On | The four-corner X search and the cut-out over a close button (0014, item 27). Off: no X search, no element-tree read for Close, no cut-out. |
 | Corner peek after 5 s | On | The corners open after 5 s, never over a hidden person (item 27). Off: they stay closed. |
-| Show an ad's close button after | 30 s | Moved here from the main Settings screen. Same values and behaviour (0014). |
+| Open a covered ad's edges after (until 2026-12-23: Show an ad's close button after) | 30 s | Moved here from the main Settings screen. Same values and behaviour (0014). |
 | Sponsored posts | On | Smart Strict covers first when a Sponsored label shows (0009, 0021). |
 | Start of Reels and Shorts | On | Smart Strict covers first when a Reel or Short starts (0009, 0021). |
 

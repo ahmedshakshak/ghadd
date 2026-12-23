@@ -306,13 +306,13 @@ class HomeScreenTest {
         assertEquals(true, settings.state.value?.safetyCheckFirst)
         inMissed("It is on.").assertIsDisplayed()
         inMissed("Now: Hides more").assertIsDisplayed()
-        inMissed("Hide more").performClick()
+        inMissed("Increase hiding").performClick()
         compose.waitForIdle()
         assertEquals(FilterSettings.MIN_HIDE_SENSITIVITY, settings.state.value!!.hideSensitivity, 0.001f)
         assertEquals(true, settings.state.value?.hideSensitivityChosen)
         inMissed("Now: Hides the most").assertIsDisplayed()
         inMissed("Already at the strongest setting.").assertIsDisplayed()
-        inMissed("Hide more").assertDoesNotExist()
+        inMissed("Increase hiding").assertDoesNotExist()
     }
 
     @Test
@@ -325,14 +325,21 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `someone was missed stays with no last app and while the shield is paused`() {
+    fun `someone was missed stays with no last app, and goes while the shield is paused or off`() {
         show()
         compose.onNodeWithText("Someone was missed?").assertIsDisplayed()
         shield.last.value = "com.example.bank"
         shield.pause(1.hours)
         compose.waitForIdle()
         compose.onNodeWithText("Wrong cover?").assertDoesNotExist()
+        compose.onNodeWithText("Someone was missed?").assertDoesNotExist()
+        shield.resume()
+        compose.waitForIdle()
         compose.onNodeWithText("Someone was missed?").assertIsDisplayed()
+        shield.setEnabled(false)
+        compose.waitForIdle()
+        compose.onNodeWithText("Off in Android settings").assertIsDisplayed()
+        compose.onNodeWithText("Someone was missed?").assertDoesNotExist()
     }
 
     @Test

@@ -45,6 +45,9 @@ Ahmed adds changes here while he tests on his phone and on the Play closed test.
 | 39 | Screen shield, crash | Switching the shield off while Android still takes a screenshot could crash the app (emulator, 2026-12-22). In every version so far. | The screenshot thread was closed, and Android's late answer was refused. | Done, not shipped yet: a late screenshot is dropped. |
 | 40 | Reports | Council (2026-12-23), approved by Ahmed: say what a report holds, and flag an empty one. | The text did not say that a report has screenshots and screen text. An empty report said "0 screen checks". | Done, not shipped yet (decision 0046, amended). |
 | 41 | Home, "Someone was missed?" | Council (2026-12-23), approved by Ahmed: add "Send a report" as a small link. | Shows while reports are on and the last minute holds a capture. It saves the report and opens Reports. | Done, not shipped yet (decision 0046, amended). |
+| 42 | Home, "Someone was missed?" | Council (2026-12-23), approved by Ahmed: show it only when the shield is on. | It also showed with the shield off or paused, where raising Sensitivity does nothing. | Done, not shipped yet (decision 0045, amended). |
+| 43 | Sensitivity words | Council (2026-12-23), approved by Ahmed: the default looks like the maximum in Arabic. | Slider ends "Least" and "Most"; the button in the sheet says "Increase hiding". | Done, not shipped yet (decision 0045, amended). |
+| 44 | Advanced, full-screen ads | Council (2026-12-23), approved by Ahmed: "Show an ad's close button after 30 s" reads against "corners open after 5 s". | Renamed "Open a covered ad's edges after". Same setting and values. | Done, not shipped yet (decision 0045, amended). |
 
 Resolved without a change:
 

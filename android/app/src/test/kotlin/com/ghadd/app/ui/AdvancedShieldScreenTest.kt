@@ -102,7 +102,7 @@ class AdvancedShieldScreenTest {
     fun `the close-button delay moved from Settings to Advanced`() {
         var opened = false
         show { SettingsScreen(it, SettingsNavigation(advanced = { opened = true })) }
-        compose.onNodeWithText("Show an ad's close button after").assertDoesNotExist()
+        compose.onNodeWithText("Open a covered ad's edges after").assertDoesNotExist()
         text("Hides people and covers full-screen ads").assertIsDisplayed()
         text("Advanced").performClick()
         assertTrue(opened)
@@ -114,7 +114,7 @@ class AdvancedShieldScreenTest {
         compose.onNodeWithText("Advanced shield settings").assertIsDisplayed()
         compose.onNodeWithTag(HIDE_PEOPLE_TAG).assertIsOn()
         compose.onNodeWithTag(COVER_ADS_TAG).assertIsOn()
-        text("Show an ad's close button after").assertIsDisplayed()
+        text("Open a covered ad's edges after").assertIsDisplayed()
         text("10 s").performClick()
         text("Keep it covered to the end").performClick()
         text("Sponsored posts").performClick()
@@ -525,7 +525,7 @@ class AdvancedShieldScreenTest {
         for (row in listOf("Full-screen ads", "When an ad has nobody to hide", WAYS_OUT)) {
             compose.onNodeWithText(row).assertDoesNotExist()
         }
-        compose.onNodeWithText("Show an ad's close button after").assertDoesNotExist()
+        compose.onNodeWithText("Open a covered ad's edges after").assertDoesNotExist()
         compose.onNodeWithText("Sponsored posts").assertDoesNotExist()
         text("Start of Reels and Shorts").assertIsEnabled()
         assertEquals(0, count("Needs Android 14 or newer."))

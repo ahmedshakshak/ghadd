@@ -85,7 +85,7 @@ fun MissedSheet(
                     if (state.sensitivityStop == SENSITIVITY_STOPS.lastIndex) {
                         Hint(stringResource(R.string.missed_strongest))
                     } else {
-                        FixButton(stringResource(R.string.settings_sensitivity_more), actions.hideMore)
+                        FixButton(stringResource(R.string.missed_increase), actions.hideMore)
                     }
                 }
             }

@@ -182,8 +182,8 @@
     <string name="settings_who">من يُخفى</string>
     <string name="settings_sensitivity">الحساسية</string>
     <string name="settings_sensitivity_slider">الحساسية. التحريك نحو النهاية يزيد الإخفاء.</string>
-    <string name="settings_sensitivity_more">إخفاء أكثر</string>
-    <string name="settings_sensitivity_less">إخفاء أقل</string>
+    <string name="settings_sensitivity_more">الأقصى</string>
+    <string name="settings_sensitivity_less">الأدنى</string>
     <string name="settings_sensitivity_hint">زيادة الإخفاء تعني رصد أشخاص أكثر، لكنها تعني أيضًا تغطية أشياء أكثر بالخطأ.</string>
     <string name="sensitivity_most">أقصى إخفاء</string>
     <string name="sensitivity_more">إخفاء أكثر</string>
@@ -202,7 +202,7 @@
     <string name="settings_mode">طريقة الإخفاء</string>
     <string name="warn_old_android_title">أندرويد 11 إلى 13</string>
     <string name="warn_old_android_body">على هذا الهاتف لا تُغطّى أولًا إلا إعلانات ملء الشاشة. ويرفع ستر الشاشة الغطاء لحظةً قصيرة ليفحص الإعلان، فقد يظهر الإعلان خلالها. وفي غير ذلك يعمل مثل «تمويه بعد الظهور»، فقد يظهر المحتوى لحظةً قبل إخفائه.</string>
-    <string name="settings_delay">إظهار زر إغلاق الإعلان بعد</string>
+    <string name="settings_delay">كشف أطراف الإعلان المغطّى بعد</string>
     <string name="settings_delay_body">تنكشف أطراف الإعلان المغطّى من جديد ليمكنك إغلاقه. ولا يضغط غضّ أي شيء نيابةً عنك.</string>
     <plurals name="settings_delay_seconds">
         <item quantity="zero">%d ثانية</item>

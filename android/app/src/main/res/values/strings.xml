@@ -189,8 +189,8 @@
     <string name="settings_who">Who to hide</string>
     <string name="settings_sensitivity">Sensitivity</string>
     <string name="settings_sensitivity_slider">Sensitivity. Slide toward the end to hide more.</string>
-    <string name="settings_sensitivity_more">Hide more</string>
-    <string name="settings_sensitivity_less">Hide less</string>
+    <string name="settings_sensitivity_more">Most</string>
+    <string name="settings_sensitivity_less">Least</string>
     <string name="settings_sensitivity_hint">Hiding more catches more people, but also covers more by mistake.</string>
     <string name="sensitivity_most">Hides the most</string>
     <string name="sensitivity_more">Hides more</string>
@@ -205,7 +205,7 @@
     <string name="settings_mode">How the shield hides</string>
     <string name="warn_old_android_title">Android 11 to 13</string>
     <string name="warn_old_android_body">On this phone only full-screen ads are covered first. The shield lifts the cover for a moment to check the ad, so the ad may flash. Everything else works like Blur after it shows: content may show for a moment before it is hidden.</string>
-    <string name="settings_delay">Show an ad\'s close button after</string>
+    <string name="settings_delay">Open a covered ad\'s edges after</string>
     <string name="settings_delay_body">A covered ad shows its edges again, so you can close it. Ghadd never taps for you.</string>
     <plurals name="settings_delay_seconds">
         <item quantity="one">%1$d s</item>

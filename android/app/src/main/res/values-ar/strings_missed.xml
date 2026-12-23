@@ -6,6 +6,7 @@
     <string name="missed_safety_on">مفعّل.</string>
     <string name="missed_safety_turn_on_desc">تشغيل «الفحص قبل الإظهار»</string>
     <string name="missed_now">الآن: %1$s</string>
+    <string name="missed_increase">زيادة الإخفاء</string>
     <string name="missed_strongest">الإخفاء الآن على أقصاه.</string>
     <string name="missed_report">إرسال تقرير</string>
     <string name="missed_close">إغلاق</string>

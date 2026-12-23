@@ -75,3 +75,9 @@ A part that never ran reads as "Not set up" (`AppPrefs.filterSetUp`, `shieldSetU
 **Amended by 0058 (2026-12-20).** Settings, Screen shield has a "Floating pause button" switch above Advanced. The floating button is a third way to pause the shield, next to Home and the notification. Its paused look is amber, not Home's grey: grey is too quiet over other apps. The button, its X target and its message follow the Appearance choice. The shield's covers and the notifications keep their look.
 
 **Amended 2026-12-22 (changes 26 and 27).** Home has a permanent "Someone was missed?" link next to "Wrong cover?". It opens a sheet with two fixes: turn on Safety check first (0053), or move Sensitivity one stop toward hiding more. The link is hidden for All people, when the shield was never set up, and when this copy cannot find people. The last first-run screen says that a person can show for a moment before the cover (not for All people, nor with Safety check first on), and what the floating pause button does (0058). Both lines need the shield on. Since 2026-12-23 the sheet can also save a report (0046).
+
+**Amended 2026-12-23 (changes 42 to 44).** From the design council's review, approved by Ahmed.
+
+- "Someone was missed?" shows only while the shield is on or loading. Off or paused explains the miss, and a sensitivity change would do nothing then. The amber or grey row says what to do.
+- The slider ends read "Least" and "Most" (Arabic: «الأدنى», «الأقصى»). The sheet's button reads "Increase hiding" («زيادة الإخفاء»). Before, the level, the slider end and the button all said «إخفاء أكثر» at the default, which looked like the maximum but is stop 4 of 5. The five level names stay.
+- "Show an ad's close button after" is now "Open a covered ad's edges after" («كشف أطراف الإعلان المغطّى بعد»). The delay opens the edges (0014). The corners and the hole over the X can open earlier.

@@ -245,7 +245,7 @@ internal fun Block(
     }
 }
 
-/** Five stops from "Hide less" (start) to "Hide more" (end), with no number (items 4, 13). The middle is Balanced. */
+/** Five stops from "Least" (start) to "Most" (end), with no number (items 4, 13). The middle is Balanced. */
 @Composable
 private fun SensitivityBlock(
     value: Float,
@@ -278,7 +278,7 @@ private fun SensitivityBlock(
     }
 }
 
-/** Names of the five stops, in slider order: from "Hide less" to "Hide more". */
+/** Names of the five stops, in slider order: from "Least" to "Most". */
 val SENSITIVITY_NAMES: List<Int> =
     listOf(
         R.string.sensitivity_least,
