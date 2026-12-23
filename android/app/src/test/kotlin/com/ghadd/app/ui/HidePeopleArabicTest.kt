@@ -81,7 +81,7 @@ class HidePeopleArabicTest {
     fun `the switch, its line, the dialogs and home read in Arabic`() {
         assertEquals("إخفاء الأشخاص أثناء الاستخدام العادي", app.getString(R.string.advanced_hide_people))
         assertEquals("يعمل، ويُخفي الرجال في اللحظات الخطرة فقط.", app.getString(R.string.home_shield_on_risky_men))
-        assertEquals("يعمل جزئيًا: لا يُخفي أحدًا أثناء الاستخدام العادي.", app.getString(R.string.home_shield_on_risky_all))
+        assertEquals("يعمل، ويُخفي الجميع في اللحظات الخطرة فقط.", app.getString(R.string.home_shield_on_risky_all))
         assertEquals(
             "هذا آخر جزء يعمل من ستر الشاشة. ويمكنك بدلًا من ذلك إيقاف ستر الشاشة مؤقتًا، حتى الضغط على «استئناف».",
             app.getString(R.string.advanced_both_off_body_blur),

@@ -48,7 +48,7 @@ Ahmed adds changes here while he tests on his phone and on the Play closed test.
 | 42 | Home, "Someone was missed?" | Council (2026-12-23), approved by Ahmed: show it only when the shield is on. | It also showed with the shield off or paused, where raising Sensitivity does nothing. | Done, not shipped yet (decision 0045, amended). |
 | 43 | Sensitivity words | Council (2026-12-23), approved by Ahmed: the default looks like the maximum in Arabic. | Slider ends "Least" and "Most"; the button in the sheet says "Increase hiding". | Done, not shipped yet (decision 0045, amended). |
 | 44 | Advanced, full-screen ads | Council (2026-12-23), approved by Ahmed: "Show an ad's close button after 30 s" reads against "corners open after 5 s". | Renamed "Open a covered ad's edges after". Same setting and values. | Done, not shipped yet (decision 0045, amended). |
-| 45 | Arabic text, whole app | Ahmed (2026-12-23): the user should not have to think to understand it. He chose each text on a review page. | 116 texts changed and 6 lines removed. Two identical notification buttons now differ. The screenshot sentence is corrected in English too. | Done, not shipped yet (decision 0050, amended). |
+| 45 | Arabic text, whole app | Ahmed (2026-12-23): the user should not have to think to understand it. He chose each text on a review page. | 115 texts changed and 6 lines removed. Two identical notification buttons now differ. The screenshot sentence is corrected in English too. | Done, not shipped yet (decision 0050, amended). |
 
 Resolved without a change:
 

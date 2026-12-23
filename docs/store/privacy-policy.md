@@ -7,7 +7,7 @@
 ## English
 
 **Ghadd: Gaze Guard. Privacy policy.**
-Last updated: 22 December 2026
+Last updated: 23 December 2026
 
 **Short version.** Ghadd has no server, no account, no ads and no analytics. The developer receives no data from your phone, unless you choose to send a report. Your settings stay on your phone, unless you send a report. Three things use the network: block-list downloads, on slow phones one model download, and encrypted DNS lookups. All are explained below.
 
@@ -16,7 +16,7 @@ Last updated: 22 December 2026
 ### What Ghadd does on your phone
 
 - **Site filter.** Ghadd sets up a local VPN on your phone. Only DNS lookups enter it. A DNS lookup is the question your phone asks to turn a website name into an address. Ghadd compares each name with block lists stored on your phone. It blocks the names on the lists and turns on safe search. It does not read pages, messages or passwords. This VPN does not hide your IP address and is not a privacy VPN.
-- **Screen shield.** Ghadd uses Android's Accessibility Service. It takes screenshots of your screen, up to three per second and only when the screen changes. A model on your phone finds people in them. Ghadd then blurs or covers those people. It also reads the names and labels of on-screen elements (for example Close, Skip, Sponsored) and the name of the app in front. Each screenshot is checked in memory and thrown away, unless you switch on "Help improve detection" (see below). Ghadd never sends screenshots or screen text by itself. The shield never taps, types or acts in other apps. It does not record what you type.
+- **Screen shield.** Ghadd uses Android's Accessibility Service. It takes screenshots when the screen changes, and once a second during some covered ads. It never takes more than three a second. A model on your phone finds people in them. Ghadd then blurs or covers those people. It also reads the names and labels of on-screen elements (for example Close, Skip, Sponsored) and the name of the app in front. Each screenshot is checked in memory and thrown away, unless you switch on "Help improve detection" (see below). Ghadd never sends screenshots or screen text by itself. The shield never taps, types or acts in other apps. It does not record what you type.
 
 ### Reports you choose to send (optional)
 
@@ -69,7 +69,7 @@ If this policy changes, the new version will be here with a new date, and the ch
 ## العربية
 
 **غضّ: عونك على غضّ البصر. سياسة الخصوصية.**
-آخر تحديث: 22 ديسمبر 2026
+آخر تحديث: 23 ديسمبر 2026
 
 **باختصار.** ليس لغضّ خادم ولا حساب ولا إعلانات ولا أدوات تحليل. ولا يتلقّى المطوّر أي بيانات من هاتفك، إلا إذا اخترت إرسال تقرير. وتبقى إعداداتك على هاتفك، إلا إذا أرسلت تقريرًا. ويستخدم غضّ الشبكة لثلاثة أمور: تنزيل قوائم الحجب، وتنزيل نموذج واحد على الهواتف البطيئة، وطلبات DNS المشفّرة، ويأتي شرحها أدناه.
 
@@ -78,7 +78,7 @@ If this policy changes, the new version will be here with a new date, and the ch
 ### ما يفعله غضّ على هاتفك
 
 - **حجب المواقع.** يُنشئ غضّ شبكة VPN محلية على هاتفك، ولا يدخلها إلا طلبات DNS. وطلب DNS هو السؤال الذي يرسله هاتفك ليعرف عنوان الموقع من اسمه. ويقارن غضّ كل اسم بقوائم حجب محفوظة على هاتفك، ويحجب الأسماء الموجودة فيها، ويفعّل البحث الآمن. ولا يقرأ الصفحات ولا الرسائل ولا كلمات المرور. وشبكة VPN هذه لا تُخفي عنوان IP الخاص بك، وليست شبكة VPN للخصوصية.
-- **ستر الشاشة.** يستخدم غضّ خدمة «إمكانية الوصول» في أندرويد. ويلتقط لقطات لشاشتك، حتى ثلاث لقطات في الثانية، وفقط حين تتغيّر الشاشة. ويكتشف نموذجٌ على هاتفك الأشخاص فيها، ثم يموّههم غضّ أو يغطّيهم. ويقرأ أيضًا أسماء العناصر على الشاشة وتسمياتها (مثل «إغلاق» و«تخطّي» و«مُموَّل») واسم التطبيق الظاهر أمامك. تُفحص كل لقطة في الذاكرة ثم تُحذف، إلا إذا فعّلت «المساعدة في تحسين الكشف» (التفاصيل أدناه). ولا يرسل غضّ لقطات الشاشة ولا نصوصها من تلقاء نفسه أبدًا. ولا يضغط ستر الشاشة ولا يكتب ولا يتصرّف في التطبيقات الأخرى أبدًا، ولا يسجّل ما يُكتب.
+- **ستر الشاشة.** يستخدم غضّ خدمة «إمكانية الوصول» في أندرويد. ويلتقط لقطات للشاشة عندما تتغيّر، ومرةً كل ثانية أثناء بعض الإعلانات المغطّاة، بحد أقصى ثلاث لقطات في الثانية. ويكتشف نموذجٌ على هاتفك الأشخاص فيها، ثم يموّههم غضّ أو يغطّيهم. ويقرأ أيضًا أسماء العناصر على الشاشة وتسمياتها (مثل «إغلاق» و«تخطّي» و«مُموَّل») واسم التطبيق الظاهر أمامك. تُفحص كل لقطة في الذاكرة ثم تُحذف، إلا إذا فعّلت «المساعدة في تحسين الكشف» (التفاصيل أدناه). ولا يرسل غضّ لقطات الشاشة ولا نصوصها من تلقاء نفسه أبدًا. ولا يضغط ستر الشاشة ولا يكتب ولا يتصرّف في التطبيقات الأخرى أبدًا، ولا يسجّل ما يُكتب.
 
 ### تقارير تُرسَل باختيارك (اختياري)
 
@@ -103,7 +103,7 @@ If this policy changes, the new version will be here with a new date, and the ch
 
 ### ما يخزّنه غضّ على هاتفك
 
-إعداداتك («من يُخفى»، و«طريقة الإخفاء»، والتطبيقات المستثناة من كل جزء، واختيارات القوائم)، وقوائم الحجب المنزّلة. وما دام خيار «المساعدة في تحسين الكشف» مفعّلًا، يخزّن غضّ أيضًا آخر دقيقة وتقاريرك المحفوظة (التفاصيل أعلاه). أما نماذج الكشف فتأتي داخل التطبيق، ويُخزَّن معها على الهاتف البطيء النموذج المنزَّل. وتبقى كلها على هاتفك، وإلغاء تثبيت تطبيق غضّ يحذفها. والنسخ الاحتياطي معطّل لهذا التطبيق.
+إعداداتك («من يُخفيه غضّ»، و«طريقة الإخفاء»، والتطبيقات المستثناة من كل جزء، واختيارات القوائم)، وقوائم الحجب المنزّلة. وما دام خيار «المساعدة في تحسين الكشف» مفعّلًا، يخزّن غضّ أيضًا آخر دقيقة وتقاريرك المحفوظة (التفاصيل أعلاه). أما نماذج الكشف فتأتي داخل التطبيق، ويُخزَّن معها على الهاتف البطيء النموذج المنزَّل. وتبقى كلها على هاتفك، وإلغاء تثبيت تطبيق غضّ يحذفها. والنسخ الاحتياطي معطّل لهذا التطبيق.
 
 ### ما نجمعه
 

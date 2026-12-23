@@ -3,7 +3,7 @@
 <resources>
     <string name="home_shield_on_risky_women">يعمل، ويُخفي النساء في اللحظات الخطرة فقط.</string>
     <string name="home_shield_on_risky_men">يعمل، ويُخفي الرجال في اللحظات الخطرة فقط.</string>
-    <string name="home_shield_on_risky_all">يعمل جزئيًا: لا يُخفي أحدًا أثناء الاستخدام العادي.</string>
+    <string name="home_shield_on_risky_all">يعمل، ويُخفي الجميع في اللحظات الخطرة فقط.</string>
     <string name="settings_advanced_risky_only">لا يُخفي الأشخاص أثناء الاستخدام العادي</string>
     <string name="advanced_both_off_body_blur">هذا آخر جزء يعمل من ستر الشاشة. ويمكنك بدلًا من ذلك إيقاف ستر الشاشة مؤقتًا، حتى الضغط على «استئناف».</string>
 </resources>

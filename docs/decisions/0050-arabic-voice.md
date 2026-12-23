@@ -108,7 +108,7 @@ One term for each idea, in the app, the notifications, the disclosures, the stor
 
 ## Amended 2026-12-23: clearer wording
 
-A council of four reviewers (UX, UI, audience, Arabic editor) read every Arabic string. Ahmed then chose each text on a review page. 116 strings changed and 6 lines went away, in both languages. The rules above stay, with these additions:
+A council of four reviewers (UX, UI, audience, Arabic editor) read every Arabic string. Ahmed then chose each text on a review page. 115 strings changed and 6 lines went away, in both languages. The rules above stay, with these additions:
 
 - **Name the actor.** If Ghadd does it, غضّ or ستر الشاشة is the subject. The passive is only for things with no useful actor. Never use a passive that differs from the active by one vowel, such as يُخفى and يُخفي. Write غير مخفيّين instead.
 - **A pronoun has one possible owner** in its sentence. Otherwise repeat the noun or name the button: حتى الضغط على «استئناف», not حتى استئنافه.
@@ -129,8 +129,8 @@ A council of four reviewers (UX, UI, audience, Arabic editor) read every Arabic 
 | domain (in counts) | نطاق | موقع |
 
 - Kept: تغطية ذكية, الفحص قبل الإظهار, الحساسية, المساعدة في تحسين الكشف.
-- Ahmed kept the earlier text of `cover_rest`, `cover_rest_desc`, `home_shield_on_risky_women` and `home_shield_on_risky_men`.
+- Ahmed kept the earlier text of `cover_rest`, `cover_rest_desc`, `home_shield_on_risky_women` and `home_shield_on_risky_men`. `home_shield_on_risky_all` keeps its earlier text too, so the three lines match.
 - The lines removed: `safety_check_mode_on`, `safety_check_mode_off`, `cover_rest_mode_on`, `cover_rest_mode_off`, `advanced_cover_ads_desc`, `advanced_intro`.
 - `disc_shield_does_2` changed in English too. It said screenshots happen only when the screen changes. While Ghadd looks for the close button of a covered ad, it also takes one a second for up to a minute (0014).
-- `docs/store/play-disclosures.md`, `docs/store/play-console.md` and the Arabic store text follow. Nothing was sent to Google Play. The privacy policy still has the old screenshot sentence and the old name من يُخفى, because a push publishes it. It changes when Ahmed approves it.
+- `docs/store/play-disclosures.md`, `docs/store/play-console.md` and the Arabic store text follow. Nothing was sent to Google Play. `docs/store/privacy-policy.md` has the same screenshot sentence and the name من يُخفيه غضّ too (Ahmed approved it the same day; a push publishes it).
 - Not tested with users.
